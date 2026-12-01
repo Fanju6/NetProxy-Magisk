@@ -63,8 +63,8 @@
       "ref": "sing",
       "sourcePath": "geo/geosite/geolocation-!cn.srs",
       "metadataPath": "geo/geosite/geolocation-!cn.json",
-      "currentCommit": "12f5451acf88c4b7e49ec0cca0b20f9cde36bfa7",
-      "currentSha256": "62db47de7ffbb618e43e3c866f3650ddef191ade7dae93a2d760f4a0f77a8e8c"
+      "currentCommit": "92c963c42623e576d128b7a6b18bfa882d380107",
+      "currentSha256": "85e7458812b46c3cbe4e4f47825098660978c9a553c4b520c1f4966778d1956c"
     },
     {
       "name": "geosite/cn",
