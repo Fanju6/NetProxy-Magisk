@@ -62,7 +62,6 @@ import com.fanjv.netproxy.core.ui.component.ContentStatus
 import com.fanjv.netproxy.core.ui.component.DialogActionRole
 import com.fanjv.netproxy.core.ui.component.SnackbarNoticeEffect
 import com.fanjv.netproxy.core.ui.component.appBarOverscroll
-import com.fanjv.netproxy.core.ui.component.chromeIcon
 import com.fanjv.netproxy.core.ui.component.dialogTextFieldColors
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
@@ -82,10 +81,11 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.MoreCircle
-import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.More
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
@@ -153,14 +153,14 @@ internal fun SubscriptionsScreen(
                                 onClick = viewModel::updateAll
                             ) {
                                 Icon(
-                                    imageVector = chromeIcon(MiuixIcons.Refresh),
+                                    imageVector = MiuixIcons.Symbol.Refresh.toImageVector(),
                                     contentDescription = stringResource(R.string.subscription_update_all),
                                     tint = colorScheme.onSurface
                                 )
                             }
                         }
                         AppBarButton(onClick = { showAddActions = true }) {
-                            Icon(chromeIcon(MiuixIcons.Add), stringResource(R.string.common_add))
+                            Icon(MiuixIcons.Symbol.Add.toImageVector(), stringResource(R.string.common_add))
                         }
                     }
                 )
@@ -372,7 +372,7 @@ private fun CatalogGroupCard(
             ) {
                 Icon(
                     modifier = Modifier.size(20.dp),
-                    imageVector = MiuixIcons.MoreCircle,
+                    imageVector = MiuixIcons.Symbol.More.toImageVector(),
                     contentDescription = stringResource(
                         if (isSubscription) R.string.subscription_details
                         else R.string.local_config_details
@@ -391,7 +391,7 @@ private fun CatalogGroupCard(
                 ) {
                     Icon(
                         modifier = Modifier.size(20.dp),
-                        imageVector = MiuixIcons.Refresh,
+                        imageVector = MiuixIcons.Symbol.Refresh.toImageVector(),
                         contentDescription = stringResource(R.string.common_update),
                         tint = colorScheme.onSurfaceVariantSummary
                     )
@@ -406,7 +406,7 @@ private fun CatalogGroupCard(
                 ) {
                     Icon(
                         modifier = Modifier.size(20.dp),
-                        imageVector = MiuixIcons.Delete,
+                        imageVector = MiuixIcons.Symbol.Delete.toImageVector(),
                         contentDescription = stringResource(R.string.common_delete),
                         tint = colorScheme.onSurfaceVariantSummary
                     )

@@ -14,47 +14,28 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.ui.graphics.vector.ImageVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Download
-import top.yukonga.miuix.kmp.icon.extended.MoreCircle
-import top.yukonga.miuix.kmp.icon.extended.Ok
-import top.yukonga.miuix.kmp.icon.extended.Refresh
-import top.yukonga.miuix.kmp.icon.extended.Share
-import top.yukonga.miuix.kmp.icon.glass.Add
-import top.yukonga.miuix.kmp.icon.glass.Back
-import top.yukonga.miuix.kmp.icon.glass.Cloud
-import top.yukonga.miuix.kmp.icon.glass.Delete
-import top.yukonga.miuix.kmp.icon.glass.Download
-import top.yukonga.miuix.kmp.icon.glass.Edit
-import top.yukonga.miuix.kmp.icon.glass.Error
-import top.yukonga.miuix.kmp.icon.glass.GlobalVpn
-import top.yukonga.miuix.kmp.icon.glass.GridView
-import top.yukonga.miuix.kmp.icon.glass.FolderOutline
-import top.yukonga.miuix.kmp.icon.glass.Link
-import top.yukonga.miuix.kmp.icon.glass.More
-import top.yukonga.miuix.kmp.icon.glass.Ok
-import top.yukonga.miuix.kmp.icon.glass.Refresh
-import top.yukonga.miuix.kmp.icon.glass.SettingsOutline
-import top.yukonga.miuix.kmp.icon.glass.Share
+import top.yukonga.miuix.kmp.icon.symbol.CloudFill
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.Error1
+import top.yukonga.miuix.kmp.icon.symbol.Folder
+import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
+import top.yukonga.miuix.kmp.icon.symbol.GridView
+import top.yukonga.miuix.kmp.icon.symbol.Link
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.icon.symbol.Share
+import top.yukonga.miuix.kmp.symbol.toImageVector
 
 internal fun chromeIcon(icon: ImageVector): ImageVector = when (icon) {
-    MiuixIcons.Back -> MiuixIcons.Glass.Back
-    MiuixIcons.MoreCircle -> MiuixIcons.Glass.More
-    MiuixIcons.Add -> MiuixIcons.Glass.Add
-    MiuixIcons.Ok, Icons.Rounded.Check -> MiuixIcons.Glass.Ok
-    MiuixIcons.Refresh -> MiuixIcons.Glass.Refresh
-    MiuixIcons.Download -> MiuixIcons.Glass.Download
-    MiuixIcons.Share, Icons.Rounded.Share -> MiuixIcons.Glass.Share
-    MiuixIcons.Delete -> MiuixIcons.Glass.Delete
-    Icons.Rounded.Edit -> MiuixIcons.Glass.Edit
-    Icons.Rounded.ErrorOutline -> MiuixIcons.Glass.Error
-    Icons.Rounded.Dashboard -> MiuixIcons.Glass.GridView
-    Icons.Rounded.Router -> MiuixIcons.Glass.GlobalVpn
-    Icons.Rounded.CloudSync, Icons.Rounded.RssFeed -> MiuixIcons.Glass.Cloud
-    Icons.Rounded.Link -> MiuixIcons.Glass.Link
-    Icons.Rounded.FileOpen -> MiuixIcons.Glass.FolderOutline
-    Icons.Rounded.Settings -> MiuixIcons.Glass.SettingsOutline
+    Icons.Rounded.Check -> MiuixIcons.Symbol.Ok.toImageVector()
+    Icons.Rounded.Share -> MiuixIcons.Symbol.Share.toImageVector()
+    Icons.Rounded.Edit -> MiuixIcons.Symbol.Edit.toImageVector()
+    Icons.Rounded.ErrorOutline -> MiuixIcons.Symbol.Error1.toImageVector()
+    Icons.Rounded.Dashboard -> MiuixIcons.Symbol.GridView.toImageVector()
+    Icons.Rounded.Router -> MiuixIcons.Symbol.GlobalVpn.toImageVector()
+    Icons.Rounded.CloudSync, Icons.Rounded.RssFeed -> MiuixIcons.Symbol.CloudFill.toImageVector()
+    Icons.Rounded.Link -> MiuixIcons.Symbol.Link.toImageVector()
+    Icons.Rounded.FileOpen -> MiuixIcons.Symbol.Folder.toImageVector()
+    Icons.Rounded.Settings -> MiuixIcons.Symbol.Settings.toImageVector()
     else -> icon
 }

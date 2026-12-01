@@ -1,6 +1,6 @@
 [versions]
 # Android & Kotlin
-agp = "9.5.2"
+agp = "9.5.3"
 kotlin = "2.4.21"
 kotlinxSerialization = "1.13.0"
 
@@ -14,7 +14,7 @@ navigationevent = "1.2.0"
 composeBom = "2026.11.01"
 
 # Third-party
-miuix = "0.9.5-beta04"
+miuix = "0.9.5-rc03"
 junit = "4.13.2"
 coroutinesTest = "1.9.0"
 okhttp = "5.5.1"
@@ -39,7 +39,7 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 
 # Miuix
 miuix-ui = { module = "top.yukonga.miuix.kmp:miuix-ui-android", version.ref = "miuix" }
-miuix-icons = { module = "top.yukonga.miuix.kmp:miuix-icons-android", version.ref = "miuix" }
+miuix-icons-symbol = { module = "top.yukonga.miuix.kmp:miuix-icons-symbol-android", version.ref = "miuix" }
 miuix-nav = { module = "top.yukonga.miuix.kmp:miuix-nav-android", version.ref = "miuix" }
 miuix-preference = { module = "top.yukonga.miuix.kmp:miuix-preference-android", version.ref = "miuix" }
 miuix-blur = { module = "top.yukonga.miuix.kmp:miuix-blur-android", version.ref = "miuix" }

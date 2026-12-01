@@ -34,7 +34,6 @@ import com.fanjv.netproxy.core.ui.component.AppDropdown
 import com.fanjv.netproxy.core.ui.component.AppSheetMoreMenu
 import com.fanjv.netproxy.core.ui.component.CardItem
 import com.fanjv.netproxy.core.ui.component.DialogActionRole
-import com.fanjv.netproxy.core.ui.component.chromeIcon
 import com.fanjv.netproxy.core.ui.component.groupedCardSection
 import com.fanjv.netproxy.core.ui.component.dialogTextFieldColors
 import com.fanjv.netproxy.feature.routing.model.LocalRuleSet
@@ -53,7 +52,8 @@ import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Close
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -97,7 +97,7 @@ internal fun RoutingRuleEditorSheet(
         onDismissFinished = viewModel::dismiss,
         startAction = {
             AppBarButton(onClick = viewModel::closeEditor, enabled = !state.isSaving) {
-                Icon(chromeIcon(MiuixIcons.Close), stringResource(R.string.common_cancel))
+                Icon(MiuixIcons.Symbol.Close1.toImageVector(), stringResource(R.string.common_cancel))
             }
         },
         endAction = identity?.let { rule ->

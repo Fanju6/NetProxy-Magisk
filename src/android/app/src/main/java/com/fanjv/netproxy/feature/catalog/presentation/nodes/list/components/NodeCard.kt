@@ -28,7 +28,8 @@ import com.fanjv.netproxy.core.ui.component.AppContentCard
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 
@@ -111,7 +112,7 @@ internal fun NodeCard(
                 )
                 if (selected) {
                     Icon(
-                        imageVector = MiuixIcons.Ok,
+                        imageVector = MiuixIcons.Symbol.Ok.toImageVector(),
                         contentDescription = null,
                         modifier = Modifier.padding(start = 6.dp).size(14.dp),
                         tint = colorScheme.primary,

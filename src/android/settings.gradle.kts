@@ -37,7 +37,7 @@ file("local.properties").takeIf(File::isFile)?.copyTo(
 includeBuild(scriptaDirectory)
 
 // Use the same pinned upstream source for local, CI and release Glass builds.
-val miuixRevision = "03d15786e685f4921fd5638ac56a0802cd27bb5c"
+val miuixRevision = "9620ddbad3d8d23e25eb3bfc314545ba7bad595e"
 val miuixOverride = providers.gradleProperty("netproxyMiuixSource").orNull
 val miuixDirectory = file(miuixOverride ?: ".gradle/miuix/$miuixRevision")
 fun miuixGit(vararg args: String) = providers.exec {
@@ -56,7 +56,7 @@ check(miuixDirectory.resolve("miuix-glass/build.gradle.kts").isFile && miuixGit(
 }
 includeBuild(miuixDirectory) {
     dependencySubstitution {
-        listOf("ui", "icons", "nav", "preference", "blur", "squircle", "material", "glass", "glass-icons").forEach { name ->
+        listOf("ui", "icons-symbol", "nav", "preference", "blur", "squircle", "material", "glass").forEach { name ->
             substitute(module("top.yukonga.miuix.kmp:miuix-$name-android")).using(project(":miuix-$name"))
         }
     }

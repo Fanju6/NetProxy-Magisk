@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
 import {
@@ -11,10 +12,16 @@ import {
   updateCatalogVersion,
 } from './update-android-dependencies.mjs'
 
-test('Miuix 需人工评估 API 迁移后再升级', () => {
-  const miuix = ANDROID_DEPENDENCIES.find(({ id }) => id === 'miuix')
-  assert.ok(miuix)
-  assert.equal(miuix.policy, 'manual')
+test('周更检查只跟踪有效版本键，复合构建共享的版本保持一致', () => {
+  const root = new URL('../../', import.meta.url)
+  for (const { id, refs } of ANDROID_DEPENDENCIES) {
+    const versions = refs.map(({ file, key }) => {
+      const value = parseCatalogVersions(readFileSync(new URL(file, root), 'utf8')).get(key)
+      assert.ok(isStableVersion(value), `${id}: ${file} 的 ${key} 不是已锁定的稳定版本`)
+      return value
+    })
+    assert.ok(new Set(versions).size <= 1, `${id}: ${versions.join(' / ')}`)
+  }
 })
 
 test('版本比较支持语义版本与日期版本', () => {

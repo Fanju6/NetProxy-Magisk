@@ -73,8 +73,9 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -138,7 +139,7 @@ internal fun SubscriptionDetailsScreen(
                                 onClick = { viewModel.update(id) }
                             ) {
                                 Icon(
-                                    chromeIcon(MiuixIcons.Refresh),
+                                    MiuixIcons.Symbol.Refresh.toImageVector(),
                                     contentDescription = stringResource(R.string.common_update)
                                 )
                             }
@@ -282,7 +283,7 @@ internal fun SubscriptionDetailsScreen(
                 AppOverlayListDivider()
                 BasicComponent(
                     title = stringResource(R.string.node_delete),
-                    startAction = { OverlayActionIcon(MiuixIcons.Delete, destructive = true) },
+                    startAction = { OverlayActionIcon(MiuixIcons.Symbol.Delete.toImageVector(), destructive = true) },
                     onClick = {
                         viewModel.removeNode(id, selectedNode.tag)
                         actionNode = null

@@ -29,7 +29,8 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.MoreCircle
+import top.yukonga.miuix.kmp.icon.symbol.More
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles
 
@@ -174,7 +175,7 @@ internal fun ManagerSheet(
 internal fun AppSheetMoreMenu(entry: DropdownEntry, description: String) {
     val expanded = remember { mutableStateOf(false) }
     val anchor = rememberGlassPopupAnchor()
-    val icon = chromeIcon(MiuixIcons.MoreCircle)
+    val icon = MiuixIcons.Symbol.More.toImageVector()
     val backdrop = glassBackdrop(LocalManagerBackdrop.current)
     GlassIconButton(
         onClick = { expanded.value = !expanded.value },
@@ -205,12 +206,12 @@ internal fun ManagerMenu(entries: List<DropdownEntry>, description: String, page
             page {
                 GlassIconButton(onClick = { expanded = !expanded },
                     modifier = Modifier.glassPopupAnchor(anchor, GlassTopAppBarDefaults.ButtonSize / 2, floating = true)) {
-                    Icon(chromeIcon(MiuixIcons.MoreCircle), description, Modifier.glassPopupAnchorContent(anchor), tint = colorScheme.onSurface)
+                    Icon(MiuixIcons.Symbol.More.toImageVector(), description, Modifier.glassPopupAnchorContent(anchor), tint = colorScheme.onSurface)
                 }
             }
         }
         GlassIconDropdownMenu(show = expanded, onDismissRequest = { expanded = false }, anchor = anchor,
-            anchorContent = { Icon(chromeIcon(MiuixIcons.MoreCircle), null, tint = colorScheme.onSurface) },
+            anchorContent = { Icon(MiuixIcons.Symbol.More.toImageVector(), null, tint = colorScheme.onSurface) },
             entries = entries, backdrop = glassBackdrop(scene),
             collapseOnSelection = true)
     }

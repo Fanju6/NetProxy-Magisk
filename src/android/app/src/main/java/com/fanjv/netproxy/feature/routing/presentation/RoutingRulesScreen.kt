@@ -21,7 +21,6 @@ import com.fanjv.netproxy.core.di.netProxyViewModel
 import com.fanjv.netproxy.core.ui.component.AppBarButton
 import com.fanjv.netproxy.core.ui.component.CardItem
 import com.fanjv.netproxy.core.ui.component.ContentStatus
-import com.fanjv.netproxy.core.ui.component.chromeIcon
 import com.fanjv.netproxy.core.ui.component.groupedCardSection
 import com.fanjv.netproxy.feature.routing.model.LocalRuleSet
 import com.fanjv.netproxy.feature.routing.model.RuleField
@@ -34,7 +33,8 @@ import kotlinx.coroutines.CancellationException
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -86,7 +86,7 @@ internal fun RoutingRulesScreen(onBack: () -> Unit, viewModel: RoutingRulesViewM
         onBack = onBack,
         actions = {
             AppBarButton(onClick = { viewModel.openEditor(null, null) }, enabled = state.canAdd) {
-                Icon(chromeIcon(MiuixIcons.Add), stringResource(R.string.routing_add))
+                Icon(MiuixIcons.Symbol.Add.toImageVector(), stringResource(R.string.routing_add))
             }
         },
     ) {

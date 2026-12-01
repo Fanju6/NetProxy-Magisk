@@ -9,7 +9,6 @@ const GRADLE_WRAPPER = 'src/android/gradle/wrapper/gradle-wrapper.properties'
 const REPOSITORIES = {
   google: 'https://dl.google.com/dl/android/maven2',
   central: 'https://repo.maven.apache.org/maven2',
-  jitpack: 'https://jitpack.io',
 }
 
 const ref = (file, key) => ({ file, key })
@@ -21,6 +20,7 @@ const moduleSource = (group, artifact, repositories, url) => ({
   url,
 })
 
+// Miuix Glass 由 settings.gradle.kts 锁定上游源码，不跟踪 Maven 版本。
 export const ANDROID_DEPENDENCIES = [
   {
     id: 'agp',
@@ -84,27 +84,6 @@ export const ANDROID_DEPENDENCIES = [
     policy: 'auto-minor',
     refs: [ref(MAIN_CATALOG, 'composeBom')],
     source: moduleSource('androidx.compose', 'compose-bom', ['google'], 'https://developer.android.com/develop/ui/compose/bom/bom-mapping'),
-  },
-  {
-    id: 'libsu',
-    name: 'libsu',
-    policy: 'auto-minor',
-    refs: [ref(MAIN_CATALOG, 'libsu')],
-    source: moduleSource('com.github.topjohnwu.libsu', 'core', ['central', 'jitpack'], 'https://github.com/topjohnwu/libsu/releases'),
-  },
-  {
-    id: 'miuix',
-    name: 'Miuix',
-    policy: 'manual',
-    refs: [ref(MAIN_CATALOG, 'miuix')],
-    source: moduleSource('top.yukonga.miuix.kmp', 'miuix-ui-android', ['central'], 'https://github.com/compose-miuix-ui/miuix/releases'),
-  },
-  {
-    id: 'hidden-api-bypass',
-    name: 'HiddenApiBypass',
-    policy: 'auto-minor',
-    refs: [ref(MAIN_CATALOG, 'hiddenapibypass')],
-    source: moduleSource('org.lsposed.hiddenapibypass', 'hiddenapibypass', ['central'], 'https://github.com/LSPosed/AndroidHiddenApiBypass/releases'),
   },
   {
     id: 'junit',

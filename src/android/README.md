@@ -93,7 +93,7 @@ NetProxy 使用 [GNU General Public License v3.0](../../LICENSE)。第三方组�
 
 本地、开发 CI 和正式发布统一使用 OS4 Glass。MIUIX 正式版发布前，Gradle 从 [MIUIX 官方仓库](https://github.com/compose-miuix-ui/miuix) 获取 `settings.gradle.kts` 锁定的源码到 `.gradle/miuix/`，首次构建需要 Git 和网络，不需要 GitHub Packages 令牌。在本目录执行：
 
-当前源码锁定为 `03d15786e685f4921fd5638ac56a0802cd27bb5c`（`0.9.5-beta04` 加上 Glass 菜单关闭时的按钮回弹修复），包含渐进模糊、弹层动画及组合开销优化。版本目录中的 MIUIX 版本用于声明依赖，实际实现由统一源码替换决定，不跟随远端 main 自动更新。弹层使用官方 GlassTextField，顶栏与底部导航复用官方收起行为和系统安全区计算。应用搜索由 GlassSearchOverlay 按结果滚动渐显材质，JSON 快捷操作使用叠放在编辑器上的 GlassFloatingToolbar。代理策略组采用官方 Glass 分段栏材质和高度，保留横向滚动和按名称分配宽度；卡片保留细描边及轻量选中底色。
+当前源码锁定为 `v0.9.5-rc03`（`9620ddbad3d8d23e25eb3bfc314545ba7bad595e`），与主工程和 Scripta 同用 AGP 9.5.3。版本目录中的 MIUIX 版本用于声明依赖，实际实现由统一源码替换决定，不跟随远端 main 自动更新。应用栏、导航和操作按钮使用官方 `miuix-icons-symbol`。弹层使用官方 GlassTextField，顶栏与底部导航复用官方收起行为和系统安全区计算。应用搜索由 GlassSearchOverlay 按结果滚动渐显材质，JSON 快捷操作使用叠放在编辑器上的 GlassFloatingToolbar。代理策略组采用官方 Glass 分段栏材质和高度，保留横向滚动和按名称分配宽度；卡片保留细描边及轻量选中底色。
 
 该源码要求 Android 编译平台 `platforms;android-37.2`，本地与 CI 使用相同版本；`targetSdk=37`、`minSdk=26` 不变。
 

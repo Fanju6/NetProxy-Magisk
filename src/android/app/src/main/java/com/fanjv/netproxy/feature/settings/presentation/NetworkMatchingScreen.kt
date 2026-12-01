@@ -25,9 +25,9 @@ import com.fanjv.netproxy.core.ui.component.*
 import kotlinx.coroutines.CancellationException
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.blur.layerBackdrop
-import com.fanjv.netproxy.core.ui.component.chromeIcon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import com.fanjv.netproxy.core.ui.component.AppDialog as OverlayDialog
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import com.fanjv.netproxy.core.ui.component.AppDropdown as OverlayDropdownPreference
@@ -67,7 +67,7 @@ internal fun NetworkMatchingScreen(
                 navigationIcon = { BackIconButton(onClick = leave) },
                 actions = {
                     if (wifi.enabled && state.hasLoaded) AppBarButton(enabled = enabled, onClick = { openEditor() }) {
-                        Icon(chromeIcon(MiuixIcons.Add), stringResource(R.string.wifi_add))
+                        Icon(MiuixIcons.Symbol.Add.toImageVector(), stringResource(R.string.wifi_add))
                     }
                 },
             )

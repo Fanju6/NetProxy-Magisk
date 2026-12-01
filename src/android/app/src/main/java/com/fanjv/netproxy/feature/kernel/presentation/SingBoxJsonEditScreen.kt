@@ -88,7 +88,8 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import com.fanjv.netproxy.core.ui.component.chromeIcon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import com.fanjv.netproxy.core.ui.component.AppDialog as OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.scripta.editor.CodeEditor
@@ -414,7 +415,7 @@ internal fun SingBoxJsonEditScreen(
                                 CircularProgressIndicator(size = 20.dp, strokeWidth = 2.dp)
                             } else {
                                 Icon(
-                                    imageVector = chromeIcon(MiuixIcons.Ok),
+                                    imageVector = MiuixIcons.Symbol.Ok.toImageVector(),
                                     contentDescription = stringResource(R.string.save_text),
                                     tint = if (canSave) MiuixTheme.colorScheme.onSurface
                                     else MiuixTheme.colorScheme.disabledOnSecondaryVariant,

@@ -63,8 +63,9 @@ import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
 import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
 import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
-import top.yukonga.miuix.kmp.icon.glass.Search
-import top.yukonga.miuix.kmp.icon.glass.Close
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import androidx.compose.foundation.layout.statusBars
@@ -196,7 +197,7 @@ internal fun AppsScreen(
                             navigationIcon = { onBack?.let { BackIconButton(onClick = leave) } },
                             actions = {
                                 IconButton(onClick = { searching = true }, enabled = apps.hasLoadedApps) {
-                                    Icon(MiuixIcons.Glass.Search, stringResource(R.string.search), tint = colorScheme.onSurface)
+                                    Icon(MiuixIcons.Symbol.Search.toImageVector(), stringResource(R.string.search), tint = colorScheme.onSurface)
                                 }
                                 if (apps.hasLoadedApps && apps.appProxyEnabled) moreButton()
                             },
@@ -258,8 +259,8 @@ internal fun AppsScreen(
                 label = stringResource(R.string.search),
                 horizontalInsetsModifier = Modifier.windowInsetsPadding(
                     WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
-                searchIcon = MiuixIcons.Glass.Search,
-                closeIcon = MiuixIcons.Glass.Close,
+                searchIcon = MiuixIcons.Symbol.Search.toImageVector(),
+                closeIcon = MiuixIcons.Symbol.Close1.toImageVector(),
                 scrollOffset = { if (searchListState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                     else searchListState.firstVisibleItemScrollOffset.toFloat() },
             ) { query ->
