@@ -18,7 +18,8 @@ test ! -e "$module"
 
 (
   cd "$module_dir"
-  7z a -tzip -mm=XZ -mx=9 "$module" . -x!NetProxy.apk -x!module.prop
+  # Match the XZ dictionary supported by Android root installers' BusyBox.
+  7z a -tzip -mm=XZ:d=64m -mx=9 "$module" . -x!NetProxy.apk -x!module.prop
   7z a -tzip -mx=0 "$module" module.prop
 )
 
