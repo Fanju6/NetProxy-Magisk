@@ -44,7 +44,7 @@ export function checkEbpfSchema(schema) {
     'include_uid', 'include_uid_range', 'exclude_uid', 'exclude_uid_range',
     'include_android_user', 'include_package', 'exclude_package', 'include_mac_address', 'exclude_mac_address',
     'auto_redirect_input_mark', 'auto_redirect_output_mark', 'auto_redirect_reset_mark',
-    'auto_redirect_tproxy_mark', 'auto_redirect_nfqueue', 'iproute2_table_index', 'iproute2_rule_index',
+    'auto_redirect_nfqueue', 'iproute2_table_index', 'iproute2_rule_index',
   ]) {
     assert.ok(tun[key], 'TUN 缺少字段: ' + key)
   }

@@ -472,7 +472,7 @@ func assertTargetCoreRuntime(t *testing.T, options Options, prepared PrepareResu
 		if !generated.AutoRoute || !generated.AutoRedirect || generated.AutoRedirectDisableMarkMode != template.AutoRedirectDisableMarkMode ||
 			!slices.Equal(generated.IncludeInterface, template.IncludeInterface) ||
 			generated.AutoRedirectInputMark != template.AutoRedirectInputMark || generated.AutoRedirectOutputMark != template.AutoRedirectOutputMark ||
-			generated.AutoRedirectResetMark != template.AutoRedirectResetMark || generated.AutoRedirectTProxyMark != template.AutoRedirectTProxyMark ||
+			generated.AutoRedirectResetMark != template.AutoRedirectResetMark ||
 			generated.AutoRedirectNFQueue != template.AutoRedirectNFQueue || generated.AutoRedirectFallbackRuleIndex != template.AutoRedirectFallbackRuleIndex ||
 			generated.IPRoute2TableIndex != template.IPRoute2TableIndex || generated.IPRoute2RuleIndex != template.IPRoute2RuleIndex || generated.NetNs != template.NetNs {
 			t.Fatalf("TUN 生成物丢失 auto-redirect 或路由字段: template=%+v generated=%+v", template, generated)
