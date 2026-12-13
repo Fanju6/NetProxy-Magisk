@@ -36,30 +36,5 @@ file("local.properties").takeIf(File::isFile)?.copyTo(
 
 includeBuild(scriptaDirectory)
 
-// Use the same pinned upstream source for local, CI and release Glass builds.
-val miuixRevision = "9620ddbad3d8d23e25eb3bfc314545ba7bad595e"
-val miuixOverride = providers.gradleProperty("netproxyMiuixSource").orNull
-val miuixDirectory = file(miuixOverride ?: ".gradle/miuix/$miuixRevision")
-fun miuixGit(vararg args: String) = providers.exec {
-    commandLine("git", "-C", miuixDirectory.absolutePath, *args)
-}.standardOutput.asText.get().trim()
-
-if (miuixOverride == null && !miuixDirectory.resolve("miuix-glass/build.gradle.kts").isFile) {
-    check(!gradle.startParameter.isOffline) { "MIUIX Glass is not cached. Build once online or provide the pinned checkout via -PnetproxyMiuixSource." }
-    miuixDirectory.mkdirs()
-    miuixGit("init", "--quiet")
-    miuixGit("fetch", "--quiet", "--depth=1", "https://github.com/compose-miuix-ui/miuix.git", miuixRevision)
-    miuixGit("checkout", "--quiet", "--detach", "FETCH_HEAD")
-}
-check(miuixDirectory.resolve("miuix-glass/build.gradle.kts").isFile && miuixGit("rev-parse", "HEAD") == miuixRevision) {
-    "MIUIX Glass checkout must be at $miuixRevision: $miuixDirectory"
-}
-includeBuild(miuixDirectory) {
-    dependencySubstitution {
-        listOf("ui", "icons-symbol", "nav", "preference", "blur", "squircle", "material", "glass").forEach { name ->
-            substitute(module("top.yukonga.miuix.kmp:miuix-$name-android")).using(project(":miuix-$name"))
-        }
-    }
-}
 include(":app")
 include(":platform")

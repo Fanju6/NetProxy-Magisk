@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import test from 'node:test'
 
 import {
@@ -9,6 +11,7 @@ import {
   parseCatalogVersions,
   parseMavenMetadata,
   selectAutomaticTarget,
+  updateAndroidDependencies,
   updateCatalogVersion,
 } from './update-android-dependencies.mjs'
 
@@ -17,7 +20,8 @@ test('周更检查只跟踪有效版本键，复合构建共享的版本保持�
   for (const { id, refs } of ANDROID_DEPENDENCIES) {
     const versions = refs.map(({ file, key }) => {
       const value = parseCatalogVersions(readFileSync(new URL(file, root), 'utf8')).get(key)
-      assert.ok(isStableVersion(value), `${id}: ${file} 的 ${key} 不是已锁定的稳定版本`)
+      assert.ok(isStableVersion(value) || (id === 'miuix' && /^\d+\.\d+\.\d+-rc\d+$/.test(value)),
+        `${id}: ${file} 的 ${key} 不是有效的锁定版本`)
       return value
     })
     assert.ok(new Set(versions).size <= 1, `${id}: ${versions.join(' / ')}`)
@@ -54,4 +58,43 @@ test('版本目录只修改 versions 区段中的目标键', () => {
 test('Maven metadata 只提取版本列表', () => {
   const versions = parseMavenMetadata('<metadata><versioning><versions><version>1.0.0</version><version>1.1.0</version></versions></versioning></metadata>')
   assert.deepEqual(versions, ['1.0.0', '1.1.0'])
+})
+
+test('Miuix 按 Maven 版本检测同系列 RC，只更新版本目录', async (t) => {
+  const rootDir = mkdtempSync(path.join(tmpdir(), 'netproxy-miuix-update-'))
+  t.after(() => rmSync(rootDir, { recursive: true, force: true }))
+  const main = 'src/android/gradle/libs.versions.toml'
+  for (const file of [main, 'src/android/gradle/wrapper/gradle-wrapper.properties',
+    'src/android/third_party/scripta/gradle/libs.versions.toml']) {
+    const destination = path.join(rootDir, file)
+    mkdirSync(path.dirname(destination), { recursive: true })
+    cpSync(new URL(`../../${file}`, import.meta.url), destination)
+  }
+  const file = (name) => path.join(rootDir, name)
+  const originalCatalog = updateCatalogVersion(readFileSync(file(main), 'utf8'), 'miuix', '0.9.5-rc03')
+  writeFileSync(file(main), originalCatalog)
+  let versions = ['0.9.5-rc09', '0.9.5-rc10', '0.9.6-beta01', '0.10.0']
+  const fetchImpl = async (url) => {
+    assert.ok(!url.includes('api.github.com'))
+    if (url === 'https://repo.maven.apache.org/maven2/top/yukonga/miuix/kmp/miuix-glass-android/maven-metadata.xml') {
+      return new Response(`<metadata>${versions.map((version) => `<version>${version}</version>`).join('')}</metadata>`)
+    }
+    return url.includes('services.gradle.org') ? Response.json([]) : new Response('<metadata><version>0.0.1</version></metadata>')
+  }
+
+  const report = await updateAndroidDependencies({ rootDir, fetchImpl })
+  assert.deepEqual(report.diagnostics, [])
+  assert.deepEqual(report.updated.map(({ id, to, files }) => ({ id, to, files })),
+    [{ id: 'miuix', to: '0.9.5-rc10', files: [main] }])
+  assert.deepEqual(report.manual.map(({ id, latest }) => [id, latest]), [['miuix', '0.10.0']])
+  assert.equal(parseCatalogVersions(readFileSync(file(main), 'utf8')).get('miuix'), '0.9.5-rc10')
+
+  versions = ['0.9.5', '0.9.5-rc10']
+  const promoted = await updateAndroidDependencies({ rootDir, fetchImpl })
+  assert.equal(promoted.updated[0]?.to, '0.9.5')
+
+  versions = ['0.9.5', '0.9.6-rc01']
+  const stable = await updateAndroidDependencies({ rootDir, fetchImpl })
+  assert.deepEqual(stable.updated, [])
+  assert.deepEqual(stable.manual, [])
 })

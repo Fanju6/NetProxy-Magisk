@@ -99,11 +99,7 @@ internal fun rememberCommitOnLeave(requestCommit: () -> Unit): (() -> Unit) -> U
 @Composable
 fun rememberBlurBackdrop(): LayerBackdrop? {
     if (android.os.Build.VERSION.SDK_INT < 31) return null
-    val surfaceColor = colorScheme.surface
-    return rememberLayerBackdrop {
-        drawRect(surfaceColor)
-        drawContent()
-    }
+    return rememberLayerBackdrop(backgroundColor = colorScheme.surface)
 }
 
 /** 顶/底栏的模糊容器：有背景层时做纹理模糊，否则原样透传。 */

@@ -134,7 +134,7 @@ dependencies {
     implementation(libs.miuix.preference)
     implementation(libs.miuix.blur)
     implementation(libs.miuix.squircle)
-    implementation("top.yukonga.miuix.kmp:miuix-glass-android:${libs.versions.miuix.get()}")
+    implementation(libs.miuix.glass)
     implementation(libs.scripta.editor)
     implementation(libs.androidx.navigationevent.compose)
     implementation(libs.kotlinx.serialization.json)

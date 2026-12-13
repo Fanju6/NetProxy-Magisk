@@ -20,7 +20,6 @@ const moduleSource = (group, artifact, repositories, url) => ({
   url,
 })
 
-// Miuix Glass 由 settings.gradle.kts 锁定上游源码，不跟踪 Maven 版本。
 export const ANDROID_DEPENDENCIES = [
   {
     id: 'agp',
@@ -86,6 +85,13 @@ export const ANDROID_DEPENDENCIES = [
     source: moduleSource('androidx.compose', 'compose-bom', ['google'], 'https://developer.android.com/develop/ui/compose/bom/bom-mapping'),
   },
   {
+    id: 'miuix',
+    name: 'Miuix',
+    policy: 'auto-minor',
+    refs: [ref(MAIN_CATALOG, 'miuix')],
+    source: moduleSource('top.yukonga.miuix.kmp', 'miuix-glass-android', ['central'], 'https://github.com/compose-miuix-ui/miuix/releases'),
+  },
+  {
     id: 'junit',
     name: 'JUnit 4',
     policy: 'auto-minor',
@@ -131,6 +137,32 @@ export function compareVersions(left, right) {
 
 export function isStableVersion(value) {
   return parseVersion(value) !== null
+}
+
+function parseMiuixVersion(value) {
+  return /^(\d+\.\d+\.\d+)(?:-rc(\d+))?$/.exec(value)
+}
+
+function compareMiuixVersions(left, right) {
+  const [, leftBase, leftRc] = parseMiuixVersion(left)
+  const [, rightBase, rightRc] = parseMiuixVersion(right)
+  return compareVersions(leftBase, rightBase) ||
+    (leftRc === undefined ? 1 : 0) - (rightRc === undefined ? 1 : 0) ||
+    Number(leftRc || 0) - Number(rightRc || 0)
+}
+
+function selectMiuixVersions(current, versions) {
+  const currentVersion = parseMiuixVersion(current)
+  if (!currentVersion) throw new Error(`无法比较 Miuix 版本: ${current}`)
+  const candidates = versions
+    .map((version) => ({ version, parts: parseMiuixVersion(version) }))
+    .filter(({ parts }) => parts && (currentVersion[2] !== undefined || parts[2] === undefined))
+    .filter(({ version }) => compareMiuixVersions(version, current) > 0)
+    .sort((a, b) => compareMiuixVersions(a.version, b.version))
+  const series = (base) => base.split('.').slice(0, 2).join('.')
+  const latest = candidates.at(-1)?.version || current
+  const target = candidates.findLast(({ parts }) => series(parts[1]) === series(currentVersion[1]))
+  return { latest, target: target?.version || current }
 }
 
 export function selectAutomaticTarget(current, versions, policy) {
@@ -289,11 +321,14 @@ export async function updateAndroidDependencies({
       }
 
       const versions = await fetchSourceVersions(dependency.source, fetchImpl)
-      const latest = latestStable(versions)
-      if (!latest || compareVersions(latest, current) <= 0) return
+      const isMiuix = dependency.id === 'miuix'
+      const compare = isMiuix ? compareMiuixVersions : compareVersions
+      const { latest, target } = isMiuix
+        ? selectMiuixVersions(current, versions)
+        : { latest: latestStable(versions), target: selectAutomaticTarget(current, versions, dependency.policy) }
+      if (!latest || compare(latest, current) <= 0) return
 
-      const target = selectAutomaticTarget(current, versions, dependency.policy)
-      if (compareVersions(target, current) > 0) {
+      if (compare(target, current) > 0) {
         for (const { file, key } of dependency.refs) {
           const content = updateCatalogVersion(catalogContents.get(file), key, target)
           catalogContents.set(file, content)
@@ -310,7 +345,7 @@ export async function updateAndroidDependencies({
         })
       }
 
-      if (compareVersions(latest, target) > 0) {
+      if (compare(latest, target) > 0) {
         report.manual.push({
           id: dependency.id,
           name: dependency.name,
