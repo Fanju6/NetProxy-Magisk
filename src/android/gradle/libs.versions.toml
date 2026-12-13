@@ -11,7 +11,7 @@ lifecycleRuntimeKtx = "2.11.1"
 navigationevent = "1.2.0"
 
 # Compose
-composeBom = "2026.11.01"
+composeBom = "2026.12.00"
 
 # Third-party
 miuix = "0.9.5-rc03"
