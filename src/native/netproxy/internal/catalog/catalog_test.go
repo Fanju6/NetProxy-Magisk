@@ -7,9 +7,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
+
+	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/provider"
 )
 
 func projectionJSON(t *testing.T, value any) string {
@@ -185,6 +188,41 @@ func TestRuntimeTagFollowsRenameAndEmptyGroupIsNotProjected(t *testing.T) {
 	}
 	if result.GroupCount != 2 {
 		t.Fatalf("runtime and lookup disagree after rename and import: result=%+v tag=%q", result, runtimeTag)
+	}
+}
+
+func TestBuildRuntimeCheckedValidatesEmptyGroupsBeforeProjection(t *testing.T) {
+	root := t.TempDir()
+	writeGroup(t, root, "active", "资源", "local", "节点")
+	writeGroup(t, root, "empty", "待更新", "subscription", "旧节点")
+	empty := filepath.Join(root, "empty")
+	updateNodeCount(t, filepath.Join(empty, "meta.json"), 0)
+	if err := os.WriteFile(filepath.Join(empty, "provider.json"), []byte(`{"outbounds":[]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var calls int
+	result, err := BuildRuntimeChecked(t.Context(), root, func(provider.Document) error {
+		calls++
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		release, err := AcquireRoot(ctx, root)
+		if err != nil {
+			t.Fatalf("validation must not hold the Catalog lock: %v", err)
+		}
+		defer release()
+		return nil
+	})
+	if err != nil || calls != 2 || result.GroupCount != 1 || result.NodeCount != 1 {
+		t.Fatalf("checked runtime = %+v, calls = %d, err = %v", result, calls, err)
+	}
+	if err := os.WriteFile(filepath.Join(empty, "provider.json"), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := BuildRuntimeChecked(t.Context(), root, func(provider.Document) error { return nil }); err == nil {
+		t.Fatal("invalid empty provider skipped")
+	}
+	if _, err := BuildRuntime(t.Context(), root); err != nil {
+		t.Fatalf("metadata-only projection read an empty provider: %v", err)
 	}
 }
 

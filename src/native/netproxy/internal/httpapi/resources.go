@@ -441,8 +441,8 @@ func (s *Server) cancelSubscription(ctx context.Context, r *http.Request) (contr
 	if err != nil {
 		return contract.Result{}, err
 	}
-	_, err = subscription.RequestCancel(s.options.CatalogRoot, metadata.ID, s.options.ProgressDir)
-	return contract.Success("subscription.cancelled", "已请求取消订阅更新", map[string]string{"id": metadata.ID}), err
+	requested, err := subscription.RequestCancel(s.options.CatalogRoot, metadata.ID, s.options.ProgressDir)
+	return contract.Success("subscription.cancelled", subscription.CancelMessage(requested), map[string]any{"id": metadata.ID, "requested": requested}), err
 }
 
 // 代理下载失败可再直连一次，随后仍需给校验与事务收尾保留预算。

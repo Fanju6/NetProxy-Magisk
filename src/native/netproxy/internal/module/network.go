@@ -33,7 +33,7 @@ type NetworkEvaluation struct {
 
 // EvaluateNetwork 在配置和生命周期锁内应用一次真实网络事件，不修改默认模式。
 func EvaluateNetwork(ctx context.Context, options Options, networkType, ssid string) (result NetworkEvaluation, err error) {
-	options, release, err := lockModeConfig(ctx, options)
+	options, release, err := lockManagedConfig(ctx, options)
 	if err != nil {
 		return result, err
 	}

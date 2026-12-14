@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/catalog"
+	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/inbound"
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/paths"
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/provider"
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/service"
@@ -181,6 +182,9 @@ func ProviderCommitGuard(options Options) func(string, provider.Document) (func(
 			if value, ok := errors.AsType[*service.Error](err); ok {
 				return nil, &subscription.Error{Code: value.Code, Message: value.Message}
 			}
+			if problem, ok := errors.AsType[*inbound.ValidationError](err); ok && len(problem.Diagnostics) > 0 {
+				return nil, &subscription.Error{Code: problem.Diagnostics[0].Code, Message: problem.Error()}
+			}
 			return nil, &subscription.Error{Code: "provider.invalid", Message: "无法验证订阅节点与原生配置的引用关系"}
 		}
 		return lock.release, nil
@@ -206,6 +210,15 @@ func validateResourceCandidate(options Options, id string, document provider.Doc
 		members[node.Tag] = true
 	}
 	if len(members) > 0 {
+		if conflict := validateTUNProvider(document); conflict != nil {
+			network, err := inbound.Load(options.InboundConfig)
+			if err != nil {
+				return err
+			}
+			if network.Backend == "tun" {
+				return conflict
+			}
+		}
 		if err := validateProviderNamespace(metadata.Name, tags); err != nil {
 			return err
 		}

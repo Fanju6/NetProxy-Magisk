@@ -71,6 +71,10 @@ func LoadAllowEmpty(ctx context.Context, path string) (Document, error) {
 	if err != nil {
 		return Document{}, err
 	}
+	return ParseAllowEmpty(ctx, content)
+}
+
+func ParseAllowEmpty(ctx context.Context, content []byte) (Document, error) {
 	var shape map[string]jsontext.Value
 	if err := json.Unmarshal(content, &shape); err != nil {
 		return Document{}, err

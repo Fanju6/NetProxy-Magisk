@@ -85,6 +85,7 @@ func TestReadStatusWithoutService(t *testing.T) {
 
 func TestReadStatusDoesNotWaitForCatalogLock(t *testing.T) {
 	temp := t.TempDir()
+	singBoxConfig := modeConfigFixture(t, temp, "Rule")
 	moduleConfig := filepath.Join(temp, "module.json")
 	if err := os.WriteFile(moduleConfig, []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
@@ -95,9 +96,10 @@ func TestReadStatusDoesNotWaitForCatalogLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer release()
-	ctx, cancel := context.WithTimeout(t.Context(), 40*time.Millisecond)
+	// 根锁一直持有到测试结束，超时只负责防止死锁，不用于衡量文件系统延迟。
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()
-	_, err = ReadStatus(ctx, Options{SingBoxConfig: modeConfigFixture(t, temp, "Rule"),
+	_, err = ReadStatus(ctx, Options{SingBoxConfig: singBoxConfig,
 		CatalogRoot: root, ModuleConfig: moduleConfig,
 		StateFile:     filepath.Join(temp, "service.json"),
 		ProgressDir:   filepath.Join(temp, "subscriptions"),

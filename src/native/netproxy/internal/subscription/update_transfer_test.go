@@ -3,7 +3,6 @@ package subscription
 import (
 	"bytes"
 	"context"
-	json "encoding/json/v2"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -178,6 +177,15 @@ func TestTransferCancellationAfterDownloadDoesNotCancelCommit(t *testing.T) {
 			defer cancelTransfer()
 			options, oldProvider := transferFixture(t, server.URL)
 			options.TransferContext = transferContext
+			ready, resume := make(chan struct{}), make(chan struct{})
+			options.GuardProviderCommit = func(string, provider.Document) (func(), error) {
+				close(ready)
+				select {
+				case <-resume:
+				case <-ctx.Done():
+				}
+				return func() {}, nil
+			}
 			type outcome struct {
 				result Result
 				err    error
@@ -197,40 +205,20 @@ func TestTransferCancellationAfterDownloadDoesNotCancelCommit(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			rootHeld := true
-			defer func() {
-				if rootHeld {
-					releaseRoot()
-				}
-			}()
+			releaseRoot()
 			close(releaseBody)
-			deadline := time.Now().Add(5 * time.Second)
-			for {
-				content, err := os.ReadFile(filepath.Join(options.ProgressDir, options.GroupID+".progress.json"))
-				var progress struct {
-					Stage string `json:"stage"`
-				}
-				if err == nil && json.Unmarshal(content, &progress) == nil && progress.Stage == "apply" {
-					break
-				}
-				if time.Now().After(deadline) {
-					releaseRoot()
-					rootHeld = false
-					select {
-					case completed := <-finished:
-						t.Fatalf("下载未进入提交阶段: result=%+v err=%#v", completed.result, completed.err)
-					case <-time.After(time.Second):
-						t.Fatal("下载未进入提交阶段")
-					}
-				}
-				time.Sleep(10 * time.Millisecond)
+			select {
+			case <-ready:
+			case completed := <-finished:
+				t.Fatalf("未进入提交阶段: %v", completed.err)
+			case <-ctx.Done():
+				t.Fatal("等待提交超时")
 			}
 			cancelTransfer()
 			if scenario == "explicit-cancel" {
 				cancel()
 			}
-			releaseRoot()
-			rootHeld = false
+			close(resume)
 			select {
 			case completed := <-finished:
 				if scenario == "explicit-cancel" {

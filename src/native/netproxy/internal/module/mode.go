@@ -22,7 +22,7 @@ func ReadMode(ctx context.Context, options Options) (service.ModeState, error) {
 func ApplyMode(ctx context.Context, options Options, mode string) (result service.ModeState, err error) {
 	persisted := false
 	defer func() { logOperation(options, "mode", "mode.apply", "出站模式切换", persisted, err) }()
-	options, release, err := lockModeConfig(ctx, options)
+	options, release, err := lockManagedConfig(ctx, options)
 	if err != nil {
 		return result, err
 	}
@@ -100,21 +100,4 @@ func replaceDefaultMode(content []byte, mode string) ([]byte, error) {
 		object = parent
 	}
 	return json.Marshal(root, json.Deterministic(true), jsontext.WithIndent("  "))
-}
-
-func lockModeConfig(ctx context.Context, options Options) (Options, func(), error) {
-	lock, err := waitLifecycleLock(ctx, options.StateFile)
-	if err != nil {
-		return options, nil, err
-	}
-	if err := recoverConfigApply(ctx, options); err != nil {
-		lock.release()
-		return options, nil, err
-	}
-	options, release, err := lockConfigFiles(ctx, options, options.ModuleConfig, options.InboundConfig, paths.SingBoxConfig(options.SingBoxDir))
-	if err != nil {
-		lock.release()
-		return options, nil, err
-	}
-	return options, func() { release(); lock.release() }, nil
 }

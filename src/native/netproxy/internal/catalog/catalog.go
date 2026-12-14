@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"uuid"
@@ -224,17 +225,30 @@ func NewSubscriptionGroupID(ctx context.Context, root string) (string, error) {
 }
 
 func BuildRuntime(ctx context.Context, root string) (RuntimeResult, error) {
+	return BuildRuntimeChecked(ctx, root, nil)
+}
+
+// BuildRuntimeChecked 在同一份 Catalog 快照上校验并投影，解码和业务校验不占用根锁。
+func BuildRuntimeChecked(ctx context.Context, root string, validate func(provider.Document) error) (RuntimeResult, error) {
 	if root == "" {
 		return RuntimeResult{}, errors.New("Catalog 根目录不能为空")
 	}
-	release, err := acquireCatalogRootAndRecover(ctx, root)
+	groups, contents, err := runtimeSnapshot(ctx, root, validate != nil)
 	if err != nil {
 		return RuntimeResult{}, err
 	}
-	defer release()
-	groups, err := loadGroups(ctx, root, false)
-	if err != nil {
-		return RuntimeResult{}, err
+	for i, content := range contents {
+		if err := ctx.Err(); err != nil {
+			return RuntimeResult{}, err
+		}
+		document, err := provider.ParseAllowEmpty(ctx, content)
+		contents[i] = nil
+		if err != nil {
+			return RuntimeResult{}, err
+		}
+		if err := validate(document); err != nil {
+			return RuntimeResult{}, err
+		}
 	}
 	result := RuntimeResult{GroupCount: len(groups)}
 	names := make(map[string]bool, len(groups))
@@ -254,6 +268,30 @@ func BuildRuntime(ctx context.Context, root string) (RuntimeResult, error) {
 		return RuntimeResult{}, err
 	}
 	return result, nil
+}
+
+func runtimeSnapshot(ctx context.Context, root string, withContent bool) ([]*loadedGroup, [][]byte, error) {
+	release, err := acquireCatalogRootAndRecover(ctx, root)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer release()
+	groups, err := loadGroups(ctx, root, withContent)
+	if err != nil || !withContent {
+		return groups, nil, err
+	}
+	contents := make([][]byte, len(groups))
+	for i, group := range groups {
+		if err := ctx.Err(); err != nil {
+			return nil, nil, err
+		}
+		contents[i], err = os.ReadFile(group.ProviderPath)
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+	// 空分组也要通过校验，但不能加入运行时。
+	return slices.DeleteFunc(groups, func(group *loadedGroup) bool { return group.Metadata.NodeCount <= 0 }), contents, nil
 }
 
 // HasOtherProviderLocked reports whether a nonempty resource besides id exists.
