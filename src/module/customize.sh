@@ -301,7 +301,7 @@ rollback_snapshot() {
 }
 
 #######################################
-# 参数: 无。
+# 参数: 可选 verify 表示热切换前校验最后一次复制的候选。
 # 返回: 0=成功，1=复制或恢复失败；调用方必须持有数据锁。
 #######################################
 copy_user_data_locked() {
@@ -347,6 +347,11 @@ copy_user_data_locked() {
       fi
       mv "$snapshot/current/$entry" "$MODPATH/$entry" || { failed=true; break; }
     done
+  fi
+  if [ "$failed" = false ] && [ "${1:-}" = verify ]; then
+    # 此时仍持有 live 的生命周期锁，暂存配置和校验状态必须使用独立的锁。
+    NETPROXY_MODULE_DIR="$MODPATH" NETPROXY_DEV_ROOT="$snapshot/check" \
+      "$MODPATH/bin/netproxyctl" config check >/dev/null 2>&1 || failed=true
   fi
   if [ "$failed" = true ]; then
     rollback_snapshot "$snapshot" || return 1
@@ -440,7 +445,7 @@ write_log() {
 #######################################
 commit_hot_update() {
   local backup_dir="$(dirname "$LIVE_DIR")/.netproxy.install-backup.$$" entry
-  copy_user_data_locked && set_permissions || return 1
+  copy_user_data_locked verify && set_permissions || return 1
   NETPROXY_MODULE_DIR="$MODPATH" "$MODPATH/bin/netproxyctl" api init >/dev/null 2>&1 || return 1
   rm -f "$MODPATH/data"/.catalog.netproxy-*.lock || return 1
   # 等待中的 Go 命令必须继续使用原来的锁，而不是目录切换后的第二个锁。

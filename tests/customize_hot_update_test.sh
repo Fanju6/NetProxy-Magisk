@@ -501,8 +501,8 @@ test_hot_update_guards() (
   TEST_API_INIT=1
   export TEST_API_INIT
   if commit_hot_update; then exit 1; fi
-  assert_value "$CALL_LOG" 'api init'
-  [ "$(wc -l < "$CALL_LOG")" -eq 1 ]
+  [ "$(cat "$CALL_LOG")" = "$(printf 'config check\napi init')" ]
+  [ "$(wc -l < "$CALL_LOG")" -eq 2 ]
   assert_value "$LIVE/module.prop" version=current
   assert_module "$LIVE/config/module.json" current
   [ -d "$STAGE" ] && [ -f "$LIVE/update" ]
@@ -527,6 +527,21 @@ test_hot_update_latest_data() (
   apply_hot_update
   assert_module "$LIVE/config/module.json" latest
   assert_value "$LIVE/data/catalog/default/provider.json" latest-provider
+
+  reset_modules
+  copy_user_data_locked
+  NETPROXY_MODULE_DIR="$STAGE" "$STAGE/bin/netproxyctl" config check
+  export TEST_CONFIG_CHECK=1
+  if apply_hot_update; then exit 1; fi
+  restore_live_service
+  assert_value "$LIVE/module.prop" version=current
+  assert_value "$LIVE/data/catalog/default/provider.json" latest-provider
+  assert_value "$STAGE/data/catalog/default/provider.json" current-provider
+  assert_module "$STAGE/config/module.json" current
+  [ -f "$LIVE/update" ]
+  [ "$(grep -Fxc 'config check' "$CALL_LOG")" -eq 2 ]
+  grep -q '^__internal worker start' "$CALL_LOG"
+  ! grep -q '^__internal google-firewall' "$CALL_LOG"
 
   reset_modules
   rm "$LIVE/config/singbox/config.json"
@@ -604,6 +619,18 @@ test_native_catalog_lock() (
   with_user_data_locks native_must_wait
   NETPROXY_MODULE_DIR="$LIVE" "$NATIVE_CTL" catalog list > "$WORKDIR/lock-result"
   grep -Fq '"ok":true' "$WORKDIR/lock-result"
+
+  [ -n "${NETPROXY_TEST_SINGBOX:-}" ] || exit 0
+  cp "$NATIVE_CTL" "$STAGE/bin/netproxyctl"
+  cp "$NETPROXY_TEST_SINGBOX" "$STAGE/bin/sing-box"
+  chmod +x "$STAGE/bin/sing-box"
+  printf '%s\n' '{"outbounds":[{"type":"direct","tag":"direct"}],"route":{"auto_detect_interface":true}}' > "$LIVE/config/singbox/config.json"
+  export NETPROXY_DEV_ROOT="$WORKDIR/state"
+  with_user_data_locks copy_user_data_locked verify
+  cp "$STAGE/config/singbox/config.json" "$WORKDIR/verified.json"
+  printf '%s\n' '{invalid' > "$LIVE/config/singbox/config.json"
+  if with_user_data_locks copy_user_data_locked verify; then exit 1; fi
+  cmp "$STAGE/config/singbox/config.json" "$WORKDIR/verified.json"
 )
 
 test_installer_entrypoints() (
