@@ -48,6 +48,22 @@ runs:
         cache: npm
         cache-dependency-path: src/webui/package-lock.json
 
+    - name: 构建发布验证用 Linux 核心
+      if: startsWith(github.ref, 'refs/tags/v')
+      shell: bash
+      working-directory: src/native/netproxy
+      run: |
+        set -euo pipefail
+        go mod download github.com/sagernet/sing-box
+        source_dir=$(go list -m -f '{{.Dir}}' github.com/sagernet/sing-box)
+        test -n "$source_dir"
+        core="$RUNNER_TEMP/sing-box-host"
+        CGO_ENABLED=0 go -C "$source_dir" build -mod=readonly \
+          -tags 'with_ebpf,with_quic,with_utls,with_clash_api,with_wireguard,with_dhcp,with_acme,badlinkname,tfogo_checklinkname0' \
+          -ldflags '-checklinkname=0' -o "$core" ./cmd/sing-box
+        "$core" version
+        echo "NETPROXY_TEST_SINGBOX=$core" >> "$GITHUB_ENV"
+
     - name: 验证并构建 NetProxy 原生组件
       shell: bash
       env:

@@ -339,8 +339,8 @@ func TestNativePolicyTargetCoreSelectionPersistsByGroup(t *testing.T) {
 		if err := client.URLTest(ctx, "Auto"); err != nil {
 			t.Fatal(err)
 		}
-		// Alpha.13 clears a failed result but retains the previous selection.
-		waitAuto("Auto test/healthy", "Auto test/healthy")
+		// 所有测速记录失效时，当前核心回退到支持该网络的首个成员。
+		waitAuto("block", "Auto test/healthy")
 	})
 	if err := catalog.DeleteGroup(ctx, options.CatalogRoot, "auto-test"); err != nil {
 		t.Fatal(err)

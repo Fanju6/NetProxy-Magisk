@@ -616,17 +616,16 @@ func targetCoreSetRoutingMark(t *testing.T, options Options, source string, mark
 		}
 		route[field] = mark
 		value = route
-	} else if source == "static-outbound" {
-		value = []map[string]jsontext.Value{
-			{"type": jsontext.Value(`"direct"`), "tag": jsontext.Value(`"static-clean"`)},
-			{"type": jsontext.Value(`"direct"`), "tag": jsontext.Value(`"static-marked"`), field: mark},
-		}
 	} else {
 		var outbounds []map[string]jsontext.Value
 		if err := json.Unmarshal(object[key], &outbounds); err != nil {
 			t.Fatal(err)
 		}
-		outbounds[0][field] = mark
+		if source == "static-outbound" {
+			outbounds = append(outbounds, map[string]jsontext.Value{"type": jsontext.Value(`"direct"`), "tag": jsontext.Value(`"static-marked"`), field: mark})
+		} else {
+			outbounds[0][field] = mark
+		}
 		value = outbounds
 	}
 	encoded, err := json.Marshal(value, json.Deterministic(true))
