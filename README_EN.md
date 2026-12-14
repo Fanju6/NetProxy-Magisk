@@ -48,7 +48,7 @@ Manage everyday tasks with the bundled Android Manager, terminal-style module We
 
 - **Transparent proxy**: Intercept TCP, UDP, and DNS through eBPF or TUN, with hotspot and USB tethering support.
 - **Nodes and subscriptions**: Import node links, node text, Clash YAML, and sing-box JSON, with support for subscription filtering, custom request headers, usage information, and automatic updates.
-- **Node selection and latency tests**: Choose nodes manually or use automatic selection; run latency tests even when the service is stopped.
+- **Node selection and latency tests**: Set a default node while stopped. When running, switch nodes, test group latency, or use automatic selection.
 - **Per-app proxy**: Configure blacklists and whitelists separately for each Android user, including cloned apps.
 - **Network policies**: Rule, Proxy, Direct, and Rule (allow ads) modes, with automatic switching based on Wi-Fi names and the actual network used.
 - **Configuration and diagnostics**: Edit sing-box configuration and local rules, view runtime configuration and logs, and export redacted diagnostic bundles.
@@ -61,8 +61,8 @@ eBPF is selected by default. Choose TUN under **Settings → Inbound settings**.
 
 1. Download `NetProxy_<version>_<build>.zip` from [Releases](https://github.com/Fanju6/NetProxy-Magisk/releases). It includes the module and Android Manager.
 2. Flash it in your root manager, choose how to retain data and whether to install the Android Manager, then wait for installation to finish.
-3. Open the Android Manager to connect to the module automatically. Import nodes on the **Nodes** page or add a subscription on the **Subscriptions** page.
-4. On the **Nodes** page, choose a group and automatic or manual selection, then return to **Dashboard** to start the service.
+3. Open the Android Manager to connect to the module automatically. Import nodes or add a subscription in **Resources**.
+4. In **Proxies**, keep automatic selection or choose a default node. Start the service from **Dashboard**.
 
 The service starts manually by default. Enable **Start on boot** in **Settings** for automatic startup. See [Quick Start](https://www.netproxy.store/guide/quick-start) for initial setup.
 

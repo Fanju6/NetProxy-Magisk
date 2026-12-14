@@ -21,7 +21,7 @@
 ## 核心契约
 
 - `netproxyctl` 是仓库唯一 Go 可执行文件；CLI 与模块 HTTP API 直接复用同一领域函数，Android 仅通过模块 HTTPS API 调用业务，当前终端 WebUI 仍调用 CLI。模块生命周期使用同一二进制的隐藏 `__internal` 入口。
-- `__internal` 只允许 `boot` 与 `worker start|stop|run` 这类进程生命周期入口。Catalog、节点、订阅、配置、eBPF、Service API 和服务操作必须由公共命令直接调用 Go 领域处理器，不得重新建立内部命令转发层。
+- `__internal` 只允许 `boot`、热更新后的 `google-firewall` 与 `worker start|stop|run` 这类进程生命周期入口。Catalog、节点、订阅、配置、eBPF、Service API 和服务操作必须由公共命令直接调用 Go 领域处理器，不得重新建立内部命令转发层。
 - Google 联网兼容在冷启动或成功热激活后执行一次，不依赖代理自启或管理器。热激活只在新目录切换并释放安装锁后从后台调用，失败不影响安装，不在回滚、代理启停或重载时执行。红魔等只按完整规格删除 `zte_fw_gms` 精确 UID 规则；ColorOS 16 只处理已确认的厂商 BPF 程序绑定表、系统标记的自动限制和目标应用独占 UID。保留手动策略、不清空链表、不改共享规则或 DNS。
 - 机器接口固定使用 `schema=1` JSON。stdout 只能包含结果 JSON，日志与诊断写 stderr；字段、错误码或状态语义变化必须同步检查 Shell、Go、Android、WebUI 和测试。
 - Native 运行日志固定为 `[timestamp] [LEVEL] [component] [event] [result] [error_code] message`，成功或无错误码时写 `-`；消息必须在落盘前统一脱敏和限长。`logs show service` 的 `entries` 是 Android 展示事实源，不得回退到旧文本猜测。`logs show core` 保持 sing-box 文本，由客户端使用独立解析逻辑。
@@ -29,7 +29,7 @@
 - Catalog 是持久节点事实源：每组使用 `data/catalog/<group-id>/meta.json` 与 `provider.json`。`staging/` 只存事务临时文件，不得作为持久状态读取。
 - 模块设置唯一事实源是 `config/module.json`，顶层固定为 `auto_start/wifi`，开关使用 JSON boolean，名单使用字符串数组；不读取、迁移或兼容旧格式，缺失或损坏不得回退默认配置。
 - 策略组定义只存放在 sing-box 原生 `config.json`；实际选择由核心与原生缓存持有。
-- 原生 `/policy-groups` 接口以核心为运行态事实源，写入须校验快照的核心实例标识。选择只调用一次核心写入并回读，不保存到 `module.json`，也不在结果未知时重试；测速响应只确认请求已被接受。停止态配置默认值不能当作运行时选中。
+- 原生 `/policy-groups` 接口以核心为运行态事实源，写入须校验快照的核心实例标识。选择只调用一次核心写入并回读，不保存到 `module.json`，也不在结果未知时重试；测速响应只确认请求已被接受。停止态配置默认值不能当作运行时选中。非实时快照须明确返回 `can_select_offline=true` 才开放停服选择，写入时在锁内再次核对。
 - 本地资源写入在生命周期锁内恢复配置事务；运行中变更 Provider 结构时，同一事务保存原 Catalog 与生效配置。订阅提交在 Catalog 锁内短暂尝试生命周期锁，冲突返回忙。已有 Provider 的内容更新由核心监听，Worker 核对成员。
 - Catalog Provider 标签等于唯一资源名称，内部 ID 仅用于目录与业务定位。创建和改名在 Catalog 锁内处理重名；订阅更新不得根据响应头改名。改名会变更节点完整标签，显式引用存在时拒绝改名，运行中改名复用配置事务重载。
 - 默认 Proxy 无代理节点时使用 block，不能静默直连。自动测速组仅由原生配置定义。
@@ -51,11 +51,11 @@
 ## 命令入口与脚本布局
 
 - `src/module/netproxyctl` 只负责定位 `bin/netproxyctl`；公共实现位于 `src/native/netproxy/cmd/netproxyctl`。Shell 不再保留公共命令 dispatcher。
-- 命令组权威清单：`service catalog node sub mode network app ebpf config logs api`。新增命令组必须同时更新 Go CLI、Android `ModuleApiClient`、WebUI 命令表与传输判断和契约测试。
+- 命令组权威清单：`service catalog node policy sub mode network app ebpf config logs api`。新增命令组必须同时更新 Go CLI、Android `ModuleApiClient`、WebUI 命令表与传输判断和契约测试。
 - `scripts/` 不承载运行时业务；配置、Catalog、状态和 Service API 业务统一由 Go 实现。
 - 根目录 `service.sh` 负责模块开机桥接；运行时配置、节点切换、订阅事务和调度由 Go 负责。
 - Go Worker 负责 Android 网络变化采集、Wi-Fi 状态读取和策略评估。
-- `customize.sh` 在已开机安装时不得提前覆盖 live 模块目录；必须等待管理器写入 `update` 标记后再由脱离安装器 cgroup 的 Shell 完成目录切换。任何校验或切换失败都保留 `modules_update`，交回管理器下次开机处理。
+- `customize.sh` 在已开机安装时不得提前覆盖 live 模块目录；必须等待管理器写入 `update` 标记后再由脱离安装器 cgroup 的 Shell 完成目录切换。任何校验或切换失败都保留 `modules_update`，交回管理器下次开机处理。保留数据时，后台重取的配置在关联原锁文件前用暂存独立 `NETPROXY_DEV_ROOT` 复验，失败回退到前台已检查的暂存快照。
 - 设备上的调用形式是 `su -c /data/adb/modules/netproxy/netproxyctl [--json] <命令组> <命令>`；文档和排查步骤按此形式给出，不要写成裸 `netproxyctl`，它不在 PATH 里。
 
 ### 最终脚本边界
@@ -422,7 +422,7 @@ Go 生命周期控制器只将 `runtime/config.json` 传给核心。该只读文
 - 模块使用 ZIP 容器和 XZ 9 压缩，根目录唯一的 `module.prop` 必须使用 Store，供 KernelSU 索引读取；汇合任务以 Store 追加 APK 与 `bin/android-platform.dex`，不复制第二份发行包。CI 上传归档时不再进行外层压缩。
 - KernelSU 仅从公开 `Fanju6/NetProxy-Releases` 分发不可变正式版本，源码和可变 nightly 留在主仓库；不镜像源码、全部标签或历史 Release。根目录 `module.yaml` 与 `.github/kernelsu/` 是展示元数据，不是设备上的 `config/module.json`。正式发布先经过官方 Action 预检，主仓库发布后分发同一 ZIP；分发资源按官方规则命名 `netproxy-<构建号>-<版本>.zip`，摘要必须一致。
 - `publish-kernelsu.yml` 重试只下载既有主仓库正式 Release，不重新构建。已发布的分发版本只能验证不可变状态和摘要，不能覆盖、删除或移动 tag；分发失败不能冒充主仓库发布失败。`DIST_REPO_TOKEN` 仅有分发仓库 Contents 读写和 Administration 只读权限，资源更新使用仅限主仓库的 `RESOURCE_UPDATE_TOKEN`，两者不能互用。
-- Android 受影响时，CI 在管理器构建任务中使用同一次 Gradle 调用执行单元测试、Lint 与 Release 构建；仅需模块打包时仍构建当前管理器，不额外执行 Android 验证。资源维护复用纯验证模式，不构建 APK，也不需要签名密钥。固定签名由 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD` 四个 GitHub Secrets 注入；缺失时构建失败，不生成替代密钥。CI 版本名保留提交短哈希，仅用于区分构建。
+- 正式发布或 Android 受影响时，CI 在管理器构建任务中使用同一次 Gradle 调用执行单元测试、Lint 与 Release 构建；正式发布另用 go.mod 锁定源码构建 Linux 宿主核心，运行 TargetCore 用例，不把宿主产物打入模块。普通 CI 仅需模块打包时仍构建当前管理器，不额外执行 Android 验证。资源维护复用纯验证模式，不构建 APK，也不需要签名密钥。固定签名由 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD` 四个 GitHub Secrets 注入；缺失时构建失败，不生成替代密钥。CI 版本名保留提交短哈希，仅用于区分构建。
 - Release 只能从与 `src/module/module.prop` 的 `version=` 和 `docs/changelog.md` 对应章节完全一致的 `v<版本号>` tag 启动；预检失败时不得开始签名构建或创建 Release。
 - `update-resources.yml` 统一维护内核、规则、Web 资源、Go/npm/Gradle/Android 依赖；规则与 Web 资源属于内容更新，sing-box 属于核心更新，工具链大版本进入报告。GitHub Actions 更新只报告、不由定时任务静默改写。
 - Composite Action 的仓库 Variables 由调用工作流通过 inputs 显式传入；在 Action 清单中直接读取 `vars` 会导致 Runner 加载失败，尚未开始构建就退出。

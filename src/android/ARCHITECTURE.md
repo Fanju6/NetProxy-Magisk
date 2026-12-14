@@ -53,7 +53,7 @@ feature/<name>/
 
 ## 状态所有权
 
-- 代理页通过 `/policy-groups?source=config` 读取持久成员，通过运行态快照与 `groups` 事件确认当前核心信息。事件的 `config_revision` 变化才触发配置刷新；单纯的选择或延迟变化不重读配置。服务停止时可浏览配置成员和默认值，但不能切换或测速。策略组编辑使用同一份原生 `config.json`。
+- 代理页通过 `/policy-groups?source=config` 读取持久成员，通过运行态快照与 `groups` 事件确认当前核心信息。运行帧只提供状态，`config_revision` 变化时重读配置；停服帧已含对应修订的持久成员，可以直接复用。手动刷新、写后核对与运行转停服确认独立保留。仅在非实时快照明确返回 `can_select_offline=true` 时，允许查看和修改 Selector 默认选择；过渡态、校准中及缺少该字段时只读。测速必须有实时核心。策略组编辑使用同一份原生 `config.json`。
 - 资源页管理本地节点、文件导入和 URL 订阅，不保存代理选择。仪表盘只提供代理页入口，不再推断单一活动节点。
 
 - `feature/inbound` 管理入站后端、独立 `root_policy` 三态和原生 eBPF/TUN 表单，复用 `ConfigRepository` 的 HTTP 内容提交与分区 revision。唯一事实源为 `config/inbound/inbound.json`，表单更新只替换所拥有的原生字段并保留其余字段；冲突必须重新加载。Root 选择即时提交自己的分区，复用后端标量保存流程并先提交已确认原生草稿；不在应用列表创建 Root 条目，也不扩展应用名单格式。完整 JSON 编辑位于入站页右上角菜单。
@@ -75,7 +75,7 @@ feature/<name>/
 - `MainActivity` 组合主分页，`MainBottomBar` 是唯一底部导航实现；主题状态不参与导航结构选择。
 - `ModuleAccessViewModel` 在应用入口检查模块 HTTPS 可连接性与服务身份，启动与恢复前台共用同一状态，检查在途时不清空上次结果。未确认可用时主导航只保留仪表盘和设置，主题与关于可独立使用；模块路由由 `ModulePage` 统一阻止无效读取，并保存编辑器的可恢复状态。分页保存目的地身份，不保存会随权限变化失效的索引。
 - 首次读取失败使用 `ContentStatus` 在 Scaffold 内容区居中展示，不作为空列表或默认配置；后续读取失败保留已加载内容和草稿。日志按服务/核心分别持有加载与错误状态，不让另一页成功读取清除本页失败。
-- 仪表盘快照合并放在纯 Kotlin reducer 中，避免异步响应在 UI 层互相覆盖。
+- 仪表盘快照合并放在纯 Kotlin reducer 中。内网地址在前台订阅及 Android 网络变化时独立读取，不随流量事件枚举网卡，退出前台时释放监听。
 
 ## HTTP 契约
 

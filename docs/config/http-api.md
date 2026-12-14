@@ -68,7 +68,7 @@ async function request(path, method = 'GET', body) {
 }
 
 const snapshot = await request('/policy-groups')
-if (snapshot.live) {
+if (snapshot.live || snapshot.can_select_offline) {
   await request('/policy-groups/select', 'POST', {
     core_started_at_millis: snapshot.core_started_at_millis,
     group_tag: 'Proxy', member_tag: '本地配置/Example'
@@ -115,15 +115,15 @@ HTTP 保存必须提供读取时的 revision。发生 `config.conflict` 时重�
 | `POST /nodes/import` | 导入文本，正文含 `content/allow_insecure` |
 | `GET /policy-groups` | 读取原生 sing-box 策略组快照 |
 | `GET /policy-groups?source=config` | 只从本地 sing-box 配置与 Catalog 读取组和成员；不访问核心控制接口，不返回实时选中状态 |
-| `POST /policy-groups/select` | 切换指定 Selector 的成员并回读确认 |
+| `POST /policy-groups/select` | 运行时切换 Selector 并回读，停服时设置默认成员 |
 | `POST /policy-groups/delay` | 请求核心异步对指定策略组测速 |
 | `GET/PUT /mode` | 查询或保存内核原生模式；正文为 `{"mode":"Rule"}` 等 |
 | `GET/POST /subscriptions` | 本地与订阅分组列表，或添加 URL 订阅 |
 | `GET/PUT/DELETE /subscriptions/{id}` | 查询分组详情，或编辑、删除 URL 订阅；`?private=true` 仅读取 URL 订阅私有设置 |
 | `POST /subscriptions/{id}/update` | 更新一个订阅 |
-| `POST /subscriptions/update-all` | 更新全部订阅 |
+| `POST /subscriptions/update-all` | 更新全部订阅。部分失败仍返回错误，`data.updated`、`failed` 分别列出成功和失败的资源 ID；`persisted_failed` 是失败项中已提交的子集 |
 | `GET /subscriptions/{id}/history`、`progress` | 历史与当前进度 |
-| `POST /subscriptions/{id}/cancel` | 请求取消下载 |
+| `POST /subscriptions/{id}/cancel` | 请求取消下载；`requested` 表示是否已发出取消请求，不代表已回滚 |
 | `GET /configs` | 配置目标与可编辑状态 |
 | `GET/PUT /config?target=...` | 读取、保存配置 |
 | `POST /config/validate?target=...` | 仅校验候选，不保存 |
@@ -141,7 +141,7 @@ HTTP 保存必须提供读取时的 revision。发生 `config.conflict` 时重�
 
 `subscriptions` 事件与列表接口返回同一组摘要，包含本地资源与 URL 订阅；更新订阅操作只处理 URL 订阅。
 
-策略组快照中，`live=true` 表示分组、成员和 `selected` 来自当前核心。停止态读取主配置定义的组、显式成员、引用的持久化 Catalog 成员和 `configured_default`。无法离线展开的 Provider 列在 `unavailable_providers`；不返回运行时选择或延迟，也不访问外部 Provider。选择与测速均须传快照的 `core_started_at_millis` 和原始 `group_tag`；选择还须传 `member_tag`。`policy.delay_requested` 仅代表核心接受测速，不表示结果已更新。核心变更返回 `409`；如果返回 `policy.outcome_unknown`，请重新读取快照核对，不自动重发写入。
+策略组快照中，`live=true` 表示分组、成员和 `selected` 来自当前核心。`live=false` 不代表已停服。仅在 `can_select_offline=true` 时可用实例标识 `0` 设置 Selector 下次启动的默认成员。校准中、过渡态及纯配置查询不提供离线写入许可。配置快照读取主配置定义的组、显式成员、引用的持久化 Catalog 成员和 `configured_default`。无法离线展开的 Provider 列在 `unavailable_providers`；不返回运行时选择或延迟，也不访问外部 Provider。选择与测速均须传快照的 `core_started_at_millis` 和原始 `group_tag`；选择还须传 `member_tag`。`policy.delay_requested` 仅代表核心接受测速，不表示结果已更新。核心变更返回 `409`；如果返回 `policy.outcome_unknown`，请重新读取快照核对，不自动重发写入。
 
 接口不接受手机的输入或输出文件路径。节点导入传文件内容；诊断导出直接下载，不能指定设备写入位置。
 
