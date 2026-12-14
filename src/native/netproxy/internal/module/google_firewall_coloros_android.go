@@ -11,8 +11,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// ColorOS 16 uses three shared socket filters. Keep the filters in place and
-// remove only the matching Google UID entries, never a default or wildcard.
+// ColorOS 16 和 17 共用三类套接字过滤器，只处理匹配的 Google UID，保留默认和通配规则。
 func repairColorOSGoogleFirewall(uids map[uint32]bool) (int, error) {
 	var removed int
 	var failures error

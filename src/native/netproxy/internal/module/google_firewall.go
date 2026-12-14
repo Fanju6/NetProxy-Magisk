@@ -28,7 +28,7 @@ func RepairGoogleConnectivity(ctx context.Context, options Options, delay time.D
 	brand, brandErr := exec.CommandContext(probe, "/system/bin/getprop", "ro.product.brand").Output()
 	rom, romErr := exec.CommandContext(probe, "/system/bin/getprop", "ro.build.version.oplusrom").Output()
 	cancel()
-	colorOS := romErr == nil && colorOS16GoogleFirewall(string(brand), string(rom))
+	colorOS := romErr == nil && colorOSGoogleFirewall(string(brand), string(rom))
 	if brandErr != nil || !colorOS && !googleFirewallBrand(string(brand)) {
 		return
 	}
@@ -74,10 +74,10 @@ func RepairGoogleConnectivity(ctx context.Context, options Options, delay time.D
 	}
 }
 
-func colorOS16GoogleFirewall(brand, rom string) bool {
+func colorOSGoogleFirewall(brand, rom string) bool {
 	brand = strings.ToLower(strings.TrimSpace(brand))
-	rom = strings.TrimSpace(rom)
-	return (brand == "oneplus" || brand == "oppo") && (rom == "V16" || strings.HasPrefix(rom, "V16."))
+	major, _, _ := strings.Cut(strings.TrimSpace(rom), ".")
+	return (brand == "oneplus" || brand == "oppo") && (major == "V16" || major == "V17")
 }
 
 func canRepairColorOSGoogle(ctx context.Context) bool {

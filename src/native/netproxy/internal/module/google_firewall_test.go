@@ -121,12 +121,23 @@ func TestGoogleFirewallBootGuards(t *testing.T) {
 }
 
 func TestColorOSGoogleFirewallGuards(t *testing.T) {
-	if !colorOS16GoogleFirewall("OnePlus\n", "V16.0.0\n") ||
-		!colorOS16GoogleFirewall("OPPO", "V16") ||
-		colorOS16GoogleFirewall("OnePlus", "") ||
-		colorOS16GoogleFirewall("OnePlus", "V17.0.0") ||
-		colorOS16GoogleFirewall("other", "V16.0.0") {
-		t.Fatal("ColorOS ROM and brand gate admitted an unverified configuration")
+	for _, tc := range []struct {
+		brand, rom string
+		want       bool
+	}{
+		{"OnePlus\n", "V16.0.0\n", true},
+		{"OPPO", "V16", true},
+		{"OnePlus", "V17.0.0\n", true},
+		{"oppo", "V17", true},
+		{"OnePlus", "", false},
+		{"OnePlus", "V18.0.0", false},
+		{"OPPO", "V170.0", false},
+		{"other", "V16.0.0", false},
+		{"other", "V17.0.0", false},
+	} {
+		if got := colorOSGoogleFirewall(tc.brand, tc.rom); got != tc.want {
+			t.Errorf("brand=%q rom=%q: got %t, want %t", tc.brand, tc.rom, got, tc.want)
+		}
 	}
 	for _, value := range []string{"", "1", "4", "-1", "error"} {
 		if colorOSGooglePolicyUnset(value) {
