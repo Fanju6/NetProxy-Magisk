@@ -17,6 +17,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.job
@@ -95,19 +96,26 @@ class CatalogDashboardViewModelTest {
                 for (event in events) consume(event)
             }
         }
-        val vm = CatalogDashboardViewModel(ServiceRepository(ModuleApiClient(transport, scope)), 1_000L, scope)
+        val addresses = MutableStateFlow("10.0.0.1")
+        val vm = CatalogDashboardViewModel(ServiceRepository(ModuleApiClient(transport, scope)), 1_000L, scope, addresses)
         try {
             vm.setAvailability(ModuleAvailability(ModuleConnectionState.READY))
             vm.setVisible(true)
             withTimeout(5_000) { vm.state.first { it.isReady && it.serviceStatusKnown } }
             assertTrue(vm.state.value.canToggleService)
 
+            withTimeout(5_000) { vm.state.first { it.internalIp == "10.0.0.1" } }
+            addresses.value = "10.0.0.2"
+            withTimeout(5_000) { vm.state.first { it.internalIp == "10.0.0.2" } }
             events.send(ModuleEvent("status", apiSuccess(snapshot("Rule", "stopped")).content))
             events.send(ModuleEvent("traffic", apiSuccess("""{"available":false}""").content))
             val stopped = withTimeout(5_000) { vm.state.first { it.serviceStatusKnown && it.serviceState == "stopped" } }
             assertFalse(stopped.isReady)
+            assertEquals("10.0.0.2", stopped.internalIp)
+            assertEquals(1, addresses.subscriptionCount.value)
 
             vm.setVisible(false)
+            withTimeout(5_000) { addresses.subscriptionCount.first { it == 0 } }
             assertFalse(vm.state.value.serviceStatusKnown)
             assertFalse(vm.state.value.canToggleService)
         } finally {

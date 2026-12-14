@@ -33,7 +33,8 @@ internal class NetProxyViewModelFactory(
             ModuleAccessViewModel::class.java -> ModuleAccessViewModel(container.moduleEnvironment)
             CatalogDashboardViewModel::class.java -> CatalogDashboardViewModel(
                 container.serviceRepository,
-                container.moduleEnvironment.totalMemoryBytes
+                container.moduleEnvironment.totalMemoryBytes,
+                localAddresses = container.moduleEnvironment.localAddresses,
             )
 
             CatalogNodesViewModel::class.java -> CatalogNodesViewModel(

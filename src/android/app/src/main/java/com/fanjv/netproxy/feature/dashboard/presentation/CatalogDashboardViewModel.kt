@@ -18,6 +18,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,8 +28,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
-import java.net.NetworkInterface
 
 internal data class CatalogDashboardUiState(
     val connection: ModuleAvailability? = null,
@@ -72,6 +72,7 @@ internal class CatalogDashboardViewModel(
     private val repository: ServiceRepository,
     totalMemoryBytes: Long,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    private val localAddresses: Flow<String> = emptyFlow(),
 ) : ViewModel(scope) {
     private val _state = MutableStateFlow(CatalogDashboardUiState())
     val state: StateFlow<CatalogDashboardUiState> = _state.asStateFlow()
@@ -162,6 +163,9 @@ internal class CatalogDashboardViewModel(
     private fun startEvents() {
         if (eventsJob?.isActive == true) return
         eventsJob = viewModelScope.launch {
+            launch {
+                localAddresses.collect { address -> _state.update { it.copy(internalIp = address) } }
+            }
             repository.observe().collect { result ->
                 if (_state.value.operation.isEmpty()) {
                     val revision = ++stateRevision
@@ -201,7 +205,6 @@ internal class CatalogDashboardViewModel(
 
     private suspend fun readSnapshot(requestRevision: Long, event: ServiceStatusSnapshot? = null) {
         runCatching { event ?: repository.status() }.onSuccess { service ->
-            val localAddress = withContext(Dispatchers.IO) { localAddress() }
             currentCoroutineContext().ensureActive()
             if (!shouldApplyDashboardSnapshot(
                     requestRevision = requestRevision,
@@ -222,7 +225,6 @@ internal class CatalogDashboardViewModel(
                     current = current,
                     service = service,
                     nowMillis = nowMillis,
-                    localAddress = localAddress
                 ).copy(
                     downloadBytesPerSecond = timeline.downloadBytesPerSecond,
                     uploadBytesPerSecond = timeline.uploadBytesPerSecond,
@@ -289,16 +291,6 @@ internal class CatalogDashboardViewModel(
             }
         }
     }
-
-    private fun localAddress(): String = runCatching {
-        NetworkInterface.getNetworkInterfaces().toList()
-            .asSequence()
-            .filter { it.isUp && !it.isLoopback }
-            .flatMap { it.inetAddresses.toList().asSequence() }
-            .firstOrNull { !it.isLoopbackAddress && it.hostAddress?.contains(':') == false }
-            ?.hostAddress
-            ?: "--"
-    }.getOrDefault("--")
 }
 
 /** 刷新、模式和启停共享代次，控制操作期间不接受任何服务快照。 */

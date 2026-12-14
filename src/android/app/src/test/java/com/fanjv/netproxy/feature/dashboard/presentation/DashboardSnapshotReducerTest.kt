@@ -8,8 +8,8 @@ class DashboardSnapshotReducerTest {
     @Test
     fun `computes resource usage from a service snapshot`() {
         val reducer = DashboardSnapshotReducer(totalMemoryBytes = 2_000)
-        val initial = CatalogDashboardUiState()
-        reducer.reduce(initial, service(download = 1_000, upload = 500), 1_000, "10.0.0.1")
+        val initial = CatalogDashboardUiState(internalIp = "10.0.0.2")
+        reducer.reduce(initial, service(download = 1_000, upload = 500), 1_000)
 
         val state = reducer.reduce(
             initial,
@@ -21,7 +21,6 @@ class DashboardSnapshotReducerTest {
                 memory = 500
             ),
             3_000,
-            "10.0.0.2"
         )
 
         assertEquals(3_000, state.downloadTotal)
@@ -39,13 +38,11 @@ class DashboardSnapshotReducerTest {
             CatalogDashboardUiState(),
             service(pid = 10, readyAt = 95),
             101_000,
-            "--"
         )
         val restarted = reducer.reduce(
             first,
             service(pid = 11, readyAt = 105),
             106_000,
-            "--"
         )
 
         assertEquals(95, first.readyAt)
@@ -62,7 +59,6 @@ class DashboardSnapshotReducerTest {
             CatalogDashboardUiState(),
             service(outboundMode = "Direct", configuredOutboundMode = "Rule"),
             1_000,
-            "--"
         )
 
         assertEquals("Direct", state.outboundMode)
@@ -74,7 +70,7 @@ class DashboardSnapshotReducerTest {
             availableOutboundModes = listOf("Office", "Direct")
         )
         val state = DashboardSnapshotReducer(1).reduce(
-            CatalogDashboardUiState(), snapshot, 1_000, "--"
+            CatalogDashboardUiState(), snapshot, 1_000
         )
         assertEquals("Office", state.outboundMode)
         assertEquals(listOf("Office", "Direct"), state.availableOutboundModes)

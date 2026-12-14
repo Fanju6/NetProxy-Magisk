@@ -12,7 +12,6 @@ internal class DashboardSnapshotReducer(
         current: CatalogDashboardUiState,
         service: ServiceStatusSnapshot,
         nowMillis: Long,
-        localAddress: String
     ): CatalogDashboardUiState {
         val nowSeconds = nowMillis / 1000
         val displayedReadyAt = service.readyAt
@@ -55,7 +54,6 @@ internal class DashboardSnapshotReducer(
             uploadTotal = traffic.second,
             cpuUsage = cpuUsage,
             memoryUsage = memoryUsage,
-            internalIp = localAddress
         )
     }
 }
