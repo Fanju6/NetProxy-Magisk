@@ -4,6 +4,7 @@ import com.fanjv.netproxy.core.api.ModuleApiClient
 import com.fanjv.netproxy.core.api.ModuleApiException
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -34,7 +35,10 @@ internal class ServiceRepository(
                 systemCpuTicks = traffic.systemCpuTicks,
                 cpuCount = traffic.cpuCount)
         }
-    } }
+    } }.distinctUntilChanged { previous, next ->
+        // 同一状态帧复用解码对象。仅流量失效时，不让旧状态覆盖启停后的回读结果。
+        previous.isSuccess && previous.getOrNull() === next.getOrNull()
+    }
 
     suspend fun action(action: String) {
         require(action in setOf("start", "stop", "restart", "reload"))

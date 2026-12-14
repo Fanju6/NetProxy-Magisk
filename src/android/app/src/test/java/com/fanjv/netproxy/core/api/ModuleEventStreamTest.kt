@@ -156,6 +156,13 @@ class ModuleEventStreamTest {
         transport.send("traffic", """{"available":false}""")
         runCurrent()
         assertEquals(33L, received.last().getOrThrow().uploadTotal)
+        transport.send("traffic", """{"available":false}""")
+        runCurrent()
+        assertEquals(1, received.size)
+        // 相同内容的新状态帧仍是独立确认，不能按字段值去重。
+        transport.send("status", """{"state":"ready","core_started_at_millis":2000,"upload_total":33}""")
+        runCurrent()
+        assertEquals(2, received.size)
         transport.send("traffic", """{"available":true,"started_at_millis":2000}""")
         runCurrent()
         assertEquals("api.invalid_response", (received.last().exceptionOrNull() as ModuleApiException).resultCode)
