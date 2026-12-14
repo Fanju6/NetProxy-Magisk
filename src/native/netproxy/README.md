@@ -2,7 +2,7 @@
 
 `netproxyctl` 是 NetProxy 的唯一 Go 可执行文件，同时承载公共 schema=1 CLI 和模块内部生命周期入口。
 
-跨组件职责、Catalog/Provider 状态和公开接口边界见仓库根目录的 [AGENTS.md](../../../AGENTS.md)。
+跨组件职责、Catalog/Provider 状态和公开接口边界见仓库根目录的 [ARCHITECTURE.md](../../../ARCHITECTURE.md)。
 
 初始代码从 `Fanju6/Proxylink@4812c95` 的 NetProxy 专属分支迁入，并包含迁移时尚未提交的 Service API 快照能力；后续只在本仓库维护。公共 Proxylink 继续保留通用转换工具定位。
 

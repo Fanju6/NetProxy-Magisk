@@ -104,7 +104,7 @@ docs/                用户文档站
 tests/               契约与回归测试
 ```
 
-开发流程与验证方法见[贡献指南](CONTRIBUTING.md)，架构和跨组件契约见 [AGENTS.md](AGENTS.md)，管理器构建见 [Android 说明](src/android/README.md)。
+开发流程与验证方法见[贡献指南](CONTRIBUTING.md)，架构和跨组件契约见 [ARCHITECTURE.md](ARCHITECTURE.md)，管理器构建见 [Android 说明](src/android/README.md)。
 
 ## 鸣谢
 

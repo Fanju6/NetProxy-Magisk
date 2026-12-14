@@ -104,7 +104,7 @@ docs/                User documentation
 tests/               Contract and regression tests
 ```
 
-See the [Contributing Guide](CONTRIBUTING.md) for development and verification, [AGENTS.md](AGENTS.md) for architecture and cross-component contracts, and the [Android README](src/android/README.md) for manager builds.
+See the [Contributing Guide](CONTRIBUTING.md) for development and verification, [ARCHITECTURE.md](ARCHITECTURE.md) for architecture and cross-component contracts, and the [Android README](src/android/README.md) for manager builds.
 
 ## Acknowledgments
 

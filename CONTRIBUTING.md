@@ -2,13 +2,13 @@
 
 感谢你为 NetProxy 提交改进。本仓库同时包含模块、原生组件、WebUI 和 Android 管理器，请把修改限制在对应目录，并说明是否改变跨组件契约。
 
-开始修改前请先阅读 [AGENTS.md](AGENTS.md)：目录职责、跨组件契约、各组件编码约定、提交与注释要求，以及按改动范围执行的验证命令都在那里，本文件不重复。Android 内部分层见 [src/android/ARCHITECTURE.md](src/android/ARCHITECTURE.md)；源码结构的概览见 [README](README.md) 的「源码结构」。
+目录见 [README](README.md) 的「源码结构」。协作与编码约定见 [AGENTS.md](AGENTS.md)；涉及跨组件行为时查阅[架构与契约](ARCHITECTURE.md)的对应章节，Android 内部分层见 [Android 架构](src/android/ARCHITECTURE.md)。
 
 Android 管理器通过模块 HTTPS API 的 `schema=1` JSON 契约访问模块，CLI 是独立维护入口。修改命令字段、错误码或状态语义时，必须同步检查原生组件、Shell、WebUI 和 Android 调用方。
 
 ## 提交前
 
-- 按 AGENTS.md 验证章节列出的检查执行，并在 PR 里说明实际跑了哪些。
+- 运行 `git diff --check`，按[本地验证](#本地验证)选择相关检查，在 PR 中说明结果和未覆盖的场景。
 - 使用 UTF-8 和仓库规定的换行格式。
 - 不提交订阅地址、节点凭据、签名文件、设备日志或本地开发配置。这类内容一旦进入 Git 历史就很难彻底移除。
 - 修复缺陷时优先补充覆盖回归场景的测试。
@@ -21,10 +21,14 @@ Android 管理器通过模块 HTTPS API 的 `schema=1` JSON 契约访问模块�
 ```sh
 sh tests/verify.sh quick    # Native、模块 Shell 契约与工作流脚本
 sh tests/verify.sh webui    # WebUI 类型检查、单测与构建
-sh tests/verify.sh android  # Android 单测、Lint 与 Debug 构建
+sh tests/verify.sh android  # Android 单测、编辑器 Host/Desktop、Lint、Debug 与 DEX 构建
 sh tests/verify.sh docs     # 文档内容检查、单测与构建
 sh tests/verify.sh full     # 发布前全量验证
 ```
+
+可组合多个范围，例如 `sh tests/verify.sh webui docs`。各范围的具体命令以 [verify.sh](tests/verify.sh) 和 [ci_verify.sh](tests/ci_verify.sh) 为准。
+
+Host CLI 测试同时用 `NETPROXY_MODULE_DIR` 与 `NETPROXY_DEV_ROOT` 隔离持久目录和瞬态状态，避免写入系统 `/dev/netproxy` 或共享其他测试的服务锁；未设置后者时设备状态目录仍固定为 `/dev/netproxy`。
 
 WebUI 构建会检查页面引用的脚本、样式和角色素材是否完整。只提交源码，模块页面由 CI 构建并打包。
 
