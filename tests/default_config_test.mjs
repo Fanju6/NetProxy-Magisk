@@ -43,7 +43,12 @@ test('默认配置只提供 Proxy 和 Auto 策略组，并保留模式与 DNS �
   ]
   delete expected.providers
   for (const rule of expected.route.rule_set) {
-    rule.path = rule.path.replace('./source/rule_set/', './rules/remote/').replace('./source/', './rules/local/')
+    if (rule.type === 'remote') {
+      rule.initial_path = rule.path.replace('./source/rule_set/', './rules/remote/')
+      delete rule.path
+    } else {
+      rule.path = rule.path.replace('./source/', './rules/local/')
+    }
   }
   const renameModes = rules => {
     for (const rule of rules) {
@@ -100,10 +105,13 @@ test('默认规则显式提供 Rule，保存其他默认模式后仍可切回', 
     ['Direct', 'Proxy', 'Rule', 'RuleAllowAds'])
 })
 
-test('默认远程规则有对应的内置文件与更新来源', () => {
+test('默认远程规则使用内置文件兜底，在线更新独立存入 cache_file', () => {
+  assert.equal(config.experimental.cache_file.enabled, true)
   for (const rule of config.route.rule_set.filter(rule => rule.type === 'remote')) {
+    assert.equal(Object.hasOwn(rule, 'path'), false, '安装包替换内置规则时不能覆盖核心的下载缓存')
+    assert.ok(rule.initial_path)
     for (const tag of list(rule.tag)) {
-      const path = `src/module/config/singbox/${rule.path.replace(/^\.\//, '').replaceAll('{tag}', tag)}`
+      const path = `src/module/config/singbox/${rule.initial_path.replace(/^\.\//, '').replaceAll('{tag}', tag)}`
       const resource = resources.find(resource => resource.path === path)
       assert.ok(resource, `${tag} 未登记资源更新来源`)
       assert.equal(decodeURI(resource.url), decodeURI(rule.url.replaceAll('{tag}', tag)))

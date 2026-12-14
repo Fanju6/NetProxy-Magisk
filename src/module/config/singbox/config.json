@@ -184,7 +184,7 @@
         "format": "source",
         "url": "https://raw.githubusercontent.com/TG-Twilight/AWAvenue-Ads-Rule/main/Filters/AWAvenue-Ads-Rule-Singbox.json",
         "update_interval": "24h",
-        "path": "./rules/remote/Ads_AWAvenue.json"
+        "initial_path": "./rules/remote/Ads_AWAvenue.json"
       },
       {
         "type": "remote",
@@ -192,7 +192,7 @@
         "format": "binary",
         "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/{tag}.srs",
         "update_interval": "24h",
-        "path": "./rules/remote/{tag}.srs"
+        "initial_path": "./rules/remote/{tag}.srs"
       }
     ],
     "rules": [
