@@ -63,8 +63,8 @@
       "ref": "sing",
       "sourcePath": "geo/geosite/geolocation-!cn.srs",
       "metadataPath": "geo/geosite/geolocation-!cn.json",
-      "currentCommit": "45a96d80ce08dff8da0a4b8e3832ca5c6ebf0088",
-      "currentSha256": "911ee59eb23d570467061ae9138b38fccdc79e21d4bc4a6b60d4e341bdbba365"
+      "currentCommit": "da68e20e112f8bc93760e2da4b9bb4021d347088",
+      "currentSha256": "a84643393ca3f5fe22e79a4cac58d5277282f48fc15a44b2531ec04633fbf8f2"
     },
     {
       "name": "geosite/cn",
@@ -186,8 +186,8 @@
       "path": "src/module/webroot/sing-box-dashboard",
       "repo": "SagerNet/sing-box-dashboard",
       "ref": "gh-pages",
-      "currentCommit": "d77c2f016a7681aa1704e9f83c69139edb230c97",
-      "currentSourceCommit": "3e4bf08e5bf5b9417cf9c36e5a2d5abcb21bdd34"
+      "currentCommit": "bec64e5eed3044d9e651babe8314c72b160f73b9",
+      "currentSourceCommit": "3a163ae240bc106fb0bb2c8892dc018cf83b6d09"
     }
   ]
 }
