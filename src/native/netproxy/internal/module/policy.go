@@ -34,7 +34,7 @@ func SelectPolicyGroup(ctx context.Context, options Options, target service.Poli
 	}
 	live := target.CoreStartedAtMillis > 0
 	if live && (state.State != "ready" || state.CoreStartedAtMillis != target.CoreStartedAtMillis) ||
-		!live && ((state.State != "stopped" && state.State != "failed") || service.ProcessRunning(options.SingBoxPath)) {
+		!live && !state.CanSelectOffline(options.SingBoxPath) {
 		return snapshot, policySelectionError("core_changed", "服务状态已变化，请刷新后再试")
 	}
 	content, err := os.ReadFile(path)
@@ -54,6 +54,7 @@ func SelectPolicyGroup(ctx context.Context, options Options, target service.Poli
 		snapshot, err = service.SelectPolicyGroup(ctx, control, target, member)
 	} else {
 		snapshot, err = service.ReadConfiguredPolicyGroups(ctx, control)
+		snapshot.CanSelectOffline = err == nil
 		if err == nil && !slices.ContainsFunc(snapshot.Groups, func(group serviceapi.Group) bool {
 			return group.Tag == target.GroupTag && slices.ContainsFunc(group.Items, func(item serviceapi.GroupItem) bool {
 				return item.Tag == member && item.Type != ""
@@ -62,18 +63,15 @@ func SelectPolicyGroup(ctx context.Context, options Options, target service.Poli
 			return service.PolicySnapshot{}, policySelectionError("member_not_found", "配置中没有这个可用成员")
 		}
 		if err == nil {
-			err = clearConflictingPolicyCache(root, options.SingBoxDir, target.GroupTag, member)
+			err = saveOfflinePolicy(root, options.SingBoxDir, target.GroupTag, member, updated)
 		}
 	}
 	if err != nil {
 		return service.PolicySnapshot{}, err
 	}
-	if updated != nil {
-		if err := writeConfigAtomic(path, updated, 0o600); err != nil {
-			if live {
-				return service.PolicySnapshot{}, policySelectionError("persist_failed", "核心已切换，但未能保存默认节点")
-			}
-			return service.PolicySnapshot{}, err
+	if live && updated != nil {
+		if err := writeConfigAtomic(path, updated, 0600); err != nil {
+			return service.PolicySnapshot{}, policySelectionError("persist_failed", "核心已切换，但未能保存默认节点")
 		}
 	}
 	for index := range snapshot.Groups {

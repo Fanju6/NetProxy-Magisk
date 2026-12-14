@@ -33,6 +33,20 @@ func TestInvalidRecordedStateIsNotReportedAsStopped(t *testing.T) {
 	}
 }
 
+func TestPolicyOfflineSelectionRequiresStoppedCore(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	options := Options{StateFile: path, SingBoxConfig: modeConfigFixture(t, t.TempDir(), "Rule"), SingBoxPath: filepath.Join(t.TempDir(), "missing")}
+	for _, state := range []string{"preparing", "starting", "stopping", "failed", "stopped"} {
+		if err := os.WriteFile(path, []byte(`{"state":"`+state+`"}`), 0600); err != nil {
+			t.Fatal(err)
+		}
+		snapshot, err := ReadPolicyGroups(t.Context(), options)
+		if err != nil || snapshot.Live || snapshot.CanSelectOffline != (state == "failed" || state == "stopped") {
+			t.Fatalf("state=%s canSelect=%v err=%v", state, snapshot.CanSelectOffline, err)
+		}
+	}
+}
+
 func TestPolicyOperationsDoNotReplayUnconfirmedWrites(t *testing.T) {
 	const identity = 1700000000123
 	path := filepath.Join(t.TempDir(), "state.json")

@@ -123,7 +123,14 @@ internal fun PolicyScreen(
     val current = groups.getOrNull(selectedIndex)
     val openTags = expanded ?: listOfNotNull(current?.tag)
     val tabbed = layout == 0
-    val shown = if (tabbed) listOfNotNull(current) else groups
+    val visibleGroups = if (tabbed) listOfNotNull(current) else groups
+    val shown = visibleGroups.map { group ->
+        if (sort == 0 || (!tabbed && group.tag !in openTags)) group
+        else key(group.tag) {
+            val members = remember(group.items, sort, state.live) { group.displayMembers(sort, state.live) }
+            group.copy(items = members)
+        }
+    }
     val canTest = state.live && !state.operating
     val canManageCurrent = !state.stale && !state.operating && current?.type in editablePolicyTypes
     val subscriptionSuffix = stringResource(R.string.policy_subscription_group_suffix)
@@ -265,7 +272,7 @@ internal fun PolicyScreen(
                                     )
                                 }
                             }
-                            items(group.displayMembers(sort, state.live), key = { member ->
+                            items(group.items, key = { member ->
                                 "member:${group.tag.length}:${group.tag}${member.tag}"
                             }) { member ->
                                 NodeCard(
@@ -397,8 +404,11 @@ internal val PolicyMember.displayName: String
     get() = name.ifEmpty { tag }
 
 internal fun PolicyGroup.displayMembers(sort: Int, live: Boolean): List<PolicyMember> = when (sort) {
-    1 -> items.sortedBy { it.displayName.lowercase() }
-    2 -> items.sortedWith(compareBy<PolicyMember> { it.type }.thenBy { it.displayName.lowercase() })
+    1, 2 -> {
+        // 每个名称只做一次 Unicode 小写转换，同名成员仍按配置顺序排列。
+        val keyed = items.map { it to it.displayName.lowercase() }
+        keyed.sortedWith(compareBy({ if (sort == 2) it.first.type else "" }, { it.second })).map { it.first }
+    }
     3 -> if (live) items.sortedBy { it.delay.takeIf { delay -> delay > 0 } ?: Int.MAX_VALUE } else items
     else -> items
 }

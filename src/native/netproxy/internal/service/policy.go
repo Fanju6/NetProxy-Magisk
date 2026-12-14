@@ -18,6 +18,7 @@ type PolicySnapshot struct {
 	Live                bool               `json:"live"`
 	CoreStartedAtMillis int64              `json:"core_started_at_millis"`
 	ConfigRevision      string             `json:"config_revision,omitzero"`
+	CanSelectOffline    bool               `json:"can_select_offline,omitzero"`
 }
 
 type PolicyTarget struct {
@@ -32,9 +33,15 @@ func ReadPolicyGroups(ctx context.Context, options Options) (PolicySnapshot, err
 		return PolicySnapshot{}, err
 	}
 	if state.State != "ready" {
-		return ReadConfiguredPolicyGroups(ctx, options)
+		snapshot, err := ReadConfiguredPolicyGroups(ctx, options)
+		snapshot.CanSelectOffline = err == nil && state.CanSelectOffline(options.SingBoxPath)
+		return snapshot, err
 	}
 	return withPolicyCore(ctx, options, state, readLivePolicy)
+}
+
+func (state RecordedState) CanSelectOffline(executable string) bool {
+	return (state.State == "stopped" || state.State == "failed") && !ProcessRunning(executable)
 }
 
 // ReadConfiguredPolicyGroups reads persisted definitions. Configured members are definitions, never cached runtime selections.
@@ -138,6 +145,7 @@ func ReadConfiguredPolicyGroups(ctx context.Context, options Options) (PolicySna
 			}
 		}
 	}
+	nodeTypes := make(map[string]map[string]string)
 	for index, item := range identities {
 		switch item.Type {
 		case "selector", "urltest", "loadbalance":
@@ -163,11 +171,16 @@ func ReadConfiguredPolicyGroups(ctx context.Context, options Options) (PolicySna
 			protocol, name := types[member], ""
 			if providerTag, nodeTag, qualified := strings.Cut(member, "/"); qualified && protocol == "" {
 				if entry := providersByName[providerTag]; entry != nil && !slices.Contains(nativeProviders, providerTag) {
-					for _, node := range entry.Nodes {
-						if node.Tag == nodeTag {
-							protocol, name = node.Protocol, node.Tag
-							break
+					index := nodeTypes[providerTag]
+					if index == nil {
+						index = make(map[string]string, len(entry.Nodes))
+						for _, node := range entry.Nodes {
+							index[node.Tag] = node.Protocol
 						}
+						nodeTypes[providerTag] = index
+					}
+					if value, ok := index[nodeTag]; ok {
+						protocol, name = value, nodeTag
 					}
 				}
 			}

@@ -41,7 +41,7 @@ internal data class PolicyState(
 ) {
     val loading: Boolean get() = refreshing || (configured == null && !stale)
     val live: Boolean get() = !stale && runtimeConfirmed && snapshot?.live == true
-    val stopped: Boolean get() = !stale && runtimeConfirmed && runtime?.live == false
+    val stopped: Boolean get() = !stale && runtimeConfirmed && runtime?.live == false && runtime.canSelectOffline
 
     fun selectedMember(group: PolicyGroup): String =
         if (stale) "" else if (stopped && group.type == "selector") group.configuredDefault else group.selected
@@ -105,10 +105,19 @@ internal class PolicyViewModel(
             repository.changes().collect { result ->
                 val snapshot = result.getOrNull()
                 val revision = snapshot?.configRevision.orEmpty()
-                if (revision.isEmpty() || revision != configuredEventRevision || mutable.value.stale) {
+                val current = mutable.value
+                if (revision.isEmpty() || revision != configuredEventRevision || current.stale) {
                     configuredEventRevision = revision
-                    configuredRefreshPending = true
-                    refresh()
+                    if (snapshot != null && !snapshot.live && snapshot.coreIdentity == 0L && revision.isNotEmpty() &&
+                        current.runtime?.live != true && !current.operating && !current.refreshing
+                    ) {
+                        // 停服事件已携带该版本的完整配置，不再重复请求 source=config。
+                        read?.cancel()
+                        mutable.update { it.copy(configured = snapshot, stale = false) }
+                    } else {
+                        configuredRefreshPending = true
+                        refresh()
+                    }
                 }
                 if (snapshot != null && (snapshot.live || mutable.value.runtime?.live != true)) {
                     runtimeRevision++

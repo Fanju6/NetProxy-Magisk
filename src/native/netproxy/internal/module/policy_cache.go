@@ -7,12 +7,19 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/paths"
+	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/service"
 	"github.com/sagernet/bbolt"
 )
 
-// reF1nd restores manual selections before consulting default. Only while
-// stopped, remove a conflicting entry for this Selector, not the cache itself.
-func clearConflictingPolicyCache(root map[string]jsontext.Value, dir, group, member string) error {
+// 核心优先恢复缓存。配置替换失败时让缓存事务一并回滚，只移除目标组的冲突项。
+func saveOfflinePolicy(root map[string]jsontext.Value, dir, group, member string, updated []byte) error {
+	save := func() error {
+		if updated == nil {
+			return nil
+		}
+		return writeConfigAtomic(paths.SingBoxConfig(dir), updated, 0o600)
+	}
 	var experimental struct {
 		Cache struct {
 			Enabled bool   `json:"enabled"`
@@ -27,7 +34,7 @@ func clearConflictingPolicyCache(root map[string]jsontext.Value, dir, group, mem
 	}
 	cache := experimental.Cache
 	if !cache.Enabled {
-		return nil
+		return save()
 	}
 	if cache.Path == "" {
 		cache.Path = "cache.db"
@@ -37,7 +44,7 @@ func clearConflictingPolicyCache(root map[string]jsontext.Value, dir, group, mem
 	}
 	info, err := os.Stat(cache.Path)
 	if os.IsNotExist(err) {
-		return nil
+		return save()
 	}
 	if err != nil || !info.Mode().IsRegular() {
 		return policySelectionError("cache_failed", "无法读取 sing-box 选择缓存，默认节点未修改")
@@ -52,25 +59,36 @@ func clearConflictingPolicyCache(root map[string]jsontext.Value, dir, group, mem
 		return policySelectionError("cache_failed", "无法打开 sing-box 选择缓存，默认节点未修改")
 	}
 	defer db.Close()
+	var saveErr error
+	saved := false
 	err = db.Update(func(tx *bbolt.Tx) error {
 		const selection = "selected"
 		bucket := tx.Bucket([]byte(selection))
 		if cache.ID != "" {
-			namespace := tx.Bucket(append([]byte{0}, cache.ID...))
-			if namespace == nil {
-				return nil
+			bucket = nil
+			if namespace := tx.Bucket(append([]byte{0}, cache.ID...)); namespace != nil {
+				bucket = namespace.Bucket([]byte(selection))
 			}
-			bucket = namespace.Bucket([]byte(selection))
 		}
 		if bucket != nil {
 			key := []byte(group)
 			if previous := bucket.Get(key); len(previous) > 0 && string(previous) != member {
-				return bucket.Delete(key)
+				if err := bucket.Delete(key); err != nil {
+					return err
+				}
 			}
 		}
-		return nil
+		saveErr = save()
+		saved = saveErr == nil && updated != nil
+		return saveErr
 	})
+	if saveErr != nil {
+		return saveErr
+	}
 	if err != nil {
+		if saved {
+			return &service.Error{Code: "policy.cache_failed", Message: "默认节点已保存，但选择缓存未确认，请重新核对", Data: map[string]any{"persisted": true}}
+		}
 		return policySelectionError("cache_failed", "无法清除该策略组的旧选择，默认节点未修改")
 	}
 	return nil

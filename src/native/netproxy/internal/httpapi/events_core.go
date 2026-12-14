@@ -176,8 +176,8 @@ func (f *coreFeed) sync() bool {
 	if state.State == "ready" && state.CoreStartedAtMillis > 0 && eventProcessMatches(f.h.server.options.SingBoxPath, state.PID) {
 		next = state.CoreStartedAtMillis
 	}
-	changed := state != f.saved || f.h.native.Load() == nil || next != f.identity
-	if state != f.saved || f.h.native.Load() == nil || (f.identity != 0 && next != f.identity) {
+	changed := state != f.saved || f.h.native.Load() == nil || (f.identity != 0 && next != f.identity)
+	if changed {
 		f.reset(state)
 	}
 	if next == f.identity {
@@ -301,6 +301,7 @@ func (f *coreFeed) refresh(topics int) {
 				response, _ := contract.Failure(ctx, err)
 				f.h.emitAt(topicGroups, "groups", response, epoch)
 			} else {
+				snapshot.CanSelectOffline = f.saved.CanSelectOffline(f.h.server.options.SingBoxPath)
 				snapshot.ConfigRevision = f.configRevision
 				f.h.emitAt(topicGroups, "groups", contract.Success("policy.groups", "策略组快照", snapshot), epoch)
 			}

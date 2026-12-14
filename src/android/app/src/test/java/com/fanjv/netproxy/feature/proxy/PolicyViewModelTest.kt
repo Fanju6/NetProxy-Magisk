@@ -38,6 +38,42 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PolicyViewModelTest {
+    @Test fun stoppedEventsReusePersistedMembersWithoutAnotherConfigRead() = runBlocking {
+        val scope = CoroutineScope(coroutineContext + SupervisorJob(coroutineContext.job))
+        val events = Channel<ModuleEvent>(Channel.UNLIMITED)
+        val requests = CopyOnWriteArrayList<ApiTestRequest>()
+        val transport = object : TestApiTransport() {
+            override suspend fun respond(request: ApiTestRequest): ModuleHttpResponse {
+                requests += request
+                return apiSuccess(snapshot(live = false))
+            }
+
+            override suspend fun watch(topics: Set<String>, consume: suspend (ModuleEvent) -> Unit) {
+                for (event in events) consume(event)
+            }
+        }
+        val vm = PolicyViewModel(PolicyRepository(ModuleApiClient(transport, scope)), scope)
+        try {
+            vm.setVisible(true)
+            withTimeout(5_000) { vm.state.first { it.stopped && !it.loading } }
+            for (revision in listOf("a", "b")) {
+                val selected = "Example/$revision"
+                val payload = snapshot(live = false, selected = "Example/日本")
+                    .replace("Example/日本", selected)
+                    .replaceFirst("{", "{\"config_revision\":\"$revision\",")
+                events.send(ModuleEvent("groups", apiSuccess(payload).content))
+                val state = withTimeout(5_000) { vm.state.first { it.runtime?.configRevision == revision } }
+                val group = state.snapshot!!.groups.first()
+                assertEquals(selected, group.items.last().tag)
+                assertEquals(selected, state.selectedMember(group))
+            }
+            assertEquals(1, requests.count { it.query["source"] == "config" })
+            assertEquals(1, requests.count { it.query.isEmpty() })
+        } finally {
+            scope.cancel()
+        }
+    }
+
     @Test fun runtimeChangesOnlyReadConfigurationWhenRevisionChanges() = runBlocking {
         val scope = CoroutineScope(coroutineContext + SupervisorJob(coroutineContext.job))
         val updates = Channel<ModuleEvent>(Channel.UNLIMITED)
@@ -240,12 +276,13 @@ class PolicyViewModelTest {
         val initial = CompletableDeferred<Unit>()
         val finish = CompletableDeferred<Unit>()
         val scope = CoroutineScope(coroutineContext + SupervisorJob(coroutineContext.job))
+        val requests = CopyOnWriteArrayList<ApiTestRequest>()
         var reads = 0
         val transport = TestApiTransport { request ->
-            assertEquals("/policy-groups", request.path)
-            assertEquals(mapOf("source" to "config"), request.query)
-            assertFalse(request.mutation)
-            if (++reads == 1) {
+            requests += request
+            if (request.query.isEmpty()) {
+                apiSuccess(snapshot(live = false))
+            } else if (++reads == 1) {
                 initial.await()
                 apiSuccess(snapshot(live = false))
             } else {
@@ -259,7 +296,7 @@ class PolicyViewModelTest {
             assertTrue(vm.state.value.loading)
             assertFalse(vm.state.value.refreshing)
             initial.complete(Unit)
-            withTimeout(5_000) { vm.state.first { !it.loading } }
+            withTimeout(5_000) { vm.state.first { !it.loading && it.stopped } }
             vm.refresh(showProgress = true)
             assertTrue(vm.state.value.refreshing)
             assertEquals("direct", vm.state.value.snapshot?.groups?.first()?.configuredDefault)
@@ -267,6 +304,11 @@ class PolicyViewModelTest {
             val updated = withTimeout(5_000) { vm.state.first { !it.loading } }
             assertFalse(updated.refreshing)
             assertEquals("Example/日本", updated.snapshot?.groups?.first()?.configuredDefault)
+            // 在测试协程中检查两轮完整请求，避免后台协程的断言脱离测试结果。
+            assertEquals(4, requests.size)
+            assertTrue(requests.all { it.path == "/policy-groups" && !it.mutation })
+            assertEquals(2, requests.count { it.query.isEmpty() })
+            assertEquals(2, requests.count { it.query == mapOf("source" to "config") })
         } finally {
             scope.cancel()
         }
@@ -309,6 +351,16 @@ class PolicyViewModelTest {
 
         assertEquals(original, group.displayMembers(3, live = false))
         assertEquals(listOf("C", "B", "direct", "D"), group.displayMembers(3, live = true).map { it.tag })
+    }
+
+    @Test fun sortingKeepsUnicodeNamesAndProviderOrderForEqualKeys() {
+        val items = listOf("İ", "i", "Node", "NODE", "香港").mapIndexed { index, name ->
+            PolicyMember("provider-$index", "socks", name = name)
+        }
+        val group = PolicyGroup("Proxy", "selector", true, items)
+        val expected = listOf("i", "İ", "Node", "NODE", "香港")
+        for (sort in 1..2) assertEquals(expected, group.displayMembers(sort, true).map { it.name })
+        assertEquals(items, group.displayMembers(0, true))
     }
 
     @Test fun selectionRequiresLiveSelectorAndPublishesOnlyConfirmedResult() = runBlocking {
@@ -436,6 +488,10 @@ class PolicyViewModelTest {
             val selector = groups.first()
             assertEquals("direct", stopped.selectedMember(selector))
             assertTrue(stopped.canSelect(selector, selector.items.last()))
+            val pending = stopped.copy(runtime = stopped.runtime!!.copy(canSelectOffline = false))
+            assertFalse(pending.stopped)
+            assertFalse(pending.canSelect(selector, selector.items.last()))
+            assertEquals("", pending.selectedMember(selector))
             assertFalse(stopped.canSelect(groups.last(), groups.last().items.single()))
             vm.delay("Auto")
             assertTrue(calls.none { it.mutation })
@@ -484,7 +540,7 @@ class PolicyViewModelTest {
         directDelay: Int = 0,
         identity: Long = 1234,
     ) = """
-        {"live":$live,"core_started_at_millis":${if (live) identity else 0},"groups":[
+        {"live":$live,"can_select_offline":${!live},"core_started_at_millis":${if (live) identity else 0},"groups":[
           {"tag":"Work / 组","type":"selector","selectable":$live,
            ${if (live) "\"selected\":\"$selected\"" else "\"configured_default\":\"$selected\""},
            "items":[{"tag":"direct","type":"direct","url_test_delay":$directDelay,"url_test_time":$delayTime},

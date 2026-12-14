@@ -258,6 +258,44 @@ func fixtureCoreFeed(t *testing.T, topics int) (*coreFeed, *eventSubscriber) {
 	return f, client
 }
 
+func TestFeedDoesNotRefreshOnEveryFailedCalibration(t *testing.T) {
+	pid := os.Getppid()
+	path, err := os.Readlink(fmt.Sprintf("/proc/%d/exe", pid))
+	if err != nil {
+		t.Skip("需要 Linux 进程信息")
+	}
+	f, _ := fixtureCoreFeed(t, topicGroups)
+	options := &f.h.server.options
+	options.SingBoxPath = path
+	var calls atomic.Int32
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer api.Close()
+	options.ServiceAddress = api.URL
+	if err := moduleapp.WriteServiceState(options.StateFile, "ready", int64(pid), 1, 1, "", moduleapp.ServiceIdentity{Backend: "tun", StartedAtMillis: 2000}); err != nil {
+		t.Fatal(err)
+	}
+	if !f.sync() || f.identity != 0 || !eventProcessMatches(path, int64(pid)) {
+		t.Fatal("未进入等待校准状态")
+	}
+	for range 10 {
+		if f.sync() {
+			t.Fatal("相同实例校准失败不应反复刷新配置")
+		}
+	}
+	if got := calls.Load(); got != 11 {
+		t.Fatalf("校准请求次数=%d，期望 11", got)
+	}
+	if err := moduleapp.WriteServiceState(options.StateFile, "stopped", 0, 0, 0, ""); err != nil {
+		t.Fatal(err)
+	}
+	if !f.sync() {
+		t.Fatal("遗漏停服变更")
+	}
+}
+
 func TestConfiguredChangePublishesEvenWhenCoreMembersAreUnchanged(t *testing.T) {
 	f, client := fixtureCoreFeed(t, topicGroups)
 	f.groups = []serviceapi.Group{{Tag: "Proxy", Selected: "direct"}}

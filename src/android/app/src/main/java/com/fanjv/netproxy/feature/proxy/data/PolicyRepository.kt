@@ -19,6 +19,7 @@ internal data class PolicySnapshot(
     val live: Boolean,
     @SerialName("core_started_at_millis") val coreIdentity: Long,
     @SerialName("config_revision") val configRevision: String = "",
+    @SerialName("can_select_offline") val canSelectOffline: Boolean = false,
 )
 
 @Serializable
@@ -50,21 +51,26 @@ internal fun PolicySnapshot.withRuntime(
     val liveGroups = runtime.groups.associateBy { it.tag }
     return copy(
         live = true,
+        canSelectOffline = false,
         coreIdentity = runtime.coreIdentity,
         groups = groups.map { configured ->
             val live = liveGroups[configured.tag]?.takeIf { it.type.equals(configured.type, ignoreCase = true) }
                 ?: return@map configured
-            val members = live.items.associateBy { it.tag }
+            // 顺序一致时直接按位置配对，只有成员增删或乱序才需要索引。
+            val members by lazy(LazyThreadSafetyMode.NONE) { live.items.associateBy { it.tag } }
+            var selected = ""
+            val items = configured.items.mapIndexed { index, member ->
+                val active = live.items.getOrNull(index)?.takeIf { it.tag == member.tag } ?: members[member.tag]
+                if (active != null && active.tag == live.selected) selected = active.tag
+                member.copy(
+                    delay = active?.let { displayDelay(configured.tag, it) } ?: 0,
+                    runtimeAvailable = active != null,
+                )
+            }
             configured.copy(
                 selectable = live.selectable,
-                selected = live.selected.takeIf { tag -> tag in members && configured.items.any { it.tag == tag } }.orEmpty(),
-                items = configured.items.map { member ->
-                    val active = members[member.tag]
-                    member.copy(
-                        delay = active?.let { displayDelay(configured.tag, it) } ?: 0,
-                        runtimeAvailable = active != null,
-                    )
-                },
+                selected = selected,
+                items = items,
             )
         },
     )
@@ -141,7 +147,7 @@ internal class PolicyRepository(
 
     suspend fun runtimeSnapshot(): PolicySnapshot = client.read("/policy-groups")
 
-    // Runtime frames supply status only; persisted config owns the displayed membership.
+    // 运行帧只提供状态；停服帧由模块直接读取持久配置，包含完整成员。
     fun changes() = client.observe(setOf("groups")).map { result ->
         result.mapCatching { it.getValue("groups").decode<PolicySnapshot>() }
     }
