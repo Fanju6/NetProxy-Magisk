@@ -13,7 +13,7 @@ ${COMMAND_NAMES.map(name => `  ${COMMANDS[name].overview}`).join('\n')}
 
 本地命令:
   help [主题]       查看帮助
-  clear             清空终端
+  clear             清空终端输出和命令历史
   exit              显示退出当前终端的提示
   ! <命令>          执行 Root Shell 命令
 

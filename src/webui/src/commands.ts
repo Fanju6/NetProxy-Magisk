@@ -69,7 +69,7 @@ configured_backend 是保存的入站；active_backend 仅在 ready 且 PID/API 
   policy select <组标签> <成员标签>  选择 Selector 成员并保存默认节点
   policy delay <组标签>            请求测速；随后用 policy groups 查看结果
 
-使用 policy groups 返回的原始标签，含空格时请加引号。停止时仅能查看配置。
+使用 policy groups 返回的原始标签，含空格时请加引号。停服时可设置 Selector 默认成员；测速需要服务运行。
 `,
   },
   sub: {

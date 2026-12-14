@@ -1,5 +1,5 @@
 import { complete, replaceCompletion } from './autocomplete'
-import { parseCommandLine } from './command'
+import { canRememberCommand, parseCommandLine } from './command'
 import { decodeCtlResult } from './contract'
 import { ctl, ctlJson, shell, inKsu, completions as fetchCompletions } from './exec'
 import { formatCtlOutput } from './format'
@@ -148,6 +148,9 @@ const statusPoller = createPoller(
 )
 
 function clearOutput() {
+  history.length = 0
+  historyIndex = -1
+  draft = ''
   output.replaceChildren(welcome)
   lastResult = ''
   copyButton.textContent = '复制结果'
@@ -155,7 +158,7 @@ function clearOutput() {
   followOutput = true
   closeSuggestions()
   updateControls()
-  announce('终端输出已清空')
+  announce('终端输出和命令历史已清空')
 }
 
 function append(entry: HTMLElement, kind: 'o' | 'e' | 'help', text: string) {
@@ -166,7 +169,9 @@ function append(entry: HTMLElement, kind: 'o' | 'e' | 'help', text: string) {
 async function run(raw: string) {
   const command = raw.trim()
   if (!command || busy || composing) return
-  if (history[history.length - 1] !== command) history.push(command)
+  const args = parseCommandLine(command)
+  const remember = canRememberCommand(args)
+  if (remember && history[history.length - 1] !== command) history.push(command)
   if (history.length > 100) history.shift()
   historyIndex = -1
   input.value = ''
@@ -178,7 +183,8 @@ async function run(raw: string) {
   }
 
   const entry = entryTemplate.content.firstElementChild!.cloneNode(true) as HTMLElement
-  Object.assign(entry.querySelector('.entry-command')!, { textContent: '❯ ' + command, title: command })
+  const label = remember ? command : '已隐藏命令参数'
+  Object.assign(entry.querySelector('.entry-command')!, { textContent: '❯ ' + label, title: label })
   const state = entry.querySelector<HTMLElement>('.entry-state')!
   const resultOutput = entry.querySelector<HTMLElement>('.entry-output')!
   output.append(entry)
@@ -210,7 +216,6 @@ async function run(raw: string) {
       if (value) ({ out, err, code } = await shell(value))
       else { err = '请在 ! 后输入 Shell 命令'; code = 1 }
     } else {
-      const args = parseCommandLine(command)
       const result = await ctl(args)
       ;({ out, err, code } = result)
       // 命令仍显示原有结果，但成功标记必须同时满足 JSON 契约与退出码。

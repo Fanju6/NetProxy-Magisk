@@ -59,6 +59,15 @@ export function parseCommandLine(input: string): string[] {
   return parseCommandTokens(input).map(token => token.value)
 }
 
+// 使用执行时相同的分词规则，避免通过引号或转义把凭据留在历史中。
+export function canRememberCommand(args: string[]): boolean {
+  const [group, action] = args
+  if (args.some(value => value.includes('://') || value.startsWith('!'))) return false
+  if (group === 'api' && action === 'access') return false
+  if (group === 'node' || group === 'sub') return action !== 'add' && action !== 'edit' && action !== 'import'
+  return true
+}
+
 export function quoteCommandToken(value: string): string {
   if (!/[\s"'\\]/.test(value)) return value
   return `"${value.replace(/["\\]/g, char => `\\${char}`)}"`

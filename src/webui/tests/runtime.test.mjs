@@ -7,10 +7,16 @@ import { checkBuild } from '../scripts/check-build.mjs'
 import { decodeCtlResult } from '../src/contract.ts'
 import { createPoller } from '../src/polling.ts'
 import { complete, replaceCompletion } from '../src/autocomplete.ts'
-import { parseCommandLine } from '../src/command.ts'
+import { canRememberCommand, parseCommandLine } from '../src/command.ts'
 import { formatCtlOutput } from '../src/format.ts'
 import { mockCtl } from '../src/mock.ts'
 import { COMMANDS } from '../src/commands.ts'
+test('终端历史不记录含订阅、节点参数或 Shell 的命令', () => {
+  for (const command of ['sub add "测试 分组" https://example.invalid', 'node add "socks://example.invalid"', '! id', 'api access']) {
+    assert.equal(canRememberCommand(parseCommandLine(command)), false)
+  }
+  assert.equal(canRememberCommand(parseCommandLine('policy groups')), true)
+})
 
 test('HTTP API 帮助、补全与预览不伪造可用服务或真实凭据', () => {
   assert.deepEqual(complete('api st').candidates, ['start', 'status'])
@@ -73,7 +79,8 @@ test('终端只在命令结果内横向滚动，标题和状态不随输出移�
   assert.match(page, /<\/div>\s*<form id="command-form"/)
 
   const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8')
-  assert.match(main, /textContent: '❯ ' \+ command, title: command/)
+  assert.match(main, /const label = remember \? command : '已隐藏命令参数'/)
+  assert.match(main, /textContent: '❯ ' \+ label, title: label/)
   assert.match(main, /append\(resultOutput, kind, out\)/)
   assert.match(main, /append\(resultOutput, 'e', err\)/)
   assert.match(main, /append\(resultOutput, 'e', resultText\)/)
@@ -91,6 +98,7 @@ test('原生策略组补全与预览区分配置快照和运行时操作', () =>
   const result = run('policy', 'groups')
   assert.equal(result.code, 'policy.groups')
   assert.equal(result.data.live, false)
+  assert.equal(result.data.can_select_offline, true)
   assert.equal(result.data.groups[0].configured_default, 'block')
   assert.equal(result.data.groups[0].selected, undefined)
   assert.equal(run('policy', 'select', 'Proxy', '本地配置/demo-node').code, 'policy.selected')
