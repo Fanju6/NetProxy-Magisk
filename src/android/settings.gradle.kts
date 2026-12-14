@@ -27,14 +27,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "NetProxyManager"
 
-// 复合构建不会自动继承主项目的 Android SDK 路径，供内置 Scripta 复用同一份配置。
-val scriptaDirectory = file("third_party/scripta")
-file("local.properties").takeIf(File::isFile)?.copyTo(
-    target = scriptaDirectory.resolve("local.properties"),
-    overwrite = true,
-)
-
-includeBuild(scriptaDirectory)
-
 include(":app")
 include(":platform")

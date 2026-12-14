@@ -352,6 +352,15 @@
     <string name="json_schema_issues_summary">Toque em um problema para ir até seu local</string>
     <string name="json_undo">Desfazer</string>
     <string name="json_redo">Refazer</string>
+    <string name="json_case">Diferenciar maiúsculas</string>
+    <string name="json_word">Palavra inteira</string>
+    <string name="json_regex">Expressão regular</string>
+    <string name="json_invalid_regex">Expressão inválida</string>
+    <string name="json_prev">Anterior</string>
+    <string name="json_next">Próxima</string>
+    <string name="json_replace_all">Substituir tudo</string>
+    <string name="json_line_range">Linha (1–%1$d)</string>
+    <string name="json_jump">Ir</string>
     <string name="json_find">Localizar</string>
     <string name="json_replace_short">Substituir</string>
     <string name="json_goto_line_short">Ir para a linha</string>

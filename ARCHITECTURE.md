@@ -283,7 +283,7 @@ Go 生命周期控制器只将 `runtime/config.json` 传给核心。该只读文
 - 数据流保持 `Compose -> ViewModel -> Repository -> ModuleApiClient -> 模块 HTTPS API`。管理器不申请 Root，不执行 CLI，不直接读取 `/data/adb`、Catalog 文件或 PID。应用标签、图标与多用户由 Go 按需运行模块内 Java DEX 查询系统框架。
 - ViewModel 按功能域持有不可变 `StateFlow`；Repository 负责命令组合和响应映射。不要重新堆回全能 Repository、全能 ViewModel 或静态 Service Locator。
 - 构造依赖由 `AppContainer` 和 `NetProxyViewModelFactory` 提供，不引入 Hilt/Koin，除非先完成明确的全项目架构决策。
-- `third_party/scripta` 是带来源记录的固定源码快照。修改其代码时保留来源、许可证和 NetProxy 扩展说明，不把它悄悄替换成浮动远程依赖。
+- `core/editor` 在 Android 应用内维护文本引擎、输入和渲染，`feature/kernel/editor` 负责配置补全、校验和交互。保留 NOTICE 中的改编记录与 APK 内的 Apache-2.0 许可证。
 
 ### 连接与请求
 

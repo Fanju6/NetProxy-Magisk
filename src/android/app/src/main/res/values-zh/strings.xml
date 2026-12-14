@@ -376,6 +376,15 @@
     <string name="json_schema_issues_summary">点击问题可跳转到对应位置</string>
     <string name="json_undo">撤销</string>
     <string name="json_redo">重做</string>
+    <string name="json_case">区分大小写</string>
+    <string name="json_word">全词</string>
+    <string name="json_regex">正则表达式</string>
+    <string name="json_invalid_regex">正则无效</string>
+    <string name="json_prev">上一处</string>
+    <string name="json_next">下一处</string>
+    <string name="json_replace_all">全部替换</string>
+    <string name="json_line_range">行号 (1–%1$d)</string>
+    <string name="json_jump">跳转</string>
     <string name="json_find">查找</string>
     <string name="json_replace_short">替换</string>
     <string name="json_goto_line_short">跳行</string>

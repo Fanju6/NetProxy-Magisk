@@ -64,7 +64,7 @@ import com.fanjv.netproxy.feature.catalog.presentation.subscriptions.Subscriptio
 import com.fanjv.netproxy.feature.catalog.presentation.subscriptions.SubscriptionsScreen
 import com.fanjv.netproxy.feature.dashboard.presentation.CatalogDashboardScreen
 import com.fanjv.netproxy.feature.dashboard.presentation.CatalogDashboardViewModel
-import com.fanjv.netproxy.feature.kernel.presentation.SingBoxJsonEditScreen
+import com.fanjv.netproxy.feature.kernel.editor.SingBoxJsonEditScreen
 import com.fanjv.netproxy.feature.kernel.presentation.SingBoxKernelSettingsScreen
 import com.fanjv.netproxy.feature.logs.presentation.LogsScreen
 import com.fanjv.netproxy.feature.inbound.presentation.InboundSettingsScreen

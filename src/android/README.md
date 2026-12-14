@@ -35,7 +35,6 @@
 src/android/
 ├── app/                   # Android 应用
 ├── gradle/                # 依赖版本与 Gradle Wrapper
-├── third_party/scripta/   # 配置编辑器源码快照
 ├── ARCHITECTURE.md        # Android 分层与边界
 └── settings.gradle.kts
 ```
@@ -44,7 +43,7 @@ src/android/
 
 ```text
 app/src/main/java/com/fanjv/netproxy/
-├── core/                 # 命令契约、依赖容器、模块路径和共享 UI
+├── core/                 # 命令契约、依赖容器、模块路径、文本编辑引擎和共享 UI
 ├── feature/              # dashboard、nodes、subscriptions 等功能域
 ├── navigation/           # Miuix Nav 路由与主导航状态
 ├── MainActivity.kt       # Android 与 Compose 入口
@@ -79,7 +78,7 @@ cd src/android
 
 ## 第三方源码
 
-`third_party/scripta` 是 [Scripta](https://github.com/YuKongA/scripta) 的固定源码快照，并包含 NetProxy 配置编辑器所需的移动端工具栏与补全扩展。来源、版本和许可证见 [NETPROXY.md](third_party/scripta/NETPROXY.md)。
+`core/editor` 由 [Scripta](https://github.com/YuKongA/scripta) 改编，作为 Android 管理器的一部分维护。来源见 [NOTICE](../../NOTICE)，[Apache-2.0 许可证](app/src/main/assets/licenses/Scripta-LICENSE.txt) 随 APK 分发。
 
 ## 参与贡献
 

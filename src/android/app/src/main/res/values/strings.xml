@@ -352,6 +352,15 @@
     <string name="json_schema_issues_summary">Tap an issue to jump to its location</string>
     <string name="json_undo">Undo</string>
     <string name="json_redo">Redo</string>
+    <string name="json_case">Match case</string>
+    <string name="json_word">Whole word</string>
+    <string name="json_regex">Regular expression</string>
+    <string name="json_invalid_regex">Invalid regex</string>
+    <string name="json_prev">Previous match</string>
+    <string name="json_next">Next match</string>
+    <string name="json_replace_all">Replace all</string>
+    <string name="json_line_range">Line (1–%1$d)</string>
+    <string name="json_jump">Go</string>
     <string name="json_find">Find</string>
     <string name="json_replace_short">Replace</string>
     <string name="json_goto_line_short">Go to line</string>

@@ -15,16 +15,14 @@ import {
   updateCatalogVersion,
 } from './update-android-dependencies.mjs'
 
-test('周更检查只跟踪有效版本键，复合构建共享的版本保持一致', () => {
-  const root = new URL('../../', import.meta.url)
-  for (const { id, refs } of ANDROID_DEPENDENCIES) {
-    const versions = refs.map(({ file, key }) => {
-      const value = parseCatalogVersions(readFileSync(new URL(file, root), 'utf8')).get(key)
-      assert.ok(isStableVersion(value) || (id === 'miuix' && /^\d+\.\d+\.\d+-rc\d+$/.test(value)),
-        `${id}: ${file} 的 ${key} 不是有效的锁定版本`)
-      return value
-    })
-    assert.ok(new Set(versions).size <= 1, `${id}: ${versions.join(' / ')}`)
+test('周更检查只跟踪管理器版本目录中的有效版本键', () => {
+  const file = new URL('../../src/android/gradle/libs.versions.toml', import.meta.url)
+  const versions = parseCatalogVersions(readFileSync(file, 'utf8'))
+  for (const { id, key, source } of ANDROID_DEPENDENCIES) {
+    if (source.type === 'gradle') continue
+    const value = versions.get(key)
+    assert.ok(isStableVersion(value) || (id === 'miuix' && /^\d+\.\d+\.\d+-rc\d+$/.test(value)),
+      `${id}: ${key} 不是有效的锁定版本`)
   }
 })
 
@@ -64,8 +62,7 @@ test('Miuix 按 Maven 版本检测同系列 RC，只更新版本目录', async (
   const rootDir = mkdtempSync(path.join(tmpdir(), 'netproxy-miuix-update-'))
   t.after(() => rmSync(rootDir, { recursive: true, force: true }))
   const main = 'src/android/gradle/libs.versions.toml'
-  for (const file of [main, 'src/android/gradle/wrapper/gradle-wrapper.properties',
-    'src/android/third_party/scripta/gradle/libs.versions.toml']) {
+  for (const file of [main, 'src/android/gradle/wrapper/gradle-wrapper.properties']) {
     const destination = path.join(rootDir, file)
     mkdirSync(path.dirname(destination), { recursive: true })
     cpSync(new URL(`../../${file}`, import.meta.url), destination)

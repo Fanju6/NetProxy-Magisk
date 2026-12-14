@@ -82,7 +82,7 @@ class SingBoxConfigViewModelTest {
                 entered.complete(Unit)
                 release.await()
                 error("Old list failed")
-            } else output(singBoxSchemaJson.parseToJsonElement(
+            } else output(kotlinx.serialization.json.Json.parseToJsonElement(
                 """[{"id":"singbox/dns","filename":"dns","category":"config","editable":true}]"""
             ))
         })

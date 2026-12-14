@@ -3,7 +3,6 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const MAIN_CATALOG = 'src/android/gradle/libs.versions.toml'
-const SCRIPTA_CATALOG = 'src/android/third_party/scripta/gradle/libs.versions.toml'
 const GRADLE_WRAPPER = 'src/android/gradle/wrapper/gradle-wrapper.properties'
 
 const REPOSITORIES = {
@@ -11,7 +10,6 @@ const REPOSITORIES = {
   central: 'https://repo.maven.apache.org/maven2',
 }
 
-const ref = (file, key) => ({ file, key })
 const moduleSource = (group, artifact, repositories, url) => ({
   type: 'maven',
   group,
@@ -25,91 +23,83 @@ export const ANDROID_DEPENDENCIES = [
     id: 'agp',
     name: 'Android Gradle Plugin',
     policy: 'manual',
-    refs: [ref(MAIN_CATALOG, 'agp'), ref(SCRIPTA_CATALOG, 'agp')],
+    key: 'agp',
     source: moduleSource('com.android.tools.build', 'gradle', ['google'], 'https://developer.android.com/build/releases/gradle-plugin'),
   },
   {
     id: 'kotlin',
     name: 'Kotlin',
     policy: 'manual',
-    refs: [ref(MAIN_CATALOG, 'kotlin'), ref(SCRIPTA_CATALOG, 'kotlin')],
+    key: 'kotlin',
     source: moduleSource('org.jetbrains.kotlin', 'kotlin-gradle-plugin', ['central'], 'https://github.com/JetBrains/kotlin/releases'),
   },
   {
     id: 'kotlinx-serialization',
     name: 'Kotlinx Serialization',
     policy: 'auto-minor',
-    refs: [ref(MAIN_CATALOG, 'kotlinxSerialization')],
+    key: 'kotlinxSerialization',
     source: moduleSource('org.jetbrains.kotlinx', 'kotlinx-serialization-json', ['central'], 'https://github.com/Kotlin/kotlinx.serialization/releases'),
   },
   {
     id: 'okhttp',
     name: 'OkHttp',
     policy: 'auto-minor',
-    refs: [ref(MAIN_CATALOG, 'okhttp')],
+    key: 'okhttp',
     source: moduleSource('com.squareup.okhttp3', 'okhttp', ['central'], 'https://github.com/lysine-dev/okhttp/releases'),
   },
   {
     id: 'activity-compose',
     name: 'AndroidX Activity Compose',
     policy: 'auto-minor',
-    refs: [ref(MAIN_CATALOG, 'activityCompose'), ref(SCRIPTA_CATALOG, 'androidx-activity')],
+    key: 'activityCompose',
     source: moduleSource('androidx.activity', 'activity-compose', ['google'], 'https://developer.android.com/jetpack/androidx/releases/activity'),
   },
   {
     id: 'core-ktx',
     name: 'AndroidX Core KTX',
     policy: 'auto-minor',
-    refs: [ref(MAIN_CATALOG, 'coreKtx')],
+    key: 'coreKtx',
     source: moduleSource('androidx.core', 'core-ktx', ['google'], 'https://developer.android.com/jetpack/androidx/releases/core'),
   },
   {
     id: 'lifecycle',
     name: 'AndroidX Lifecycle',
     policy: 'auto-minor',
-    refs: [ref(MAIN_CATALOG, 'lifecycleRuntimeKtx')],
+    key: 'lifecycleRuntimeKtx',
     source: moduleSource('androidx.lifecycle', 'lifecycle-runtime-ktx', ['google'], 'https://developer.android.com/jetpack/androidx/releases/lifecycle'),
   },
   {
     id: 'navigation-event',
     name: 'AndroidX Navigation Event',
     policy: 'auto-minor',
-    refs: [ref(MAIN_CATALOG, 'navigationevent')],
+    key: 'navigationevent',
     source: moduleSource('androidx.navigationevent', 'navigationevent-compose', ['google'], 'https://developer.android.com/jetpack/androidx/releases/navigationevent'),
   },
   {
     id: 'compose-bom',
     name: 'AndroidX Compose BOM',
     policy: 'auto-minor',
-    refs: [ref(MAIN_CATALOG, 'composeBom')],
+    key: 'composeBom',
     source: moduleSource('androidx.compose', 'compose-bom', ['google'], 'https://developer.android.com/develop/ui/compose/bom/bom-mapping'),
   },
   {
     id: 'miuix',
     name: 'Miuix',
     policy: 'auto-minor',
-    refs: [ref(MAIN_CATALOG, 'miuix')],
+    key: 'miuix',
     source: moduleSource('top.yukonga.miuix.kmp', 'miuix-glass-android', ['central'], 'https://github.com/compose-miuix-ui/miuix/releases'),
   },
   {
     id: 'junit',
     name: 'JUnit 4',
     policy: 'auto-minor',
-    refs: [ref(MAIN_CATALOG, 'junit')],
+    key: 'junit',
     source: moduleSource('junit', 'junit', ['central'], 'https://github.com/junit-team/junit4/releases'),
-  },
-  {
-    id: 'compose-multiplatform',
-    name: 'Compose Multiplatform',
-    policy: 'manual',
-    refs: [ref(SCRIPTA_CATALOG, 'compose-multiplatform')],
-    source: moduleSource('org.jetbrains.compose', 'compose-gradle-plugin', ['central'], 'https://github.com/JetBrains/compose-multiplatform/releases'),
   },
   {
     id: 'gradle',
     name: 'Gradle Wrapper',
     policy: 'manual',
-    refs: [],
     source: { type: 'gradle', url: 'https://gradle.org/releases/' },
   },
 ]
@@ -294,13 +284,9 @@ export async function updateAndroidDependencies({
   fetchImpl = globalThis.fetch,
   write = true,
 } = {}) {
-  const catalogContents = new Map([
-    [MAIN_CATALOG, fs.readFileSync(path.join(rootDir, MAIN_CATALOG), 'utf8').replace(/\r\n/g, '\n')],
-    [SCRIPTA_CATALOG, fs.readFileSync(path.join(rootDir, SCRIPTA_CATALOG), 'utf8').replace(/\r\n/g, '\n')],
-  ])
-  const catalogVersions = new Map(
-    [...catalogContents].map(([file, content]) => [file, parseCatalogVersions(content)]),
-  )
+  const catalogPath = path.join(rootDir, MAIN_CATALOG)
+  let catalog = fs.readFileSync(catalogPath, 'utf8').replace(/\r\n/g, '\n')
+  const catalogVersions = parseCatalogVersions(catalog)
   const report = { checked: ANDROID_DEPENDENCIES.length, updated: [], manual: [], diagnostics: [] }
 
   await Promise.all(ANDROID_DEPENDENCIES.map(async (dependency) => {
@@ -309,15 +295,8 @@ export async function updateAndroidDependencies({
       if (dependency.source.type === 'gradle') {
         current = readGradleWrapperVersion(rootDir)
       } else {
-        const values = dependency.refs.map(({ file, key }) => {
-          const value = catalogVersions.get(file)?.get(key)
-          if (!value) throw new Error(`${file} 缺少版本键 ${key}`)
-          return value
-        })
-        if (new Set(values).size !== 1) {
-          throw new Error(`重复版本未同步: ${values.join(' / ')}`)
-        }
-        current = values[0]
+        current = catalogVersions.get(dependency.key)
+        if (!current) throw new Error(`${MAIN_CATALOG} 缺少版本键 ${dependency.key}`)
       }
 
       const versions = await fetchSourceVersions(dependency.source, fetchImpl)
@@ -329,18 +308,14 @@ export async function updateAndroidDependencies({
       if (!latest || compare(latest, current) <= 0) return
 
       if (compare(target, current) > 0) {
-        for (const { file, key } of dependency.refs) {
-          const content = updateCatalogVersion(catalogContents.get(file), key, target)
-          catalogContents.set(file, content)
-          catalogVersions.get(file).set(key, target)
-        }
+        catalog = updateCatalogVersion(catalog, dependency.key, target)
         report.updated.push({
           id: dependency.id,
           name: dependency.name,
           from: current,
           to: target,
           latest,
-          files: dependency.refs.map(({ file }) => file),
+          files: [MAIN_CATALOG],
           sourceUrl: dependency.source.url,
         })
       }
@@ -365,9 +340,7 @@ export async function updateAndroidDependencies({
   report.diagnostics.sort((a, b) => a.name.localeCompare(b.name, 'en'))
 
   if (write && report.updated.length > 0) {
-    for (const [file, content] of catalogContents) {
-      atomicWrite(path.join(rootDir, file), `${content.replace(/\n*$/, '')}\n`)
-    }
+    atomicWrite(catalogPath, `${catalog.replace(/\n*$/, '')}\n`)
   }
   return report
 }

@@ -352,6 +352,15 @@
     <string name="json_schema_issues_summary">Нажмите на ошибку, чтобы перейти к ней</string>
     <string name="json_undo">Отменить</string>
     <string name="json_redo">Повторить</string>
+    <string name="json_case">Учитывать регистр</string>
+    <string name="json_word">Слово целиком</string>
+    <string name="json_regex">Регулярное выражение</string>
+    <string name="json_invalid_regex">Ошибка в выражении</string>
+    <string name="json_prev">Назад</string>
+    <string name="json_next">Далее</string>
+    <string name="json_replace_all">Заменить все</string>
+    <string name="json_line_range">Строка (1–%1$d)</string>
+    <string name="json_jump">Перейти</string>
     <string name="json_find">Найти</string>
     <string name="json_replace_short">Заменить</string>
     <string name="json_goto_line_short">К строке</string>
