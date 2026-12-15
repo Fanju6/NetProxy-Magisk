@@ -12,7 +12,6 @@ NetProxy 的 sing-box 配置位于：
 config/singbox/
 ├── config.json    # 唯一静态主配置
 └── rules/
-    ├── local/     # 可编辑的本地规则集
     └── remote/    # 内置远程 SRS 规则资源
 
 data/catalog/
@@ -71,7 +70,7 @@ Wi-Fi 策略只临时使用 `Direct` 或保存的默认模式，不写回主配�
 
 ### 默认配置来源
 
-默认配置参考 [CHIZI-0618 的上游配置](https://gist.github.com/CHIZI-0618/35f59df7b17bf66ea988d775aaf76152/a950e96dbe9bea70a1cd7905c9d74b21bf0d86a0)。DNS 服务器、匹配顺序、规则集标签与模板、HTTP Client 和路由选项保持一致，包括 `find_process: true`；observability 不额外默认开启。
+默认配置参考 [CHIZI-0618 的上游配置](https://gist.github.com/CHIZI-0618/35f59df7b17bf66ea988d775aaf76152/a950e96dbe9bea70a1cd7905c9d74b21bf0d86a0)。默认 DNS 和路由按域名优先级分流，保留原生规则集和 HTTP Client，包括 `find_process: true`；observability 不额外默认开启。
 
 仅保留以下部署差异：
 
@@ -105,10 +104,10 @@ su -c '/data/adb/modules/netproxy/netproxyctl config apply --revision <读到的
 
 ## 规则集
 
-- `rules/local/`：用户可编辑的 `block.json`、`direct.json` 和 `proxy.json` 等规则集。
-- `rules/remote/`：模块内置的 `.srs` 规则资源，由远程 Provider 更新，不通过配置编辑器修改。
+- `route.rule_set` 支持原生 inline、local、remote 规则集。自定义分流直接写入 `route.rules` 和 `dns.rules`。
+- `rules/remote/`：模块内置的 `.srs` 规则资源，由 sing-box 更新，不通过配置编辑器修改。
 
-本地规则和内置远程规则是两类不同资源。升级时内置资源按工作流更新，本地规则属于用户数据并由安装流程保留。
+保留配置升级时会保留主配置和自定义文件，`rules/remote/` 使用安装包提供的资源。
 
 ## Catalog 与运行时
 

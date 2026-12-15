@@ -294,7 +294,6 @@
     <string name="kernel_settings">Core configuration</string>
     <string name="kernel_settings_summary">Edit and check sing-box configuration</string>
     <string name="singbox_main_config">Main configuration</string>
-    <string name="singbox_rule_files">Local rule sets</string>
     <string name="singbox_runtime_configs">Runtime configuration</string>
     <string name="singbox_check_all">Check all configuration</string>
     <string name="singbox_check_success">All configuration is valid</string>
@@ -331,7 +330,6 @@
     <string name="singbox_document_http_clients_summary">HTTP clients used for remote resources</string>
     <string name="singbox_document_services">Service API</string>
     <string name="singbox_document_services_summary">Service API and Dashboard</string>
-    <string name="singbox_document_source_summary">Local rule set source file</string>
     <string name="singbox_document_runtime_summary">Generated automatically when the module starts</string>
     <string name="singbox_document_custom_summary">Separate section in the main configuration</string>
     <string name="json_format_short">Format</string>
@@ -634,7 +632,11 @@
     <string name="routing_delete_action">Delete rule</string>
     <string name="routing_saving">Saving…</string>
     <string name="routing_delete_hint">Other rules will remain unchanged.</string>
-    <string name="routing_raw">Edit rule-set JSON</string>
+    <string name="routing_raw">Edit configuration JSON</string>
+    <string name="routing_invalid_document">Check route.rules and dns.rules in the JSON editor.</string>
+    <string name="routing_only">Route only</string>
+    <string name="routing_sync_dns">Sync domain rule</string>
+    <string name="routing_delete_dns">Also delete the matching DNS rule? The two rules will be removed together.</string>
     <string name="routing_empty">No custom rules</string>
     <string name="routing_empty_hint">Add a rule for an app, domain, IP address or port.</string>
     <string name="routing_values_count">%1$d values</string>
@@ -680,6 +682,5 @@
     <string name="routing_error_port">Enter port numbers from 1 to 65535.</string>
     <string name="routing_error_port_range">Use start:end, with ports from 1 to 65535 and start no greater than end.</string>
     <string name="routing_error_package_name">Enter a full package name, such as com.android.chrome, without a user ID, spaces or a URL.</string>
-    <string name="routing_invalid_document">This rule set cannot be edited as a form. Check its version and rules in the JSON editor.</string>
     <string name="routing_reload_draft">Discard draft and reload</string>
 </resources>

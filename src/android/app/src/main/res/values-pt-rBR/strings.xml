@@ -294,7 +294,6 @@
     <string name="kernel_settings">Configuração do núcleo</string>
     <string name="kernel_settings_summary">Editar e verificar a configuração do sing-box</string>
     <string name="singbox_main_config">Configuração principal</string>
-    <string name="singbox_rule_files">Conjuntos de regras locais</string>
     <string name="singbox_runtime_configs">Configuração de runtime</string>
     <string name="singbox_check_all">Verificar toda a configuração</string>
     <string name="singbox_check_success">Toda a configuração é válida</string>
@@ -331,7 +330,6 @@
     <string name="singbox_document_http_clients_summary">Clientes HTTP usados para recursos remotos</string>
     <string name="singbox_document_services">API de serviço</string>
     <string name="singbox_document_services_summary">API de serviço e Painel</string>
-    <string name="singbox_document_source_summary">Arquivo de origem do conjunto de regras local</string>
     <string name="singbox_document_runtime_summary">Gerada automaticamente quando o módulo inicia</string>
     <string name="singbox_document_custom_summary">Seção separada na configuração principal</string>
     <string name="json_format_short">Formatar</string>
@@ -634,7 +632,11 @@
     <string name="routing_delete_action">Excluir regra</string>
     <string name="routing_saving">Salvando…</string>
     <string name="routing_delete_hint">As outras regras permanecerão inalteradas.</string>
-    <string name="routing_raw">Editar o JSON do conjunto de regras</string>
+    <string name="routing_raw">Editar JSON da configuração</string>
+    <string name="routing_invalid_document">Verifique route.rules e dns.rules no editor JSON.</string>
+    <string name="routing_only">Somente rota</string>
+    <string name="routing_sync_dns">Sincronizar domínio</string>
+    <string name="routing_delete_dns">A regra DNS correspondente também será excluída.</string>
     <string name="routing_empty">Nenhuma regra personalizada</string>
     <string name="routing_empty_hint">Adicione uma regra para um app, domínio, endereço IP ou porta.</string>
     <string name="routing_values_count">%1$d valores</string>
@@ -680,6 +682,5 @@
     <string name="routing_error_port">Insira números de porta de 1 a 65535.</string>
     <string name="routing_error_port_range">Use início:fim, com portas de 1 a 65535 e início não maior que o fim.</string>
     <string name="routing_error_package_name">Insira um nome de pacote completo, como com.android.chrome, sem ID de usuário, espaços ou URL.</string>
-    <string name="routing_invalid_document">Este conjunto de regras não pode ser editado como formulário. Verifique sua versão e regras no editor JSON.</string>
     <string name="routing_reload_draft">Descartar rascunho e recarregar</string>
 </resources>

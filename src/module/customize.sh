@@ -9,7 +9,7 @@
 SKIPUNZIP=1
 umask 077
 readonly MODULE_ID=netproxy
-readonly CONFIG_ENTRIES="config/module.json config/inbound/inbound.json config/singbox/config.json config/singbox/rules/local"
+readonly CONFIG_ENTRIES="config/module.json config/inbound/inbound.json config/singbox/config.json"
 readonly EXECUTABLE_FILES="bin/sing-box bin/netproxyctl action.sh netproxyctl service.sh uninstall.sh"
 
 INSTALL_MODE=fresh

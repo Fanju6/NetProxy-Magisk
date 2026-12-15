@@ -318,7 +318,6 @@
     <string name="kernel_settings">内核配置</string>
     <string name="kernel_settings_summary">编辑与检查 sing-box 配置文件</string>
     <string name="singbox_main_config">主配置</string>
-    <string name="singbox_rule_files">本地规则集</string>
     <string name="singbox_runtime_configs">运行时配置</string>
     <string name="singbox_check_all">检查全部配置</string>
     <string name="singbox_check_success">全部配置有效</string>
@@ -355,7 +354,6 @@
     <string name="singbox_document_http_clients_summary">远程资源使用的 HTTP 客户端</string>
     <string name="singbox_document_services">Service API</string>
     <string name="singbox_document_services_summary">Service API 与 Dashboard</string>
-    <string name="singbox_document_source_summary">本地规则集源文件</string>
     <string name="singbox_document_runtime_summary">由模块启动时自动生成</string>
     <string name="singbox_document_custom_summary">主配置中的独立分区</string>
     <string name="json_format_short">格式</string>
@@ -664,7 +662,11 @@
     <string name="routing_delete_action">删除规则</string>
     <string name="routing_saving">正在保存…</string>
     <string name="routing_delete_hint">其他规则保持不变。</string>
-    <string name="routing_raw">编辑规则集 JSON</string>
+    <string name="routing_raw">编辑配置 JSON</string>
+    <string name="routing_invalid_document">请在 JSON 编辑器中检查 route.rules 和 dns.rules。</string>
+    <string name="routing_only">仅路由</string>
+    <string name="routing_sync_dns">同步域名规则</string>
+    <string name="routing_delete_dns">将同时删除对应的 DNS 规则。</string>
     <string name="routing_empty">暂无自定义规则</string>
     <string name="routing_empty_hint">添加应用、域名、IP 地址或端口规则。</string>
     <string name="routing_values_count">%1$d 个匹配值</string>
@@ -710,6 +712,5 @@
     <string name="routing_error_port">请填写 1 至 65535 的端口数字。</string>
     <string name="routing_error_port_range">请按 起始端口:结束端口 填写，范围为 1 至 65535，起始值不能大于结束值。</string>
     <string name="routing_error_package_name">请填写完整包名，例如 com.android.chrome，不要包含用户 ID、空格或网址。</string>
-    <string name="routing_invalid_document">该规则集暂时无法使用表单编辑，请在 JSON 编辑器中检查 version 和 rules。</string>
     <string name="routing_reload_draft">丢弃草稿并重新加载</string>
 </resources>

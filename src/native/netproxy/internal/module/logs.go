@@ -163,11 +163,6 @@ func ExportDiagnostics(options Options, output io.Writer) (err error) {
 		archiveFile{source: options.InboundConfig, name: "config/inbound.json", redact: true},
 		archiveFile{source: paths.SingBoxConfig(options.SingBoxDir), name: "config/singbox/config.json", redact: true},
 	)
-	for _, directory := range []struct{ path, name string }{
-		{paths.SingBoxLocalRulesDir(options.SingBoxDir), "config/singbox/rules/local"},
-	} {
-		appendDirectoryFiles(&files, directory.path, directory.name, true, false)
-	}
 	appendDirectoryFiles(&files,
 		paths.SingBoxRemoteRulesDir(options.SingBoxDir),
 		"config/singbox/rules/remote", false, false,

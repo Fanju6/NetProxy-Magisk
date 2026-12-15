@@ -54,7 +54,6 @@ internal class SingBoxConfigViewModel(
                                     filename = document.filename,
                                     category = when {
                                         document.id == "inbound" || document.id.startsWith("inbound/") -> SingBoxDocumentCategory.Inbound
-                                        document.category == "rules" -> SingBoxDocumentCategory.LocalRule
                                         document.category == "runtime" -> SingBoxDocumentCategory.Runtime
                                         else -> SingBoxDocumentCategory.Config
                                     },

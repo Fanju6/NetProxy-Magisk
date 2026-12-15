@@ -73,7 +73,6 @@ import com.fanjv.netproxy.core.ui.component.AppSnackbarHost
 import com.fanjv.netproxy.core.ui.component.BackIconButton
 import com.fanjv.netproxy.core.ui.component.BlurredBar
 import com.fanjv.netproxy.feature.kernel.presentation.SingBoxConfigViewModel
-import com.fanjv.netproxy.feature.kernel.presentation.SingBoxDocumentCategory
 import com.fanjv.netproxy.feature.kernel.presentation.SingBoxDocumentSaveResult
 import com.fanjv.netproxy.feature.kernel.presentation.documentTitle
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
@@ -162,8 +161,6 @@ internal fun SingBoxJsonEditScreen(
     val document = configState.documents.firstOrNull { it.id == documentId }
     val displayFilename = document?.let { documentTitle(it) } ?: documentId.substringAfterLast('/')
     val isEditable = document?.editable ?: !documentId.startsWith("runtime/")
-    val usesRootSchema = document?.category != SingBoxDocumentCategory.LocalRule &&
-            !documentId.startsWith("singbox/rules/local/")
 
     LaunchedEffect(documentId) {
         if (configState.documents.isEmpty()) viewModel.refreshDocuments()
@@ -198,14 +195,14 @@ internal fun SingBoxJsonEditScreen(
         saveFailureDetail = ""
         showSaveFailureDialog = false
     }
-    LaunchedEffect(documentVersion, hasLoaded, isSaving, usesRootSchema, schemaValidator) {
+    LaunchedEffect(documentVersion, hasLoaded, isSaving, schemaValidator) {
         validation = null
         showSchemaIssuesDialog = false
         if (!hasLoaded || isSaving) return@LaunchedEffect
 
         delay(VALIDATION_DEBOUNCE_MS)
         val text = controller.getText()
-        val result = validateEditorJson(text, schemaValidator.takeIf { usesRootSchema }, schemaText)
+        val result = validateEditorJson(text, schemaValidator, schemaText)
         ensureActive()
         if (controller.documentVersion != documentVersion) return@LaunchedEffect
         validation = result
@@ -287,8 +284,7 @@ internal fun SingBoxJsonEditScreen(
                     validation = SingBoxSchemaValidationResult.Invalid(listOf(jsonSyntaxIssue(text, error, schemaText)))
                     return@launch
                 }
-                val validationResult = if (usesRootSchema) schemaValidator.validate(text, parsed)
-                    else SingBoxSchemaValidationResult.Valid
+                val validationResult = schemaValidator.validate(text, parsed)
                 ensureActive()
                 if (controller.documentVersion != version) return@launch
                 validation = validationResult
@@ -432,7 +428,7 @@ internal fun SingBoxJsonEditScreen(
                         bottomContentInset = toolbarInset,
                         compactSearch = compactInput || window.containerSize.height < with(density) { 420.dp.roundToPx() },
                         completionProvider = completionProvider.takeIf {
-                            usesRootSchema && !isExiting
+                            !isExiting
                         },
                         highlighter = highlighter,
                         topContentInset = innerPadding.calculateTopPadding(),
@@ -488,7 +484,7 @@ internal fun SingBoxJsonEditScreen(
                     ),
                     EditorAction(
                         label = stringResource(R.string.json_completion_short),
-                        enabled = toolbarEnabled && isEditable && usesRootSchema,
+                        enabled = toolbarEnabled && isEditable,
                         onClick = controller::openCompletion,
                     ),
                     EditorAction(

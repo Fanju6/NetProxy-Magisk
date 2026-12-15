@@ -23,19 +23,13 @@ NetProxy 的分流行为由四层共同决定：
 
 全部直连，常用于临时停用代理。
 
-## 规则集位置
+## 自定义分流
 
-```text
-/data/adb/modules/netproxy/config/singbox/rules/
-├── local/     # block.json、direct.json、proxy.json 等用户规则
-└── remote/    # Ads_AWAvenue.json，geosite/ 与 geoip/ 下的 SRS 规则集
-```
+在「设置 → 路由规则」点击「+」，选择代理、直连、拦截或指定策略组。保存直接修改 `config/singbox/config.json` 的 `route.rules`。IP、应用和端口只决定连接出口，不改变 DNS。
 
-`Rule` 模式会同时使用静态路由配置和规则集。远程 JSON/SRS 规则由 sing-box 自动更新，用户编辑器不应修改它们；需要自定义规则时修改 `rules/local/`。
+新增域名规则默认同步到 `dns.rules`，也可选「仅路由」。直连使用 `dns-direct`，代理和指定策略组使用 `dns-proxy`，拦截使用 `reject`。指定策略组控制连接出口，并不改变代理 DNS 自身的出口。缺少对应服务器或存在冲突时仅编辑路由。删除时如有唯一匹配的简单 DNS 规则，会提示一并删除；高级 DNS 策略请直接编辑 JSON。
 
-在管理器「设置 → 路由规则」可以查看本地快捷规则和可图形化编辑的策略组规则。点击右上角「+」，选择代理、直连、拦截或「指定策略组」，再填写匹配条件。快捷规则保留所属规则集；「指定策略组」写入主配置的原生路由规则，不创建额外文件。
-
-默认路由会自动定位新策略组规则。自定义路由无法自动定位时，可在弹窗的「插入位置」按实际执行顺序选择某条规则之前或最后；前面的规则可能先匹配，其他规则不会被重新排序。若保存前路由已被更改，重新加载后需要再选位置，其他草稿内容保留。多条件或高级规则仍用 JSON 编辑器。删除策略组前，先修改仍指向它的路由规则或默认出站。
+默认路由将新规则放在模式和 DNS 接管之后、内置广告与站点规则之前。自定义路由无法自动定位时，可在弹窗的「插入位置」按实际执行顺序选择某条规则之前或最后；前面的规则可能先匹配，其他规则不会被重新排序。若保存前路由已被更改，重新加载后需要再选位置，其他草稿内容保留。多条件或高级规则仍用 JSON 编辑器。删除策略组前，先修改仍指向它的路由规则或默认出站。
 
 「安卓应用」可以选择已安装应用，也可填写完整包名，例如 `com.android.chrome`，每行一个，不加用户 ID。路由只处理已经被入站接管的流量；需要按 Android 用户控制接管范围时使用「应用代理」。
 
@@ -70,16 +64,16 @@ eBPF 的 `local.dns_mode` 与 `shared.dns_mode` 分别控制两条数据路径�
 
 本机默认 `respect_policy`，共享默认 `hijack`。TUN 使用自己的 `dns_mode`：默认 `hijack`，也有 `disabled` 与高级 `native`；`dns_address` 默认由上游推导，不能把 native 当作 Android 系统全局 DNS 设置。
 
-sing-box 侧 DNS 服务器、域名解析策略和 DNS 路由位于 `config/singbox/config.json` 的 `dns` 分区。默认 DNS A/AAAA 查询使用真实的 `dns-proxy` 服务器组，不使用 FakeIP 地址池。DNS 最终出站由 DNS 配置和核心实际模式共同决定；若将兜底 DNS 设置为直连，解析请求可能不经过代理，这是可预期的配置取舍，不等同于核心故障。
+sing-box 侧 DNS 服务器、域名解析策略和 DNS 路由位于 `config/singbox/config.json` 的 `dns` 分区。默认 DNS A/AAAA 查询使用真实地址，不使用 FakeIP 地址池。DNS 最终出站由 DNS 配置和核心实际模式共同决定；若将兜底 DNS 设置为直连，解析请求可能不经过代理，这是可预期的配置取舍，不等同于核心故障。
 
-本地规则集可同时包含域名和 IP。默认配置使用 `evaluate` 获取代理 DNS 响应，再以 `match_response` 匹配这些规则集，不使用旧式 DNS 地址过滤。规则模式下，直连 DNS 分流前可能先产生一次代理 DNS 查询；命中 Proxy 或 Direct 出站模式时直接使用对应 DNS。
+规则模式按自定义域名、广告域名、Bilibili、指定代理站点、Apple 中国和中国域名的顺序匹配。Bilibili 和国内域名直接使用国内 DNS；AI、GitHub、YouTube、Google、Telegram、Netflix 和 Spotify 优先走代理 DNS。其余请求由 `dns-proxy` 兜底，不先查代理再重查直连。
 
-规则模式下，Bilibili 使用直连 DNS。Apple 中国和中国域名使用直连 DNS，但排除明确指定代理的 AI、GitHub、YouTube、Google、Telegram、Netflix 和 Spotify 站点。其他查询复用已取得的成功代理响应，未取得成功响应时由 `dns-proxy` 兜底。
+默认 DNS 只用纯域名集。AWAvenue 含有 IP 条件，只在 Route 阶段拦截，因此部分广告域名仍可解析。Route 继续负责域名分流和后续 IP 判断。保留配置升级不会改写已有规则；采用新默认配置时需自行重建旧文件中的自定义分流。
 
 ## 排查顺序
 
 1. 查看 `service status` 的实际 `outbound_mode` 与 `active_backend`，未确认后端时不要从模板猜测。
 2. 确认当前后端的原生绕过、接口、地址筛选和共用应用名单。
-3. 检查 `rules/local/` 与 `rules/remote/` 是否存在且可读。
+3. 检查主配置所引用的规则集及 `rules/remote/` 是否存在且可读。
 4. 检查 `dns` 分区的 DNS 服务器和最终出站。
 5. 查看 sing-box 核心日志和 Service API Dashboard 的连接结果。

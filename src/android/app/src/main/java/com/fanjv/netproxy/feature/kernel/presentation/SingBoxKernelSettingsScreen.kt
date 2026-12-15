@@ -63,9 +63,6 @@ internal fun SingBoxKernelSettingsScreen(
     val configDocuments = state.documents.filter {
         it.category == SingBoxDocumentCategory.Config
     }
-    val localRuleDocuments = state.documents.filter {
-        it.category == SingBoxDocumentCategory.LocalRule
-    }
     val runtimeDocuments = state.documents.filter {
         it.category == SingBoxDocumentCategory.Runtime
     }
@@ -139,14 +136,6 @@ internal fun SingBoxKernelSettingsScreen(
                             keyPrefix = "singbox_config",
                             title = { stringResource(R.string.singbox_main_config) },
                             documents = configDocuments,
-                            onOpen = { navigator.push(Route.JsonEdit(it.id)) },
-                        )
-                    }
-                    if (localRuleDocuments.isNotEmpty()) {
-                        documentSection(
-                            keyPrefix = "singbox_local_rules",
-                            title = { stringResource(R.string.singbox_rule_files) },
-                            documents = localRuleDocuments,
                             onOpen = { navigator.push(Route.JsonEdit(it.id)) },
                         )
                     }
@@ -242,7 +231,6 @@ private fun documentSummary(document: SingBoxDocument): String {
         "http_clients" -> stringResource(R.string.singbox_document_http_clients_summary)
         "services" -> stringResource(R.string.singbox_document_services_summary)
         else -> when (document.category) {
-            SingBoxDocumentCategory.LocalRule -> stringResource(R.string.singbox_document_source_summary)
             SingBoxDocumentCategory.Runtime -> stringResource(R.string.singbox_document_runtime_summary)
             SingBoxDocumentCategory.Config -> stringResource(R.string.singbox_document_custom_summary)
             SingBoxDocumentCategory.Inbound -> stringResource(R.string.inbound_full_json)

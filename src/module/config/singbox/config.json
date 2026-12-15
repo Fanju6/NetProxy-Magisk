@@ -48,29 +48,17 @@
     "rules": [
       { "clash_mode": "Proxy", "action": "route", "server": "dns-proxy" },
       { "clash_mode": "Direct", "action": "route", "server": "dns-direct" },
-      { "action": "evaluate", "server": "dns-proxy" },
-      { "match_response": true, "rule_set": "direct", "action": "route", "server": "dns-direct" },
-      { "match_response": true, "rule_set": "proxy", "response_rcode": "NOERROR", "action": "respond" },
-      { "match_response": true, "rule_set": "proxy", "action": "route", "server": "dns-proxy" },
-      { "match_response": true, "rule_set": ["block", "Ads_AWAvenue", "geosite/category-ads-all"], "action": "reject" },
+      { "rule_set": "geosite/category-ads-all", "action": "reject" },
       { "rule_set": "geosite/bilibili", "action": "route", "server": "dns-direct" },
       {
-        "type": "logical",
-        "mode": "and",
-        "rules": [
-          { "rule_set": ["geosite/apple-cn", "geosite/cn"] },
-          {
-            "invert": true,
-            "rule_set": [
-              "geosite/category-ai-!cn", "geosite/github", "geosite/youtube", "geosite/google",
-              "geosite/telegram", "geosite/netflix", "geosite/spotify"
-            ]
-          }
+        "rule_set": [
+          "geosite/category-ai-!cn", "geosite/github", "geosite/youtube", "geosite/google",
+          "geosite/telegram", "geosite/netflix", "geosite/spotify"
         ],
         "action": "route",
-        "server": "dns-direct"
+        "server": "dns-proxy"
       },
-      { "match_response": true, "response_rcode": "NOERROR", "action": "respond" }
+      { "rule_set": ["geosite/apple-cn", "geosite/cn"], "action": "route", "server": "dns-direct" }
     ],
     "final": "dns-proxy",
     "optimistic": true,
@@ -96,7 +84,6 @@
     "default_http_client": "s-download",
     "default_domain_resolver": "dns-direct",
     "rule_set": [
-      { "type": "local", "tag": ["block", "direct", "proxy"], "format": "source", "path": "./rules/local/{tag}.json" },
       {
         "type": "remote",
         "tag": "Ads_AWAvenue",
@@ -123,9 +110,7 @@
       { "action": "sniff" },
       { "type": "logical", "mode": "or", "rules": [{ "port": 53 }, { "protocol": "dns" }], "action": "hijack-dns" },
       { "clash_mode": "Proxy", "action": "route", "outbound": "Proxy" },
-      { "rule_set": "proxy", "action": "route", "outbound": "Proxy" },
-      { "rule_set": "direct", "action": "route", "outbound": "direct" },
-      { "rule_set": ["block", "Ads_AWAvenue", "geosite/category-ads-all"], "action": "reject" },
+      { "rule_set": ["Ads_AWAvenue", "geosite/category-ads-all"], "action": "reject" },
       { "rule_set": "geosite/bilibili", "action": "route", "outbound": "direct" },
       {
         "rule_set": [

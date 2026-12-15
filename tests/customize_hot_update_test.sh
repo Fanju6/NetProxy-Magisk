@@ -47,7 +47,7 @@ module_fixture() {
 
 write_module() {
   target="$1" label="$2"
-  mkdir -p "$target/bin" "$target/config/inbound" "$target/config/singbox/rules/local" \
+  mkdir -p "$target/bin" "$target/config/inbound" "$target/config/singbox/rules/custom" \
     "$target/config/singbox/rules/remote" "$target/config/singbox/custom-state" \
     "$target/data/catalog/default" "$target/runtime" "$target/logs"
   printf 'id=netproxy\nversion=%s\n' "$label" > "$target/module.prop"
@@ -58,7 +58,7 @@ write_module() {
     inbound_fixture "$label" > "$target/config/inbound/inbound.json"
   fi
   printf '%s\n' "$label-config" > "$target/config/singbox/config.json"
-  printf '%s\n' "$label-local" > "$target/config/singbox/rules/local/custom.json"
+  printf '%s\n' "$label-local" > "$target/config/singbox/rules/custom/custom.json"
   printf '%s\n' "$label-remote" > "$target/config/singbox/rules/remote/test.srs"
   printf '%s\n' "$label-cache" > "$target/config/singbox/cache.db"
   printf '%s\n' "$label-state" > "$target/config/singbox/custom-state/state.json"
@@ -235,14 +235,14 @@ test_snapshot_modes() (
       assert_inbound "$STAGE/config/inbound/inbound.json" current
       assert_module "$STAGE/config/module.json" current
       assert_value "$STAGE/config/singbox/config.json" current-config
-      assert_value "$STAGE/config/singbox/rules/local/custom.json" current-local
+      assert_value "$STAGE/config/singbox/rules/custom/custom.json" current-local
       assert_value "$STAGE/config/singbox/cache.db" current-cache
       assert_value "$STAGE/config/singbox/custom-state/state.json" current-state
       assert_value "$STAGE/config/telemetry/state.json" current-telemetry-queue
     else
       assert_inbound "$STAGE/config/inbound/inbound.json" package
       assert_module "$STAGE/config/module.json" package
-      assert_value "$STAGE/config/singbox/rules/local/custom.json" package-local
+      assert_value "$STAGE/config/singbox/rules/custom/custom.json" package-local
       assert_value "$STAGE/config/singbox/cache.db" package-cache
       assert_value "$STAGE/config/singbox/custom-state/state.json" package-state
       [ ! -e "$STAGE/config/telemetry/state.json" ]

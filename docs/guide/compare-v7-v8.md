@@ -323,7 +323,7 @@ webroot/                模块 WebUI、Service Dashboard
 
 规则进一步区分：
 
-- `rules/local/`：随配置使用的本地 source 规则；
+- 主配置中的 `route.rules` 和 `dns.rules`：自定义分流与域名解析策略；
 - `rules/remote/`：由远程 Provider 管理的内置 SRS 规则资源；
 - Catalog：用户节点和订阅 Provider；
 - runtime：不可由用户编辑的运行时投影。

@@ -294,7 +294,6 @@
     <string name="kernel_settings">Конфигурация ядра</string>
     <string name="kernel_settings_summary">Редактирование и проверка конфигурации sing-box</string>
     <string name="singbox_main_config">Основная конфигурация</string>
-    <string name="singbox_rule_files">Локальные наборы правил</string>
     <string name="singbox_runtime_configs">Рабочая конфигурация</string>
     <string name="singbox_check_all">Проверить всю конфигурацию</string>
     <string name="singbox_check_success">Конфигурация корректна</string>
@@ -331,7 +330,6 @@
     <string name="singbox_document_http_clients_summary">Клиенты HTTP для удалённых ресурсов</string>
     <string name="singbox_document_services">Service API</string>
     <string name="singbox_document_services_summary">Service API и Dashboard</string>
-    <string name="singbox_document_source_summary">Исходный файл локального набора правил</string>
     <string name="singbox_document_runtime_summary">Создаётся автоматически при запуске модуля</string>
     <string name="singbox_document_custom_summary">Отдельный раздел основной конфигурации</string>
     <string name="json_format_short">Формат</string>
@@ -634,7 +632,11 @@
     <string name="routing_delete_action">Удалить правило</string>
     <string name="routing_saving">Сохранение…</string>
     <string name="routing_delete_hint">Остальные правила останутся без изменений.</string>
-    <string name="routing_raw">Изменить JSON набора правил</string>
+    <string name="routing_raw">Изменить JSON конфигурации</string>
+    <string name="routing_invalid_document">Проверьте route.rules и dns.rules в редакторе JSON.</string>
+    <string name="routing_only">Только маршрут</string>
+    <string name="routing_sync_dns">Синхронизировать домен</string>
+    <string name="routing_delete_dns">Соответствующее правило DNS также будет удалено.</string>
     <string name="routing_empty">Нет пользовательских правил</string>
     <string name="routing_empty_hint">Добавьте правило для приложения, домена, IP-адреса или порта.</string>
     <string name="routing_values_count">Значений: %1$d</string>
@@ -680,6 +682,5 @@
     <string name="routing_error_port">Введите номера портов от 1 до 65535.</string>
     <string name="routing_error_port_range">Используйте начало:конец, от 1 до 65535. Начало не должно превышать конец.</string>
     <string name="routing_error_package_name">Введите полное имя пакета, например com.android.chrome, без ID пользователя, пробелов и URL.</string>
-    <string name="routing_invalid_document">Этот набор нельзя изменить в форме. Проверьте version и rules в редакторе JSON.</string>
     <string name="routing_reload_draft">Отбросить черновик и перечитать</string>
 </resources>

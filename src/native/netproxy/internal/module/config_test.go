@@ -1,15 +1,18 @@
 package module
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
-func TestValidateLocalRuleSetUsesCoreMatchers(t *testing.T) {
+func TestNativeLocalRuleSetUsesCoreMatchers(t *testing.T) {
 	options := Options{SingBoxPath: targetCoreBinary(t)}
 	for _, test := range []struct {
 		name, content, message string
@@ -25,7 +28,6 @@ func TestValidateLocalRuleSetUsesCoreMatchers(t *testing.T) {
 		{"unconditional", `{"version":1,"rules":[{}]}`, ""},
 		{"invalid-mode", `{"version":1,"rules":[{"type":"logical","mode":"invalid","rules":[{"domain":"example.com"}]}]}`, "logical mode"},
 		{"unknown-field", `{"version":1,"rules":[{"outbound":"Proxy"}]}`, "规则集"},
-		{"duplicate-key", `{"version":1,"version":2,"rules":[]}`, "JSON"},
 		{"invalid-version", `{"version":99,"rules":[]}`, "version"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -33,7 +35,15 @@ func TestValidateLocalRuleSetUsesCoreMatchers(t *testing.T) {
 			if err := os.WriteFile(candidate, []byte(test.content), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			err := validateConfig(context.Background(), options, "singbox/rules/local/proxy.json", candidate, []byte(test.content))
+			check, err := json.Marshal(map[string]any{"route": map[string]any{"rule_set": []map[string]string{
+				{"type": "local", "tag": "custom", "format": "source", "path": candidate},
+			}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			command := exec.CommandContext(context.Background(), options.SingBoxPath, "check", "--disable-color", "-c", "stdin")
+			command.Stdin = bytes.NewReader(check)
+			err = runCoreCheck(context.Background(), command, "规则集检查失败")
 			if test.message == "" {
 				if err != nil {
 					t.Fatal(err)
@@ -43,19 +53,28 @@ func TestValidateLocalRuleSetUsesCoreMatchers(t *testing.T) {
 			}
 		})
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	if err := validateConfig(ctx, options, "singbox/rules/local/proxy.json", "", []byte(`{"version":1,"rules":[{"domain":"example.com"}]}`)); !errors.Is(err, context.Canceled) {
-		t.Fatalf("规则校验未遵循取消: %v", err)
+}
+
+func TestNativeRuleValidationTargetCore(t *testing.T) {
+	core := targetCoreBinary(t)
+	for _, invalid := range []bool{true, false} {
+		expr := "^example"
+		if invalid {
+			expr = "["
+		}
+		command := exec.Command(core, "check", "--disable-color", "-c", "stdin")
+		command.Stdin = strings.NewReader(`{"dns":{"rules":[{"domain":"example.com","action":"reject"}]},"route":{"rules":[{"domain_regex":"` + expr + `","action":"reject"}]}}`)
+		err := runCoreCheck(context.Background(), command, "配置检查失败")
+		if (err != nil) != invalid {
+			t.Fatalf("invalid=%v: %v", invalid, err)
+		}
 	}
 }
 
-func TestApplyLocalRulesStoppedValidatesBeforeCommit(t *testing.T) {
-	core := targetCoreBinary(t)
+func TestApplyNativeRulesStoppedValidatesBeforeCommit(t *testing.T) {
 	options, _, source, runtimeContent := configApplyOptions(t)
-	options.SingBoxPath = core
 	isolateConfigApplyHooks(t, false)
-	target := "singbox/rules/local/direct.json"
+	target := "singbox/config.json"
 	destination, err := ResolveConfig(options, target)
 	if err != nil {
 		t.Fatal(err)
@@ -63,13 +82,17 @@ func TestApplyLocalRulesStoppedValidatesBeforeCommit(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(destination), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	old := []byte(`{"version":1,"rules":[{"domain":"example.com"}]}`)
+	old := []byte(`{"route":{"rules":[{"domain":"example.com","action":"reject"}]}}`)
 	if err := os.WriteFile(destination, old, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(source, []byte(`{"version":1,"rules":[{"domain_regex":"["}]}`), 0o600); err != nil {
+	if _, err := configObject([]byte(`{"route":{},"route":{}}`)); err == nil {
+		t.Fatal("重复键不应通过配置检查")
+	}
+	if err := os.WriteFile(source, []byte(`{"dns":{"rules":[{"domain":"example.com","action":"reject"}]},"route":{"auto_detect_interface":true,"rules":[{"domain_regex":"[","action":"reject"}]}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv("NETPROXY_FAKE_SING_BOX_FAIL", "1")
 	if _, err := ApplyConfig(context.Background(), options, target, source, false, configRevision(old)); err == nil {
 		t.Fatal("不应保存无效规则")
 	}
@@ -77,7 +100,8 @@ func TestApplyLocalRulesStoppedValidatesBeforeCommit(t *testing.T) {
 	if err != nil || string(content) != string(old) {
 		t.Fatalf("无效规则覆盖了原文件: %q, %v", content, err)
 	}
-	valid := []byte(`{"version":1,"rules":[{"ip_cidr":"192.0.2.0/24"}]}`)
+	t.Setenv("NETPROXY_FAKE_SING_BOX_FAIL", "0")
+	valid := []byte(`{"dns":{"rules":[{"domain":"example.com","action":"reject"}]},"route":{"auto_detect_interface":true,"rules":[{"ip_cidr":"192.0.2.0/24","action":"reject"}]}}`)
 	if err := os.WriteFile(source, valid, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -147,15 +171,13 @@ func TestListConfigsUsesReadableRuntimeID(t *testing.T) {
 		t.Fatalf("运行时配置 ID 错误: %q", runtimeDocument.ID)
 	}
 
-	var localRuleDocument *ConfigDocument
-	for index := range documents {
-		if documents[index].Filename == "direct.json" {
-			localRuleDocument = &documents[index]
-			break
+	for _, doc := range documents {
+		if doc.Category == "rules" {
+			t.Fatal("规则集文件不应作为独立编辑目标")
 		}
 	}
-	if localRuleDocument == nil || localRuleDocument.ID != "singbox/rules/local/direct.json" || localRuleDocument.Category != "rules" {
-		t.Fatalf("本地规则集文档契约错误: %#v", localRuleDocument)
+	if _, err := ResolveConfig(options, "singbox/rules/local/direct.json"); err == nil {
+		t.Fatal("规则集路径未关闭")
 	}
 	if _, err := ReadConfig(options, "singbox/rules/remote/cn-ip.srs"); err == nil {
 		t.Fatal("远程 SRS 不应作为可编辑配置读取")

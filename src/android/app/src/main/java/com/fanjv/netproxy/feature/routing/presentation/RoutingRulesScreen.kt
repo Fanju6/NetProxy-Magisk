@@ -22,7 +22,8 @@ import com.fanjv.netproxy.core.ui.component.AppBarButton
 import com.fanjv.netproxy.core.ui.component.CardItem
 import com.fanjv.netproxy.core.ui.component.ContentStatus
 import com.fanjv.netproxy.core.ui.component.groupedCardSection
-import com.fanjv.netproxy.feature.routing.model.LocalRuleSet
+import com.fanjv.netproxy.feature.routing.model.MAIN_CONFIG
+import com.fanjv.netproxy.feature.routing.model.RuleTarget
 import com.fanjv.netproxy.feature.routing.model.RuleField
 import com.fanjv.netproxy.feature.routing.model.SimpleRule
 import com.fanjv.netproxy.feature.routing.model.policyRule
@@ -47,9 +48,9 @@ internal enum class RuleSection(val title: Int) {
 internal data class RuleListEntry(val identity: RuleIdentity, val match: SimpleRule?, val policyTag: String?)
 
 internal fun RoutingRulesState.groupedRules(): Map<RuleSection, List<RuleListEntry>> = rules.map { identity ->
-    val rule = files.getValue(identity.target).document!!.rules[identity.index]
+    val rule = file.document!!.rules[identity.index]
     val policy = rule.policyRule()
-    RuleListEntry(identity, policy?.second ?: rule.simpleRule(), policy?.first)
+    RuleListEntry(identity, policy?.second ?: rule.simpleRule(), policy?.first?.takeIf { identity.target == RuleTarget.Policy })
 }.groupBy {
     when (it.match?.field) {
         null -> RuleSection.Advanced
@@ -62,9 +63,9 @@ internal fun RoutingRulesState.groupedRules(): Map<RuleSection, List<RuleListEnt
 internal fun RoutingRulesScreen(onBack: () -> Unit, viewModel: RoutingRulesViewModel = netProxyViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
-    val groups = remember(state.files) { state.groupedRules() }
+    val groups = remember(state.file) { state.groupedRules() }
     val hasAppRules = RuleSection.Apps in groups
-    val customOrder = state.files.getValue(LocalRuleSet.Policy).document?.let { it.automaticPolicyInsertion == null } == true
+    val customOrder = state.file.document?.let { it.automaticInsertion == null } == true
     val appNames by produceState(emptyMap<String, String>(), viewModel, hasAppRules) {
         value = if (hasAppRules) {
             try {
@@ -90,7 +91,7 @@ internal fun RoutingRulesScreen(onBack: () -> Unit, viewModel: RoutingRulesViewM
             }
         },
     ) {
-        if (!state.hasDocuments && (state.isLoading || state.files.values.none { it.requiresReload })) {
+        if (!state.hasDocuments && (state.isLoading || !state.file.requiresReload)) {
             item("loading") {
                 ContentStatus(PaddingValues(0.dp), "", loading = true, modifier = Modifier.fillParentMaxHeight())
             }
@@ -107,15 +108,13 @@ internal fun RoutingRulesScreen(onBack: () -> Unit, viewModel: RoutingRulesViewM
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary, textAlign = TextAlign.Center)
             }
         }
-        for ((target, file) in state.files) {
-            if (!state.showPageError(target)) continue
-            item("error:${target.tag}") {
-                Text(stringResource(target.title()), Modifier.padding(start = 14.dp, top = 12.dp),
-                    style = MiuixTheme.textStyles.body1)
+        if (state.showPageError) {
+            item("error") {
+                val file = state.file
                 RoutingError(file, state, onReload = { viewModel.refresh() })
                 if (file.invalidDocument) ArrowPreference(
                     title = stringResource(R.string.routing_raw),
-                    onClick = { navigator.push(Route.JsonEdit(target.target)) },
+                    onClick = { navigator.push(Route.JsonEdit(MAIN_CONFIG)) },
                     enabled = !state.isLoading,
                 )
             }
@@ -134,8 +133,8 @@ internal fun RoutingRulesScreen(onBack: () -> Unit, viewModel: RoutingRulesViewM
                             if (section != RuleSection.Apps) match?.field?.let { stringResource(it.title()) } else value?.takeIf { appName != null && appName != it },
                             match?.values?.size?.takeIf { it > 1 }?.let { stringResource(R.string.routing_values_count, it) },
                         ).joinToString(" · "),
-                        enabled = state.editable(target),
-                        onClick = { viewModel.openEditor(entry.identity, state.files.getValue(target).revision) },
+                        enabled = state.editable,
+                        onClick = { viewModel.openEditor(entry.identity, state.file.revision) },
                     )
                 }
             }
@@ -143,11 +142,11 @@ internal fun RoutingRulesScreen(onBack: () -> Unit, viewModel: RoutingRulesViewM
                 ArrowPreference(
                     title = stringResource(R.string.routing_raw),
                     summary = stringResource(R.string.routing_advanced_hint),
-                    onClick = { navigator.push(Route.JsonEdit(LocalRuleSet.Policy.target)) },
+                    onClick = { navigator.push(Route.JsonEdit(MAIN_CONFIG)) },
                 )
             } else rows
             if (items.isNotEmpty()) groupedCardSection(section.name, { stringResource(section.title) }, items)
         }
     }
-    RoutingRuleEditorSheet(state, viewModel, onEditJson = { navigator.push(Route.JsonEdit(it.target)) })
+    RoutingRuleEditorSheet(state, viewModel, onEditJson = { navigator.push(Route.JsonEdit(MAIN_CONFIG)) })
 }

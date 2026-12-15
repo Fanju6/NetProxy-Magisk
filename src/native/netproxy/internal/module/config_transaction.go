@@ -442,12 +442,7 @@ func validateConfigJournal(options Options, journal configApplyJournal) error {
 }
 
 func isSingBoxStaticPath(singBoxDir, path string) bool {
-	path = filepath.Clean(path)
-	if path == filepath.Clean(paths.SingBoxConfig(singBoxDir)) {
-		return true
-	}
-	relative, err := filepath.Rel(paths.SingBoxLocalRulesDir(singBoxDir), path)
-	return err == nil && filepath.Dir(relative) == "." && filepath.Ext(relative) == ".json"
+	return filepath.Clean(path) == filepath.Clean(paths.SingBoxConfig(singBoxDir))
 }
 
 func restoreConfigSnapshots(journal configApplyJournal) error {

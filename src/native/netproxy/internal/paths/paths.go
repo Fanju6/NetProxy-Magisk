@@ -126,11 +126,6 @@ func RuntimeConfig(runtimeDir string) string { return filepath.Join(runtimeDir, 
 // SingBoxRulesDir 返回给定 sing-box 配置根目录下的规则资源目录。
 func SingBoxRulesDir(singBoxDir string) string { return filepath.Join(singBoxDir, "rules") }
 
-// SingBoxLocalRulesDir 返回给定 sing-box 配置根目录下的本地规则目录。
-func SingBoxLocalRulesDir(singBoxDir string) string {
-	return filepath.Join(SingBoxRulesDir(singBoxDir), "local")
-}
-
 // SingBoxRemoteRulesDir 返回给定 sing-box 配置根目录下的远程规则目录。
 func SingBoxRemoteRulesDir(singBoxDir string) string {
 	return filepath.Join(SingBoxRulesDir(singBoxDir), "remote")

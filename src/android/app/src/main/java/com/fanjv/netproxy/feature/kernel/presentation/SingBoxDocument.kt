@@ -4,7 +4,6 @@ package com.fanjv.netproxy.feature.kernel.presentation
 enum class SingBoxDocumentCategory {
     Config,
     Inbound,
-    LocalRule,
     Runtime,
 }
 

@@ -44,35 +44,23 @@ test('默认配置只提供 Proxy 和 Auto 策略组，并保留模式与 DNS �
     { type: 'block', tag: 'block' },
   ]
   delete expected.providers
+  expected.route.rule_set = expected.route.rule_set.filter(rule => rule.type === 'remote')
   for (const rule of expected.route.rule_set) {
-    if (rule.type === 'remote') {
-      rule.initial_path = rule.path.replace('./source/rule_set/', './rules/remote/')
-      delete rule.path
-    } else {
-      rule.path = rule.path.replace('./source/', './rules/local/')
-    }
+    rule.initial_path = rule.path.replace('./source/rule_set/', './rules/remote/')
+    delete rule.path
   }
   for (const { rules } of [expected.dns, expected.route]) {
     rules.find(rule => rule.clash_mode === 'Global').clash_mode = 'Proxy'
-    const index = rules.findIndex(rule => rule.action === 'reject')
-    rules[index] = { rule_set: ['block', 'Ads_AWAvenue', 'geosite/category-ads-all'], action: 'reject' }
   }
-  const [global, direct, , , ads] = expected.dns.rules
-  const respond = { match_response: true, response_rcode: 'NOERROR', action: 'respond' }
+  expected.route.rules = expected.route.rules.filter(rule => !['proxy', 'direct'].includes(rule.rule_set))
+  expected.route.rules[expected.route.rules.findIndex(rule => rule.action === 'reject')] =
+    { rule_set: ['Ads_AWAvenue', 'geosite/category-ads-all'], action: 'reject' }
   expected.dns.rules = [
-    global, direct,
-    { action: 'evaluate', server: 'dns-proxy' },
-    { match_response: true, rule_set: 'direct', action: 'route', server: 'dns-direct' },
-    { ...respond, rule_set: 'proxy' },
-    { match_response: true, rule_set: 'proxy', action: 'route', server: 'dns-proxy' },
-    { ...ads, match_response: true },
+    ...expected.dns.rules.slice(0, 2),
+    { rule_set: 'geosite/category-ads-all', action: 'reject' },
     { rule_set: 'geosite/bilibili', action: 'route', server: 'dns-direct' },
-    {
-      type: 'logical', mode: 'and',
-      rules: [{ rule_set: ['geosite/apple-cn', 'geosite/cn'] }, { invert: true, rule_set: proxyServices }],
-      action: 'route', server: 'dns-direct',
-    },
-    respond,
+    { rule_set: proxyServices, action: 'route', server: 'dns-proxy' },
+    { rule_set: ['geosite/apple-cn', 'geosite/cn'], action: 'route', server: 'dns-direct' },
   ]
   expected.route.rules.push({ clash_mode: 'Rule', action: 'route', outbound: expected.route.final })
   const directIndex = expected.route.rules.findIndex(rule => rule.clash_mode === 'Direct')

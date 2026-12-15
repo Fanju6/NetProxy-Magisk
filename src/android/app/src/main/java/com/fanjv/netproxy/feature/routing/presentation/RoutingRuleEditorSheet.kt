@@ -36,7 +36,8 @@ import com.fanjv.netproxy.core.ui.component.CardItem
 import com.fanjv.netproxy.core.ui.component.DialogActionRole
 import com.fanjv.netproxy.core.ui.component.groupedCardSection
 import com.fanjv.netproxy.core.ui.component.dialogTextFieldColors
-import com.fanjv.netproxy.feature.routing.model.LocalRuleSet
+import com.fanjv.netproxy.feature.routing.model.RuleTarget
+import com.fanjv.netproxy.feature.routing.model.policyRule
 import com.fanjv.netproxy.feature.routing.model.RuleField
 import com.fanjv.netproxy.feature.routing.model.simpleRule
 import kotlinx.serialization.json.JsonArray
@@ -61,32 +62,32 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun RoutingRuleEditorSheet(
     state: RoutingRulesState,
     viewModel: RoutingRulesViewModel,
-    onEditJson: (LocalRuleSet) -> Unit,
+    onEditJson: () -> Unit,
 ) {
     val editor = state.editor ?: return
     val requested = editor.identity
     val draft = state.draft
     val identity = draft?.index?.let { RuleIdentity(draft.target, it) }
     val field = draft?.field
-    val file = (draft?.target ?: requested?.target)?.let(state.files::getValue)
-    val reviewingPlacement = draft?.target == LocalRuleSet.Policy && draft.index == null && file?.requiresReload == true
-    val placementDocument = file?.document?.takeIf { draft != null && state.needsInsertion(draft) }
+    val file = state.file
+    val reviewingPlacement = draft != null && draft.index == null && file.requiresReload
+    val placementDocument = file.document?.takeIf { draft != null && state.needsInsertion(draft) }
     val listState = rememberLazyListState()
     var pickingApps by rememberSaveable { mutableStateOf(false) }
     var pickingPosition by rememberSaveable { mutableStateOf(false) }
     val reload = {
         when {
-            reviewingPlacement -> viewModel.reloadPolicyDraft()
+            reviewingPlacement -> viewModel.reloadRuleDraft()
             requested != null -> viewModel.closeEditor()
             else -> viewModel.openEditor(null, null, discardDraft = true)
         }
     }
-    val rawEdit: (LocalRuleSet) -> Unit = { target ->
+    val rawEdit = {
         viewModel.dismiss()
-        onEditJson(target)
+        onEditJson()
     }
-    LaunchedEffect(state.inputError, file?.error) {
-        if (state.inputError != null || file?.error?.isNotEmpty() == true) listState.scrollToItem(0)
+    LaunchedEffect(state.inputError, file.error) {
+        if (state.inputError != null || file.error.isNotEmpty()) listState.scrollToItem(0)
     }
 
     AppBottomSheet(
@@ -105,7 +106,7 @@ internal fun RoutingRuleEditorSheet(
                 AppSheetMoreMenu(
                     DropdownEntry(listOf(DropdownItem(
                         text = stringResource(R.string.routing_delete_action),
-                        enabled = editor.visible && state.editable(rule.target),
+                        enabled = editor.visible && state.editable,
                         onClick = { viewModel.requestDelete(rule) },
                     ))),
                     stringResource(R.string.more_actions),
@@ -126,10 +127,10 @@ internal fun RoutingRuleEditorSheet(
                             Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
                                 InfiniteProgressIndicator()
                             }
-                        } else if (file?.requiresReload == true) {
+                        } else if (file.requiresReload) {
                             RoutingError(file, state, reload, backToList = requested != null)
                             if (file.invalidDocument && requested != null) ArrowPreference(
-                                title = stringResource(R.string.routing_raw), onClick = { rawEdit(requested.target) },
+                                title = stringResource(R.string.routing_raw), onClick = { rawEdit() },
                             )
                         } else {
                             ArrowPreference(
@@ -141,7 +142,7 @@ internal fun RoutingRuleEditorSheet(
                     }
                     return@LazyColumn
                 }
-                if (file != null && (file.error.isNotEmpty() || file.requiresReload)) {
+                if (file.error.isNotEmpty() || file.requiresReload) {
                     item("error") {
                         RoutingError(file, state, reload, backToList = requested != null,
                             reloadTitle = R.string.routing_reload_position.takeIf { reviewingPlacement })
@@ -149,7 +150,7 @@ internal fun RoutingRuleEditorSheet(
                 }
 
                 if (field != null) {
-                    val enabled = state.editable(draft.target) && state.deleting == null
+                    val enabled = state.editable && state.deleting == null
                     groupedCardSection("match", { stringResource(R.string.routing_section_match) }, buildList {
                         add(CardItem("kind") {
                             AppDropdown(
@@ -194,13 +195,13 @@ internal fun RoutingRuleEditorSheet(
                         add(CardItem("target") {
                             if (identity == null) AppDropdown(
                                 title = stringResource(R.string.routing_type),
-                                items = LocalRuleSet.entries.map { stringResource(it.title()) },
+                                items = RuleTarget.entries.map { stringResource(it.title()) },
                                 selectedIndex = draft.target.ordinal,
                                 enabled = !state.isSaving,
-                                onSelectedIndexChange = { viewModel.selectTarget(LocalRuleSet.entries[it]) },
+                                onSelectedIndexChange = { viewModel.selectTarget(RuleTarget.entries[it]) },
                             ) else BasicComponent(title = stringResource(R.string.routing_type), summary = stringResource(draft.target.title()))
                         })
-                        if (draft.target == LocalRuleSet.Policy) add(CardItem("group") {
+                        if (draft.target == RuleTarget.Policy) add(CardItem("group") {
                             when {
                                 state.policyTargets.isEmpty() -> BasicComponent(
                                     title = stringResource(R.string.routing_policy_group),
@@ -218,6 +219,17 @@ internal fun RoutingRuleEditorSheet(
                                     )
                                 }
                             }
+                        })
+                        if (field.isDomain && field.inputError(draft.text) == null) add(CardItem("dns") {
+                            val rule = field.policyRule(draft.text, draft.policyTag ?: draft.target.tag)
+                            val available = file.document?.canSync(draft.index, rule) == true
+                            AppDropdown(
+                                title = "DNS",
+                                items = listOf(stringResource(R.string.routing_only), stringResource(R.string.routing_sync_dns)),
+                                selectedIndex = if (available && draft.syncDns) 1 else 0,
+                                enabled = enabled && available,
+                                onSelectedIndexChange = { viewModel.setSyncDns(it == 1) },
+                            )
                         })
                         if (placementDocument != null) add(CardItem("position") {
                             val position = draft.insertion
@@ -246,7 +258,7 @@ internal fun RoutingRuleEditorSheet(
                             title = stringResource(R.string.routing_raw),
                             summary = stringResource(R.string.routing_advanced_hint),
                             enabled = !state.isSaving,
-                            onClick = { rawEdit(draft.target) },
+                            onClick = { rawEdit() },
                         )
                     }), titleTopPadding = 8.dp)
                 }
@@ -263,7 +275,7 @@ internal fun RoutingRuleEditorSheet(
         }
     }
 
-    if (placementDocument != null && file != null) AppDialog(
+    if (placementDocument != null) AppDialog(
         show = pickingPosition,
         title = stringResource(R.string.routing_position),
         onDismissRequest = { pickingPosition = false },
@@ -289,7 +301,7 @@ internal fun RoutingRuleEditorSheet(
         }
     }
 
-    if (field == RuleField.PackageName && draft != null) AppDialog(
+    if (field == RuleField.PackageName) AppDialog(
         show = pickingApps,
         title = stringResource(R.string.routing_pick_apps),
         onDismissRequest = { pickingApps = false },
@@ -303,19 +315,18 @@ internal fun RoutingRuleEditorSheet(
     AppDialog(
         show = deleting != null,
         title = stringResource(R.string.routing_delete),
-        summary = stringResource(R.string.routing_delete_hint),
+        summary = stringResource(if (deleting?.index?.let { state.file.document?.pairedIndex(it) } != null) R.string.routing_delete_dns else R.string.routing_delete_hint),
         onDismissRequest = viewModel::cancelDelete,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            val deletionFile = deleting?.target?.let(state.files::getValue)
-            if (deletionFile != null && (deletionFile.error.isNotEmpty() || deletionFile.requiresReload)) {
-                RoutingError(deletionFile, state, reload, backToList = true)
+            if (file.error.isNotEmpty() || file.requiresReload) {
+                RoutingError(file, state, reload, backToList = true)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 AppDialogButton(stringResource(R.string.common_cancel), viewModel::cancelDelete,
                     Modifier.weight(1f), enabled = !state.isSaving)
                 AppDialogButton(stringResource(R.string.common_delete), viewModel::delete, Modifier.weight(1f),
-                    enabled = deleting?.target?.let(state::editable) == true, role = DialogActionRole.Destructive)
+                    enabled = deleting != null && state.editable, role = DialogActionRole.Destructive)
             }
         }
     }

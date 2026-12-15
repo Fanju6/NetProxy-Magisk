@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -81,21 +80,6 @@ func ListConfigs(options Options) ([]ConfigDocument, error) {
 		}
 	} else if !os.IsNotExist(err) {
 		return nil, err
-	}
-	entries, err := os.ReadDir(paths.SingBoxLocalRulesDir(options.SingBoxDir))
-	if err != nil && !os.IsNotExist(err) {
-		return nil, err
-	}
-	for _, entry := range entries {
-		if entry.IsDir() || filepath.Ext(entry.Name()) != ".json" {
-			continue
-		}
-		result = append(result, ConfigDocument{
-			ID:       "singbox/rules/local/" + entry.Name(),
-			Filename: entry.Name(),
-			Category: "rules",
-			Editable: true,
-		})
 	}
 	info, err := os.Stat(paths.RuntimeConfig(options.RuntimeDir))
 	if err != nil && !os.IsNotExist(err) {
@@ -331,10 +315,13 @@ func applyConfigLocked(ctx context.Context, options Options, target, destination
 		err = validateInboundTree(ctx, options, candidatePath, content, section)
 	} else if moduleTarget {
 		moduleConfig, err = moduleconfig.ParseModule(content)
-	} else if section != "" {
-		err = validateSingBoxTree(ctx, options, candidatePath)
 	} else {
-		err = validateConfig(ctx, options, target, candidatePath, content)
+		if section == "" {
+			if _, err := configObject(content); err != nil {
+				return "", err
+			}
+		}
+		err = validateSingBoxTree(ctx, options, candidatePath)
 	}
 	if err != nil {
 		return "", err
@@ -507,38 +494,6 @@ func confirmedConfigBackend(ctx context.Context, options Options) (string, error
 
 func rollbackAfterCommitFailure(ctx context.Context, options Options, transaction *configApplyTransaction, commitErr error) error {
 	return rollbackConfigApply(options, transaction, fmt.Errorf("提交配置事务失败: %w", commitErr))
-}
-
-func validateConfig(ctx context.Context, options Options, target, candidate string, content []byte) error {
-	if !jsontext.Value(content).IsValid() {
-		return errors.New("配置不是有效 JSON")
-	}
-	if target == "singbox/config.json" {
-		if _, err := configObject(content); err != nil {
-			return err
-		}
-		return validateSingBoxTree(ctx, options, candidate)
-	}
-	if strings.HasPrefix(target, "singbox/rules/local/") {
-		var rules option.PlainRuleSetCompat
-		if err := json.Unmarshal(content, &rules); err != nil {
-			return fmt.Errorf("规则集格式无效: %w", err)
-		}
-		check, err := json.Marshal(map[string]any{
-			"log": option.LogOptions{Disabled: true},
-			"route": map[string]any{"rule_set": []map[string]string{
-				{"type": "local", "tag": "netproxy-check", "format": "source", "path": candidate},
-			}},
-		}, json.Deterministic(true))
-		if err != nil {
-			return err
-		}
-		// 独立 check 只加载候选规则，不启动入站、不加载用户其他配置，也不下载远程规则。
-		command := exec.CommandContext(ctx, options.SingBoxPath, "check", "--disable-color", "-c", "stdin")
-		command.Stdin = bytes.NewReader(check)
-		return runCoreCheck(ctx, command, "规则集检查失败")
-	}
-	return nil
 }
 
 func validateInboundTree(ctx context.Context, options Options, candidate string, content []byte, section string) error {
@@ -731,37 +686,11 @@ func ResolveConfig(options Options, target string) (string, error) {
 	if configSection(target) != "" {
 		return paths.SingBoxConfig(options.SingBoxDir), nil
 	}
-	if !strings.HasPrefix(target, "singbox/") && !strings.HasPrefix(target, "runtime/") {
-		return "", errors.New("不支持的配置目标")
+	if target == "runtime/"+paths.RuntimeConfigName {
+		return paths.RuntimeConfig(options.RuntimeDir), nil
 	}
-	root := options.SingBoxDir
-	prefix := "singbox/"
-	if strings.HasPrefix(target, "runtime/") {
-		root = options.RuntimeDir
-		prefix = "runtime/"
-	}
-	relative := filepath.FromSlash(strings.TrimPrefix(target, prefix))
-	parts := strings.Split(filepath.ToSlash(relative), "/")
-	validLocalRulePath := len(parts) == 3 && parts[0] == "rules" && parts[1] == "local" && filepath.Ext(parts[2]) == ".json" && parts[2] != "" && parts[2][0] != '.'
-	if prefix == "singbox/" && !validLocalRulePath {
-		return "", errors.New("配置目标路径无效")
-	}
-	if prefix == "runtime/" && (len(parts) != 1 || filepath.Ext(parts[0]) != ".json" || parts[0] == "" || parts[0][0] == '.') {
-		return "", errors.New("配置目标路径无效")
-	}
-	name := parts[len(parts)-1]
-	if prefix == "runtime/" && !isRuntimeConfigName(name) {
-		return "", errors.New("不支持的运行时文件")
-	}
-	for _, char := range name {
-		if !(char == '.' || char == '-' || char == '_' || char >= '0' && char <= '9' || char >= 'A' && char <= 'Z' || char >= 'a' && char <= 'z') {
-			return "", errors.New("配置文件名无效")
-		}
-	}
-	return filepath.Join(root, relative), nil
+	return "", errors.New("不支持的配置目标")
 }
-
-func isRuntimeConfigName(name string) bool { return name == paths.RuntimeConfigName }
 
 func copyFile(destination, source string, mode fs.FileMode) error {
 	content, err := os.ReadFile(source)
