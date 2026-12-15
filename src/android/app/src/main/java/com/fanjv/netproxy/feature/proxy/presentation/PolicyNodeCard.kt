@@ -1,4 +1,4 @@
-package com.fanjv.netproxy.feature.catalog.presentation.nodes.list.components
+package com.fanjv.netproxy.feature.proxy.presentation
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Column
@@ -36,7 +36,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 /** 单个节点卡片，只负责展示和把点击事件交给列表容器。 */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun NodeCard(
+internal fun PolicyNodeCard(
     title: String,
     protocol: String,
     latency: String? = null,

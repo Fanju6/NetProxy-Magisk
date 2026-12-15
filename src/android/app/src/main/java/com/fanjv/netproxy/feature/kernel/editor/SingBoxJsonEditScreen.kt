@@ -56,7 +56,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
@@ -90,7 +89,7 @@ import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import com.fanjv.netproxy.core.ui.component.AppBarButton as IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
-import com.fanjv.netproxy.core.ui.component.AppSmallTopAppBar as SmallTopAppBar
+import com.fanjv.netproxy.core.ui.component.AppTopAppBar as TopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import com.fanjv.netproxy.core.ui.component.chromeIcon
@@ -333,7 +332,6 @@ internal fun SingBoxJsonEditScreen(
     )
 
     val backdrop = rememberBlurBackdrop()
-    val barColor = if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface
     val editorScroll = remember(documentId) { mutableFloatStateOf(0f) }
     val editorContentOffset = remember(editorScroll) { { -editorScroll.floatValue } }
     val palette = MiuixTheme.colorScheme
@@ -375,12 +373,12 @@ internal fun SingBoxJsonEditScreen(
             if (compactInput) {
                 Spacer(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)))
             } else BlurredBar(backdrop) {
-                SmallTopAppBar(
+                TopAppBar(
+                    compact = true,
                     title = displayFilename,
                     modifier = Modifier.pointerInput(Unit) { detectTapGestures { } },
                     contentOffset = editorContentOffset,
                     subtitle = if (hasLoaded && !isEditable) stringResource(R.string.json_editor_read_only) else "",
-                    color = barColor,
                     navigationIcon = { BackIconButton(onClick = ::requestBack) },
                     actions = {
                         if (validationMessage.isNotBlank()) {

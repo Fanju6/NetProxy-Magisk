@@ -22,7 +22,6 @@ import androidx.compose.material.icons.automirrored.rounded.AltRoute
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -61,8 +60,6 @@ internal fun SettingsScreen(
 
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
-    val blurActive = backdrop != null
-    val barColor = if (blurActive) Color.Transparent else colorScheme.surface
 
     LifecycleResumeEffect(isActive, available) {
         viewModel.setVisible(isActive && available)
@@ -74,7 +71,6 @@ internal fun SettingsScreen(
         topBar = {
             BlurredBar(backdrop) {
                 TopAppBar(
-                    color = barColor,
                     title = stringResource(R.string.settings),
                     scrollBehavior = scrollBehavior
                 )

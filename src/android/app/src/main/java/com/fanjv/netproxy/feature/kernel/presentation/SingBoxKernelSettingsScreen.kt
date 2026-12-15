@@ -16,7 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -58,7 +57,6 @@ internal fun SingBoxKernelSettingsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
-    val barColor = if (backdrop != null) Color.Transparent else colorScheme.surface
 
     LaunchedEffect(Unit) { viewModel.refreshDocuments() }
 
@@ -108,7 +106,6 @@ internal fun SingBoxKernelSettingsScreen(
         topBar = {
             BlurredBar(backdrop) {
                 AdaptiveTopAppBar(
-                    color = barColor,
                     title = stringResource(R.string.kernel_settings),
                     navigationIcon = { BackIconButton(onClick = onBack) },
                     scrollBehavior = scrollBehavior,

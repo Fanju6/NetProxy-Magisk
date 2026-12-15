@@ -33,7 +33,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -61,10 +60,9 @@ import com.fanjv.netproxy.core.ui.component.deferredTopPadding
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
 import com.fanjv.netproxy.core.ui.resolve
-import com.fanjv.netproxy.feature.catalog.presentation.nodes.list.components.NodeCard
 import com.fanjv.netproxy.feature.proxy.data.PolicyGroup
 import com.fanjv.netproxy.feature.proxy.data.PolicyMember
-import com.fanjv.netproxy.feature.proxy.data.editablePolicyTypes
+import com.fanjv.netproxy.core.config.policyGroupTypes
 import com.fanjv.netproxy.navigation.LocalNavigator
 import com.fanjv.netproxy.navigation.Route
 import top.yukonga.miuix.kmp.basic.DropdownEntry
@@ -106,7 +104,6 @@ internal fun PolicyScreen(
         stringResource(R.string.refresh_complete),
     )
     val backdrop = rememberBlurBackdrop()
-    val barColor = if (backdrop != null) Color.Transparent else colorScheme.surface
     val context = LocalContext.current
     val preferences = remember(context) { context.getSharedPreferences("node_display", Context.MODE_PRIVATE) }
     var layout by remember { mutableIntStateOf(preferences.getInt("layout_style", 0).coerceIn(0, 1)) }
@@ -132,7 +129,7 @@ internal fun PolicyScreen(
         }
     }
     val canTest = state.live && !state.operating
-    val canManageCurrent = !state.stale && !state.operating && current?.type in editablePolicyTypes
+    val canManageCurrent = !state.stale && !state.operating && current?.type in policyGroupTypes
     val subscriptionSuffix = stringResource(R.string.policy_subscription_group_suffix)
 
     SnackbarNoticeEffect(state.noticeId, state.notice.resolve(), state.noticeIsError, snackbar, viewModel::clearNotice)
@@ -182,7 +179,6 @@ internal fun PolicyScreen(
             BlurredBar(backdrop) {
                 TopAppBar(
                     title = stringResource(R.string.proxies),
-                    color = barColor,
                     scrollBehavior = scroll,
                     actions = { moreButton() },
                     bottomContent = {
@@ -240,7 +236,7 @@ internal fun PolicyScreen(
                     verticalArrangement = Arrangement.spacedBy(spacing),
                     overscrollEffect = null
                 ) {
-                    if (groups.isNotEmpty() && (state.stale || state.runtimeUnavailable)) {
+                    if (groups.isNotEmpty() && (state.stale || state.data.runtimeUnavailable)) {
                         item(key = "status", span = { GridItemSpan(maxLineSpan) }) {
                             SmallTitle(stringResource(
                                 if (state.stale) R.string.nodes_read_failed else R.string.policy_runtime_unavailable
@@ -275,7 +271,7 @@ internal fun PolicyScreen(
                             items(group.items, key = { member ->
                                 "member:${group.tag.length}:${group.tag}${member.tag}"
                             }) { member ->
-                                NodeCard(
+                                PolicyNodeCard(
                                     title = member.displayName,
                                     protocol = member.type.uppercase(),
                                     latency = member.delay.takeIf { state.live && it > 0 }?.toString(),

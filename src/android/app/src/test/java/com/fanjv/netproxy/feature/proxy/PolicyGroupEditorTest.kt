@@ -7,8 +7,8 @@ import com.fanjv.netproxy.core.api.TestApiTransport
 import com.fanjv.netproxy.core.api.apiSuccess
 import com.fanjv.netproxy.feature.proxy.data.PolicyGroupDocument
 import com.fanjv.netproxy.feature.proxy.data.PolicyRepository
-import com.fanjv.netproxy.feature.proxy.data.parsePolicySection
-import com.fanjv.netproxy.feature.proxy.data.text
+import com.fanjv.netproxy.core.config.parsePolicySection
+import com.fanjv.netproxy.core.config.text
 import com.fanjv.netproxy.feature.proxy.presentation.PolicyGroupEditorViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -87,6 +87,21 @@ class PolicyGroupEditorTest {
         assertEquals(original[1]["outbounds"], result[1]["outbounds"])
         assertEquals(JsonPrimitive("Proxy"), result[1]["tag"])
         assertEquals(JsonPrimitive("JP"), result[1]["include"])
+    }
+
+    @Test fun failedCandidateReadNeverWritesOrReturnsAnIncompleteDocument() = runBlocking {
+        var writes = 0
+        val client = ModuleApiClient(TestApiTransport { request ->
+            if (request.mutation) writes++
+            when {
+                request.path == "/subscriptions" -> apiSuccess("[]")
+                request.target == "singbox/providers" -> configResponse("""{"providers":false}""")
+                else -> configResponse("{}")
+            }
+        })
+        val result = runCatching { PolicyRepository(client).openEditor(null) }
+        assertTrue(result.isFailure)
+        assertEquals(0, writes)
     }
 
     @Test fun createsAGroupThroughTheRevisionCheckedOutboundSection() = runBlocking {

@@ -7,16 +7,16 @@ import com.fanjv.netproxy.core.ui.userMessage
 import com.fanjv.netproxy.feature.apps.data.AppIconCache
 import com.fanjv.netproxy.feature.apps.data.AppPackageRepository
 import com.fanjv.netproxy.feature.apps.presentation.AppInfoModel
-import com.fanjv.netproxy.feature.proxy.data.editablePolicyTypes
-import com.fanjv.netproxy.feature.proxy.data.parsePolicySection
-import com.fanjv.netproxy.feature.proxy.data.text
+import com.fanjv.netproxy.core.config.policyGroupTypes
+import com.fanjv.netproxy.core.config.parsePolicySection
+import com.fanjv.netproxy.core.config.text
 import com.fanjv.netproxy.feature.routing.model.LocalRuleDocument
 import com.fanjv.netproxy.feature.routing.model.LocalRuleSet
 import com.fanjv.netproxy.feature.routing.model.RuleField
 import com.fanjv.netproxy.feature.routing.model.RuleInputError
 import com.fanjv.netproxy.feature.routing.model.policyRule
 import com.fanjv.netproxy.feature.routing.model.simpleRule
-import com.fanjv.netproxy.feature.settings.data.ConfigRepository
+import com.fanjv.netproxy.core.config.ConfigRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -215,7 +215,7 @@ internal class RoutingRulesViewModel(
 
     private suspend fun readPolicyTargets(): List<String> = try {
         parsePolicySection(repository.read("singbox/outbounds"), "outbounds").mapNotNull { outbound ->
-            outbound.text("tag").takeIf { it.isNotBlank() && outbound.text("type") in editablePolicyTypes }
+            outbound.text("tag").takeIf { it.isNotBlank() && outbound.text("type") in policyGroupTypes }
         }.distinct()
     } catch (error: Exception) {
         if (error is CancellationException) throw error

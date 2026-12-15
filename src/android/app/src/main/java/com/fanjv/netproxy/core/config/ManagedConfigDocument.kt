@@ -1,4 +1,4 @@
-package com.fanjv.netproxy.feature.settings.model
+package com.fanjv.netproxy.core.config
 
 import kotlinx.serialization.Serializable
 

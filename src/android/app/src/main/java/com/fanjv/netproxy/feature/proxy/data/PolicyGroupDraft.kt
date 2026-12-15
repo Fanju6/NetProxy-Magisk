@@ -1,17 +1,12 @@
 package com.fanjv.netproxy.feature.proxy.data
 
-import kotlinx.serialization.json.Json
+import com.fanjv.netproxy.core.config.text
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
 
-internal val editablePolicyTypes = setOf("selector", "urltest", "loadbalance")
 internal const val AUTO_POLICY_TAG = "Auto"
 
 internal data class PolicyGroupDraft(
@@ -119,14 +114,6 @@ internal data class PolicyGroupDocument(
         return JsonObject(mapOf("outbounds" to JsonArray(updated))).toString()
     }
 }
-
-internal fun parsePolicySection(content: String, key: String): List<JsonObject> =
-    when (val value = Json.parseToJsonElement(content).jsonObject[key]) {
-        null, JsonNull -> emptyList()
-        else -> value.jsonArray.map(JsonElement::jsonObject)
-    }
-
-internal fun JsonObject.text(key: String): String = (get(key) as? JsonPrimitive)?.contentOrNull.orEmpty()
 
 private fun JsonObject.names(key: String): List<String> = when (val field = get(key)) {
     is JsonArray -> field.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }

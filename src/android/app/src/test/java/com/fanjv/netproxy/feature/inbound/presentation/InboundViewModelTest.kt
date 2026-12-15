@@ -10,7 +10,7 @@ import com.fanjv.netproxy.feature.inbound.data.listAt
 import com.fanjv.netproxy.feature.inbound.data.objectAt
 import com.fanjv.netproxy.feature.inbound.data.stringArray
 import com.fanjv.netproxy.feature.inbound.data.withFields
-import com.fanjv.netproxy.feature.settings.data.ConfigRepository
+import com.fanjv.netproxy.core.config.ConfigRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job

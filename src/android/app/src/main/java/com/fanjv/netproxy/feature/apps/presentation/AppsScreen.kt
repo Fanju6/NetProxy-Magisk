@@ -40,7 +40,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.CancellationException
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -191,7 +190,6 @@ internal fun AppsScreen(
                     BlurredBar(backdrop) {
                         TopAppBar(
                             title = stringResource(R.string.proxy_apps),
-                            color = Color.Transparent,
                             modifier = Modifier.glassSearchBarTransition(searching) { pageAlpha },
                             scrollBehavior = scroll,
                             navigationIcon = { onBack?.let { BackIconButton(onClick = leave) } },

@@ -13,7 +13,7 @@ import com.fanjv.netproxy.feature.routing.presentation.RuleSection
 import com.fanjv.netproxy.feature.routing.presentation.RoutingRulesState
 import com.fanjv.netproxy.feature.routing.presentation.RoutingRulesViewModel
 import com.fanjv.netproxy.feature.routing.presentation.groupedRules
-import com.fanjv.netproxy.feature.settings.data.ConfigRepository
+import com.fanjv.netproxy.core.config.ConfigRepository
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit

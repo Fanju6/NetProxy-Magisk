@@ -21,7 +21,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -48,7 +47,6 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
@@ -63,8 +61,6 @@ internal fun SubscriptionEditorScreen(
     val snackbarHostState = rememberAppSnackbarHostState()
     val backdrop = rememberBlurBackdrop()
     val scrollBehavior = MiuixScrollBehavior()
-    val barColor = if (backdrop != null) Color.Transparent else colorScheme.surface
-
     LaunchedEffect(id) { viewModel.load(id) }
     LaunchedEffect(state.saved) {
         if (state.saved) onBack()
@@ -82,7 +78,6 @@ internal fun SubscriptionEditorScreen(
         topBar = {
             BlurredBar(backdrop) {
                 TopAppBar(
-                    color = barColor,
                     title = stringResource(
                         if (state.id.isBlank()) R.string.subscription_editor_add_title
                         else R.string.subscription_editor_edit_title

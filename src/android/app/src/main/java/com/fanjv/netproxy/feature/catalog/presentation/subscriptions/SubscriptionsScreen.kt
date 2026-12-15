@@ -35,7 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -103,7 +102,6 @@ internal fun SubscriptionsScreen(
     val snackbarHostState = rememberAppSnackbarHostState()
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
-    val barColor = if (backdrop != null) Color.Transparent else colorScheme.surface
     var showAddActions by remember { mutableStateOf(false) }
     var addNode by remember { mutableStateOf(false) }
     var link by remember { mutableStateOf("") }
@@ -143,7 +141,6 @@ internal fun SubscriptionsScreen(
         topBar = {
             BlurredBar(backdrop) {
                 TopAppBar(
-                    color = barColor,
                     title = stringResource(R.string.resources),
                     scrollBehavior = scrollBehavior,
                     actions = {
@@ -315,7 +312,6 @@ private fun CatalogGroupCard(
         }
 
         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(

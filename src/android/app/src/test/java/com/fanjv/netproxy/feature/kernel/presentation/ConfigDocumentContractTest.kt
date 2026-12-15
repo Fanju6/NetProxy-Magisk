@@ -2,8 +2,8 @@ package com.fanjv.netproxy.feature.kernel.presentation
 
 import com.fanjv.netproxy.core.api.*
 
-import com.fanjv.netproxy.feature.settings.model.ConfigSnapshot
-import com.fanjv.netproxy.feature.settings.model.ManagedConfigDocument
+import com.fanjv.netproxy.core.config.ConfigSnapshot
+import com.fanjv.netproxy.core.config.ManagedConfigDocument
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows

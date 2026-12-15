@@ -2,7 +2,7 @@ package com.fanjv.netproxy.feature.apps.data
 
 import com.fanjv.netproxy.core.api.*
 
-import com.fanjv.netproxy.feature.settings.data.ConfigRepository
+import com.fanjv.netproxy.core.config.ConfigRepository
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json

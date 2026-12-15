@@ -4,7 +4,7 @@ import com.fanjv.netproxy.core.api.*
 
 import com.fanjv.netproxy.core.module.ServiceRepository
 import com.fanjv.netproxy.core.module.ServiceStatusSnapshot
-import com.fanjv.netproxy.feature.settings.data.ConfigRepository
+import com.fanjv.netproxy.core.config.ConfigRepository
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive

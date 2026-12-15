@@ -1,7 +1,7 @@
 package com.fanjv.netproxy.feature.apps.data
 
 import com.fanjv.netproxy.feature.apps.model.AppProxyConfig
-import com.fanjv.netproxy.feature.settings.data.ConfigRepository
+import com.fanjv.netproxy.core.config.ConfigRepository
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject

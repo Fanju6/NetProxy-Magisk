@@ -105,7 +105,6 @@ class CodeEditorController internal constructor(initialText: String = "") {
         find.open(withReplace = true)
     }
 
-    fun closeFind() = find.close()
     val isFindVisible: Boolean get() = find.visible
     val isReplaceVisible: Boolean get() = find.replaceVisible
 
@@ -115,7 +114,6 @@ class CodeEditorController internal constructor(initialText: String = "") {
         gotoLine.open()
     }
 
-    fun closeGotoLine() = gotoLine.close()
     val isGotoLineVisible: Boolean get() = gotoLine.visible
 
     /** 设置选区：anchor=[start]（固定端）、caret=[end]（活动端），keep-in-view 滚动露出的是 caret 端——

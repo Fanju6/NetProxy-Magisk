@@ -17,7 +17,7 @@ import com.fanjv.netproxy.feature.logs.data.LogRepository
 import com.fanjv.netproxy.feature.proxy.data.PolicyDelayStore
 import com.fanjv.netproxy.feature.proxy.data.PolicyRepository
 import com.fanjv.netproxy.feature.inbound.data.InboundRepository
-import com.fanjv.netproxy.feature.settings.data.ConfigRepository
+import com.fanjv.netproxy.core.config.ConfigRepository
 import com.fanjv.netproxy.feature.theme.presentation.ThemeManager
 
 /** 应用级依赖容器，保持 Repository 与 HTTP 客户端共享。 */

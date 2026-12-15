@@ -97,14 +97,11 @@ internal fun ThemeSettingsScreen(
     val theme by viewModel.state.collectAsStateWithLifecycle()
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
-    val blurActive = backdrop != null
-    val barColor = if (blurActive) Color.Transparent else colorScheme.surface
 
     Scaffold(
         topBar = {
             BlurredBar(backdrop) {
                 AdaptiveTopAppBar(
-                    color = barColor,
                     title = stringResource(R.string.settings_theme),
                     navigationIcon = { BackIconButton(onClick = { navigator.pop() }) },
                     scrollBehavior = scrollBehavior

@@ -4,7 +4,7 @@ import com.fanjv.netproxy.core.api.*
 
 import com.fanjv.netproxy.core.module.ServiceRepository
 import com.fanjv.netproxy.feature.inbound.data.InboundRepository
-import com.fanjv.netproxy.feature.settings.data.ConfigRepository
+import com.fanjv.netproxy.core.config.ConfigRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

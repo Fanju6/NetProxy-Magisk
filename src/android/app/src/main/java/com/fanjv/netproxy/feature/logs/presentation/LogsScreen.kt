@@ -185,8 +185,6 @@ internal fun LogsScreen(
         { 12.dp * (1f - scrollBehavior.state.collapsedFraction) }
     }
     val backdrop = rememberBlurBackdrop()
-    val blurActive = backdrop != null
-    val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
 
     fun shareLogs() {
         scope.launch {
@@ -270,7 +268,6 @@ internal fun LogsScreen(
             topBar = {
                 BlurredBar(backdrop) {
                     TopAppBar(
-                        color = barColor,
                         title = stringResource(R.string.logs),
                         navigationIcon = {
                             BackIconButton(onClick = onBack)
@@ -446,7 +443,6 @@ fun LogItemCard(item: LogItem, type: LogType) {
             }
 
             Spacer(modifier = Modifier.height(8.dp))
-
             if (!service && item.outboundFlow != null) {
                 OutboundFlowView(flow = item.outboundFlow)
             } else {
@@ -680,7 +676,6 @@ fun OutboundFlowView(flow: OutboundFlow) {
         }
 
         Spacer(modifier = Modifier.height(6.dp))
-
         val outboundTone = when (flow.outbound.lowercase()) {
             "direct" -> LogBadgeTone.SUCCESS
             "block", "reject" -> LogBadgeTone.ERROR

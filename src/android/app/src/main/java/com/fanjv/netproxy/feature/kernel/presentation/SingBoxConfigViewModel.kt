@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.fanjv.netproxy.core.module.ServiceRepository
 import com.fanjv.netproxy.core.api.ModuleApiException
 import com.fanjv.netproxy.core.ui.userMessage
-import com.fanjv.netproxy.feature.settings.data.ConfigRepository
+import com.fanjv.netproxy.core.config.ConfigRepository
 import com.fanjv.netproxy.feature.inbound.data.InboundRepository
 import com.fanjv.netproxy.feature.inbound.data.InboundSwitchConfirmationRequired
 import kotlinx.coroutines.flow.MutableStateFlow

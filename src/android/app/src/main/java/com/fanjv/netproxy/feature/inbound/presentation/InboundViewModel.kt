@@ -6,7 +6,7 @@ import com.fanjv.netproxy.core.config.ConfigurationWrites
 import com.fanjv.netproxy.core.api.ModuleApiException
 import com.fanjv.netproxy.core.ui.userMessage
 import com.fanjv.netproxy.feature.inbound.data.*
-import com.fanjv.netproxy.feature.settings.model.ConfigSnapshot
+import com.fanjv.netproxy.core.config.ConfigSnapshot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

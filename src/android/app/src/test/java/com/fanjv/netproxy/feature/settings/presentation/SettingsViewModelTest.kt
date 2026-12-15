@@ -3,7 +3,7 @@ package com.fanjv.netproxy.feature.settings.presentation
 import com.fanjv.netproxy.core.api.*
 
 import com.fanjv.netproxy.core.config.*
-import com.fanjv.netproxy.feature.settings.data.ConfigRepository
+import com.fanjv.netproxy.core.config.ConfigRepository
 import com.fanjv.netproxy.feature.settings.model.ModuleAutoStartConfig
 import com.fanjv.netproxy.feature.settings.model.ModuleWifiConfig
 import com.fanjv.netproxy.feature.settings.model.WifiPolicySettings

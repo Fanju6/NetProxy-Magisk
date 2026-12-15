@@ -29,7 +29,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,7 +57,7 @@ import com.fanjv.netproxy.feature.about.presentation.effect.AboutBackground
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Scaffold
-import com.fanjv.netproxy.core.ui.component.AppSmallTopAppBar as SmallTopAppBar
+import com.fanjv.netproxy.core.ui.component.AppTopAppBar as TopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurBlendMode
@@ -103,29 +102,15 @@ internal fun AboutScreenMiuix(
     }
 
     val barBlurBackdrop = rememberBlurBackdrop()
-    val collapsed by remember {
-        derivedStateOf { scrollProgress() == 1f }
-    }
-    val blurActive by remember(barBlurBackdrop) {
-        derivedStateOf { barBlurBackdrop != null && collapsed }
-    }
 
     Scaffold(
         topBar = {
-            val progress = scrollProgress()
-            val barColor = when {
-                blurActive -> Color.Transparent
-                collapsed -> colorScheme.surface
-                else -> Color.Transparent
-            }
             BlurredBar(backdrop = barBlurBackdrop) {
-                SmallTopAppBar(
+                TopAppBar(
+                    compact = true,
                     title = state.title,
                     contentOffset = barContentOffset,
-                    color = barColor,
-                    titleColor = colorScheme.onSurface.copy(
-                        alpha = ((progress - 0.35f) / 0.65f).coerceIn(0f, 1f),
-                    ),
+                    titleAlpha = { ((scrollProgress() - 0.35f) / 0.65f).coerceIn(0f, 1f) },
                     navigationIcon = {
                         BackIconButton(onClick = actions.onBack)
                     },

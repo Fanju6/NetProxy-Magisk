@@ -14,7 +14,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -119,7 +118,6 @@ internal fun InboundSettingsScreen(
             BlurredBar(backdrop) {
                 AdaptiveTopAppBar(
                     title = stringResource(R.string.inbound_settings),
-                    color = if (backdrop != null) Color.Transparent else colorScheme.surface,
                     scrollBehavior = scrollBehavior,
                     navigationIcon = { BackIconButton(onClick = leave) },
                     actions = {
@@ -414,7 +412,6 @@ private fun List<CardItem>.withProgress(applyingField: String?) = map { preferen
 
 private fun toggleItem(key: String, @StringRes title: Int, checked: Boolean, enabled: Boolean, change: (Boolean) -> Unit) =
     CardItem(key) { SwitchPreference(title = stringResource(title), checked = checked, enabled = enabled, onCheckedChange = change) }
-
 private fun textItem(path: String, @StringRes title: Int, native: JsonObject, enabled: Boolean, kind: InputKind, edit: (FieldEdit) -> Unit) =
     CardItem(path) {
         val label = stringResource(title)

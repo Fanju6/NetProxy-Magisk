@@ -2,6 +2,7 @@ package com.fanjv.netproxy.feature.settings.data
 
 import com.fanjv.netproxy.core.api.*
 
+import com.fanjv.netproxy.core.config.ConfigRepository
 import com.fanjv.netproxy.core.config.ConfigurationWrites
 import com.fanjv.netproxy.feature.settings.model.WifiPolicySettings
 import com.fanjv.netproxy.feature.settings.presentation.SettingsViewModel

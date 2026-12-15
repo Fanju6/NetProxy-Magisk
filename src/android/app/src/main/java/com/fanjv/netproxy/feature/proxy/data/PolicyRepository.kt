@@ -2,7 +2,12 @@ package com.fanjv.netproxy.feature.proxy.data
 
 import com.fanjv.netproxy.core.api.ModuleApiClient
 import com.fanjv.netproxy.feature.catalog.model.CatalogGroupSummary
-import com.fanjv.netproxy.feature.settings.data.ConfigRepository
+import com.fanjv.netproxy.core.config.ConfigRepository
+import com.fanjv.netproxy.core.config.parsePolicySection
+import com.fanjv.netproxy.core.config.policyGroupTypes
+import com.fanjv.netproxy.core.config.text
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -80,20 +85,23 @@ internal class PolicyRepository(
     private val client: ModuleApiClient,
     private val config: ConfigRepository = ConfigRepository(client),
 ) {
-    suspend fun openEditor(tag: String?): PolicyGroupDocument = groupDocument(tag, catalogGroups())
+    suspend fun openEditor(tag: String?): PolicyGroupDocument = groupDocument(tag, null)
 
     private suspend fun catalogGroups() = client.read<List<CatalogGroupSummary>>("/subscriptions")
 
-    private suspend fun groupDocument(tag: String?, resources: List<CatalogGroupSummary>): PolicyGroupDocument {
+    private suspend fun groupDocument(tag: String?, resources: List<CatalogGroupSummary>?): PolicyGroupDocument = coroutineScope {
+        // 候选项只供展示；写入仍使用出站分区的 revision，由模块校验最新引用。
+        val catalog = async { resources ?: catalogGroups() }
+        val endpoints = async { parsePolicySection(config.read("singbox/endpoints"), "endpoints") }
+        val nativeProviders = async {
+            parsePolicySection(config.read("singbox/providers"), "providers").map { it.text("tag") }
+        }
         val snapshot = config.readSnapshot("singbox/outbounds")
         val outbounds = parsePolicySection(snapshot.content, "outbounds")
-        val endpoints = parsePolicySection(config.read("singbox/endpoints"), "endpoints")
-        val nativeProviders = parsePolicySection(config.read("singbox/providers"), "providers")
-            .map { it.text("tag") }
-        return PolicyGroupDocument(
+        PolicyGroupDocument(
             outbounds, snapshot.revision, tag,
-            (outbounds + endpoints).map { it.text("tag") }.filter(String::isNotBlank).distinct(),
-            (nativeProviders + resources.filter { it.nodeCount > 0 }.map { it.runtimeTag })
+            (outbounds + endpoints.await()).map { it.text("tag") }.filter(String::isNotBlank).distinct(),
+            (nativeProviders.await() + catalog.await().filter { it.nodeCount > 0 }.map { it.runtimeTag })
                 .filter(String::isNotBlank).distinct(),
         )
     }
@@ -134,7 +142,7 @@ internal class PolicyRepository(
         val snapshot = config.readSnapshot("singbox/outbounds")
         val outbounds = parsePolicySection(snapshot.content, "outbounds")
         val group = outbounds.singleOrNull { it.text("tag") == tag } ?: return
-        require(group.text("type") == type && type in editablePolicyTypes)
+        require(group.text("type") == type && type in policyGroupTypes)
         writeOutbounds(outbounds.filterNot { it === group }, snapshot.revision)
     }
 

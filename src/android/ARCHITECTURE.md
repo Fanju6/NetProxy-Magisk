@@ -31,7 +31,8 @@ Go Worker HTTP API
 `core` 只放跨功能域基础设施：
 
 - `api`：证书钉扎、凭据私有交付、HTTP JSON、诊断包下载与共享 SSE。
-- `config`：已开始配置写入的应用级收尾，不承载命令传输。
+- `config`：通过 ModuleApiClient 读取、校验和保存带 revision 的配置，负责在途写入的应用级收尾。具体分区的模型与编解码留在功能域。
+- `editor`：内置 JSON 编辑器的文本、选区、查找、语法高亮与编辑交互。
 - `di`：应用组合根与 ViewModel 构造注入。
 - `module`：模块安装环境和服务公共模型。
 - `ui`：不包含业务状态的共享 Compose 组件和主题。

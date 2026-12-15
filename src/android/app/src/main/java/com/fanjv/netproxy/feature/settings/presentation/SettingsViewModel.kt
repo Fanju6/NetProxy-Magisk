@@ -4,7 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fanjv.netproxy.core.config.ConfigurationWrites
 import com.fanjv.netproxy.core.ui.userMessage
-import com.fanjv.netproxy.feature.settings.data.ConfigRepository
+import com.fanjv.netproxy.core.config.ConfigRepository
+import com.fanjv.netproxy.feature.settings.data.applyAutoStart
+import com.fanjv.netproxy.feature.settings.data.applyWifi
+import com.fanjv.netproxy.feature.settings.data.readAutoStart
+import com.fanjv.netproxy.feature.settings.data.readWifi
 import com.fanjv.netproxy.feature.settings.model.ModuleAutoStartConfig
 import com.fanjv.netproxy.feature.settings.model.ModuleWifiConfig
 import com.fanjv.netproxy.feature.settings.model.WifiPolicySettings
@@ -36,10 +40,6 @@ internal class SettingsViewModel(
 
     fun setVisible(visible: Boolean) {
         if (visible) refresh()
-    }
-
-    fun ensureLoaded() {
-        if (!state.value.hasLoaded) refresh()
     }
 
     fun refresh() {

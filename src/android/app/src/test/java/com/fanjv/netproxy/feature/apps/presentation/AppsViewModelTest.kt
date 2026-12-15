@@ -5,7 +5,7 @@ import com.fanjv.netproxy.core.api.*
 import com.fanjv.netproxy.core.config.*
 import com.fanjv.netproxy.feature.apps.data.*
 import com.fanjv.netproxy.feature.apps.model.AppProxyConfig
-import com.fanjv.netproxy.feature.settings.data.ConfigRepository
+import com.fanjv.netproxy.core.config.ConfigRepository
 import java.io.File
 import java.util.concurrent.ConcurrentLinkedDeque
 import java.util.concurrent.CopyOnWriteArrayList

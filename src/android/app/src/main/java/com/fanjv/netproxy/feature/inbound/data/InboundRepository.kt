@@ -3,8 +3,8 @@ package com.fanjv.netproxy.feature.inbound.data
 import com.fanjv.netproxy.core.api.ModuleApiException
 import com.fanjv.netproxy.core.module.ServiceRepository
 import com.fanjv.netproxy.core.module.ServiceStatusSnapshot
-import com.fanjv.netproxy.feature.settings.data.ConfigRepository
-import com.fanjv.netproxy.feature.settings.model.ConfigSnapshot
+import com.fanjv.netproxy.core.config.ConfigRepository
+import com.fanjv.netproxy.core.config.ConfigSnapshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray

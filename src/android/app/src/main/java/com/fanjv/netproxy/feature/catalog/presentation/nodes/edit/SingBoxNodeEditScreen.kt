@@ -13,7 +13,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -40,7 +39,6 @@ import kotlinx.serialization.json.Json
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
@@ -54,8 +52,6 @@ internal fun SingBoxNodeEditScreen(
 ) {
     val focusManager = LocalFocusManager.current
     val backdrop = rememberBlurBackdrop()
-    val blurActive = backdrop != null
-    val barColor = if (blurActive) Color.Transparent else colorScheme.surface
     val scrollBehavior = MiuixScrollBehavior()
     val snackbarHostState = rememberAppSnackbarHostState()
     var notice by remember { mutableStateOf("") }
@@ -106,7 +102,6 @@ internal fun SingBoxNodeEditScreen(
         topBar = {
             BlurredBar(backdrop) {
                 AdaptiveTopAppBar(
-                    color = barColor,
                     title = stringResource(R.string.edit_node),
                     scrollBehavior = scrollBehavior,
                     navigationIcon = { BackIconButton(onClick = onBack) },

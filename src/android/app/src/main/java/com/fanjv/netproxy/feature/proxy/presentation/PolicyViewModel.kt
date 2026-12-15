@@ -11,7 +11,7 @@ import com.fanjv.netproxy.feature.proxy.data.PolicyGroup
 import com.fanjv.netproxy.feature.proxy.data.PolicyMember
 import com.fanjv.netproxy.feature.proxy.data.PolicyRepository
 import com.fanjv.netproxy.feature.proxy.data.PolicySnapshot
-import com.fanjv.netproxy.feature.proxy.data.editablePolicyTypes
+import com.fanjv.netproxy.core.config.policyGroupTypes
 import com.fanjv.netproxy.feature.proxy.data.withRuntime
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
@@ -25,23 +25,35 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-internal data class PolicyState(
+internal data class PolicyData(
     val configured: PolicySnapshot? = null,
     val runtime: PolicySnapshot? = null,
     val runtimeConfirmed: Boolean = runtime != null,
     val runtimeUnavailable: Boolean = false,
+    val delays: PolicyDelays = PolicyDelays(),
+) {
+    val snapshot: PolicySnapshot? by lazy {
+        configured?.withRuntime(runtime.takeUnless { runtimeUnavailable }) { tag, member ->
+            if (runtimeConfirmed && delays.coreIdentity == runtime?.coreIdentity) {
+                delays.groups[tag]?.get(member.tag) ?: 0
+            } else 0
+        }
+    }
+}
+
+internal data class PolicyState(
+    val data: PolicyData = PolicyData(),
     val refreshing: Boolean = false,
     val stale: Boolean = false,
     val operating: Boolean = false,
     val notice: UiText = UiText.Empty,
     val noticeId: Long = 0,
     val noticeIsError: Boolean = false,
-    val delays: PolicyDelays = PolicyDelays(),
     val manualTests: Map<String, ManualPolicyTest> = emptyMap(),
 ) {
-    val loading: Boolean get() = refreshing || (configured == null && !stale)
-    val live: Boolean get() = !stale && runtimeConfirmed && snapshot?.live == true
-    val stopped: Boolean get() = !stale && runtimeConfirmed && runtime?.live == false && runtime.canSelectOffline
+    val loading: Boolean get() = refreshing || (data.configured == null && !stale)
+    val live: Boolean get() = !stale && data.runtimeConfirmed && snapshot?.live == true
+    val stopped: Boolean get() = !stale && data.runtimeConfirmed && data.runtime?.live == false && data.runtime.canSelectOffline
 
     fun selectedMember(group: PolicyGroup): String =
         if (stale) "" else if (stopped && group.type == "selector") group.configuredDefault else group.selected
@@ -50,13 +62,7 @@ internal data class PolicyState(
         (live && group.selectable && member.runtimeAvailable ||
             stopped && group.type == "selector" && member.type.isNotEmpty())
 
-    val snapshot: PolicySnapshot? by lazy {
-        configured?.withRuntime(runtime.takeUnless { runtimeUnavailable }) { tag, member ->
-            if (runtimeConfirmed && delays.coreIdentity == runtime?.coreIdentity) {
-                delays.groups[tag]?.get(member.tag) ?: 0
-            } else 0
-        }
-    }
+    val snapshot: PolicySnapshot? get() = data.snapshot
 }
 
 internal data class ManualPolicyTest(
@@ -77,7 +83,7 @@ internal class PolicyViewModel(
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val delayStore: PolicyDelayStore? = null,
 ) : ViewModel(scope) {
-    private val mutable = MutableStateFlow(PolicyState(delays = delayStore?.load() ?: PolicyDelays()))
+    private val mutable = MutableStateFlow(PolicyState(PolicyData(delays = delayStore?.load() ?: PolicyDelays())))
     val state = mutable.asStateFlow()
     private var changes: Job? = null
     private var read: Job? = null
@@ -96,7 +102,7 @@ internal class PolicyViewModel(
             changes?.cancel()
             read?.cancel()
             runtimeRead?.cancel()
-            mutable.update { it.copy(runtimeConfirmed = false, refreshing = false, manualTests = emptyMap()) }
+            mutable.update { it.copy(data = it.data.copy(runtimeConfirmed = false), refreshing = false, manualTests = emptyMap()) }
             return
         }
         refresh()
@@ -109,21 +115,21 @@ internal class PolicyViewModel(
                 if (revision.isEmpty() || revision != configuredEventRevision || current.stale) {
                     configuredEventRevision = revision
                     if (snapshot != null && !snapshot.live && snapshot.coreIdentity == 0L && revision.isNotEmpty() &&
-                        current.runtime?.live != true && !current.operating && !current.refreshing
+                        current.data.runtime?.live != true && !current.operating && !current.refreshing
                     ) {
                         // 停服事件已携带该版本的完整配置，不再重复请求 source=config。
                         read?.cancel()
-                        mutable.update { it.copy(configured = snapshot, stale = false) }
+                        mutable.update { it.copy(data = it.data.copy(configured = snapshot), stale = false) }
                     } else {
                         configuredRefreshPending = true
                         refresh()
                     }
                 }
-                if (snapshot != null && (snapshot.live || mutable.value.runtime?.live != true)) {
+                if (snapshot != null && (snapshot.live || mutable.value.data.runtime?.live != true)) {
                     runtimeRevision++
                     applyRuntime(snapshot)
                 } else {
-                    mutable.update { it.copy(runtimeConfirmed = false) }
+                    mutable.update { it.copy(data = it.data.copy(runtimeConfirmed = false)) }
                     refreshRuntime()
                 }
             }
@@ -140,7 +146,7 @@ internal class PolicyViewModel(
             try {
                 val snapshot = repository.snapshot()
                 ensureActive()
-                mutable.update { it.copy(configured = snapshot, stale = false, refreshing = false) }
+                mutable.update { it.copy(data = it.data.copy(configured = snapshot), stale = false, refreshing = false) }
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -163,14 +169,14 @@ internal class PolicyViewModel(
                 throw error
             } catch (_: Exception) {
                 ensureActive()
-                if (revision == runtimeRevision && !mutable.value.runtimeConfirmed) markRuntimeUnavailable()
+                if (revision == runtimeRevision && !mutable.value.data.runtimeConfirmed) markRuntimeUnavailable()
             }
         }
     }
 
     private fun applyRuntime(snapshot: PolicySnapshot, newTest: Pair<String, ManualPolicyTest>? = null) {
         val current = mutable.value
-        var delays = current.delays
+        var delays = current.data.delays
         val tests = current.manualTests.filterValues { snapshot.live && it.coreIdentity == snapshot.coreIdentity }
             .toMutableMap()
         if (snapshot.live && snapshot.coreIdentity > 0) {
@@ -185,24 +191,21 @@ internal class PolicyViewModel(
                 if (fresh.isEmpty()) continue
                 val results = delays.groups[group.tag].orEmpty() + fresh
                 delays = delays.copy(groups = delays.groups + (group.tag to results))
-                // Later history updates must not overwrite an already captured manual result.
+                // 后续历史事件不能覆盖已确认的手动测速结果。
                 val remaining = test.previous - fresh.keys
                 if (remaining.isEmpty()) tests.remove(group.tag)
                 else tests[group.tag] = test.copy(previous = remaining)
             }
         }
-        if (delays != current.delays) delayStore?.save(delays)
+        if (delays != current.data.delays) delayStore?.save(delays)
         mutable.value = current.copy(
-            runtime = snapshot,
-            runtimeConfirmed = true,
-            runtimeUnavailable = false,
-            delays = delays,
+            data = PolicyData(current.data.configured, snapshot, delays = delays),
             manualTests = tests,
         )
     }
 
     private fun markRuntimeUnavailable() = mutable.update {
-        it.copy(runtimeConfirmed = false, runtimeUnavailable = true, manualTests = emptyMap())
+        it.copy(data = it.data.copy(runtimeConfirmed = false, runtimeUnavailable = true), manualTests = emptyMap())
     }
 
     fun select(group: String, member: String) {
@@ -222,8 +225,8 @@ internal class PolicyViewModel(
 
     fun deleteGroup(tag: String, type: String) {
         val current = mutable.value
-        if (type !in editablePolicyTypes ||
-            current.configured?.groups?.none { it.tag == tag && it.type == type } != false
+        if (type !in policyGroupTypes ||
+            current.data.configured?.groups?.none { it.tag == tag && it.type == type } != false
         ) return
         updateGroups {
             repository.deleteGroup(tag, type)
@@ -268,7 +271,7 @@ internal class PolicyViewModel(
         val test = if (testDelay) ManualPolicyTest(
             snapshot.coreIdentity,
             Instant.now().epochSecond,
-            current.runtime?.groups?.firstOrNull { it.tag == group }?.items.orEmpty().associateBy { it.tag },
+            current.data.runtime?.groups?.firstOrNull { it.tag == group }?.items.orEmpty().associateBy { it.tag },
         ) else null
         read?.cancel()
         runtimeRead?.cancel()
@@ -279,8 +282,8 @@ internal class PolicyViewModel(
                 ensureActive()
                 if (test != null && generation == visibilityGeneration) {
                     val latest = mutable.value
-                    val runtime = latest.runtime
-                    if (runtime != null && latest.runtimeConfirmed && runtime.coreIdentity == test.coreIdentity) {
+                    val runtime = latest.data.runtime
+                    if (runtime != null && latest.data.runtimeConfirmed && runtime.coreIdentity == test.coreIdentity) {
                         // An event may have delivered results before the request was acknowledged.
                         applyRuntime(runtime, group to test)
                     }
@@ -288,9 +291,9 @@ internal class PolicyViewModel(
                 if (visible && generation == visibilityGeneration && confirmed != null) {
                     val latest = mutable.value
                     if (!confirmed.live && latest.stopped) {
-                        mutable.update { it.copy(configured = confirmed) }
+                        mutable.update { it.copy(data = it.data.copy(configured = confirmed)) }
                     } else if (confirmed.live && confirmed.coreIdentity == snapshot.coreIdentity &&
-                        latest.runtime?.coreIdentity == confirmed.coreIdentity && latest.runtimeConfirmed
+                        latest.data.runtime?.coreIdentity == confirmed.coreIdentity && latest.data.runtimeConfirmed
                     ) {
                         runtimeRevision++
                         applyRuntime(confirmed)
@@ -303,8 +306,8 @@ internal class PolicyViewModel(
                 postNotice(error.toUiText(), isError = true)
             } finally {
                 mutable.update { it.copy(operating = false) }
-                if (!testDelay || configuredRefreshPending || mutable.value.configured == null) refresh()
-                if (!mutable.value.runtimeConfirmed) refreshRuntime()
+                if (!testDelay || configuredRefreshPending || mutable.value.data.configured == null) refresh()
+                if (!mutable.value.data.runtimeConfirmed) refreshRuntime()
             }
         }
     }
