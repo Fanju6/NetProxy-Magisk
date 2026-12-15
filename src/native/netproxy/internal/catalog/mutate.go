@@ -188,9 +188,7 @@ func buildGroupMetadata(options GroupOptions) (Metadata, error) {
 
 // AppendNode 将链接或文件节点加入现有 Catalog 分组。
 func AppendNode(ctx context.Context, options MutationOptions) (MutationResult, error) {
-	return appendNode(ctx, options, func() (provider.ParseResult, error) {
-		return convert.Input(ctx, options.Input, options.AllowInsecure)
-	})
+	return mutateNode(ctx, options, appendNodes, convert.Input)
 }
 
 // AppendNodeContent 只解析节点内容，不将其解释为系统文件路径。
@@ -200,92 +198,35 @@ func AppendNodeContent(ctx context.Context, options MutationOptions, content []b
 		_, err := convert.Content(ctx, options.Input, options.AllowInsecure)
 		return MutationResult{}, err
 	}
-	return appendNode(ctx, options, func() (provider.ParseResult, error) {
-		return convert.Content(ctx, options.Input, options.AllowInsecure)
-	})
-}
-
-func appendNode(ctx context.Context, options MutationOptions, parse func() (provider.ParseResult, error)) (MutationResult, error) {
-	if err := validateMutationOptions(options, false); err != nil {
-		return MutationResult{}, err
-	}
-	release, err := acquireCatalogMutation(ctx, filepath.Dir(options.GroupDir), options.GroupID)
-	if err != nil {
-		return MutationResult{}, err
-	}
-	defer release()
-	if options.Now.IsZero() {
-		options.Now = time.Now()
-	}
-	document, err := loadProvider(ctx, options.GroupDir)
-	if err != nil {
-		return MutationResult{}, err
-	}
-	oldNodeCount := len(document.Outbounds) + len(document.Endpoints)
-	source, err := parse()
-	if err != nil {
-		return MutationResult{}, err
-	}
-	if options.Tag != "" {
-		selected, found := provider.Select(source.Document, options.Tag)
-		if !found {
-			return MutationResult{}, fmt.Errorf("输入内容中未找到节点标签 %q", options.Tag)
-		}
-		source.Document = selected
-	}
-	provider.Append(&document, source.Document)
-	metadata, err := loadMutationMetadata(options)
-	if err != nil {
-		return MutationResult{}, err
-	}
-	result := mutationResult(options, metadata, document, oldNodeCount == 0)
-	return validateAndCommitMutation(ctx, options, document, metadata, result)
+	return mutateNode(ctx, options, appendNodes, convert.Content)
 }
 
 // RemoveNode 从 Catalog 分组中删除指定标签。
 func RemoveNode(ctx context.Context, options MutationOptions) (MutationResult, error) {
-	if err := validateMutationOptions(options, true); err != nil {
-		return MutationResult{}, err
-	}
-	release, err := acquireCatalogMutation(ctx, filepath.Dir(options.GroupDir), options.GroupID)
-	if err != nil {
-		return MutationResult{}, err
-	}
-	defer release()
-	if options.Now.IsZero() {
-		options.Now = time.Now()
-	}
-	document, err := loadProvider(ctx, options.GroupDir)
-	if err != nil {
-		return MutationResult{}, err
-	}
-	if !provider.Remove(&document, options.Tag) {
-		return MutationResult{}, fmt.Errorf("未找到节点标签 %q", options.Tag)
-	}
-	metadata, err := loadMutationMetadata(options)
-	if err != nil {
-		return MutationResult{}, err
-	}
-	result := mutationResult(options, metadata, document, len(document.Outbounds)+len(document.Endpoints) == 0)
-	return validateAndCommitMutation(ctx, options, document, metadata, result)
+	return mutateNode(ctx, options, removeNode, nil)
 }
 
 // EditNode 原子替换 Catalog 分组中的一个节点。
 func EditNode(ctx context.Context, options MutationOptions) (MutationResult, error) {
-	return editNode(ctx, options, func() (provider.ParseResult, error) {
-		return convert.Input(ctx, options.Input, options.AllowInsecure)
-	})
+	return mutateNode(ctx, options, replaceNode, convert.Input)
 }
 
 // EditNodeContent 只解析节点内容，不将其解释为系统文件路径。
 func EditNodeContent(ctx context.Context, options MutationOptions, content []byte) (MutationResult, error) {
-	return editNode(ctx, options, func() (provider.ParseResult, error) {
-		return convert.Content(ctx, string(content), options.AllowInsecure)
-	})
+	options.Input = string(content)
+	return mutateNode(ctx, options, replaceNode, convert.Content)
 }
 
-func editNode(ctx context.Context, options MutationOptions, parse func() (provider.ParseResult, error)) (MutationResult, error) {
-	if err := validateMutationOptions(options, true); err != nil {
+type nodeMutation uint8
+
+const (
+	appendNodes nodeMutation = iota
+	replaceNode
+	removeNode
+)
+
+func mutateNode(ctx context.Context, options MutationOptions, action nodeMutation, parse func(context.Context, string, bool) (provider.ParseResult, error)) (MutationResult, error) {
+	if err := validateMutationOptions(options, action != appendNodes); err != nil {
 		return MutationResult{}, err
 	}
 	release, err := acquireCatalogMutation(ctx, filepath.Dir(options.GroupDir), options.GroupID)
@@ -300,23 +241,32 @@ func editNode(ctx context.Context, options MutationOptions, parse func() (provid
 	if err != nil {
 		return MutationResult{}, err
 	}
-	if !provider.Remove(&document, options.Tag) {
+	// 替换只修改内存中的候选，解析或校验失败时不落盘。
+	wasEmpty := len(document.Outbounds)+len(document.Endpoints) == 0
+	if action != appendNodes && !provider.Remove(&document, options.Tag) {
 		return MutationResult{}, fmt.Errorf("未找到节点标签 %q", options.Tag)
 	}
-	source, err := parse()
-	if err != nil {
-		return MutationResult{}, err
+	if action != removeNode {
+		source, err := parse(ctx, options.Input, options.AllowInsecure)
+		if err != nil {
+			return MutationResult{}, err
+		}
+		if action == appendNodes && options.Tag != "" {
+			selected, found := provider.Select(source.Document, options.Tag)
+			if !found {
+				return MutationResult{}, fmt.Errorf("输入内容中未找到节点标签 %q", options.Tag)
+			}
+			source.Document = selected
+		}
+		provider.Append(&document, source.Document)
 	}
-	provider.Append(&document, source.Document)
 	metadata, err := loadMutationMetadata(options)
 	if err != nil {
 		return MutationResult{}, err
 	}
-	result := mutationResult(options, metadata, document, false)
-	return validateAndCommitMutation(ctx, options, document, metadata, result)
-}
-
-func validateAndCommitMutation(ctx context.Context, options MutationOptions, document provider.Document, metadata Metadata, result MutationResult) (MutationResult, error) {
+	structureChanged := action == appendNodes && wasEmpty ||
+		action == removeNode && len(document.Outbounds)+len(document.Endpoints) == 0
+	result := mutationResult(options, metadata, document, structureChanged)
 	if options.Validate != nil {
 		if err := options.Validate(document, result.StructureChanged); err != nil {
 			return MutationResult{}, err

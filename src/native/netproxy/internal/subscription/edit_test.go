@@ -15,6 +15,25 @@ import (
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/provider"
 )
 
+func TestSubscriptionSnapshotGuards(t *testing.T) {
+	base := catalog.Metadata{Revision: 1}
+	for _, test := range []struct {
+		change       catalog.Metadata
+		edit, update bool
+	}{
+		{base, true, true},
+		{catalog.Metadata{Revision: 2}, false, false},
+		{catalog.Metadata{Revision: 1, Include: "changed"}, false, false},
+		{catalog.Metadata{Revision: 1, CreatedAt: "changed"}, false, true},
+		{catalog.Metadata{Revision: 1, ETag: "changed"}, true, false},
+		{catalog.Metadata{Revision: 1, LastModified: "changed"}, true, false},
+	} {
+		if sameEditMetadata(base, test.change) != test.edit || sameUpdateSnapshot(base, test.change) != test.update {
+			t.Fatalf("unexpected conflict check for %+v", test.change)
+		}
+	}
+}
+
 func TestSettingsValidationRejectsInvalidPolicies(t *testing.T) {
 	for _, test := range []struct {
 		interval int64

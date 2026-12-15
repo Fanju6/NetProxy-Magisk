@@ -405,22 +405,6 @@ func FileContainsTag(ctx context.Context, path, tag string) (bool, error) {
 	return found, err
 }
 
-// FileHasNodes 判断 Provider 是否至少包含一个节点。
-func FileHasNodes(ctx context.Context, path string) (bool, error) {
-	file, err := os.Open(path)
-	if err != nil {
-		return false, err
-	}
-	defer file.Close()
-
-	hasNodes := false
-	err = walkFileSummaries(ctx, file, func(NodeSummary) bool {
-		hasNodes = true
-		return false
-	})
-	return hasNodes, err
-}
-
 type summaryFields struct {
 	Type       string `json:"type"`
 	Tag        string `json:"tag"`

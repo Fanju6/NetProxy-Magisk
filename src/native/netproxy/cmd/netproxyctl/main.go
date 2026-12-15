@@ -1,4 +1,4 @@
-// NetProxy 公共 CLI。终端、Android 和 WebUI 只通过这个入口管理模块。
+// NetProxy 公共 CLI 供终端和 WebUI 使用，Android 管理器通过模块 HTTPS API 访问业务。
 package main
 
 import (

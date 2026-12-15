@@ -53,7 +53,7 @@ func SelectPolicyGroup(ctx context.Context, options Options, target service.Poli
 	if live {
 		snapshot, err = service.SelectPolicyGroup(ctx, control, target, member)
 	} else {
-		snapshot, err = service.ReadConfiguredPolicyGroups(ctx, control)
+		snapshot, err = service.ResolveConfiguredPolicyGroups(ctx, control, content)
 		snapshot.CanSelectOffline = err == nil
 		if err == nil && !slices.ContainsFunc(snapshot.Groups, func(group serviceapi.Group) bool {
 			return group.Tag == target.GroupTag && slices.ContainsFunc(group.Items, func(item serviceapi.GroupItem) bool {

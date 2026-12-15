@@ -697,7 +697,7 @@ func updateFailureLocked(options UpdateOptions, metadata catalog.Metadata, group
 	}}
 }
 
-func sameUpdateSnapshot(left, right catalog.Metadata) bool {
+func sameSubscriptionMetadata(left, right catalog.Metadata) bool {
 	return left.Schema == right.Schema &&
 		left.ID == right.ID &&
 		left.Name == right.Name &&
@@ -714,7 +714,11 @@ func sameUpdateSnapshot(left, right catalog.Metadata) bool {
 		left.Exclude == right.Exclude &&
 		left.AllowInsecure == right.AllowInsecure &&
 		left.Timeout == right.Timeout &&
-		left.Revision == right.Revision &&
+		left.Revision == right.Revision
+}
+
+func sameUpdateSnapshot(left, right catalog.Metadata) bool {
+	return sameSubscriptionMetadata(left, right) &&
 		left.ETag == right.ETag &&
 		left.LastModified == right.LastModified
 }

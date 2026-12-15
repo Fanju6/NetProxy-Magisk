@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"maps"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"time"
 
@@ -305,24 +304,7 @@ func restoreMetadataIfUnchanged(ctx context.Context, root, groupID, metaPath str
 }
 
 func sameEditMetadata(left, right catalog.Metadata) bool {
-	return left.Schema == right.Schema &&
-		left.ID == right.ID &&
-		left.Name == right.Name &&
-		left.Type == right.Type &&
-		left.URL == right.URL &&
-		left.UserAgent == right.UserAgent &&
-		left.HWID == right.HWID &&
-		reflect.DeepEqual(left.CustomHeaders, right.CustomHeaders) &&
-		left.AutoUpdate == right.AutoUpdate &&
-		left.UpdateInterval == right.UpdateInterval &&
-		left.IntervalSource == right.IntervalSource &&
-		left.UpdateViaProxy == right.UpdateViaProxy &&
-		left.Include == right.Include &&
-		left.Exclude == right.Exclude &&
-		left.AllowInsecure == right.AllowInsecure &&
-		left.Timeout == right.Timeout &&
-		left.Revision == right.Revision &&
-		left.CreatedAt == right.CreatedAt
+	return sameSubscriptionMetadata(left, right) && left.CreatedAt == right.CreatedAt
 }
 
 func validateEditText(value string) error {

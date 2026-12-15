@@ -79,7 +79,7 @@ func readPolicyReferences(config map[string]jsontext.Value) ([]policyReferences,
 }
 
 func (g policyReferences) isGroup() bool {
-	return g.Type == "selector" || g.Type == "urltest" || g.Type == "loadbalance"
+	return service.IsPolicyGroupType(g.Type)
 }
 
 func (g policyReferences) needsAnyProvider() bool {

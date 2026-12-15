@@ -14,6 +14,24 @@ import (
 	"google.golang.org/protobuf/encoding/protowire"
 )
 
+func TestResolveConfiguredPolicyGroupsUsesProvidedContent(t *testing.T) {
+	options := Options{SingBoxConfig: filepath.Join(t.TempDir(), "missing.json")}
+	content := []byte(`{"outbounds":[{"type":"direct","tag":"direct"},
+		{"type":"selector","tag":"S","outbounds":["direct"],"default":"direct"},
+		{"type":"urltest","tag":"U","outbounds":["S"]},
+		{"type":"loadbalance","tag":"L","outbounds":["U"]}]}`)
+	snapshot, err := ResolveConfiguredPolicyGroups(t.Context(), options, content)
+	if err != nil || snapshot.Live || len(snapshot.Groups) != 3 {
+		t.Fatalf("unexpected configured groups: %+v, %v", snapshot, err)
+	}
+	for i, tag := range []string{"S", "U", "L"} {
+		group := snapshot.Groups[i]
+		if group.Tag != tag || len(group.Items) != 1 || group.Items[0].Tag != []string{"direct", "S", "U"}[i] {
+			t.Fatalf("unexpected member: %+v", group)
+		}
+	}
+}
+
 func TestInvalidRecordedStateIsNotReportedAsStopped(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	options := Options{StateFile: path, SingBoxConfig: modeConfigFixture(t, t.TempDir(), "Rule")}

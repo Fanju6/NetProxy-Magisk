@@ -33,7 +33,7 @@ func TestCatalogNodeMutationsCommitPair(t *testing.T) {
 	if err != nil {
 		t.Fatalf("append node: %v", err)
 	}
-	if result.NodeCount != 2 || result.Revision != 2 {
+	if result.NodeCount != 2 || result.Revision != 2 || result.StructureChanged {
 		t.Fatalf("unexpected append result: %+v", result)
 	}
 
@@ -44,7 +44,7 @@ func TestCatalogNodeMutationsCommitPair(t *testing.T) {
 	if err != nil {
 		t.Fatalf("edit node: %v", err)
 	}
-	if result.NodeCount != 2 || result.Revision != 3 {
+	if result.NodeCount != 2 || result.Revision != 3 || result.StructureChanged {
 		t.Fatalf("unexpected edit result: %+v", result)
 	}
 
@@ -54,7 +54,7 @@ func TestCatalogNodeMutationsCommitPair(t *testing.T) {
 	if err != nil {
 		t.Fatalf("remove node: %v", err)
 	}
-	if result.NodeCount != 1 || result.Revision != 4 {
+	if result.NodeCount != 1 || result.Revision != 4 || result.StructureChanged {
 		t.Fatalf("unexpected remove result: %+v", result)
 	}
 
@@ -77,6 +77,27 @@ func TestCatalogNodeMutationsCommitPair(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(groupDir, name)); !os.IsNotExist(err) {
 			t.Fatalf("backup file was not removed: %s", name)
 		}
+	}
+}
+
+func TestNodeMutationProviderBoundaries(t *testing.T) {
+	ctx := t.Context()
+	root := t.TempDir()
+	if _, err := importTestGroup(testImportOptions{Root: root, GroupID: "local-test", Input: "socks://example.com:1080#FIRST"}); err != nil {
+		t.Fatal(err)
+	}
+	opts := MutationOptions{GroupDir: filepath.Join(root, "local-test"), GroupID: "local-test", Tag: "FIRST"}
+	if _, err := EditNodeContent(ctx, opts, []byte("invalid")); err == nil {
+		t.Fatal("invalid replacement was accepted")
+	}
+	removed, err := RemoveNode(ctx, opts)
+	if err != nil || !removed.StructureChanged || removed.NodeCount != 0 || removed.Revision != 2 {
+		t.Fatalf("last removal: %+v %v", removed, err)
+	}
+	opts.Tag = ""
+	added, err := AppendNodeContent(ctx, opts, []byte("socks://example.com:1080#NEW"))
+	if err != nil || !added.StructureChanged || added.NodeCount != 1 || added.Revision != 3 {
+		t.Fatalf("first addition: %+v %v", added, err)
 	}
 }
 
