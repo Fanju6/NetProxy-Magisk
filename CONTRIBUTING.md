@@ -21,7 +21,7 @@ Android 管理器通过模块 HTTPS API 的 `schema=1` JSON 契约访问模块�
 ```sh
 sh tests/verify.sh quick    # Native、模块 Shell 契约与工作流脚本
 sh tests/verify.sh webui    # WebUI 类型检查、单测与构建
-sh tests/verify.sh android  # Android 单测、编辑器 Host/Desktop、Lint、Debug 与 DEX 构建
+sh tests/verify.sh android  # Android 单测（含编辑器）、Lint、Debug 与 DEX 构建
 sh tests/verify.sh docs     # 文档内容检查、单测与构建
 sh tests/verify.sh full     # 发布前全量验证
 ```

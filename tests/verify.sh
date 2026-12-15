@@ -19,7 +19,7 @@ usage() {
 范围:
   quick    Go、Shell 契约与工作流脚本检查
   webui    WebUI 类型检查、单测与构建
-  android  Android 单测、编辑器 Host/Desktop 测试、Lint 与 Debug 构建
+  android  Android 单测（含编辑器）、Lint、Debug 与 DEX 构建
   docs     文档内容检查、单测与构建
   full     执行全部范围
 
