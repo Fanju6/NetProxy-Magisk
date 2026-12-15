@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 
 internal data class SubscriptionDetailsUiState(
     val details: CatalogNodeGroup? = null,
-    val history: List<SubscriptionHistoryEntry> = emptyList(),
+    val history: List<SubscriptionHistoryEntry>? = null,
     val loading: Boolean = false,
     val operation: String = "",
     val error: UiText = UiText.Empty,
@@ -55,8 +55,9 @@ internal class SubscriptionDetailsViewModel(
         currentId = id
         _state.update { it.copy(loading = true) }
         loadJob = viewModelScope.launch {
+            var details: CatalogNodeGroup? = null
             try {
-                val details = repository.details(id)
+                details = repository.details(id)
                 val history = if (details.group.type == "subscription") repository.history(id) else emptyList()
                 currentCoroutineContext().ensureActive()
                 if (request == generation) _state.update {
@@ -68,6 +69,9 @@ internal class SubscriptionDetailsViewModel(
                 currentCoroutineContext().ensureActive()
                 if (request == generation) _state.update {
                     it.copy(
+                        // 历史不可用时保留本次详情，不把旧记录或空列表当作本次结果。
+                        details = details ?: it.details,
+                        history = if (details == null) it.history else null,
                         loading = false,
                         error = if (it.error == UiText.Empty) error.toUiText() else it.error,
                         noticeId = it.noticeId + 1

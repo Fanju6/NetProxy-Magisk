@@ -189,6 +189,22 @@ class SubscriptionViewModelsTest {
         assertFalse(vm.state.value.saved)
     }
 
+    @Test fun historyFailureDoesNotDiscardFreshSubscriptionDetails() = runBlocking {
+        val cat = catalog { request ->
+            when (request.path) {
+                "/subscriptions/sample" -> output("""{"group":{"id":"sample","name":"Sample","type":"subscription"}}""")
+                "/subscriptions/sample/history" -> error("history unavailable")
+                else -> error("Unexpected request")
+            }
+        }
+        val vm = SubscriptionDetailsViewModel(SubscriptionRepository(cat), NodeRepository(cat), this)
+        vm.load("sample")
+        val state = withTimeout(5_000) { vm.state.first { !it.loading } }
+        assertEquals("sample", state.details?.group?.id)
+        assertNull(state.history)
+        assertNotEquals(UiText.Empty, state.error)
+    }
+
     @Test fun persistedDetailsUpdateRefreshesDataWithoutClearingError() = runBlocking {
         var name = "Before"
         val cat = catalog { args ->
@@ -249,7 +265,7 @@ class SubscriptionViewModelsTest {
         vm.remove("sample") { navigated = true }
         withTimeout(5_000) { vm.state.first { it.operation.isEmpty() && it.error != UiText.Empty } }
         assertNull(vm.state.value.details)
-        assertTrue(vm.state.value.history.isEmpty())
+        assertTrue(vm.state.value.history?.isEmpty() == true)
         assertEquals(UiText.Plain("persisted failure"), vm.state.value.error)
         assertFalse(navigated)
     }

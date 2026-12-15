@@ -197,18 +197,18 @@ internal fun SubscriptionDetailsScreen(
                     }
                 }
                 if (details.group.type == "subscription") {
-                    item { SectionLabel(stringResource(R.string.subscription_history_section)) }
-                    if (state.history.isEmpty()) {
-                        item {
-                            Text(
-                                text = stringResource(R.string.subscription_history_empty),
-                                color = colorScheme.onSurfaceVariantSummary,
-                                modifier = Modifier.padding(12.dp)
-                            )
-                        }
-                    } else {
-                        items(state.history.takeLast(20).reversed()) { history ->
-                            HistoryRow(history)
+                    state.history?.let { history ->
+                        item { SectionLabel(stringResource(R.string.subscription_history_section)) }
+                        if (history.isEmpty()) {
+                            item {
+                                Text(
+                                    text = stringResource(R.string.subscription_history_empty),
+                                    color = colorScheme.onSurfaceVariantSummary,
+                                    modifier = Modifier.padding(12.dp)
+                                )
+                            }
+                        } else {
+                            items(history.takeLast(20).asReversed()) { HistoryRow(it) }
                         }
                     }
                     item {
