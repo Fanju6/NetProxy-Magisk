@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/reF1nd/sing-box/reF1nd-testing-next/docs/schema.json",
+  "$schema": "https://raw.githubusercontent.com/reF1nd/sing-box/v1.15.0-beta.1-reF1nd/docs/schema.json",
   "log": {
     "disabled": false,
     "level": "info",
@@ -107,23 +107,9 @@
       { "clash_mode": "Proxy", "action": "route", "server": "dns-proxy" },
       { "clash_mode": "Direct", "action": "route", "server": "dns-direct" },
       { "action": "evaluate", "server": "dns-proxy" },
-      {
-        "match_response": true,
-        "rule_set": [
-          "direct",
-          "geosite/apple-cn"
-        ],
-        "action": "route",
-        "server": "dns-direct"
-      },
-      {
-        "match_response": true,
-        "rule_set": [
-          "proxy"
-        ],
-        "action": "route",
-        "server": "dns-proxy"
-      },
+      { "match_response": true, "rule_set": "direct", "action": "route", "server": "dns-direct" },
+      { "match_response": true, "rule_set": "proxy", "response_rcode": "NOERROR", "action": "respond" },
+      { "match_response": true, "rule_set": "proxy", "action": "route", "server": "dns-proxy" },
       {
         "type": "logical",
         "mode": "and",
@@ -133,28 +119,24 @@
         ],
         "action": "reject"
       },
+      { "rule_set": "geosite/bilibili", "action": "route", "server": "dns-direct" },
       {
-        "rule_set": [
-          "geosite/category-ai-!cn",
-          "geosite/google"
-        ],
-        "action": "route",
-        "server": "dns-proxy"
-      },
-      {
-        "rule_set": [
-          "geosite/cn"
+        "type": "logical",
+        "mode": "and",
+        "rules": [
+          { "rule_set": ["geosite/apple-cn", "geosite/cn"] },
+          {
+            "invert": true,
+            "rule_set": [
+              "geosite/category-ai-!cn", "geosite/github", "geosite/youtube", "geosite/google",
+              "geosite/telegram", "geosite/netflix", "geosite/spotify"
+            ]
+          }
         ],
         "action": "route",
         "server": "dns-direct"
       },
-      {
-        "rule_set": [
-          "geosite/geolocation-!cn"
-        ],
-        "action": "route",
-        "server": "dns-proxy"
-      }
+      { "match_response": true, "response_rcode": "NOERROR", "action": "respond" }
     ],
     "final": "dns-proxy",
     "optimistic": true,
@@ -175,6 +157,7 @@
     { "type": "block", "tag": "block" }
   ],
   "route": {
+    "default_http_client": "s-download",
     "default_domain_resolver": "dns-direct",
     "rule_set": [
       { "type": "local", "tag": ["block", "direct", "proxy"], "format": "source", "path": "./rules/local/{tag}.json" },

@@ -147,6 +147,18 @@ jobs:
           install -m 0755 .sing-box-source/sing-box "$SING_BOX_TARGET"
           install -m 0644 .sing-box-source/docs/schema.json \
             src/android/app/src/main/assets/sing-box.schema.json
+          # 外部编辑器读取发布标签下的 Schema，不能指向滚动开发分支。
+          git -C .sing-box-source cat-file -e HEAD:docs/schema.json
+          node <<'NODE'
+          const fs = require('node:fs')
+          const { singBox } = require('./.github/resources.json')
+          const path = 'src/module/config/singbox/config.json'
+          const text = fs.readFileSync(path, 'utf8')
+          const url = `https://raw.githubusercontent.com/${singBox.repo}/${process.env.LATEST_VERSION}/docs/schema.json`
+          const updated = text.replace(JSON.stringify(JSON.parse(text).$schema), () => JSON.stringify(url))
+          if (JSON.parse(updated).$schema !== url) throw new Error('默认配置 Schema 更新失败')
+          fs.writeFileSync(path, updated)
+          NODE
           tmpjson="$(mktemp)"
           jq --arg version "$LATEST_VERSION" \
             '.singBox.currentVersion = $version' \

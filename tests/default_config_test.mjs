@@ -8,7 +8,7 @@ const readJSON = path => JSON.parse(readFileSync(new URL(path, root), 'utf8'))
 const config = readJSON('src/module/config/singbox/config.json')
 const managed = readJSON('src/module/config/inbound/inbound.json')
 const upstream = readJSON('tests/fixtures/singbox-upstream.json')
-const resources = readJSON('.github/resources.json').raw
+const { raw: resources, singBox } = readJSON('.github/resources.json')
 const list = value => value === undefined ? [] : Array.isArray(value) ? value : [value]
 const proxyServices = [
   'geosite/category-ai-!cn', 'geosite/github', 'geosite/youtube', 'geosite/google',
@@ -25,6 +25,8 @@ test('模块设置只有 module.json 默认文件，字段使用 JSON 原生类�
 
 test('默认配置只提供 Proxy 和 Auto 策略组，并保留模式与 DNS 语义', () => {
   const expected = structuredClone(upstream)
+  expected.$schema = `https://raw.githubusercontent.com/${singBox.repo}/${singBox.currentVersion}/docs/schema.json`
+  expected.route.default_http_client = 's-download'
   expected.log.output = 'stderr'
   expected.experimental.cache_file.path = '/data/adb/modules/netproxy/config/singbox/cache.db'
   expected.experimental.clash_api.external_controller = '127.0.0.1:9999'
@@ -59,14 +61,24 @@ test('默认配置只提供 Proxy 和 Auto 策略组，并保留模式与 DNS �
   }
   renameModes(expected.dns.rules)
   renameModes(expected.route.rules)
-  const matchLocalResponses = rules => {
-    for (const rule of rules) {
-      if (list(rule.rule_set).some(tag => ['proxy', 'direct', 'block'].includes(tag))) rule.match_response = true
-      if (rule.rules) matchLocalResponses(rule.rules)
-    }
-  }
-  matchLocalResponses(expected.dns.rules)
-  expected.dns.rules.splice(2, 0, { action: 'evaluate', server: 'dns-proxy' })
+  const [global, direct, , , ads] = expected.dns.rules
+  ads.rules[1].match_response = true
+  const respond = { match_response: true, response_rcode: 'NOERROR', action: 'respond' }
+  expected.dns.rules = [
+    global, direct,
+    { action: 'evaluate', server: 'dns-proxy' },
+    { match_response: true, rule_set: 'direct', action: 'route', server: 'dns-direct' },
+    { ...respond, rule_set: 'proxy' },
+    { match_response: true, rule_set: 'proxy', action: 'route', server: 'dns-proxy' },
+    ads,
+    { rule_set: 'geosite/bilibili', action: 'route', server: 'dns-direct' },
+    {
+      type: 'logical', mode: 'and',
+      rules: [{ rule_set: ['geosite/apple-cn', 'geosite/cn'] }, { invert: true, rule_set: proxyServices }],
+      action: 'route', server: 'dns-direct',
+    },
+    respond,
+  ]
   expected.route.rules.push({ clash_mode: 'Rule', action: 'route', outbound: expected.route.final })
   const directIndex = expected.route.rules.findIndex(rule => rule.clash_mode === 'Direct')
   expected.route.rules.unshift(...expected.route.rules.splice(directIndex, 1))
@@ -106,6 +118,8 @@ test('默认规则显式提供 Rule，保存其他默认模式后仍可切回', 
 })
 
 test('默认远程规则使用内置文件兜底，在线更新独立存入 cache_file', () => {
+  const client = config.http_clients.find(item => item.tag === config.route.default_http_client)
+  assert.equal(client.detour, 'Proxy')
   assert.equal(config.experimental.cache_file.enabled, true)
   for (const rule of config.route.rule_set.filter(rule => rule.type === 'remote')) {
     assert.equal(Object.hasOwn(rule, 'path'), false, '安装包替换内置规则时不能覆盖核心的下载缓存')
