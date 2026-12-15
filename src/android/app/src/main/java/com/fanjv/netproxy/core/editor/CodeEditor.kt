@@ -466,9 +466,12 @@ internal fun CodeEditor(
     var scrollY by remember { mutableFloatStateOf(0f) }
     if (onTopContentScroll != null) {
         val reportScroll by rememberUpdatedState(onTopContentScroll)
-        LaunchedEffect(dockedPanelVisible) {
-            // Find and go-to sit below the toolbar, so their viewport does not overlap it.
-            snapshotFlow { if (dockedPanelVisible) 0f else scrollY }.collect { reportScroll(it) }
+        LaunchedEffect(dockedPanelVisible, topContentInsetPx) {
+            // 停靠面板已为顶栏让位；双指预览期间 scrollY 尚未提交，须计入画布变换。
+            snapshotFlow {
+                if (dockedPanelVisible) 0f
+                else ZoomMath.visibleScrollY(scrollY, previewScale, previewTy, topContentInsetPx)
+            }.collect { reportScroll(it) }
         }
     }
     var scrollX by remember { mutableFloatStateOf(0f) }
@@ -992,28 +995,29 @@ internal fun CodeEditor(
     // 缩放手势期做边界阻尼需按「预览缩放 s」算 maxScroll = s·内容尺寸 − 视口；内容尺寸经 rememberUpdatedState 提到当前帧，
     // 避开缩放手势 pointerInput(Unit) 闭包的 stale-capture（手势期无重排、内容尺寸恒定，故手势内取值稳定）。
     val liveContentHeight = rememberUpdatedState(contentHeight)
+    val liveTopInset = rememberUpdatedState(topContentInsetPx)
     val liveContentWidth = rememberUpdatedState(gutterWidthPx + padXPx * 2 + widestSeen[0])
 
     // 松手提交缩放：把连续 previewScale 落成精确的真实字号，一次性设好 scroll 并触发唯一一次重排。k = newFont/fontStart（== s，s 已夹字号范围）。
-    // 不换行：自相似 + TextMotion ⇒ 新字号内容 == 旧内容×s 逐像素，把预览末帧的等效滚动 effScroll=s·baseScroll−t 折成新 scroll；手势期已把 effScroll
-    // 硬钳在界内 ⇒ 必落界内、提交无跳。换行：横向钉左、纵向重排非自相似 → 锚「预览末帧屏幕顶」字符、由 LaunchedEffect(fontSizeSp) 重排后放回顶。
     fun commitZoom(fontStart: Float, s: Float, tx: Float, ty: Float) {
         val newFont = ZoomMath.commitFontSize(fontStart, s, ZOOM_MIN_SP, ZOOM_MAX_SP)
         // 字号与平移都极小（双指微动 / 纯噪声）：视作未动、不重排。
-        if (abs(newFont - fontStart) < ZOOM_MIN_CHANGE_SP && abs(tx) < 0.5f && abs(ty) < 0.5f) return
-        val k = newFont / fontStart // == s
+        if (abs(newFont - fontStart) < ZOOM_MIN_CHANGE_SP && abs(tx) < 0.5f && abs(ty) < 0.5f) {
+            previewScale = 1f; previewTx = 0f; previewTy = 0f
+            return
+        }
+        val nextY = ZoomMath.visibleScrollY(scrollY, s, ty, topContentInsetPx)
         if (softWrap) {
             // 预览屏幕顶 y=0 对应旧内容 y：s·py+ty=0 → py=−ty/s → 旧内容 y = scrollY − ty/s（scrollY 手势期未变 = baseScrollY）。
             val topContentYOld = (scrollY - ty / s).coerceAtLeast(0f)
-            zoomWrapAnchorPos = positionAtWithScroll(Offset(0f, 0f), topContentYOld, 0f)
-            scrollY = ZoomMath.provisionalScrollYWrap(topContentYOld, k, 0f) // 提交帧≈预览末帧，效应再精确置顶
+            // 视口顶仍在留白内时没有可锚定字符，不能把首行强行吸附到屏幕顶。
+            zoomWrapAnchorPos = if (nextY < topContentInsetPx) null
+                else positionAtWithScroll(Offset.Zero, topContentYOld, 0f)
             scrollX = 0f
         } else {
-            // 预览 screenY = s·(cy−scrollY)+ty，提交 screenY = s·cy − newScrollY ⇒ newScrollY = s·scrollY − ty（横向同理）。手势期已硬钳在界内，
-            // coerceAtLeast(0) 仅防浮点/边界，上界由 re-clamp 在新字号下收。scrollX/scrollY 手势期未变 = baseScroll。
             scrollX = (s * scrollX - tx).coerceAtLeast(0f)
-            scrollY = (s * scrollY - ty).coerceAtLeast(0f)
         }
+        scrollY = nextY
         fontSizeSp = newFont // 唯一一次重排在此
         previewScale = 1f; previewTx = 0f; previewTy = 0f // 变换已折进 scroll，预览归位
     }
@@ -1256,9 +1260,11 @@ internal fun CodeEditor(
                                             previewTx = newScale * scrollX - (newScale * scrollX - freeTx).coerceIn(0f, maxSX)
                                         }
                                         // 纵向上界含底部留白（vh 实时读、不 stale）：预览可停在留白里，与提交 re-clamp 的 maxScrollY 同式 ⇒ 起手不 snap、松手不跳。
-                                        val maxSY =
-                                            (newScale * liveContentHeight.value - vh + vh * BOTTOM_SCROLL_PAD_FRACTION).coerceAtLeast(0f)
-                                        previewTy = newScale * scrollY - (newScale * scrollY - freeTy).coerceIn(0f, maxSY)
+                                        val inset = liveTopInset.value
+                                        val scaledHeight = ZoomMath.scaledY(liveContentHeight.value, newScale, inset)
+                                        val maxSY = (scaledHeight - liveRevealedHeight + vh * BOTTOM_SCROLL_PAD_FRACTION).coerceAtLeast(0f)
+                                        val baseY = ZoomMath.scaledY(scrollY, newScale, inset)
+                                        previewTy = baseY - (baseY - freeTy).coerceIn(0f, maxSY)
                                     }
                                 }
                                 // 双指期**一律消费**（含持距漂移帧）：否则未消费帧落到 scrollable2D、攒 fling，非同时松手时甩出 → 大跳。

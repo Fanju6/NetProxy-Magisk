@@ -3,10 +3,10 @@ package com.fanjv.netproxy.core.editor.render
 
 /**
  * 双指缩放用的纯数学助手，与 Compose 无关、便于单测。手势期「四方向自由跟手」的预览变换现由 CodeEditor/EditorCanvas
- * 在 draw 阶段内联完成（自由增量仿射 + 就地钳制）；这里只留提交 / 边界用的三个纯函数：
+ * 在 draw 阶段内联完成；预览与松手提交共用相同的坐标换算：
  * - [clampScaleToFontRange]：把连续缩放系数钳到字号落 [minSp,maxSp] 的范围（手势中撞界即不再继续）；
  * - [commitFontSize]：松手把连续目标字号精确落成真实字号（不量化到档）；
- * - [provisionalScrollYWrap]：软换行提交那一帧的同步临时 scrollY 锚定。
+ * - [scaledY]：以正文起点为基准缩放，顶栏留白不随字号改变。
  */
 object ZoomMath {
     /**
@@ -25,10 +25,10 @@ object ZoomMath {
     fun commitFontSize(fontStart: Float, scale: Float, minSp: Float, maxSp: Float): Float =
         (fontStart * scale).coerceIn(minSp, maxSp)
 
-    /**
-     * 换行提交那一帧的同步临时 scrollY：把锚字符旧内容 y（[anchorContentYOld]）按 k 缩放再减目标视口 y（[anchorViewportY]，
-     * 顶部锚为 0），使提交帧≈预览末帧（锚点仍在目标 y 附近）、避免单帧 lurch；随后由 post-layout 效应按新布局精确校正一次。
-     */
-    fun provisionalScrollYWrap(anchorContentYOld: Float, k: Float, anchorViewportY: Float): Float =
-        (anchorContentYOld * k - anchorViewportY).coerceAtLeast(0f)
+    fun scaledY(y: Float, scale: Float, topInset: Float): Float =
+        scale * y + (1f - scale) * topInset
+
+    // 画布先缩放后平移，正文首行进入固定顶栏的距离就是等效滚动量。
+    fun visibleScrollY(scrollY: Float, scale: Float, translationY: Float, topInset: Float): Float =
+        (scaledY(scrollY, scale, topInset) - translationY).coerceAtLeast(0f)
 }

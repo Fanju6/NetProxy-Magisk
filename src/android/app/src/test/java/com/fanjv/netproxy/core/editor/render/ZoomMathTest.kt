@@ -23,7 +23,25 @@ class ZoomMathTest {
 
     @Test
     fun provisionalWrapReturnsFocalToViewportY() {
-        assertEquals(200f - 60f, ZoomMath.provisionalScrollYWrap(200f, 1f, 60f), 1e-4f)
-        assertEquals(300f * 2f - 60f, ZoomMath.provisionalScrollYWrap(300f, 2f, 60f), 1e-4f)
+        assertEquals(200f - 60f, ZoomMath.visibleScrollY(200f, 1f, 60f, 0f), 1e-4f)
+        assertEquals(300f * 2f - 60f, ZoomMath.visibleScrollY(300f, 2f, 60f, 0f), 1e-4f)
+    }
+
+    @Test
+    fun pinchFromTopReportsOverlapBeforeRelease() {
+        // 初始留白 100px，绕 y=240 放大 1.5 倍，首行位于 30px。
+        val preview = ZoomMath.visibleScrollY(0f, 1.5f, -120f, 100f)
+        assertEquals(70f, preview)
+        assertEquals(preview, ZoomMath.visibleScrollY(preview, 1f, 0f, 100f))
+        assertEquals(0f, ZoomMath.visibleScrollY(0f, 1.5f, -50f, 100f))
+        assertEquals(0f, ZoomMath.visibleScrollY(70f, 0.5f, 120f, 100f))
+    }
+
+    @Test
+    fun zoomKeepsToolbarInsetFixed() {
+        assertEquals(100f, ZoomMath.scaledY(100f, 1.75f, 100f))
+        assertEquals(700f, ZoomMath.scaledY(500f, 1.5f, 100f))
+        assertEquals(40f, ZoomMath.visibleScrollY(40f, 1f, 0f, 100f))
+        assertEquals(90f, ZoomMath.visibleScrollY(40f, 1f, -50f, 100f))
     }
 }
