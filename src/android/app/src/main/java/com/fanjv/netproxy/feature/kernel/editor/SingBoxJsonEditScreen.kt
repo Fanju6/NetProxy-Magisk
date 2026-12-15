@@ -658,7 +658,7 @@ private fun EditorActionBar(
 ) {
     GlassFloatingToolbar(modifier = modifier.fillMaxWidth(), backdrop = backdrop) {
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             actions.forEach { action ->
                 top.yukonga.miuix.kmp.basic.IconButton(
