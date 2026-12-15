@@ -24,7 +24,7 @@ const GROUPS = [
 
 const NODE = { tag: 'demo-node', protocol: 'socks', server: 'example.test', port: 1080 }
 let serviceState = 'stopped'
-const availableModes = ['Proxy', 'RuleAllowAds', 'Rule', 'Direct']
+const availableModes = ['Proxy', 'Rule', 'Direct']
 let outboundMode = 'Rule'
 let runtimePrepared = false
 

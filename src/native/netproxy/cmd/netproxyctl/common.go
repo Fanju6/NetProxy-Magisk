@@ -61,7 +61,6 @@ func (c *cli) help() {
   Rule          规则
   Proxy         代理
   Direct        直连
-  RuleAllowAds  规则（允许广告）
 实际可选名称以 mode 返回的主配置模式列表为准。
 
 资源节点引用为 <group-id>/<tag>；策略操作使用 policy groups 返回的原始标签。

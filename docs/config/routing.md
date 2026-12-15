@@ -9,9 +9,11 @@ NetProxy 的分流行为由四层共同决定：
 
 ## 出站模式
 
+保留配置升级时，可选模式仍由原有主配置决定。自定义模式按原名显示。
+
 ### `Rule`（规则）
 
-默认模式。由 sing-box 路由规则决定哪些流量直连、代理、拒绝或交给指定出站。
+默认模式。由 sing-box 路由规则决定哪些流量直连、代理、拒绝或交给指定出站。默认 DNS 和路由规则均会拦截广告，并保留优先级更高的本地直连和代理规则。
 
 ### `Proxy`（代理）
 
@@ -20,10 +22,6 @@ NetProxy 的分流行为由四层共同决定：
 ### `Direct`（直连）
 
 全部直连，常用于临时停用代理。
-
-### `RuleAllowAds`（规则，允许广告）
-
-继续按规则分流，跳过默认 DNS 与路由中的广告及本地 `block` 拒绝规则。其余直连、代理规则保持生效。
 
 ## 规则集位置
 
@@ -76,7 +74,7 @@ sing-box 侧 DNS 服务器、域名解析策略和 DNS 路由位于 `config/sing
 
 本地规则集可同时包含域名和 IP。默认配置使用 `evaluate` 获取代理 DNS 响应，再以 `match_response` 匹配这些规则集，不使用旧式 DNS 地址过滤。规则模式下，直连 DNS 分流前可能先产生一次代理 DNS 查询；命中 Proxy 或 Direct 出站模式时直接使用对应 DNS。
 
-默认规则模式下，`geosite/category-ai-!cn`（境外 AI）与 `geosite/google` 规则集在中国域名分流前匹配，DNS 查询与连接均走代理。`geosite/cn` 域名使用直连 DNS，随后匹配的 `geosite/geolocation-!cn` 域名使用代理 DNS；未命中规则的查询仍以 `dns-proxy` 兜底。自定义直连、代理和广告规则保持更高的匹配优先级。
+规则模式下，Bilibili 使用直连 DNS。Apple 中国和中国域名使用直连 DNS，但排除明确指定代理的 AI、GitHub、YouTube、Google、Telegram、Netflix 和 Spotify 站点。其他查询复用已取得的成功代理响应，未取得成功响应时由 `dns-proxy` 兜底。
 
 ## 排查顺序
 

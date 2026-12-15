@@ -137,7 +137,6 @@ internal data class LocalRuleDocument(val root: JsonObject, private val nativeRo
         private val protectedActions = setOf(JsonPrimitive("sniff"), hijackDns, JsonPrimitive("bypass"))
         private val globalModes = setOf(JsonPrimitive("Direct"), JsonPrimitive("Proxy"))
         private val shortcutTags = setOf(JsonPrimitive("proxy"), JsonPrimitive("direct"), JsonPrimitive("block"))
-        private val allowAdsMode = JsonPrimitive("RuleAllowAds")
 
         private fun modeRoute(rule: JsonObject, mode: JsonPrimitive): Boolean =
             rule["clash_mode"] == mode &&
@@ -153,9 +152,7 @@ internal data class LocalRuleDocument(val root: JsonObject, private val nativeRo
                 rule["rule_set"].values().any { it in shortcutTags } ||
                 (rule["action"] == JsonPrimitive("reject") && rule["mode"] == JsonPrimitive("and") &&
                     (rule["rules"] as? JsonArray).orEmpty().any {
-                    val child = it as? JsonObject
-                    child?.get("rule_set").values().any { tag -> tag == JsonPrimitive("block") } ||
-                        (child?.get("clash_mode") == allowAdsMode && child["invert"] == JsonPrimitive(true))
+                        (it as? JsonObject)?.get("rule_set").values().contains(JsonPrimitive("block"))
                     })
         }
 

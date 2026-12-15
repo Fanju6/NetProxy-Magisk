@@ -169,7 +169,6 @@ internal fun CatalogDashboardScreen(
                                 "Rule" -> stringResource(R.string.dashboard_mode_rule)
                                 "Proxy" -> stringResource(R.string.dashboard_mode_proxy)
                                 "Direct" -> stringResource(R.string.dashboard_mode_direct)
-                                "RuleAllowAds" -> stringResource(R.string.dashboard_mode_rule_allow_ads)
                                 else -> mode
                             }
                         }

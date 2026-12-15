@@ -52,17 +52,12 @@ test('默认配置只提供 Proxy 和 Auto 策略组，并保留模式与 DNS �
       rule.path = rule.path.replace('./source/', './rules/local/')
     }
   }
-  const renameModes = rules => {
-    for (const rule of rules) {
-      if (rule.clash_mode === 'Global') rule.clash_mode = 'Proxy'
-      if (rule.clash_mode === 'AllowAds') rule.clash_mode = 'RuleAllowAds'
-      if (rule.rules) renameModes(rule.rules)
-    }
+  for (const { rules } of [expected.dns, expected.route]) {
+    rules.find(rule => rule.clash_mode === 'Global').clash_mode = 'Proxy'
+    const index = rules.findIndex(rule => rule.action === 'reject')
+    rules[index] = { rule_set: ['block', 'Ads_AWAvenue', 'geosite/category-ads-all'], action: 'reject' }
   }
-  renameModes(expected.dns.rules)
-  renameModes(expected.route.rules)
   const [global, direct, , , ads] = expected.dns.rules
-  ads.rules[1].match_response = true
   const respond = { match_response: true, response_rcode: 'NOERROR', action: 'respond' }
   expected.dns.rules = [
     global, direct,
@@ -70,7 +65,7 @@ test('默认配置只提供 Proxy 和 Auto 策略组，并保留模式与 DNS �
     { match_response: true, rule_set: 'direct', action: 'route', server: 'dns-direct' },
     { ...respond, rule_set: 'proxy' },
     { match_response: true, rule_set: 'proxy', action: 'route', server: 'dns-proxy' },
-    ads,
+    { ...ads, match_response: true },
     { rule_set: 'geosite/bilibili', action: 'route', server: 'dns-direct' },
     {
       type: 'logical', mode: 'and',
@@ -114,7 +109,7 @@ test('默认规则显式提供 Rule，保存其他默认模式后仍可切回', 
   assert.equal(config.experimental.clash_api.default_mode, 'Rule')
   const modes = rules => rules.flatMap(rule => [...list(rule.clash_mode), ...modes(rule.rules ?? [])])
   assert.deepEqual([...new Set([...modes(config.route.rules), ...modes(config.dns.rules)])].sort(),
-    ['Direct', 'Proxy', 'Rule', 'RuleAllowAds'])
+    ['Direct', 'Proxy', 'Rule'])
 })
 
 test('默认远程规则使用内置文件兜底，在线更新独立存入 cache_file', () => {
