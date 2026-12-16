@@ -2297,7 +2297,9 @@
         ],
         "operationId": "listApps",
         "summary": "查询多用户应用清单及图标键",
-        "parameters": [],
+        "parameters": [
+          { "name": "smart", "in": "query", "description": "按需分析应用包、组件与 DEX", "schema": { "type": "boolean", "default": false }, "example": true }
+        ],
         "responses": {
           "200": {
             "description": "查询多用户应用清单及图标键",
@@ -3742,7 +3744,8 @@
           "system": { "type": "boolean" },
           "version_code": { "type": "integer" },
           "last_update_time": { "type": "integer" },
-          "icon_key": { "type": "string" }
+          "icon_key": { "type": "string" },
+          "domestic": { "type": "boolean", "description": "仅 smart=true 时返回，启发式判断是否为国内应用" }
         },
         "required": [
           "package_name",

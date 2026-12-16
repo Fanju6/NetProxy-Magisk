@@ -269,13 +269,30 @@ class AppsViewModelTest {
         assertTrue(apps.clipboardSelection("not installed").isEmpty())
     }
 
-    @Test fun smartSelectionUsesVisibleAppsOnlyAndRespectsMode() {
+    @Test fun smartSelectionUpdatesBothListsAndPreservesHiddenApps() {
         val apps = AppsUiState(allApps = listOf(
             AppInfoModel("com.tencent.mm", "A", "10"), AppInfoModel("com.google.android.youtube", "B")
-        ), proxiedApps = setOf("0:hidden"))
-        assertEquals(setOf("0:hidden", "10:com.tencent.mm"), apps.smartSelection())
-        assertEquals(setOf("0:hidden", "0:com.google.android.youtube"),
-            apps.copy(appProxyMode = "whitelist").smartSelection())
+        ), proxyApps = setOf("0:hidden", "10:com.tencent.mm"), bypassApps = setOf("0:com.google.android.youtube"))
+        val selection = apps.smartSelection(mapOf("10:com.tencent.mm" to true,
+            "0:com.google.android.youtube" to false, "0:hidden" to true))
+        assertEquals(setOf("10:com.tencent.mm"), selection.bypass)
+        assertEquals(setOf("0:hidden", "0:com.google.android.youtube"), selection.proxy)
+    }
+
+    @Test fun batchSelectionWhileOffUpdatesOnlyTheActiveList() = runBlocking {
+        for (mode in listOf("blacklist", "whitelist")) {
+            val transport = Transport()
+            val original = transport.config.copy(enabled = false, mode = mode,
+                proxyApps = listOf("0:alpha.example"), bypassApps = listOf("0:beta.example"))
+            transport.config = original
+            val vm = model(this, transport)
+            vm.load(); vm.loaded()
+            val ids = listOf("10:alpha.example")
+            vm.replaceSelection(ids.toSet())
+            assertTrue(vm.flushPolicy())
+            assertEquals(if (mode == "blacklist") original.copy(bypassApps = ids)
+                else original.copy(proxyApps = ids), transport.config)
+        }
     }
 
     @Test fun changingModeWhileOffDoesNotEnableOrModifyLists() = runBlocking {

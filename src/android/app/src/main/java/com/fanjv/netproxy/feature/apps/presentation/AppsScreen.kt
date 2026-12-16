@@ -39,6 +39,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import com.fanjv.netproxy.core.ui.userMessage
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -186,18 +187,42 @@ internal fun AppsScreen(
     val context = LocalContext.current
     val clipboard = context.getSystemService(ClipboardManager::class.java)
     val ready = apps.policyConfirmed
-    val editable = ready && apps.appProxyEnabled && apps.hasLoadedApps && !apps.isLoadingApps && !apps.isFilteringApps
-    var pending by remember(apps.appProxyMode, editable) { mutableStateOf<Pair<Int, Set<String>>?>(null) }
-    pending?.let { (title, selected) ->
-        AppDialog(show = true, title = stringResource(title), onDismissRequest = { pending = null }) {
+    fun notify(message: Int) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    var pending by remember(apps.appProxyMode, ready) { mutableStateOf<Pair<Int, Set<String>>?>(null) }
+    var scanning by remember(ready) { mutableStateOf(false) }
+    var smart by remember(ready) { mutableStateOf<SmartSelection?>(null) }
+    if (scanning) {
+        AppDialog(show = true, title = stringResource(R.string.apps_smart), onDismissRequest = { scanning = false }) {
+            InfiniteProgressIndicator()
+        }
+        LaunchedEffect(Unit) {
+            try {
+                smart = viewModel.smartSelection()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Toast.makeText(context, error.userMessage(), Toast.LENGTH_SHORT).show()
+            } finally {
+                scanning = false
+            }
+        }
+    }
+    val suggestion = smart
+    (suggestion?.let { R.string.apps_smart to it.proxy } ?: pending)?.let { (title, selected) ->
+        fun dismiss() { pending = null; smart = null }
+        AppDialog(show = true, title = stringResource(title), onDismissRequest = ::dismiss) {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(if (title == R.string.apps_smart) {
-                    stringResource(R.string.apps_smart_confirm, apps.proxiedApps.size, selected.size)
+                Text(if (suggestion != null) {
+                    stringResource(R.string.apps_smart_confirm, suggestion.proxy.size, suggestion.bypass.size)
                 } else stringResource(R.string.apps_import_confirm, selected.size))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AppDialogButton(stringResource(R.string.common_cancel), modifier = Modifier.weight(1f), onClick = { pending = null })
+                    AppDialogButton(stringResource(R.string.common_cancel), modifier = Modifier.weight(1f), onClick = ::dismiss)
                     AppDialogButton(stringResource(R.string.common_confirm), modifier = Modifier.weight(1f), role = DialogActionRole.Primary,
-                        onClick = { viewModel.replaceSelection(selected); pending = null })
+                        onClick = {
+                            if (suggestion != null) viewModel.applySmartSelection(suggestion)
+                            else viewModel.replaceSelection(selected)
+                            dismiss()
+                        })
                 }
             }
         }
@@ -225,18 +250,32 @@ internal fun AppsScreen(
                     onClick = { viewModel.setShowPackageName(!apps.appShowPackageName) }),
             )),
             DropdownItem(text = stringResource(R.string.apps_actions), children = listOf(
-                DropdownItem(text = stringResource(R.string.apps_smart), enabled = editable && apps.allApps.isNotEmpty(),
-                    onClick = { pending = R.string.apps_smart to apps.smartSelection() }),
-                DropdownItem(text = stringResource(R.string.apps_export), enabled = ready && apps.proxiedApps.isNotEmpty(),
-                    onClick = {
-                        clipboard?.setPrimaryClip(ClipData.newPlainText("NetProxy", apps.proxiedApps.sorted().joinToString("\n")))
-                        if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(context, R.string.apps_copied, Toast.LENGTH_SHORT).show()
-                    }),
-                DropdownItem(text = stringResource(R.string.apps_import), enabled = editable, onClick = {
-                    val text = clipboard?.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
-                    val ids = apps.clipboardSelection(text)
-                    if (ids.isEmpty()) Toast.makeText(context, R.string.apps_no_match, Toast.LENGTH_SHORT).show()
-                    else pending = R.string.apps_import to ids
+                DropdownItem(text = stringResource(R.string.apps_smart), onClick = {
+                    when {
+                        !ready || !apps.hasLoadedApps || apps.isFilteringApps -> notify(R.string.apps_not_ready)
+                        apps.allApps.isEmpty() -> notify(R.string.no_apps_found)
+                        else -> scanning = true
+                    }
+                }),
+                DropdownItem(text = stringResource(R.string.apps_export), onClick = {
+                    when {
+                        !ready -> notify(R.string.apps_not_ready)
+                        apps.proxiedApps.isEmpty() -> notify(R.string.apps_empty_selection)
+                        else -> {
+                            clipboard?.setPrimaryClip(ClipData.newPlainText("NetProxy", apps.proxiedApps.sorted().joinToString("\n")))
+                            if (android.os.Build.VERSION.SDK_INT < 33) notify(R.string.apps_copied)
+                        }
+                    }
+                }),
+                DropdownItem(text = stringResource(R.string.apps_import), onClick = {
+                    if (!ready || !apps.hasLoadedApps) {
+                        notify(R.string.apps_not_ready)
+                    } else {
+                        val text = clipboard?.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+                        val ids = apps.clipboardSelection(text)
+                        if (ids.isEmpty()) notify(R.string.apps_no_match)
+                        else pending = R.string.apps_import to ids
+                    }
                 }),
             )),
         )),

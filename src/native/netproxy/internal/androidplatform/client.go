@@ -17,6 +17,7 @@ import (
 type Request struct {
 	Operation  string                `json:"operation"`
 	IconCache  string                `json:"icon_cache,omitempty"`
+	Smart      bool                  `json:"smart,omitempty"`
 	Connection *apiconfig.Connection `json:"connection,omitempty"`
 }
 

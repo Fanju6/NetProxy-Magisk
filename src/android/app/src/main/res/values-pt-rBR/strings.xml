@@ -246,11 +246,13 @@
     <string name="policy_default_add_member">Ao confirmar, este membro também será adicionado ao grupo atual.</string>
     <string name="proxy_mode_off">Desligado</string>
     <string name="apps_actions">Ações</string>
+    <string name="apps_not_ready">Configuração indisponível. Tente novamente em breve.</string>
+    <string name="apps_empty_selection">A lista atual está vazia</string>
     <string name="apps_smart">Seleção inteligente</string>
     <string name="apps_export">Copiar para a área de transferência</string>
     <string name="apps_import">Importar da área de transferência</string>
     <string name="apps_no_match">Nenhum app instalado encontrado na área de transferência</string>
-    <string name="apps_smart_confirm">Estimativa pelo nome do pacote. Alterar a lista de %1$d para %2$d apps? Apps ocultos serão mantidos.</string>
+    <string name="apps_smart_confirm">Atualizar lista branca (%1$d) e negra (%2$d)? Estimativa aproximada. Apps ocultos serão mantidos.</string>
     <string name="apps_import_confirm">Substituir a lista pelos %1$d apps encontrados?</string>
     <string name="apps_copied">Copiado</string>
     <string name="app_selected_first">Selecionados primeiro</string>

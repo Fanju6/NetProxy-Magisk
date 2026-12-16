@@ -66,7 +66,7 @@ public final class Main {
             Object result;
             if ("apps".equals(operation)) {
                 if (request.has("user_id") || request.has("size")) throw new IllegalArgumentException();
-                result = apps(context, new File(request.getString("icon_cache")));
+                result = apps(context, new File(request.getString("icon_cache")), request.optBoolean("smart"));
             } else if ("provision".equals(operation)) {
                 result = provision(context, request.getJSONObject("connection"));
             } else {
@@ -95,7 +95,7 @@ public final class Main {
         return new String(output.toByteArray(), StandardCharsets.UTF_8);
     }
 
-    private static JSONObject apps(Context context, File cache) throws Exception {
+    private static JSONObject apps(Context context, File cache, boolean smart) throws Exception {
         // 延迟字体的原始句柄可为 0，由框架 setDefault 解析并注册实际字体。
         Field fontMap = Typeface.class.getDeclaredField("sSystemFontMap");
         fontMap.setAccessible(true);
@@ -122,7 +122,7 @@ public final class Main {
                 if (id < 0 || id > 21474) throw new IllegalArgumentException();
                 Context userContext = (Context) Context.class.getMethod("createContextAsUser", UserHandle.class, int.class)
                     .invoke(context, UserHandle.getUserHandleForUid(id * 100000), 0);
-                result.put(userApps(userContext, id, cache, retained, workers)
+                result.put(userApps(userContext, id, cache, retained, workers, smart)
                     .put("id", id).put("name", (String) type.getField("name").get(user)));
             }
         } finally {
@@ -138,7 +138,7 @@ public final class Main {
     }
 
     private static JSONObject userApps(Context context, int user, File cache, Set<String> retained,
-        ExecutorService workers) throws Exception {
+        ExecutorService workers, boolean smart) throws Exception {
         PackageManager manager = context.getPackageManager();
         List<PackageInfo> applications = new ArrayList<>(manager.getInstalledPackages(0));
         Collections.sort(applications, new Comparator<PackageInfo>() {
@@ -150,7 +150,11 @@ public final class Main {
         JSONArray result = new JSONArray();
         List<Future<JSONObject>> entries = new ArrayList<>();
         for (PackageInfo installed : applications) {
-            if (installed.applicationInfo != null) entries.add(workers.submit(() -> app(manager, installed, user, resources, cache, retained)));
+            if (installed.applicationInfo != null) entries.add(workers.submit(() -> {
+                JSONObject item = app(manager, installed, user, resources, cache, retained);
+                if (smart) item.put("domestic", DomesticApp.matches(manager, installed.packageName));
+                return item;
+            }));
         }
         for (Future<JSONObject> entry : entries) result.put(entry.get());
         String revision = digest((result.toString() + resources).getBytes(StandardCharsets.UTF_8));

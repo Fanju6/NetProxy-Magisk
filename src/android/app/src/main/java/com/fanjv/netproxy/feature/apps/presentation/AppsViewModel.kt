@@ -124,10 +124,18 @@ internal class AppsViewModel(
         replaceSelection(if (appId in items) items - appId else items + appId)
     }
 
+    suspend fun smartSelection(): SmartSelection {
+        val domestic = packageCatalog.classify()
+        return state.value.smartSelection(domestic)
+    }
+
+    fun applySmartSelection(selection: SmartSelection) {
+        editPolicy { it.copy(proxyApps = selection.proxy.toList(), bypassApps = selection.bypass.toList()) }
+    }
+
     fun replaceSelection(selected: Set<String>) {
         editPolicy { config ->
-            if (!config.enabled) config
-            else if (config.mode == "blacklist") config.copy(bypassApps = selected.toList())
+            if (config.mode == "blacklist") config.copy(bypassApps = selected.toList())
             else config.copy(proxyApps = selected.toList())
         }
     }

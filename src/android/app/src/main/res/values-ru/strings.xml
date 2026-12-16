@@ -246,11 +246,13 @@
     <string name="policy_default_add_member">При подтверждении участник будет добавлен в текущую группу.</string>
     <string name="proxy_mode_off">Выключено</string>
     <string name="apps_actions">Действия</string>
+    <string name="apps_not_ready">Настройки ещё не загружены. Повторите позже.</string>
+    <string name="apps_empty_selection">Текущий список пуст</string>
     <string name="apps_smart">Умный выбор</string>
     <string name="apps_export">Копировать в буфер</string>
     <string name="apps_import">Вставить из буфера</string>
     <string name="apps_no_match">В буфере нет установленных приложений</string>
-    <string name="apps_smart_confirm">Оценка по имени пакета. Изменить список с %1$d до %2$d приложений? Скрытые приложения не изменятся.</string>
+    <string name="apps_smart_confirm">Обновить белый (%1$d) и чёрный (%2$d) списки? Оценка приблизительная. Скрытые приложения не изменятся.</string>
     <string name="apps_import_confirm">Заменить список найденными приложениями (%1$d)?</string>
     <string name="apps_copied">Скопировано</string>
     <string name="app_selected_first">Выбранные в начале</string>

@@ -25,14 +25,18 @@ const provisionCooldown = 30 * time.Second
 func (s *Server) registerAndroid() {
 	s.registerRoute("POST /api/v1/auth/provision", 15*time.Second, false, false, s.provisionClient)
 	s.registerRoute("GET /api/v1/android/apps", 45*time.Second, false, false, func(ctx context.Context, r *http.Request) (contract.Result, error) {
-		if _, err := resourceQuery(r); err != nil {
+		query, err := resourceQuery(r, "smart")
+		if err != nil {
 			return contract.Result{}, err
+		}
+		if query.Has("smart") && query.Get("smart") != "true" && query.Get("smart") != "false" {
+			return contract.Result{}, invalid("smart 必须为 true 或 false")
 		}
 		cache := paths.New(s.options.ModuleDir).AndroidIcons()
 		if err := os.MkdirAll(cache, 0o700); err != nil {
 			return contract.Result{}, err
 		}
-		data, err := s.queryApps(ctx, cache)
+		data, err := s.queryApps(ctx, cache, query.Get("smart") == "true")
 		return contract.Success("android.apps", "Android 应用", data), err
 	})
 	s.handle("GET /api/v1/android/icons/{key}", s.readAndroidIcon)
@@ -65,7 +69,7 @@ func (s *Server) readAndroidIcon(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, key+".png", info.ModTime(), file)
 }
 
-func (s *Server) queryApps(ctx context.Context, cache string) (jsontext.Value, error) {
+func (s *Server) queryApps(ctx context.Context, cache string, smart bool) (jsontext.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -75,7 +79,7 @@ func (s *Server) queryApps(ctx context.Context, cache string) (jsontext.Value, e
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
-	return s.platform.Query(ctx, androidplatform.Request{Operation: "apps", IconCache: cache})
+	return s.platform.Query(ctx, androidplatform.Request{Operation: "apps", IconCache: cache, Smart: smart})
 }
 
 func (s *Server) provisionClient(ctx context.Context, r *http.Request) (contract.Result, error) {

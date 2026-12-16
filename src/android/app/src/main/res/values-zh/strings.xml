@@ -260,11 +260,13 @@
     <string name="policy_default_add_member">确认后将同时把此成员加入当前组。</string>
     <string name="proxy_mode_off">关闭</string>
     <string name="apps_actions">操作</string>
+    <string name="apps_not_ready">应用策略尚未就绪，请稍后重试</string>
+    <string name="apps_empty_selection">当前名单为空</string>
     <string name="apps_smart">智能选择</string>
     <string name="apps_export">导出到剪贴板</string>
     <string name="apps_import">从剪贴板导入</string>
     <string name="apps_no_match">剪贴板中没有可匹配的已安装应用</string>
-    <string name="apps_smart_confirm">按包名估算，黑名单选常见国内应用，白名单选其余应用。当前名单将从 %1$d 个变为 %2$d 个，隐藏应用保持不变。</string>
+    <string name="apps_smart_confirm">将更新白名单（%1$d 个）和黑名单（%2$d 个）。识别结果仅供参考，隐藏应用保持不变。</string>
     <string name="apps_import_confirm">用匹配到的 %1$d 个应用替换当前名单？</string>
     <string name="apps_copied">已复制</string>
     <string name="app_selected_first">选中优先</string>

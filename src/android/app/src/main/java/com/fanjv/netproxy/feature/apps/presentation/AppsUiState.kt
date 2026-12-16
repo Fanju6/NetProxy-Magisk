@@ -39,17 +39,22 @@ data class AppsUiState(
 )
 
 // 只按包名估算，不读取 APK 或上传应用列表。
-private val domesticPackage = Regex(
-    """^(?:cn|com\.(?:tencent|taobao|alibaba|alipay|jingdong|sina|baidu|xiaomi|meituan|autonavi|netease|zhihu|xunmeng|bilibili|bytedance|xiaohongshu)|com\.ss\.android\.ugc\.aweme|tv\.danmaku\.bili|com\.eg\.android\.AlipayGphone)(?:\.|$)"""
-)
+internal data class SmartSelection(val proxy: Set<String>, val bypass: Set<String>)
 
-internal fun AppsUiState.smartSelection(): Set<String> {
-    val selected = proxiedApps.toMutableSet()
+internal fun AppsUiState.smartSelection(domestic: Map<String, Boolean>): SmartSelection {
+    val proxy = proxyApps.toMutableSet()
+    val bypass = bypassApps.toMutableSet()
     for (app in allApps) {
-        val domestic = domesticPackage.containsMatchIn(app.packageName)
-        if (domestic == (appProxyMode == "blacklist")) selected.add(app.id) else selected.remove(app.id)
+        val local = domestic[app.id] ?: continue
+        if (local) {
+            bypass.add(app.id)
+            proxy.remove(app.id)
+        } else {
+            proxy.add(app.id)
+            bypass.remove(app.id)
+        }
     }
-    return selected
+    return SmartSelection(proxy, bypass)
 }
 
 internal fun AppsUiState.clipboardSelection(text: String): Set<String> {

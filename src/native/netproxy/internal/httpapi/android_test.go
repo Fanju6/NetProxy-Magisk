@@ -220,7 +220,7 @@ func TestAndroidAppsPreparePrivateCacheAndRemainCancellable(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"users"`) || !strings.Contains(w.Body.String(), `"Work"`) {
 		t.Fatal(w.Code, w.Body.String())
 	}
-	for _, query := range []string{"user_id=0", "size=128", "user_id=10&size=96", "icon_cache=/secret", "size=96&size=128"} {
+	for _, query := range []string{"smart=1", "smart=true&smart=false", "user_id=0", "size=128", "user_id=10&size=96", "icon_cache=/secret", "size=96&size=128"} {
 		if w := androidResourceRequest(s, http.MethodGet, "/api/v1/android/apps?"+query, ""); w.Code != 400 {
 			t.Fatal("旧参数未拒绝", query, w.Code, w.Body.String())
 		}
@@ -233,7 +233,7 @@ func TestAndroidAppsPreparePrivateCacheAndRemainCancellable(t *testing.T) {
 	}
 	cancelled, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := s.queryApps(cancelled, ""); !errors.Is(err, context.Canceled) {
+	if _, err := s.queryApps(cancelled, "", false); !errors.Is(err, context.Canceled) {
 		t.Fatal("平台查询吞掉取消", err)
 	}
 	connection, err := json.Marshal(s.config.Connection())
@@ -290,7 +290,7 @@ func TestAndroidAppsQueriesShareOneWriter(t *testing.T) {
 	var parallel sync.WaitGroup
 	for range 8 {
 		parallel.Go(func() {
-			if _, err := s.queryApps(t.Context(), ""); err != nil {
+			if _, err := s.queryApps(t.Context(), "", false); err != nil {
 				t.Error(err)
 			}
 		})

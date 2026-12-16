@@ -22,7 +22,7 @@ public final class FontBootstrapTest {
         Typeface.failRegistration = false;
         Typeface.keepPublicDefault = false;
         Typeface.deferredLoad = false;
-        apps = Main.class.getDeclaredMethod("apps", Context.class, File.class);
+        apps = Main.class.getDeclaredMethod("apps", Context.class, File.class, boolean.class);
         apps.setAccessible(true);
     }
 
@@ -111,7 +111,7 @@ public final class FontBootstrapTest {
 
     private Throwable queryFailure() throws Exception {
         try {
-            apps.invoke(null, null, new File("unused-icons"));
+            apps.invoke(null, null, new File("unused-icons"), false);
             throw new AssertionError("Expected query to stop");
         } catch (InvocationTargetException error) {
             Throwable cause = error.getCause();
