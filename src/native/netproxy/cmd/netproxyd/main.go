@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"time"
 
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/apiconfig"
@@ -26,6 +27,15 @@ func main() {
 
 func run(ctx context.Context, args []string) error {
 	layout := paths.Default()
+	if !filepath.IsAbs(layout.Root()) || filepath.Dir(layout.Root()) == layout.Root() ||
+		(runtime.GOOS == "android" && (!filepath.IsAbs(layout.DevRoot()) || layout.DevRoot() == "/")) {
+		return errors.New("无法确定模块或状态目录")
+	}
+	if runtime.GOOS == "android" {
+		if err := os.Setenv("TMPDIR", layout.Temp()); err != nil {
+			return err
+		}
+	}
 	m := moduleapp.NewOptions(layout.Root())
 	opts := moduleapp.WorkerOptions(m)
 	if len(args) == 1 {
@@ -64,7 +74,10 @@ func run(ctx context.Context, args []string) error {
 		logger.Print(logfile.FormatEntry(logfile.Entry{Level: "ERROR", Component: component, Event: event, Result: "failed", Message: err.Error()}))
 	}
 	opts.Initialize = func(ctx context.Context) error {
-		if err := os.MkdirAll(filepath.Join(layout.Data(), "singbox"), 0700); err != nil {
+		if _, err := layout.EnsureTemp(); err != nil {
+			return err
+		}
+		if err := os.MkdirAll(layout.SingBoxData(), 0o700); err != nil {
 			return err
 		}
 		if _, err := apiconfig.Initialize(ctx, opts.APIConfig); err != nil {

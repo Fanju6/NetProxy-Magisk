@@ -12,17 +12,18 @@ import (
 
 func TestPrepareProcessEnvironmentDiscardsInstallerDirectories(t *testing.T) {
 	t.Chdir(t.TempDir())
-	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "deleted-install-directory"))
+	dir := t.TempDir()
+	t.Setenv("TMPDIR", dir)
 	if err := prepareProcessEnvironment(); err != nil {
 		t.Fatal(err)
 	}
-	if _, exists := os.LookupEnv("TMPDIR"); exists {
-		t.Fatal("仍然继承安装器 TMPDIR")
+	if os.Getenv("TMPDIR") != dir {
+		t.Fatal("模块私有 TMPDIR 被覆盖")
 	}
 	if working, err := os.Getwd(); err != nil || filepath.Dir(working) != working {
 		t.Fatal("Worker 未使用稳定的根目录", working, err)
 	}
-	temporary, err := os.MkdirTemp("", "netproxy-worker-environment-")
+	temporary, err := os.MkdirTemp(os.Getenv("TMPDIR"), "netproxy-worker-environment-")
 	if err != nil {
 		t.Fatal("清理安装环境后不能创建校验临时目录", err)
 	}

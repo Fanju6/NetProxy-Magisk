@@ -137,6 +137,10 @@ check_install_order() {
   ! printf '%s\n' "$main_flow" | grep -q 'stop_proxy_if_running'
 }
 
+# 宿主和安装器不得隐式使用 Android 公共临时目录。
+if grep -rEn --include='*.go' --exclude='*_test.go' 'os\.(MkdirTemp|CreateTemp)\(""|os\.TempDir\(|/data/local/tmp' "$ROOT/src/native/netproxy"; then
+  exit 1
+fi
 check_shell_syntax
 check_service_bridge
 check_action_bridge

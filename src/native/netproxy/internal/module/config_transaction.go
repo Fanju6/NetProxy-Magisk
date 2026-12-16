@@ -19,8 +19,6 @@ import (
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/paths"
 )
 
-const configTransactionDirectory = ".config-apply"
-
 var configJournalWrite = writeConfigAtomic
 var configSnapshotRestore = restoreConfigSnapshot
 
@@ -52,7 +50,7 @@ type configApplyTransaction struct {
 }
 
 func configTransactionPath(options Options) string {
-	return filepath.Join(options.RuntimeDir, configTransactionDirectory)
+	return paths.New(options.ModuleDir).ConfigTransaction()
 }
 
 func lockConfigFiles(ctx context.Context, options Options, paths ...string) (Options, func(), error) {
@@ -89,6 +87,9 @@ func beginConfigApply(options Options, destination string) (*configApplyTransact
 		return nil, err
 	}
 	directory := configTransactionPath(options)
+	if err := os.MkdirAll(filepath.Dir(directory), 0o700); err != nil {
+		return nil, err
+	}
 	if _, err := os.Stat(directory); err == nil {
 		return nil, errors.New("存在未完成的配置应用事务")
 	} else if !os.IsNotExist(err) {
@@ -468,30 +469,11 @@ func restoreConfigSnapshot(snapshot configFileSnapshot) error {
 	if snapshot.Backup == "" {
 		return fmt.Errorf("配置快照缺少备份: %s", snapshot.Path)
 	}
-	info, err := os.Stat(snapshot.Backup)
+	content, err := os.ReadFile(snapshot.Backup)
 	if err != nil {
 		return err
 	}
-	if info.IsDir() {
-		return fmt.Errorf("配置快照备份不是文件: %s", snapshot.Backup)
-	}
-	if err := os.MkdirAll(filepath.Dir(snapshot.Path), 0o700); err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(snapshot.Path), ".config-restore-")
-	if err != nil {
-		return err
-	}
-	temporaryPath := temporary.Name()
-	if closeErr := temporary.Close(); closeErr != nil {
-		_ = os.Remove(temporaryPath)
-		return closeErr
-	}
-	defer os.Remove(temporaryPath)
-	if err := copyFile(temporaryPath, snapshot.Backup, fs.FileMode(snapshot.Mode)); err != nil {
-		return err
-	}
-	return os.Rename(temporaryPath, snapshot.Path)
+	return writeConfigAtomic(snapshot.Path, content, fs.FileMode(snapshot.Mode))
 }
 
 func prepareFromConfigJournal(options Options, journal configApplyJournal) PrepareResult {

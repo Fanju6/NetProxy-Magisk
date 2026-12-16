@@ -8,12 +8,12 @@
 - 保留用户已有的未提交改动。不要用 `git reset --hard`、破坏性 checkout 或批量清理来整理工作区。
 - 不提交订阅地址、节点凭据、UUID、密钥、HWID、自定义 Header、签名材料、设备日志或 `local.properties`。
 - 日志、历史和诊断包必须复用统一脱敏逻辑；诊断包内需要脱敏的 JSON 损坏时省略原文并注明原因，不能泄露无法识别的名单或凭据。修复问题时使用匿名 fixture，不把用户提供的真实链接写入测试。
-- 不手工修改 `src/module/bin/` 下的 `netproxyctl`、`sing-box`，也不手工修改 WebUI 构建目录或工作流生成的版本号。更新二进制和资源时使用对应构建/更新流程并核对来源。
+- 不手工修改 `src/module/bin/` 下的 `netproxyd`、`sing-box`，也不手工修改 WebUI 构建目录或工作流生成的版本号。更新二进制和资源时使用对应构建/更新流程并核对来源。
 - 删除用户数据、付款、对外发布、不可逆操作及改变真实网络状态需明确授权。使用真机前区分只读检查与安装、启停、重载、改配置等有副作用的操作。
 
 ## 项目边界
 
-- `src/module/`：Magisk、KernelSU 与 APatch 模块，包含生命周期脚本、`netproxyctl`、sing-box 配置、资源和打包内容。
+- `src/module/`：Magisk、KernelSU 与 APatch 模块，包含生命周期脚本、`netproxyd`、sing-box 配置、资源和打包内容。
 - `src/native/netproxy/`：模块专用 Go 组件，负责节点转换、Provider、订阅、配置、eBPF 运行时、Service API 与唯一允许的后台 Worker。
 - `src/webui/`：原生 TypeScript 终端式 WebUI，构建产物写入 `src/module/webroot/netproxy/`。
 - `src/android/`：Android 管理器，使用 Compose、miuix-nav 和内置 Android 配置编辑器。
@@ -41,7 +41,7 @@
 
 ## 跨组件约束
 
-- `netproxyctl` 是仓库唯一 Go 可执行文件；CLI 与模块 HTTP API 直接复用同一领域函数，Android 仅通过模块 HTTPS API 调用业务，当前终端 WebUI 仍调用 CLI。模块生命周期使用同一二进制的隐藏 `__internal` 入口。
+- `netproxyd` 是模块唯一 Go 宿主，仅提供启动、`stop` 和 `check`；业务通过 HTTP API 调用。布局由 `internal/paths.Layout` 推导，临时工作区使用模块 `tmp/`，原子写入使用目标同目录，不能将事务或锁作为缓存清理。
 - 机器接口固定使用 `schema=1` JSON。stdout 只能包含结果 JSON，日志与诊断写 stderr；字段、错误码或状态语义变化必须同步检查 Shell、Go、Android、WebUI 和测试。
 - Android 通过固定签名私有 Provider 获取连接资料，校验证书钉扎和主机名。模块只监听 loopback，校验 Host、Origin 和 Bearer，不以 CLI、明文或通配 CORS 兜底。LAN、CORS、Private Network Access 和远程鉴权变化须单独评审。
 - 客户端区分持久配置和实时状态。SSE 按核心实例隔离，重连等完整快照。结果未知时核对，不自动重发写入。

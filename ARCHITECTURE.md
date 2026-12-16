@@ -28,6 +28,10 @@ service.sh → bin/netproxyd → 初始化、调度与 HTTP 监听
 | 节点与订阅 | `src/module/data/catalog/<group-id>/` | `meta.json` + `provider.json` |
 | sing-box 静态配置 | `src/module/config/singbox/config.json` | 单一主配置，支持整份或按顶层字段编辑 |
 | sing-box 运行时配置 | `src/module/runtime/` | config.json；可重建，不由客户端编辑或安装保留 |
+| 配置恢复 | `src/module/data/transactions/config/` | journal 和回滚快照；恢复完成前禁止保留式升级，不能按缓存清理 |
+| 内核状态 | `src/module/data/singbox/cache.db` | sing-box 管理，保留配置升级时保留，不属于可清理缓存 |
+| 可重建缓存 | `src/module/cache/android-icons/` | Android 应用图标，不随升级复制 |
+| 私有工作区 | `src/module/tmp/` | 校验、诊断及安装使用各自随机名称，任务结束立即清理，不随升级复制 |
 | 服务状态 | `/dev/netproxy/service.json` | 本次启动周期的状态快照；缺失时按 stopped 处理 |
 | 实时核心状态 | Service API / Clash API | 连接、流量、测速和实际选择 |
 
@@ -50,7 +54,9 @@ Android 不建立另一份节点数据库，也不直接修改这些文件。核
 ## Go 宿主
 
 - 允许且仅允许一个长期 Go 后台宿主，复用 Worker 进程身份。HTTP 管理服务、订阅调度、Android 网络监听和设备统计并列运行；调度配置错误不得关闭管理接口。PID 所有权覆盖 HTTP 事务收尾，不能在调度退出时提前释放。HTTP 不执行 CLI 或 Shell，不新增第二个守护进程或代理核心。
-- Android Worker 进入长期运行前必须切换到稳定的 `/` 工作目录并清除继承的 `TMPDIR`，使用 Android 原生临时目录；安装器临时目录删除后会使 ART 初始化 `user.dir` 原生崩溃，或使配置校验报 `stat /dev/tmp`。不能仅修复单个 Java 调用或配置保存入口。
+- Android 宿主使用稳定的 `/` 工作目录；入口将 `TMPDIR` 指向模块私有 `tmp/`，ART 同步设置 `java.io.tmpdir`。sing-box 仍按静态配置目录解析相对路径，校验候选配置时使用隔离副本。停止命令不依赖工作区可写。
+- 只有宿主持有 PID 和生命周期锁、开放 HTTP 前才能回收遗留的 `check-*`、`diagnostics-*`。安装器使用暂存模块的 `tmp/install-*`，切换目录前释放。原子写入在目标同目录创建临时文件；不要将事务、锁、安装备份移入可清理工作区。
+- 不迁移旧事务。升级前须在原版本完成所有事务恢复，不可带未完成的 journal 直接替换模块。
 - Worker 关停只取消 HTTP 订阅的网络下载阶段；下载完成后的持久事务继续按原有有界上下文收尾，不能以缩短关停时间为由中断提交。Android Worker 默认使用 64 MiB 的 Go 软内存目标，显式 GOMEMLIMIT 优先；目标不包含文件映射或 Java 子进程，不在请求后强制 GC。
 - 设备统计只从 管理 API与真实核心启动采集 `module_active`、`service_start_result`，不增加 Android SDK。Worker 以 Root 查询用户 0 的 `ANDROID_ID`，用固定 NetProxy 命名空间的 SHA-256 派生设备身份，每个 Worker 成功读取后只缓存在内存；读取失败不得回退随机身份。CLI 不查询设备标识，`data/telemetry/state.json` 只保存每日去重和有界队列，不进入编辑器、日志或诊断包；原始标识不得落盘或上传，Token 只由构建注入。损坏状态不得静默覆盖，系统查询和网络请求不得持有状态锁，上传不得阻塞业务命令。停服入口不得为统计重新启动 Worker，以免停服操作产生后台启动副作用。
 - Native JSON 编解码统一使用 Go 标准库 `encoding/json/v2` 与 `encoding/json/jsontext`，依赖严格字段匹配、重复键拒绝和 UTF-8 校验；持久文件与 `schema=1` 输出必须显式传入 `json.Deterministic(true)`，不要回退到 v1 或设置 `GOEXPERIMENT=nojsonv2`。

@@ -80,8 +80,8 @@ func RunProcess(ctx context.Context, options Options, logger *log.Logger) error 
 }
 
 func prepareProcessEnvironment() error {
-	// 安装目录和 TMPDIR 会被删除，不能让长期宿主与子进程继承它们。
-	return errors.Join(os.Chdir("/"), os.Unsetenv("TMPDIR"))
+	// 热更新将替换安装目录；保留入口设置的模块私有 TMPDIR。
+	return os.Chdir("/")
 }
 
 // Wake 仅通知已存在的 Worker，不因保存停止状态的配置而启动后台进程。

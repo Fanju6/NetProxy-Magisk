@@ -1,9 +1,53 @@
 package paths
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 )
+
+func TestWorkspaceIsolation(t *testing.T) {
+	layout := New(t.TempDir())
+	check, err := layout.CheckDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if layout.ConfigTransaction() != filepath.Join(layout.Data(), "transactions", "config") {
+		t.Fatal("配置事务路径错误")
+	}
+	for _, dir := range []string{layout.ConfigTransaction(), layout.Runtime(), filepath.Join(layout.Temp(), "unrelated")} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	report := filepath.Join(layout.Temp(), "diagnostics-test")
+	if err := os.WriteFile(report, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := layout.CleanTemp(); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{check, report} {
+		if _, err := os.Stat(path); !os.IsNotExist(err) {
+			t.Fatalf("残留: %s", path)
+		}
+	}
+	for _, path := range []string{layout.ConfigTransaction(), layout.Runtime(), filepath.Join(layout.Temp(), "unrelated")} {
+		if _, err := os.Stat(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestRejectLinkedWorkspace(t *testing.T) {
+	layout := New(t.TempDir())
+	if err := os.Symlink(t.TempDir(), layout.Temp()); err != nil {
+		t.Skip(err)
+	}
+	if _, err := layout.CheckDir(); err == nil {
+		t.Fatal("不应跟随工作区符号链接")
+	}
+}
 
 func TestLayout(t *testing.T) {
 	t.Setenv("NETPROXY_DEV_ROOT", "")

@@ -2,6 +2,7 @@
 package paths
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -37,7 +38,7 @@ func Root() string {
 	}
 	executable, err := os.Executable()
 	if err != nil {
-		return "."
+		return ""
 	}
 	return filepath.Dir(filepath.Dir(executable))
 }
@@ -59,7 +60,61 @@ func (l Layout) ModuleConfig() string { return filepath.Join(l.Config(), "module
 
 func (l Layout) APIConfig() string { return filepath.Join(l.Config(), "api.json") }
 
-func (l Layout) APITempDir() string { return filepath.Join(l.DevRoot(), "http") }
+func (l Layout) ConfigTransaction() string { return filepath.Join(l.Data(), "transactions", "config") }
+
+func (l Layout) SingBoxData() string { return filepath.Join(l.Data(), "singbox") }
+
+func (l Layout) Temp() string { return filepath.Join(l.Root(), "tmp") }
+
+// EnsureTemp 拒绝将含有凭据的临时文件写入链接指向的外部目录。
+func (l Layout) EnsureTemp() (string, error) {
+	dir := l.Temp()
+	if err := os.Mkdir(dir, 0o700); err != nil && !os.IsExist(err) {
+		return "", err
+	}
+	info, err := os.Lstat(dir)
+	if err != nil {
+		return "", err
+	}
+	if !info.IsDir() {
+		return "", fmt.Errorf("无效的模块临时目录: %s", dir)
+	}
+	if info.Mode().Perm() != 0o700 {
+		if err := os.Chmod(dir, 0o700); err != nil {
+			return "", err
+		}
+	}
+	return dir, nil
+}
+
+func (l Layout) CheckDir() (string, error) {
+	dir, err := l.EnsureTemp()
+	if err != nil {
+		return "", err
+	}
+	return os.MkdirTemp(dir, "check-")
+}
+
+// 仅在宿主持有 PID 锁和生命周期锁、HTTP 尚未开放时调用。
+func (l Layout) CleanTemp() error {
+	dir, err := l.EnsureTemp()
+	if err != nil {
+		return err
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if strings.HasPrefix(name, "check-") || strings.HasPrefix(name, "diagnostics-") {
+			if err := os.RemoveAll(filepath.Join(dir, name)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
 
 func (l Layout) AndroidPlatformDEX() string { return filepath.Join(l.Bin(), "android-platform.dex") }
 

@@ -15,6 +15,8 @@
 
 直接运行 `bin/netproxyd`；`stop` 关闭整个模块，`check` 只校验。日常启停代理通过 HTTP 接口完成。
 
+设备路径由 `internal/paths.Layout` 推导。校验和诊断使用模块私有 `tmp/`；配置恢复依赖 `data/transactions/config/`，不要手动删除。下文 PGO 采样的 ADB 传输目录仅为开发示例，不是守护进程的运行依赖。
+
 ## 验证
 
 在本目录执行。Android 构建需要 Node.js 和 NDK r30（30.0.16248370），通过 `ANDROID_HOME` 定位 SDK 或用 `ANDROID_NDK_HOME` 指定 NDK 目录。

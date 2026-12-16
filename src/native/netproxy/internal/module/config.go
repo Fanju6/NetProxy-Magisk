@@ -8,6 +8,7 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -304,10 +305,11 @@ func applyConfigLocked(ctx context.Context, options Options, target, destination
 	}
 	candidatePath := candidate.Name()
 	defer os.Remove(candidatePath)
-	if err := candidate.Close(); err != nil {
-		return "", err
+	_, err = candidate.Write(content)
+	if err == nil && !validateOnly {
+		err = candidate.Sync()
 	}
-	if err := os.WriteFile(candidatePath, content, 0o600); err != nil {
+	if err := errors.Join(err, candidate.Close()); err != nil {
 		return "", err
 	}
 	var moduleConfig moduleconfig.ModuleConfig
@@ -504,7 +506,7 @@ func validateInboundTree(ctx context.Context, options Options, candidate string,
 	} else if err := inbound.Validate(content, section); err != nil {
 		return err
 	}
-	temporary, err := os.MkdirTemp("", "netproxy-inbound-check-")
+	temporary, err := paths.New(options.ModuleDir).CheckDir()
 	if err != nil {
 		return err
 	}
@@ -624,7 +626,7 @@ func tunRoutingMarkConflict(field string) error {
 
 // validateSingBoxTree 在临时配置树中检查候选静态配置，避免直接覆盖用户正在使用的文件。
 func validateSingBoxTree(ctx context.Context, options Options, candidate string) error {
-	temporary, err := os.MkdirTemp("", "netproxy-config-check-")
+	temporary, err := paths.New(options.ModuleDir).CheckDir()
 	if err != nil {
 		return err
 	}
@@ -669,6 +671,9 @@ func copyDirectory(source, destination string) error {
 		if entry.IsDir() {
 			return os.MkdirAll(target, 0o700)
 		}
+		if !entry.Type().IsRegular() {
+			return fmt.Errorf("规则资源不是普通文件: %s", path)
+		}
 		return copyFile(target, path, 0o600)
 	})
 }
@@ -693,12 +698,15 @@ func ResolveConfig(options Options, target string) (string, error) {
 }
 
 func copyFile(destination, source string, mode fs.FileMode) error {
-	content, err := os.ReadFile(source)
+	in, err := os.Open(source)
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(destination, content, mode); err != nil {
+	defer in.Close()
+	out, err := os.OpenFile(destination, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
+	if err != nil {
 		return err
 	}
-	return os.Chmod(destination, mode)
+	_, err = io.Copy(out, in)
+	return errors.Join(err, out.Chmod(mode), out.Close())
 }

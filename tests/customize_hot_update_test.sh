@@ -283,7 +283,7 @@ test_missing_current_data() (
   INSTALL_MODE=nodes
   copy_user_data_locked
   assert_value "$STAGE/config/singbox/config.json" package-config
-  mkdir -p "$LIVE/runtime/.config-apply"
+  mkdir -p "$LIVE/data/transactions/config"
   if copy_user_data_locked; then exit 1; fi
 )
 
@@ -657,7 +657,7 @@ test_installer_entrypoints() (
   export SCRIPT
 
   run_foreground() {
-    TMPDIR="$WORKDIR" MODPATH="$STAGE" ZIPFILE=fixture \
+    TMPDIR="$WORKDIR/missing-installer-temp" MODPATH="$STAGE" ZIPFILE=fixture \
       sh -c '
         ui_print() { printf "%s\n" "$*"; }
         grep_prop() { sed -n "s/^$1=//p" "$2"; }
@@ -684,6 +684,7 @@ test_installer_entrypoints() (
   run_foreground
   [ ! -e "$LIVE" ]
   [ ! -e "$STAGE/NetProxy.apk" ]
+  [ -z "$(find "$STAGE/tmp" -name 'install-*' -print)" ]
   grep -Fq '管理器安装成功' "$WORKDIR/install-output"
   assert_inbound "$STAGE/config/singbox/inbound.json" package
   [ ! -s "$CALL_LOG" ]

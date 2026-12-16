@@ -298,7 +298,7 @@ func SyncCatalog(ctx context.Context, options Options, groupID string, structure
 }
 
 func (options Options) validate() error {
-	for name, value := range map[string]string{"模块配置": options.ModuleConfig, "Catalog": options.CatalogRoot, "入站配置": options.InboundConfig} {
+	for name, value := range map[string]string{"模块目录": options.ModuleDir, "模块配置": options.ModuleConfig, "Catalog": options.CatalogRoot, "入站配置": options.InboundConfig} {
 		if strings.TrimSpace(value) == "" {
 			return fmt.Errorf("%s路径不能为空", name)
 		}

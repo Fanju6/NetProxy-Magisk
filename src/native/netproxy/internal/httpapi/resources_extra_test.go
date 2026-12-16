@@ -380,7 +380,7 @@ func TestResourcesNodeContentNeedsNoTemporaryFiles(t *testing.T) {
 	resourceAssertSuccess(t, server, "POST", "/api/v1/nodes", resourceJSON(t, map[string]string{"content": content}), "node.added", nil)
 	resourceAssertSuccess(t, server, "PUT", "/api/v1/nodes?group_id=default&node_tag=JSON%20%2F%20Node", resourceJSON(t, map[string]string{"content": content}), "node.edited", nil)
 	resourceRequest(t, server, "POST", "/api/v1/nodes", `{"content":"/data/adb/private-input.json"}`)
-	if _, err := os.Stat(paths.New(server.options.ModuleDir).APITempDir()); !os.IsNotExist(err) {
+	if _, err := os.Stat(paths.New(server.options.ModuleDir).Temp()); !os.IsNotExist(err) {
 		t.Fatalf("节点内容入口创建了临时目录: %v", err)
 	}
 }

@@ -8,7 +8,14 @@
 
 readonly MODDIR="${0%/*}"
 
-if [ -x "$MODDIR/bin/netproxyd" ]; then
-  "$MODDIR/bin/netproxyd" stop || exit 1
-fi
+[ -x "$MODDIR/bin/netproxyd" ] || exit 1
+"$MODDIR/bin/netproxyd" stop || exit 1
+[ -d /dev/netproxy ] || exit 0
+# 复用宿主与生命周期锁，不删除锁文件或可能属于新实例的状态。
+exec 8>/dev/netproxy/daemon.pid.flock
+flock -n 8 8>&8 || exit 1
+exec 9>/dev/netproxy/service.lock.flock
+flock -n 9 9>&9 || exit 1
+[ ! -e /dev/netproxy/daemon.pid ] || exit 1
+rm -f /dev/netproxy/service.json /dev/netproxy/wifi_state /dev/netproxy/daemon.pid.ready
 rm -rf /dev/netproxy/subscriptions

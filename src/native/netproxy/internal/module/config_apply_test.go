@@ -181,6 +181,28 @@ func assertRuntimeContent(t *testing.T, options Options, expected map[string]str
 	}
 }
 
+func TestCheckWithoutSystemTemp(t *testing.T) {
+	options, _, source, _ := configApplyOptions(t)
+	isolateConfigApplyHooks(t, false)
+	withFakeSingBoxResult(t, false, func() {
+		missing := filepath.Join(options.ModuleDir, "missing")
+		for _, key := range []string{"TMPDIR", "TMP", "TEMP"} {
+			t.Setenv(key, missing)
+		}
+		for target, path := range map[string]string{"inbound": options.InboundConfig, "singbox/config.json": source} {
+			if _, err := ApplyConfig(t.Context(), options, target, path, true, ""); err != nil {
+				t.Errorf("%s: %v", target, err)
+			}
+		}
+		if err := CheckService(t.Context(), options); err != nil {
+			t.Fatal(err)
+		}
+		if entries, err := os.ReadDir(filepath.Join(options.ModuleDir, "tmp")); err != nil || len(entries) != 0 {
+			t.Fatalf("临时工作区未清理: %v %v", entries, err)
+		}
+	})
+}
+
 func TestApplyConfigValidateOnlyDoesNotModifyRuntime(t *testing.T) {
 	options, destination, source, runtimeContent := configApplyOptions(t)
 	isolateConfigApplyHooks(t, false)
@@ -458,6 +480,10 @@ func TestRecoverConfigApplyBeforeAndAfterRename(t *testing.T) {
 					t.Fatal(err)
 				}
 				if err := transaction.setPhase(phase); err != nil {
+					t.Fatal(err)
+				}
+				// 运行产物丢失不应同时丢失事务和旧配置快照。
+				if err := os.RemoveAll(options.RuntimeDir); err != nil {
 					t.Fatal(err)
 				}
 			}

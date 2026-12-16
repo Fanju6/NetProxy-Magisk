@@ -353,6 +353,9 @@ func TestDiagnosticDownloadIsCompleteAndOmitsCredentials(t *testing.T) {
 	if writer.Code != 200 || writer.Header().Get("Content-Type") != "application/gzip" {
 		t.Fatal(writer.Code, writer.Body.String())
 	}
+	if entries, err := os.ReadDir(paths.New(server.options.ModuleDir).Temp()); err != nil || len(entries) != 0 {
+		t.Fatalf("诊断包未在模块工作区生成并清理: %v %v", entries, err)
+	}
 	archive, err := gzip.NewReader(bytes.NewReader(writer.Body.Bytes()))
 	if err != nil {
 		t.Fatal(err)
