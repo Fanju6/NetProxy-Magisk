@@ -19,13 +19,12 @@ internal class NodeRepository(private val client: ModuleApiClient) {
 
     suspend fun edit(nodeRef: String, source: String) {
         client.put("/nodes", buildJsonObject {
-            nodeTarget(nodeRef).forEach { (key, value) -> put(key, value) }
             put("content", source)
-        })
+        }, nodeTarget(nodeRef))
     }
 
     suspend fun editJson(nodeRef: String, content: String) = edit(nodeRef, content)
-    suspend fun get(nodeRef: String): String = client.get("/nodes/get", nodeTarget(nodeRef)).data.toString()
+    suspend fun get(nodeRef: String): String = client.get("/nodes/detail", nodeTarget(nodeRef)).data.toString()
     suspend fun export(nodeRef: String): ExportedNodeLink = client.read("/nodes/export", nodeTarget(nodeRef))
 
     suspend fun remove(nodeRef: String) { client.delete("/nodes", nodeTarget(nodeRef)) }

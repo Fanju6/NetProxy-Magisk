@@ -81,6 +81,12 @@ jobs:
         with:
           node-version: 24
 
+      - name: 验证 HTTP 与 SSE 契约
+        shell: bash
+        run: |
+          npm ci --prefix docs --ignore-scripts --no-audit --no-fund
+          node docs/scripts/check-api.mjs --go
+
       - name: 执行核心验证
         run: sh tests/verify.sh quick
 

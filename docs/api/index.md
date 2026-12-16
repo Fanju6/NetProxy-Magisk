@@ -1,0 +1,56 @@
+# NetProxy API
+
+使用设备地址和管理密钥直接访问 netproxyd。代理停止时仍能管理配置与资源。9091 是管理宿主，9090 是 sing-box 的运行时接口，不能混用。
+
+[接口参考](/api/reference) · [OpenAPI 3.1.2](/openapi.json) · [连接与安全](/config/http-api)
+
+## 首次连接
+
+在可信终端把密钥放入环境变量 `NETPROXY_TOKEN`，不要写进命令历史、查询参数、前端构建产物或公开日志。
+
+```bash
+export NETPROXY_API=http://127.0.0.1:9091/api/v1
+curl "$NETPROXY_API/info" -H "Authorization: Bearer $NETPROXY_TOKEN"
+```
+
+网页应用应使用用户当次提供的密钥，并限制目标地址。跨设备请先设置监听地址和来源白名单。HTTP 不能验证服务端身份或保护传输内容，局域网中的第三方可能获取全部管理权限。Android 的本机私有交付不向外部客户端提供密钥。
+
+## 调用约定
+
+- 请求和响应使用 UTF-8；JSON 请求体上限 4 MiB。不要重复传参、提交未知字段或 null。无参数操作省略正文或发送空对象。
+- GET 读取，POST 创建或执行动作，PUT 设置目标值或完整替换，PATCH 只更新所给字段，DELETE 删除。空字符串、false、0 和缺失字段不同。
+- 响应固定为 `schema`、`ok`、`code`、`message`、`data`。检查 HTTP 状态和 schema=1，再检查 ok 与 code。不要解析中文 message。成功的图标、诊断包和 [SSE](/api/events) 不采用普通 JSON 响应。
+- 查询使用 URLSearchParams；路径参数单独编码。配置目标 `module/auto_start` 是一个路径段：`module%2Fauto_start`，不是设备路径。
+- 开启订阅编辑、节点详情、分享与配置读取时按敏感数据处理。不要把这些结果放入公共缓存或上报。
+- 数字时间以字段单位为准，核心身份为 Unix 毫秒；订阅计划时间字符串按服务端返回的时区解析。大计数器可能超过 JavaScript 安全整数，精确统计应使用无损 JSON 解码。
+
+## 修改配置
+
+先读 `GET /configs` 取得目标，检查 editable。在保存前使用同一份 revision 校验。revision 是不透明字符串，不等于资源的数字修订号。
+
+```js
+async function request(path, method = 'GET', body) {
+  const headers = { Authorization: 'Bearer ' + secret }
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const response = await fetch(address + '/api/v1' + path, {
+    method, headers, body: JSON.stringify(body), credentials: 'omit', redirect: 'error'
+  })
+  const result = await response.json()
+  if (!response.ok || result.schema !== 1 || !result.ok) throw new Error(result.code)
+  return result.data
+}
+
+const path = '/configs/' + encodeURIComponent(target)
+const original = await request(path)
+const draft = { revision: original.revision, content: await edit(original.content) }
+await request(path + '/validate', 'POST', draft)
+await request(path, 'PUT', draft)
+```
+
+这里的 address 是不含路径的设备地址，edit 由客户端实现并等待用户确认。409 时保留草稿、重新读取并比较，不自动覆盖。连接中断不会撤销已接受的写入，参见[错误恢复](/api/errors)。
+
+## 选择与更新
+
+先读策略组。只对 selectable 的组提交组内成员，运行时必须使用当前核心实例时间，停止时只在 can_select_offline 为真时传 0。测速 202 只代表接受请求，结果可能来自缓存。
+
+订阅更新有可能已写入本地但尚未同步运行时。批量更新需检查失败项；取消操作返回 requested，不代表已终止。不要盲目重新提交。

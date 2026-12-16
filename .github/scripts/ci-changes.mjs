@@ -38,7 +38,7 @@ export function classifyChanges(paths) {
 
   return {
     module: core || android,
-    core,
+    core: core || paths.some(path => ['docs/public/openapi.json', 'docs/scripts/check-api.mjs'].includes(path)),
     android,
     docs,
   }

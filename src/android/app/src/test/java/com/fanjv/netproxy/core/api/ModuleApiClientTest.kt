@@ -28,7 +28,7 @@ class ModuleApiClientTest {
         val repository = SubscriptionRepository(ModuleApiClient(object : TestApiTransport() {
             override suspend fun respond(request: ApiTestRequest): ModuleHttpResponse {
                 assertEquals("GET", request.method)
-                assertEquals("/subscriptions", request.path)
+                assertEquals("/catalog/groups", request.path)
                 return apiSuccess(content)
             }
             override suspend fun watch(topics: Set<String>, consume: suspend (ModuleEvent) -> Unit) {

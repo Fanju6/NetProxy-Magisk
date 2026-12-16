@@ -532,7 +532,7 @@ func TestCancelMarkerInterruptsInFlightUpdate(t *testing.T) {
 	select {
 	case updateErr := <-resultCh:
 		var subscriptionErr *Error
-		if !errors.As(updateErr, &subscriptionErr) || subscriptionErr.Code != "subscription.cancelled" {
+		if !errors.As(updateErr, &subscriptionErr) || subscriptionErr.Code != "subscription.canceled" {
 			t.Fatalf("取消请求未返回结构化取消错误: %v", updateErr)
 		}
 	case <-time.After(2 * time.Second):

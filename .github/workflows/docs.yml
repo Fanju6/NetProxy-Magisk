@@ -29,7 +29,15 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          sparse-checkout: docs
+          sparse-checkout: |
+            docs
+            src/native/netproxy
+            src/module/config
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: src/native/netproxy/go.mod
+          cache-dependency-path: src/native/netproxy/go.sum
 
       - name: 配置 Node
         uses: actions/setup-node@v7
@@ -44,6 +52,9 @@ jobs:
       - name: 安装依赖
         run: npm ci --no-audit --no-fund
         working-directory: docs
+
+      - name: 验证 HTTP 与 SSE 契约
+        run: node docs/scripts/check-api.mjs --go
 
       - name: 用 VitePress 构建
         run: npm run build

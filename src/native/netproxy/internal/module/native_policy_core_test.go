@@ -197,7 +197,7 @@ func TestNativePolicyTargetCoreSelectionPersistsByGroup(t *testing.T) {
 			case <-time.After(50 * time.Millisecond):
 			}
 		}
-		if _, err := NodeRemove(ctx, options, "a/added"); err != nil {
+		if _, err := NodeRemove(ctx, options, "a", "added"); err != nil {
 			t.Fatal(err)
 		}
 	})

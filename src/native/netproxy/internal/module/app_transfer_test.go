@@ -82,7 +82,7 @@ func TestSubscriptionPathsPassTransferContext(t *testing.T) {
 			select {
 			case result := <-finished:
 				var structured *subscription.Error
-				if !errors.As(result.err, &structured) || structured.Code != "subscription.cancelled" {
+				if !errors.As(result.err, &structured) || structured.Code != "subscription.canceled" {
 					t.Fatalf("生命周期取消未传递到下载: %v", result.err)
 				}
 				persisted := operation == "create" || operation == "edit"

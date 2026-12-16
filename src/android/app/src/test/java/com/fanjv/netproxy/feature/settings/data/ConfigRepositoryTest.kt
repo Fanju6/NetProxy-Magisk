@@ -49,7 +49,7 @@ class ConfigRepositoryTest {
 
     @Test fun savedWifiNamesUseReadonlyNetworkContract() = runBlocking {
         val client = ModuleApiClient(transport = TestApiTransport { args ->
-            assertEquals("/network/wifi-list", args.path)
+            assertEquals("/network/wifi", args.path)
             output("""{"ssids":["Home, Wi-Fi","Office"]}""")
         })
         assertEquals(listOf("Home, Wi-Fi", "Office"), ConfigRepository(client).savedWifiNetworks())
@@ -77,7 +77,7 @@ class ConfigRepositoryTest {
         val writes = ConfigurationWrites(this)
         val client = ModuleApiClient(transport = TestApiTransport { args ->
             assertEquals("PUT", args.method)
-            assertEquals("/config", args.path)
+            org.junit.Assert.assertTrue(args.path.startsWith("/configs/"))
             val target = args.target
             assertTrue(target in setOf("module/wifi", "module/auto_start"))
             assertEquals(if (target == "module/wifi") "wifi-read" else "auto-read", args.text("revision"))

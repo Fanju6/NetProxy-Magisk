@@ -44,7 +44,7 @@ type GroupSummary struct {
 	NodeCount         int            `json:"node_count"`
 	Revision          int64          `json:"revision"`
 	AutoUpdate        bool           `json:"auto_update"`
-	UpdateInterval    int64          `json:"update_interval"`
+	UpdateInterval    int64          `json:"update_interval_seconds"`
 	UpdateViaProxy    string         `json:"update_via_proxy"`
 	Usage             jsontext.Value `json:"usage"`
 	ProfileTitle      string         `json:"profile_title"`

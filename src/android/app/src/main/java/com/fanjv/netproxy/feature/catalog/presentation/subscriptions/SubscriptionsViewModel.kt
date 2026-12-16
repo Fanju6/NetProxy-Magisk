@@ -111,8 +111,8 @@ internal class SubscriptionsViewModel(
         UiText.Resource(R.string.subscription_update_all_success)
     }
 
-    fun remove(id: String, replacement: String = "") = runOperation("remove", id) {
-        repository.remove(id, replacement)
+    fun remove(id: String) = runOperation("remove", id) {
+        repository.remove(id)
         UiText.Resource(R.string.subscription_deleted)
     }
 

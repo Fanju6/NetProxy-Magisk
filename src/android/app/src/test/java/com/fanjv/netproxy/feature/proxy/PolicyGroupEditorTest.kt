@@ -94,7 +94,7 @@ class PolicyGroupEditorTest {
         val client = ModuleApiClient(TestApiTransport { request ->
             if (request.mutation) writes++
             when {
-                request.path == "/subscriptions" -> apiSuccess("[]")
+                request.path == "/catalog/groups" -> apiSuccess("[]")
                 request.target == "singbox/providers" -> configResponse("""{"providers":false}""")
                 else -> configResponse("{}")
             }
@@ -115,14 +115,14 @@ class PolicyGroupEditorTest {
                 assertEquals(JsonPrimitive("urltest"), groups.last()["type"])
                 assertEquals(JsonPrimitive("3m"), groups.last()["interval"])
                 apiSuccess("""{"revision":"r2"}""")
-            } else when (request.path) {
-                "/config" -> when (request.target) {
+            } else when (request.path.substringBefore("%2F")) {
+                "/configs/singbox" -> when (request.target) {
                     "singbox/outbounds" -> configResponse(source)
                     "singbox/endpoints" -> configResponse("""{"endpoints":[{"tag":"WireGuard"}]}""")
                     "singbox/providers" -> configResponse("""{"providers":[{"tag":"native"}]}""")
                     else -> error("Unexpected target")
                 }
-                "/subscriptions" -> apiSuccess(
+                "/catalog/groups" -> apiSuccess(
                     """[{"id":"default","name":"Local","type":"local","node_count":2,"runtime_tag":"Local"}]"""
                 )
                 else -> error("Unexpected request")
@@ -160,14 +160,14 @@ class PolicyGroupEditorTest {
                     ((it.getValue("providers") as JsonArray).single() as JsonPrimitive).content
                 })
                 apiSuccess("""{"revision":"r2"}""")
-            } else when (request.path) {
-                "/config" -> when (request.target) {
+            } else when (request.path.substringBefore("%2F")) {
+                "/configs/singbox" -> when (request.target) {
                     "singbox/outbounds" -> configResponse(content)
                     "singbox/endpoints" -> configResponse("""{"endpoints":[{"tag":"Office (Subscription)"}]}""")
                     "singbox/providers" -> configResponse("{}")
                     else -> error("Unexpected target")
                 }
-                "/subscriptions" -> apiSuccess("""
+                "/catalog/groups" -> apiSuccess("""
                     [
                       {"id":"s1","name":"Office","type":"subscription","node_count":2,"runtime_tag":"Office"},
                       {"id":"s2","name":"Office (2)","type":"subscription","node_count":1,"runtime_tag":"Office (2)"},
@@ -195,7 +195,7 @@ class PolicyGroupEditorTest {
                     request.assertConfig("PUT", "singbox/outbounds", "r1")
                     ModuleHttpResponse(409, """{"schema":1,"ok":false,"code":"config.conflict","message":"Reload","data":null}""")
                 }
-                request.path == "/subscriptions" -> apiSuccess(
+                request.path == "/catalog/groups" -> apiSuccess(
                     """[{"id":"s1","name":"Work","type":"subscription","node_count":1,"runtime_tag":"Work"}]"""
                 )
                 request.target == "singbox/outbounds" -> configResponse(source)
@@ -227,7 +227,7 @@ class PolicyGroupEditorTest {
                     assertFalse(groups[1].containsKey("default"))
                     apiSuccess("""{"revision":"r2"}""")
                 }
-                request.path == "/subscriptions" -> apiSuccess("[]")
+                request.path == "/catalog/groups" -> apiSuccess("[]")
                 request.target == "singbox/outbounds" -> configResponse(source)
                 else -> configResponse("{}")
             }
@@ -278,7 +278,7 @@ class PolicyGroupEditorTest {
                     assertEquals(JsonPrimitive("Auto"), groups.last()["tag"])
                     ModuleHttpResponse(409, """{"schema":1,"ok":false,"code":"config.conflict","message":"Reload","data":null}""")
                 }
-                request.path == "/subscriptions" -> apiSuccess("[]")
+                request.path == "/catalog/groups" -> apiSuccess("[]")
                 request.target == "singbox/outbounds" -> configResponse(source)
                 else -> configResponse("{}")
             }

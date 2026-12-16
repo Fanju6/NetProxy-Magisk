@@ -40,7 +40,7 @@ func TestResourcesSubscriptionNodeSupportsStructuredEdit(t *testing.T) {
 		t.Fatal(err)
 	}
 	query := url.Values{"group_id": {group}, "node_tag": {tag}}.Encode()
-	path := "/api/v1/nodes/get?" + query
+	path := "/api/v1/nodes/detail?" + query
 	var editable struct {
 		Outbounds []struct {
 			Tag        string `json:"tag"`
@@ -52,10 +52,9 @@ func TestResourcesSubscriptionNodeSupportsStructuredEdit(t *testing.T) {
 		t.Fatalf("incorrect original subscription node: %+v", editable)
 	}
 	edit := resourceJSON(t, map[string]string{
-		"group_id": group, "node_tag": tag,
 		"content": `{"outbounds":[{"type":"socks","tag":"Node / 01","server":"127.0.0.1","server_port":1081}]}`,
 	})
-	resourceAssertSuccess(t, server, http.MethodPut, "/api/v1/nodes", edit, "node.edited", nil)
+	resourceAssertSuccess(t, server, http.MethodPut, "/api/v1/nodes?"+query, edit, "node.edited", nil)
 	resourceAssertSuccess(t, server, http.MethodGet, path, "", "node.loaded", &editable)
 	if len(editable.Outbounds) != 1 || editable.Outbounds[0].ServerPort != 1081 {
 		t.Fatalf("subscription node edit did not persist: %+v", editable)
@@ -66,8 +65,8 @@ func TestResourcesSubscriptionSummariesPrivateSettingsAndProgress(t *testing.T) 
 	server := resourceFixture(t)
 	resourceSubscriptionFixture(t, server, "subscription-test", "https://example.test/sub?token=private-test-token")
 	var summaries []catalog.GroupSummary
-	response, result := resourceRequest(t, server, "GET", "/api/v1/subscriptions", "")
-	if response.Code != http.StatusOK || result.Code != "subscription.list" {
+	response, result := resourceRequest(t, server, "GET", "/api/v1/catalog/groups", "")
+	if response.Code != http.StatusOK || result.Code != "catalog.groups" {
 		t.Fatalf("订阅列表失败: %s", response.Body.String())
 	}
 	if err := json.Unmarshal(result.Data, &summaries); err != nil {
@@ -77,19 +76,19 @@ func TestResourcesSubscriptionSummariesPrivateSettingsAndProgress(t *testing.T) 
 	if len(summaries) != 2 || index < 0 || summaries[index].Name != "匿名订阅" {
 		t.Fatalf("摘要不一致: %+v", summaries)
 	}
-	for _, path := range []string{"/api/v1/subscriptions", "/api/v1/subscriptions/subscription-test"} {
+	for _, path := range []string{"/api/v1/catalog/groups", "/api/v1/catalog/groups/subscription-test"} {
 		response, _ := resourceRequest(t, server, "GET", path, "")
 		if strings.Contains(response.Body.String(), "private-test-token") || strings.Contains(response.Body.String(), "private-header-value") {
 			t.Fatalf("普通订阅读取泄露私有设置: %s", response.Body.String())
 		}
 	}
-	var metadata catalog.Metadata
-	resourceAssertSuccess(t, server, "GET", "/api/v1/subscriptions/subscription-test?private=true", "", "subscription.show", &metadata)
+	var metadata groupSettings
+	resourceAssertSuccess(t, server, "GET", "/api/v1/catalog/groups/subscription-test/settings", "", "catalog.settings", &metadata)
 	if metadata.CustomHeaders["X-Test-Private"] != "private-header-value" || !strings.Contains(metadata.URL, "private-test-token") {
 		t.Fatalf("私有读取丢失字段: %+v", metadata)
 	}
-	resourceAssertSuccess(t, server, "PUT", "/api/v1/subscriptions/subscription-test", `{"auto_update":false,"update_interval":3600}`, "subscription.edited", nil)
-	resourceAssertSuccess(t, server, "GET", "/api/v1/subscriptions/subscription-test?private=true", "", "subscription.show", &metadata)
+	resourceAssertSuccess(t, server, "PATCH", "/api/v1/catalog/groups/subscription-test", `{"auto_update":false,"update_interval_seconds":3600}`, "subscription.edited", nil)
+	resourceAssertSuccess(t, server, "GET", "/api/v1/catalog/groups/subscription-test/settings", "", "catalog.settings", &metadata)
 	if metadata.AutoUpdate || metadata.UpdateInterval != 3600 || metadata.Timeout != 7 || metadata.CustomHeaders["X-Test-Private"] != "private-header-value" {
 		t.Fatalf("订阅编辑覆盖了未指定字段: %+v", metadata)
 	}
@@ -97,24 +96,24 @@ func TestResourcesSubscriptionSummariesPrivateSettingsAndProgress(t *testing.T) 
 		ID       string         `json:"id"`
 		Progress jsontext.Value `json:"progress"`
 	}
-	resourceAssertSuccess(t, server, "GET", "/api/v1/subscriptions/subscription-test/progress", "", "subscription.progress", &progress)
+	resourceAssertSuccess(t, server, "GET", "/api/v1/catalog/groups/subscription-test/progress", "", "subscription.progress", &progress)
 	if progress.ID != "subscription-test" || string(progress.Progress) != "null" {
 		t.Fatalf("空闲时进度错误: %+v", progress)
 	}
 	resourceWriteFile(t, filepath.Join(server.options.ProgressDir, "subscription-test.progress.json"), `{"stage":"download","message":"正在下载订阅"}`)
-	resourceAssertSuccess(t, server, "GET", "/api/v1/subscriptions/subscription-test/progress", "", "subscription.progress", &progress)
+	resourceAssertSuccess(t, server, "GET", "/api/v1/catalog/groups/subscription-test/progress", "", "subscription.progress", &progress)
 	if !strings.Contains(string(progress.Progress), "download") {
 		t.Fatalf("运行时进度丢失: %+v", progress)
 	}
 	resourceWriteFile(t, filepath.Join(server.options.ProgressDir, "subscription-test.progress.json"), `{"stage":"complete"}`)
-	resourceAssertSuccess(t, server, "GET", "/api/v1/subscriptions/subscription-test/progress", "", "subscription.progress", &progress)
+	resourceAssertSuccess(t, server, "GET", "/api/v1/catalog/groups/subscription-test/progress", "", "subscription.progress", &progress)
 	if string(progress.Progress) != "null" {
 		t.Fatalf("完成后仍展示旧进度: %+v", progress)
 	}
-	resourceAssertSuccess(t, server, "GET", "/api/v1/subscriptions/subscription-test/history", "", "subscription.history", nil)
-	resourceAssertSuccess(t, server, "POST", "/api/v1/subscriptions/subscription-test/cancel", "", "subscription.cancelled", nil)
-	resourceAssertSuccess(t, server, "DELETE", "/api/v1/subscriptions/subscription-test", "", "subscription.removed", nil)
-	response, _ = resourceRequest(t, server, "GET", "/api/v1/subscriptions/subscription-test?private=true", "")
+	resourceAssertSuccess(t, server, "GET", "/api/v1/catalog/groups/subscription-test/history", "", "subscription.history", nil)
+	resourceAssertSuccess(t, server, "POST", "/api/v1/catalog/groups/subscription-test/cancel", "", "subscription.cancel_requested", nil)
+	resourceAssertSuccess(t, server, "DELETE", "/api/v1/catalog/groups/subscription-test", "", "subscription.removed", nil)
+	response, _ = resourceRequest(t, server, "GET", "/api/v1/catalog/groups/subscription-test/settings", "")
 	if response.Code != http.StatusNotFound {
 		t.Fatalf("删除后订阅仍存在: %s", response.Body.String())
 	}
@@ -133,23 +132,23 @@ func TestResourcesSubscriptionAddAndUpdatesPreserveDomainResult(t *testing.T) {
 	}))
 	defer source.Close()
 	var added subscription.Result
-	resourceAssertSuccess(t, server, "POST", "/api/v1/subscriptions", resourceJSON(t, map[string]any{
-		"name": "匿名订阅", "url": source.URL, "auto_update": false, "update_via_proxy": "never", "download_timeout": 2,
+	resourceAssertSuccess(t, server, "POST", "/api/v1/catalog/groups", resourceJSON(t, map[string]any{
+		"name": "匿名订阅", "url": source.URL, "auto_update": false, "update_via_proxy": "never", "download_timeout_seconds": 2,
 	}), "subscription.added", &added)
 	if added.GroupID == "" || !added.Persisted || added.NodeCount != 1 || added.RuntimeSyncState != subscription.RuntimeSyncNotRunning {
 		t.Fatalf("首次更新结果失真: %+v", added)
 	}
 	var updated subscription.Result
-	resourceAssertSuccess(t, server, "POST", "/api/v1/subscriptions/"+added.GroupID+"/update", "", "subscription.updated", &updated)
+	resourceAssertSuccess(t, server, "POST", "/api/v1/catalog/groups/"+added.GroupID+"/update", "", "subscription.updated", &updated)
 	if updated.GroupID != added.GroupID || !updated.Persisted || updated.NodeCount != 1 {
 		t.Fatalf("单次更新结果错误: %+v", updated)
 	}
-	resourceAssertSuccess(t, server, "POST", "/api/v1/subscriptions/update-all", "", "subscription.updated_all", nil)
+	resourceAssertSuccess(t, server, "POST", "/api/v1/catalog/update", "", "subscription.updated_all", nil)
 	if calls.Load() != 3 {
 		t.Fatalf("更新重复或遗漏: %d", calls.Load())
 	}
 	var history []jsontext.Value
-	resourceAssertSuccess(t, server, "GET", "/api/v1/subscriptions/"+added.GroupID+"/history", "", "subscription.history", &history)
+	resourceAssertSuccess(t, server, "GET", "/api/v1/catalog/groups/"+added.GroupID+"/history", "", "subscription.history", &history)
 	if len(history) < 3 {
 		t.Fatalf("更新历史未复用: %s", history)
 	}
@@ -171,7 +170,7 @@ func TestTUNRejectsConflictingProviderBeforeCommit(t *testing.T) {
 				source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(node)) }))
 				defer source.Close()
 				resourceSubscriptionFixture(t, s, id, source.URL)
-				path, body = "/api/v1/subscriptions/sub/update", ""
+				path, body = "/api/v1/catalog/groups/sub/update", ""
 			}
 			snapshot := func() (int64, string) {
 				t.Helper()
@@ -219,11 +218,11 @@ func TestSubscriptionBatchReportsPartialAndIdleCancel(t *testing.T) {
 	var cancelled struct {
 		Requested *bool `json:"requested"`
 	}
-	resourceAssertSuccess(t, s, "POST", "/api/v1/subscriptions/good/cancel", "", "subscription.cancelled", &cancelled)
+	resourceAssertSuccess(t, s, "POST", "/api/v1/catalog/groups/good/cancel", "", "subscription.cancel_requested", &cancelled)
 	if cancelled.Requested == nil || *cancelled.Requested {
 		t.Error("空闲时不应发出取消请求")
 	}
-	w, result := resourceRequest(t, s, "POST", "/api/v1/subscriptions/update-all", "")
+	w, result := resourceRequest(t, s, "POST", "/api/v1/catalog/update", "")
 	var batch struct {
 		Updated   []string `json:"updated"`
 		Failed    []string `json:"failed"`
@@ -247,8 +246,8 @@ func TestResourcesSubscriptionFailedDownloadReportsPersistedSettings(t *testing.
 		w.WriteHeader(http.StatusServiceUnavailable)
 	}))
 	defer source.Close()
-	response, result := resourceRequest(t, server, "POST", "/api/v1/subscriptions", resourceJSON(t, map[string]any{
-		"url": source.URL, "name": "匿名失败订阅", "auto_update": false, "update_via_proxy": "never", "download_timeout": 2,
+	response, result := resourceRequest(t, server, "POST", "/api/v1/catalog/groups", resourceJSON(t, map[string]any{
+		"url": source.URL, "name": "匿名失败订阅", "auto_update": false, "update_via_proxy": "never", "download_timeout_seconds": 2,
 	}))
 	if response.Code == http.StatusOK || !strings.HasPrefix(result.Code, "subscription.") {
 		t.Fatalf("下载失败未保留领域错误: %s", response.Body.String())
@@ -261,7 +260,7 @@ func TestResourcesSubscriptionFailedDownloadReportsPersistedSettings(t *testing.
 		t.Fatalf("失败隐去了已持久化设置: %s", result.Data)
 	}
 	var summaries []catalog.GroupSummary
-	resourceAssertSuccess(t, server, "GET", "/api/v1/subscriptions", "", "subscription.list", &summaries)
+	resourceAssertSuccess(t, server, "GET", "/api/v1/catalog/groups", "", "catalog.groups", &summaries)
 	if len(summaries) != 2 || !slices.ContainsFunc(summaries, func(group catalog.GroupSummary) bool { return group.Type == "subscription" }) {
 		t.Fatalf("已接受设置未保存: %+v", summaries)
 	}
@@ -272,25 +271,25 @@ func TestResourcesSubscriptionRejectsPathTargetsAndClientRuntimeOptions(t *testi
 	resourceSubscriptionFixture(t, server, "subscription-test", "https://example.test/sub")
 	for _, body := range []string{
 		`{"root":"/data/private"}`, `{"headers_file":"/data/private"}`, `{"progress_dir":"/data/private"}`,
-		`{"download_timeout":"60"}`,
+		`{"download_timeout_seconds":"60"}`,
 	} {
-		response, result := resourceRequest(t, server, "PUT", "/api/v1/subscriptions/subscription-test", body)
-		if response.Code != http.StatusBadRequest || result.Code != "usage.invalid" {
+		response, result := resourceRequest(t, server, "PATCH", "/api/v1/catalog/groups/subscription-test", body)
+		if response.Code != http.StatusBadRequest || result.Code != "api.invalid_request" {
 			t.Fatalf("订阅接受了非法参数: %s", response.Body.String())
 		}
 	}
 	for _, path := range []string{
-		"/api/v1/subscriptions/subscription-test?private=1",
-		"/api/v1/subscriptions/%2e%2e?private=true",
-		"/api/v1/subscriptions/a%2fb?private=true",
-		"/api/v1/subscriptions/a%5cb/history",
+		"/api/v1/catalog/groups/subscription-test?private=1",
+		"/api/v1/catalog/groups/%2e%2e/settings",
+		"/api/v1/catalog/groups/a%2fb/settings",
+		"/api/v1/catalog/groups/a%5cb/history",
 	} {
 		response, result := resourceRequest(t, server, "GET", path, "")
-		if response.Code != http.StatusBadRequest || result.Code != "usage.invalid" {
+		if response.Code != http.StatusBadRequest || result.Code != "api.invalid_request" {
 			t.Fatalf("订阅路径未拒绝 %s: %s", path, response.Body.String())
 		}
 	}
-	response, _ := resourceRequest(t, server, "GET", "/api/v1/subscriptions/default?private=true", "")
+	response, _ := resourceRequest(t, server, "GET", "/api/v1/catalog/groups/default/settings", "")
 	if response.Code == http.StatusOK {
 		t.Fatal("订阅私有接口接受了本地分组")
 	}
@@ -329,7 +328,7 @@ func TestResourcesEBPFDiagnosticRequiresKnownMode(t *testing.T) {
 	server := resourceFixture(t)
 	for _, body := range []string{`{"mode":"tun"}`, `{"mode":""}`, `{"raw":"true"}`, `{"binary":"/bin/sh"}`} {
 		response, result := resourceRequest(t, server, "POST", "/api/v1/diagnostics/ebpf", body)
-		if response.Code != http.StatusBadRequest || result.Code != "usage.invalid" {
+		if response.Code != http.StatusBadRequest || result.Code != "api.invalid_request" {
 			t.Fatalf("诊断接受了非法参数: %s", response.Body.String())
 		}
 	}
@@ -359,14 +358,14 @@ func TestSubscriptionValidationUsesUnprocessableStatus(t *testing.T) {
 	server := resourceFixture(t)
 	resourceSubscriptionFixture(t, server, "subscription-test", "https://example.test/sub")
 	for _, test := range []struct{ method, path, body, code string }{
-		{"PUT", "/api/v1/subscriptions/default", `{"name":"anonymous"}`, "subscription.read_only"},
-		{"POST", "/api/v1/subscriptions", `{"url":"https://example.test/sub","update_interval":1}`, "subscription.interval_too_short"},
-		{"POST", "/api/v1/subscriptions", `{"url":"https://example.test/sub","update_via_proxy":"invalid"}`, "subscription.proxy_mode_invalid"},
-		{"POST", "/api/v1/subscriptions", `{"url":"https://example.test/sub","download_timeout":0}`, "subscription.timeout_invalid"},
-		{"PUT", "/api/v1/subscriptions/subscription-test", `{"download_timeout":0}`, "subscription.timeout_invalid"},
-		{"PUT", "/api/v1/subscriptions/subscription-test", `{"download_timeout":-1}`, "subscription.timeout_invalid"},
-		{"PUT", "/api/v1/subscriptions/subscription-test", `{"update_interval":899}`, "subscription.interval_too_short"},
-		{"PUT", "/api/v1/subscriptions/subscription-test", `{"update_via_proxy":"invalid"}`, "subscription.proxy_mode_invalid"},
+		{"PATCH", "/api/v1/catalog/groups/default", `{"name":"anonymous"}`, "subscription.read_only"},
+		{"POST", "/api/v1/catalog/groups", `{"url":"https://example.test/sub","update_interval_seconds":1}`, "subscription.interval_too_short"},
+		{"POST", "/api/v1/catalog/groups", `{"url":"https://example.test/sub","update_via_proxy":"invalid"}`, "subscription.proxy_mode_invalid"},
+		{"POST", "/api/v1/catalog/groups", `{"url":"https://example.test/sub","download_timeout_seconds":0}`, "subscription.timeout_invalid"},
+		{"PATCH", "/api/v1/catalog/groups/subscription-test", `{"download_timeout_seconds":0}`, "subscription.timeout_invalid"},
+		{"PATCH", "/api/v1/catalog/groups/subscription-test", `{"download_timeout_seconds":-1}`, "subscription.timeout_invalid"},
+		{"PATCH", "/api/v1/catalog/groups/subscription-test", `{"update_interval_seconds":899}`, "subscription.interval_too_short"},
+		{"PATCH", "/api/v1/catalog/groups/subscription-test", `{"update_via_proxy":"invalid"}`, "subscription.proxy_mode_invalid"},
 	} {
 		response, result := resourceRequest(t, server, test.method, test.path, test.body)
 		if response.Code != http.StatusUnprocessableEntity || result.Code != test.code {
@@ -379,7 +378,7 @@ func TestResourcesNodeContentNeedsNoTemporaryFiles(t *testing.T) {
 	server := resourceFixture(t)
 	content := `{"outbounds":[{"type":"socks","tag":"JSON / Node","server":"127.0.0.1","server_port":1086}]}`
 	resourceAssertSuccess(t, server, "POST", "/api/v1/nodes", resourceJSON(t, map[string]string{"content": content}), "node.added", nil)
-	resourceAssertSuccess(t, server, "PUT", "/api/v1/nodes", resourceJSON(t, map[string]string{"group_id": "default", "node_tag": "JSON / Node", "content": content}), "node.edited", nil)
+	resourceAssertSuccess(t, server, "PUT", "/api/v1/nodes?group_id=default&node_tag=JSON%20%2F%20Node", resourceJSON(t, map[string]string{"content": content}), "node.edited", nil)
 	resourceRequest(t, server, "POST", "/api/v1/nodes", `{"content":"/data/adb/private-input.json"}`)
 	if _, err := os.Stat(paths.New(server.options.ModuleDir).APITempDir()); !os.IsNotExist(err) {
 		t.Fatalf("节点内容入口创建了临时目录: %v", err)

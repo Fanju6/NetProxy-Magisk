@@ -202,10 +202,10 @@ func TestSubscriptionCommitGuardRejectsBusyLifecycle(t *testing.T) {
 func TestRemovingLastProviderRejectsEmptyNativeGroup(t *testing.T) {
 	options := catalogFixture(t)
 	targetCoreWrite(t, paths.SingBoxConfig(options.SingBoxDir), []byte(`{"outbounds":[{"type":"urltest","tag":"Auto","use_all_providers":true}]}`))
-	if _, err := NodeRemove(t.Context(), options, "default/NODE"); err != nil {
+	if _, err := NodeRemove(t.Context(), options, "default", "NODE"); err != nil {
 		t.Fatal(err)
 	}
-	_, err := NodeRemove(t.Context(), options, "default/节点 / 02")
+	_, err := NodeRemove(t.Context(), options, "default", "节点 / 02")
 	var problem *service.Error
 	if !errors.As(err, &problem) || problem.Code != "catalog.provider_in_use" {
 		t.Fatalf("empty configured URLTest was accepted: %v", err)

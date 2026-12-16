@@ -1,3 +1,4 @@
+import { apiReference } from '../scripts/api-reference.mjs'
 import { defineConfig } from 'vitepress'
 
 const siteUrl = 'https://www.netproxy.store'
@@ -7,6 +8,7 @@ export default defineConfig({
   description: 'Android sing-box 透明代理模块，支持 eBPF 与 TUN、节点与订阅、分应用代理和共享网络。',
   lang: 'zh-CN',
   base: '/',
+  markdown: { config: apiReference },
   cleanUrls: true,
   lastUpdated: true,
   sitemap: {
@@ -49,6 +51,7 @@ export default defineConfig({
     nav: [
       { text: '开始使用', link: '/guide/introduction' },
       { text: '配置参考', link: '/config/module' },
+      { text: '开发者 API', link: '/api/' },
       { text: '更新日志', link: '/changelog' },
       {
         text: '更多',
@@ -80,6 +83,18 @@ export default defineConfig({
     ],
 
     sidebar: {
+      '/api/': [{
+        text: 'NetProxy API',
+        items: [
+          { text: '快速开始', link: '/api/' },
+          { text: '接口参考', link: '/api/reference' },
+          { text: '数据模型', link: '/api/models' },
+          { text: '实时事件', link: '/api/events' },
+          { text: '错误码与恢复', link: '/api/errors' },
+          { text: '连接与安全', link: '/config/http-api' },
+          { text: 'OpenAPI 3.1', link: '/openapi.json' }
+        ]
+      }],
       '/mascot/': [
         {
           text: '奶屁伙伴',

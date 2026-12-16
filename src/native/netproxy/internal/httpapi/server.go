@@ -39,6 +39,7 @@ const (
 )
 
 type Server struct {
+	onRoute          func(string)
 	options          moduleapp.Options
 	config           apiconfig.Config
 	mux              *http.ServeMux
@@ -61,7 +62,18 @@ type Server struct {
 	provisionBackoff time.Duration
 }
 
+func (s *Server) handle(pattern string, handler http.HandlerFunc) {
+	if s.onRoute != nil && pattern != "/" {
+		s.onRoute(pattern)
+	}
+	s.mux.HandleFunc(pattern, handler)
+}
+
 func New(options moduleapp.Options, config apiconfig.Config) (*Server, error) {
+	return newServer(options, config, nil)
+}
+
+func newServer(options moduleapp.Options, config apiconfig.Config, onRoute func(string)) (*Server, error) {
 	if err := config.Validate(); err != nil {
 		return nil, err
 	}
@@ -69,7 +81,7 @@ func New(options moduleapp.Options, config apiconfig.Config) (*Server, error) {
 	if _, err := rand.Read(identity[:]); err != nil {
 		return nil, err
 	}
-	s := &Server{options: options, config: config, mux: http.NewServeMux(),
+	s := &Server{onRoute: onRoute, options: options, config: config, mux: http.NewServeMux(),
 		instance: hex.EncodeToString(identity[:]), expensive: make(chan struct{}, 4), writeSlots: make(chan struct{}, 8),
 		platform: androidplatform.Client{DEX: paths.New(options.ModuleDir).AndroidPlatformDEX()}, appSlots: make(chan struct{}, 1)}
 	s.lifetime, s.stopEvents = context.WithCancel(context.Background())
@@ -78,9 +90,9 @@ func New(options moduleapp.Options, config apiconfig.Config) (*Server, error) {
 	s.route("GET /api/v1/info", 5*time.Second, false, s.info)
 	s.registerResources()
 	s.registerAndroid()
-	s.mux.HandleFunc("GET /api/v1/events", s.streamEvents)
-	s.mux.HandleFunc("GET /api/v1/diagnostics/export", s.exportDiagnostics)
-	s.mux.HandleFunc("/", s.unmatched)
+	s.handle("GET /api/v1/events", s.streamEvents)
+	s.handle("GET /api/v1/diagnostics/export", s.exportDiagnostics)
+	s.handle("/", s.unmatched)
 	return s, nil
 }
 
@@ -178,17 +190,17 @@ func (s *Server) allowBrowser(w http.ResponseWriter, r *http.Request) bool {
 	probe := r.Clone(r.Context())
 	probe.Method = method
 	_, pattern := s.mux.Handler(probe)
-	if !slices.Contains([]string{"GET", "POST", "PUT", "DELETE"}, method) || pattern == "/" || pattern == "" {
-		http.Error(w, "forbidden", 403)
+	if !slices.Contains([]string{"GET", "POST", "PUT", "PATCH", "DELETE"}, method) || pattern == "/" || pattern == "" {
+		writeResult(w, http.StatusForbidden, contract.Result{Schema: 1, Code: "api.forbidden", Message: "访问被拒绝"})
 		return false
 	}
 	for _, key := range strings.Split(strings.ToLower(r.Header.Get("Access-Control-Request-Headers")), ",") {
-		if !slices.Contains([]string{"", "authorization", "content-type", "last-event-id"}, strings.TrimSpace(key)) {
-			http.Error(w, "forbidden", 403)
+		if !slices.Contains([]string{"", "authorization", "content-type"}, strings.TrimSpace(key)) {
+			writeResult(w, http.StatusForbidden, contract.Result{Schema: 1, Code: "api.forbidden", Message: "访问被拒绝"})
 			return false
 		}
 	}
-	w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Last-Event-ID")
+	w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
 	w.Header().Set("Access-Control-Allow-Methods", method)
 	w.Header().Set("Access-Control-Max-Age", "600")
 	if r.Header.Get("Access-Control-Request-Private-Network") == "true" {
@@ -212,7 +224,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if !ok || addr.String() != host ||
 			(local && !addr.IP.IsLoopback()) ||
 			(!local && (!remote.Addr().IsPrivate() || !addr.IP.IsPrivate() || r.URL.Path == "/api/v1/auth/provision")) {
-			http.Error(w, "forbidden", 403)
+			writeResult(w, http.StatusForbidden, contract.Result{Schema: 1, Code: "api.forbidden", Message: "访问被拒绝"})
 			return
 		}
 	} else if host != s.config.Listen {
@@ -266,7 +278,7 @@ func (s *Server) route(pattern string, budget time.Duration, expensive bool, han
 }
 
 func (s *Server) registerRoute(pattern string, budget time.Duration, expensive, mutation bool, handler func(context.Context, *http.Request) (contract.Result, error)) {
-	s.mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+	s.handle(pattern, func(w http.ResponseWriter, r *http.Request) {
 		if mutation {
 			select {
 			case s.writeSlots <- struct{}{}:
@@ -303,12 +315,19 @@ func (s *Server) registerRoute(pattern string, budget time.Duration, expensive, 
 		if pattern != "GET /api/v1/info" && pattern != "POST /api/v1/auth/provision" && !strings.Contains(pattern, "/android/") {
 			moduleapp.RecordActivity(ctx, s.options)
 		}
-		writeResult(w, http.StatusOK, response)
+		status := http.StatusOK
+		switch pattern {
+		case "POST /api/v1/nodes", "POST /api/v1/catalog/groups":
+			status = http.StatusCreated
+		case "POST /api/v1/policy-groups/delay":
+			status = http.StatusAccepted
+		}
+		writeResult(w, status, response)
 	})
 }
 
 func (s *Server) fail(w http.ResponseWriter, ctx context.Context, err error) {
-	response, _ := contract.Failure(ctx, err)
+	response := contract.Failure(ctx, err)
 	writeResult(w, failureStatus(response.Code, err), response)
 }
 
@@ -320,15 +339,15 @@ func failureStatus(code string, err error) int {
 		return http.StatusUnprocessableEntity
 	}
 	switch code {
-	case "usage.invalid", "api.query_invalid", "policy.invalid":
+	case "api.invalid_request", "api.query_invalid", "policy.invalid":
 		return http.StatusBadRequest
 	case "config.conflict", "subscription.conflict", "subscription.busy", "api.busy", "catalog.provider_in_use", "catalog.provider_conflict", "policy.core_changed":
 		return http.StatusConflict
 	case "android.icon.not_found", "policy.group_not_found", "policy.member_not_found":
 		return http.StatusNotFound
-	case "command.timeout":
+	case "api.timeout":
 		return http.StatusGatewayTimeout
-	case "command.canceled", "subscription.cancelled":
+	case "api.canceled", "subscription.canceled":
 		return http.StatusRequestTimeout
 	case "node.runtime_sync_failed", "mode.runtime_sync_failed", "subscription.runtime_sync_failed", "policy.api_failed", "policy.outcome_unknown":
 		return http.StatusBadGateway
@@ -353,7 +372,7 @@ func writeResult(w http.ResponseWriter, status int, response contract.Result) {
 	content, err := json.Marshal(response, json.Deterministic(true))
 	if err != nil {
 		status = http.StatusInternalServerError
-		content = []byte(`{"schema":1,"ok":false,"code":"api.encode_failed","message":"管理接口响应编码失败"}`)
+		content = []byte(`{"schema":1,"ok":false,"code":"api.encode_failed","message":"管理接口响应编码失败","data":null}`)
 	}
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(15 * time.Second))
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -367,7 +386,7 @@ func decodeRequest(r *http.Request, target any) error {
 
 func decodeRequestLimit(r *http.Request, target any, limit int64) error {
 	if media := strings.TrimSpace(strings.SplitN(r.Header.Get("Content-Type"), ";", 2)[0]); media != "application/json" {
-		return invalid("请求正文必须为 application/json")
+		return &contract.Error{Code: "api.unsupported_media_type", Message: "请求正文必须为 application/json", HTTPStatus: http.StatusUnsupportedMediaType}
 	}
 	tooLarge := func() error {
 		return &contract.Error{Code: "api.body_too_large", Message: "请求正文超出大小限制", HTTPStatus: http.StatusRequestEntityTooLarge}
@@ -407,7 +426,7 @@ func decodeRequestLimit(r *http.Request, target any, limit int64) error {
 }
 
 func invalid(message string) error {
-	return &contract.Error{Code: "usage.invalid", Message: message, Status: 2, HTTPStatus: http.StatusBadRequest}
+	return &contract.Error{Code: "api.invalid_request", Message: message, HTTPStatus: http.StatusBadRequest}
 }
 func busy() error {
 	return &contract.Error{Code: "api.busy", Message: "操作正在进行，请稍后再试", HTTPStatus: http.StatusConflict}
@@ -421,7 +440,10 @@ func (s *Server) controlOptions() service.Options {
 		ServiceAddress: s.options.ServiceAddress, ServiceSecret: s.options.ServiceSecret, RequestTimeout: s.options.RequestTimeout}
 }
 
-func (s *Server) info(context.Context, *http.Request) (contract.Result, error) {
+func (s *Server) info(_ context.Context, r *http.Request) (contract.Result, error) {
+	if _, err := resourceQuery(r); err != nil {
+		return contract.Result{}, err
+	}
 	memory := []metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}, {Name: "/memory/classes/heap/unused:bytes"},
 		{Name: "/memory/classes/heap/released:bytes"}, {Name: "/memory/classes/heap/stacks:bytes"}}
 	metrics.Read(memory)

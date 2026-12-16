@@ -68,8 +68,8 @@ class SubscriptionViewModelsTest {
         var diskUrl = "https://example.invalid/a"
         val repo = SubscriptionRepository(catalog { args ->
             when (args.method + " " + args.path) {
-                "GET /subscriptions/sample" -> editor("sample", diskUrl)
-                "PUT /subscriptions/sample" -> {
+                "GET /catalog/groups/sample/settings" -> editor("sample", diskUrl)
+                "PATCH /catalog/groups/sample" -> {
                     diskUrl = args.text("url")
                     persisted("sample")
                 }
@@ -88,7 +88,7 @@ class SubscriptionViewModelsTest {
         vm.update { it.copy(url = "https://example.invalid/a") }
         vm.save()
         vm.idle()
-        assertEquals(2, calls.count { it.method == "PUT" && it.path == "/subscriptions/sample" })
+        assertEquals(2, calls.count { it.method == "PATCH" && it.path == "/catalog/groups/sample" })
         assertEquals("https://example.invalid/a", diskUrl)
     }
 
@@ -99,16 +99,16 @@ class SubscriptionViewModelsTest {
         var readFailed = true
         val repo = SubscriptionRepository(catalog { args ->
             when (args.method + " " + args.path) {
-                "POST /subscriptions" -> {
+                "POST /catalog/groups" -> {
                     entered.complete(Unit)
                     withTimeout(5_000) { release.await() }
                     persisted("sample")
                 }
-                "GET /subscriptions/sample" -> {
+                "GET /catalog/groups/sample/settings" -> {
                     if (readFailed) throw ModuleApiException("subscription.read_failed", "read failure")
                     editor("sample", diskUrl, "Assigned name")
                 }
-                "PUT /subscriptions/sample" -> {
+                "PATCH /catalog/groups/sample" -> {
                     diskUrl = args.text("url")
                     output("""{"group_id":"sample","persisted":true}""")
                 }
@@ -131,12 +131,12 @@ class SubscriptionViewModelsTest {
         assertEquals("sample", vm.state.value.id)
         vm.save()
         vm.idle()
-        assertEquals(1, calls.count { it.method == "POST" && it.path == "/subscriptions" })
+        assertEquals(1, calls.count { it.method == "POST" && it.path == "/catalog/groups" })
         readFailed = false
         vm.save()
         vm.idle()
-        assertEquals(1, calls.count { it.method == "POST" && it.path == "/subscriptions" })
-        assertEquals(1, calls.count { it.method == "PUT" && it.path == "/subscriptions/sample" })
+        assertEquals(1, calls.count { it.method == "POST" && it.path == "/catalog/groups" })
+        assertEquals(1, calls.count { it.method == "PATCH" && it.path == "/catalog/groups/sample" })
         assertEquals("https://example.invalid/later", diskUrl)
         assertEquals("Assigned name", vm.state.value.draft.name)
     }
@@ -145,7 +145,7 @@ class SubscriptionViewModelsTest {
         val entered = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         val repo = SubscriptionRepository(catalog { args ->
-            if (args.path == "/subscriptions/old") withContext(NonCancellable) {
+            if (args.path == "/catalog/groups/old/settings") withContext(NonCancellable) {
                 entered.complete(Unit)
                 withTimeout(5_000) { release.await() }
                 editor("old", "https://example.invalid/old")
@@ -170,7 +170,7 @@ class SubscriptionViewModelsTest {
         val scope = CoroutineScope(coroutineContext + Job())
         val repo = SubscriptionRepository(catalog { args ->
             assertEquals("POST", args.method)
-            assertEquals("/subscriptions", args.path)
+            assertEquals("/catalog/groups", args.path)
             entered.complete(Unit)
             withTimeout(5_000) { release.await() }
             output("""{"group_id":"sample","persisted":true}""")
@@ -192,8 +192,8 @@ class SubscriptionViewModelsTest {
     @Test fun historyFailureDoesNotDiscardFreshSubscriptionDetails() = runBlocking {
         val cat = catalog { request ->
             when (request.path) {
-                "/subscriptions/sample" -> output("""{"group":{"id":"sample","name":"Sample","type":"subscription"}}""")
-                "/subscriptions/sample/history" -> error("history unavailable")
+                "/catalog/groups/sample" -> output("""{"group":{"id":"sample","name":"Sample","type":"subscription"}}""")
+                "/catalog/groups/sample/history" -> error("history unavailable")
                 else -> error("Unexpected request")
             }
         }
@@ -209,9 +209,9 @@ class SubscriptionViewModelsTest {
         var name = "Before"
         val cat = catalog { args ->
             when (args.method + " " + args.path) {
-                "GET /subscriptions/sample" -> output("""{"group":{"id":"sample","name":"$name","type":"subscription"}}""")
-                "GET /subscriptions/sample/history" -> output("[]")
-                "POST /subscriptions/sample/update" -> { name = "After"; persisted("sample") }
+                "GET /catalog/groups/sample" -> output("""{"group":{"id":"sample","name":"$name","type":"subscription"}}""")
+                "GET /catalog/groups/sample/history" -> output("[]")
+                "POST /catalog/groups/sample/update" -> { name = "After"; persisted("sample") }
                 else -> error("Unexpected command")
             }
         }
@@ -228,7 +228,7 @@ class SubscriptionViewModelsTest {
         val release = CompletableDeferred<Unit>()
         var reads = 0
         val repo = SubscriptionRepository(catalog { args ->
-            if (args.path == "/subscriptions") {
+            if (args.path == "/catalog/groups") {
                 if (++reads == 1) withContext(NonCancellable) {
                     entered.complete(Unit)
                     withTimeout(5_000) { release.await() }
@@ -253,9 +253,9 @@ class SubscriptionViewModelsTest {
         var navigated = false
         val cat = catalog { args ->
             when (args.method + " " + args.path) {
-                "GET /subscriptions/sample" -> output("""{"group":{"id":"sample","name":"Sample","type":"subscription"}}""")
-                "GET /subscriptions/sample/history" -> output("[]")
-                "DELETE /subscriptions/sample" -> persisted("sample")
+                "GET /catalog/groups/sample" -> output("""{"group":{"id":"sample","name":"Sample","type":"subscription"}}""")
+                "GET /catalog/groups/sample/history" -> output("[]")
+                "DELETE /catalog/groups/sample" -> persisted("sample")
                 else -> error("Unexpected command")
             }
         }
@@ -274,7 +274,7 @@ class SubscriptionViewModelsTest {
         val entered = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         val cat = catalog { args ->
-            if (args.path == "/subscriptions/old") withContext(NonCancellable) {
+            if (args.path == "/catalog/groups/old") withContext(NonCancellable) {
                 entered.complete(Unit)
                 withTimeout(5_000) { release.await() }
                 output("""{"group":{"id":"old","name":"Old","type":"local"}}""")

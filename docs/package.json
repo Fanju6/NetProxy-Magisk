@@ -9,11 +9,13 @@
     "check:mascots": "node scripts/build-mascots.mjs --check",
     "build:mascots": "node scripts/build-mascots.mjs",
     "test": "vitest run",
-    "check": "npm run check:content && npm run check:mascots && npm test",
+    "check:api": "node scripts/check-api.mjs",
+    "check": "npm run check:api && npm run check:content && npm run check:mascots && npm test",
     "build": "npm run check && vitepress build",
     "preview": "vitepress preview"
   },
   "devDependencies": {
+    "ajv": "^8.20.0",
     "vitepress": "^2.0.0-alpha.21",
     "vitest": "^3.2.7"
   }

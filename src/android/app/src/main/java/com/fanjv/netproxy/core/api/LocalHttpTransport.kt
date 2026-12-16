@@ -98,7 +98,7 @@ internal class LocalHttpTransport internal constructor(
         val timeout = when {
             path == "/android/apps" -> 60_000L
             !mutation -> 30_000L
-            path.startsWith("/subscriptions") -> 615_000L
+            path.startsWith("/catalog/groups") -> 615_000L
             else -> 135_000L
         }
         val request = requestBuilder(credentials, path, query)

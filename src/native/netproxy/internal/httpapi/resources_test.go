@@ -106,11 +106,12 @@ func resourceRequest(t *testing.T, server *Server, method, target, body string) 
 	request.Header.Set("Authorization", "Bearer "+server.config.Secret)
 	response := httptest.NewRecorder()
 	server.ServeHTTP(response, request)
+	recordExchange(t, request.Pattern, request.URL.Query(), response.Code, "", body, response.Body.Bytes())
 	var result resourceResponse
 	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 		t.Fatalf("无效响应 %d: %s: %v", response.Code, response.Body.String(), err)
 	}
-	if result.Schema != 1 || result.Code == "" || result.Message == "" || result.OK != (response.Code == http.StatusOK) {
+	if result.Schema != 1 || result.Code == "" || result.Message == "" || result.OK != (response.Code >= 200 && response.Code < 300) {
 		t.Fatalf("响应契约不一致 %d: %+v", response.Code, result)
 	}
 	if response.Header().Get("Cache-Control") != "no-store" {
@@ -122,7 +123,11 @@ func resourceRequest(t *testing.T, server *Server, method, target, body string) 
 func resourceAssertSuccess(t *testing.T, server *Server, method, target, body, code string, data any) {
 	t.Helper()
 	response, result := resourceRequest(t, server, method, target, body)
-	if response.Code != http.StatusOK || result.Code != code {
+	want := 200
+	if method == "POST" && (target == "/api/v1/nodes" || target == "/api/v1/catalog/groups") {
+		want = 201
+	}
+	if response.Code != want || result.Code != code {
 		t.Fatalf("请求 %s %s 失败 %d: %s", method, target, response.Code, response.Body.String())
 	}
 	if data != nil {
@@ -140,12 +145,12 @@ func TestResourcesReadWhileCoreStopped(t *testing.T) {
 		t.Fatalf("停止状态错误: %+v", status)
 	}
 	for _, request := range []struct{ path, code string }{
-		{"/api/v1/catalog", "catalog.groups"},
+
 		{"/api/v1/nodes?group_id=default", "node.list"},
 		{"/api/v1/mode", "mode.current"},
-		{"/api/v1/subscriptions", "subscription.list"},
+		{"/api/v1/catalog/groups", "catalog.groups"},
 		{"/api/v1/configs", "config.list"},
-		{"/api/v1/config?target=inbound", "config.read"},
+		{"/api/v1/configs/inbound", "config.read"},
 		{"/api/v1/app-policy", "app.list"},
 		{"/api/v1/logs?kind=service", "logs.show"},
 	} {
@@ -159,12 +164,12 @@ func TestResourcesReadWhileCoreStopped(t *testing.T) {
 		t.Fatalf("停止时持久节点不可读: %+v", groups)
 	}
 	var summaries []catalog.GroupSummary
-	resourceAssertSuccess(t, server, "GET", "/api/v1/subscriptions", "", "subscription.list", &summaries)
+	resourceAssertSuccess(t, server, "GET", "/api/v1/catalog/groups", "", "catalog.groups", &summaries)
 	if len(summaries) != 1 || summaries[0].ID != "default" || summaries[0].Type != "local" {
 		t.Fatalf("订阅页遗漏活动本地分组: %+v", summaries)
 	}
 	var local catalog.GroupSnapshot
-	resourceAssertSuccess(t, server, "GET", "/api/v1/subscriptions/default", "", "subscription.show", &local)
+	resourceAssertSuccess(t, server, "GET", "/api/v1/catalog/groups/default", "", "catalog.group", &local)
 	if local.Group.ID != "default" || len(local.Nodes) != 1 {
 		t.Fatalf("本地分组详情不可读: %+v", local)
 	}
@@ -178,10 +183,10 @@ func TestResourcesReadWhileCoreStopped(t *testing.T) {
 func TestResourcesNodeTagsPreserveSlashes(t *testing.T) {
 	server := resourceFixture(t)
 	query := url.Values{"group_id": {"default"}, "node_tag": {"节点 / 02"}}.Encode()
-	resourceAssertSuccess(t, server, "GET", "/api/v1/nodes/get?"+query, "", "node.loaded", nil)
+	resourceAssertSuccess(t, server, "GET", "/api/v1/nodes/detail?"+query, "", "node.loaded", nil)
 	resourceAssertSuccess(t, server, "GET", "/api/v1/nodes/export?"+query, "", "node.exported", nil)
-	edit := resourceJSON(t, map[string]string{"group_id": "default", "node_tag": "节点 / 02", "content": "socks://127.0.0.1:1081#" + url.PathEscape("节点 / 03")})
-	resourceAssertSuccess(t, server, "PUT", "/api/v1/nodes", edit, "node.edited", nil)
+	edit := resourceJSON(t, map[string]string{"content": "socks://127.0.0.1:1081#" + url.PathEscape("节点 / 03")})
+	resourceAssertSuccess(t, server, "PUT", "/api/v1/nodes?"+query, edit, "node.edited", nil)
 	query = url.Values{"group_id": {"default"}, "node_tag": {"节点 / 03"}}.Encode()
 	resourceAssertSuccess(t, server, "DELETE", "/api/v1/nodes?"+query, "", "node.removed", nil)
 	response, _ := resourceRequest(t, server, "GET", "/api/v1/nodes/default/node/extra", "")
@@ -235,11 +240,11 @@ func TestResourcesNodeContentAndImportNeverReadPaths(t *testing.T) {
 
 func TestResourcesConfigRevisionAndValidation(t *testing.T) {
 	server := resourceFixture(t)
-	target := "/api/v1/config?target=module/auto_start"
+	target := "/api/v1/configs/module%2Fauto_start"
 	var initial map[string]string
 	resourceAssertSuccess(t, server, "GET", target, "", "config.read", &initial)
 	candidate := map[string]string{"revision": initial["revision"], "content": `{"auto_start":true}`}
-	resourceAssertSuccess(t, server, "POST", "/api/v1/config/validate?target=module/auto_start", resourceJSON(t, candidate), "config.validate", nil)
+	resourceAssertSuccess(t, server, "POST", "/api/v1/configs/module%2Fauto_start/validate", resourceJSON(t, candidate), "config.validate", nil)
 	var afterValidation map[string]string
 	resourceAssertSuccess(t, server, "GET", target, "", "config.read", &afterValidation)
 	if afterValidation["revision"] != initial["revision"] || afterValidation["content"] != initial["content"] {
@@ -254,7 +259,7 @@ func TestResourcesConfigRevisionAndValidation(t *testing.T) {
 	if response.Code != http.StatusConflict || result.Code != "config.conflict" {
 		t.Fatalf("冲突契约错误: %s", response.Body.String())
 	}
-	response, result = resourceRequest(t, server, "POST", "/api/v1/config/validate?target=module/auto_start", resourceJSON(t, candidate))
+	response, result = resourceRequest(t, server, "POST", "/api/v1/configs/module%2Fauto_start/validate", resourceJSON(t, candidate))
 	if response.Code != http.StatusConflict || result.Code != "config.conflict" {
 		t.Fatalf("校验未检测冲突: %s", response.Body.String())
 	}
@@ -276,23 +281,23 @@ func TestResourcesConfigRequiresRevisionAndRejectsPaths(t *testing.T) {
 		`{"content":"{}"}`, `{"revision":"","content":"{}"}`, `{"revision":"x","content":{}}`,
 		`{"revision":"x","content":null}`, `{"revision":"x"}`, `{"revision":"x","content":"{}","source":"/data/secret"}`,
 	} {
-		for _, request := range []struct{ method, target string }{{"PUT", "/api/v1/config?target=module"}, {"POST", "/api/v1/config/validate?target=module"}} {
+		for _, request := range []struct{ method, target string }{{"PUT", "/api/v1/configs/module"}, {"POST", "/api/v1/configs/module/validate"}} {
 			response, result := resourceRequest(t, server, request.method, request.target, body)
-			if response.Code != http.StatusBadRequest || result.Code != "usage.invalid" {
+			if response.Code != http.StatusBadRequest || result.Code != "api.invalid_request" {
 				t.Fatalf("接受不安全配置输入: %s", response.Body.String())
 			}
 		}
 	}
 	for _, target := range []string{"/etc/passwd", "../../module.json", "singbox/../../module.json", `singbox\config.json`, "runtime/../../config/module.json", "api", "singbox/rules/local/../../secret.json"} {
-		response, result := resourceRequest(t, server, "GET", "/api/v1/config?target="+url.QueryEscape(target), "")
-		if response.Code != http.StatusBadRequest || result.Code != "usage.invalid" {
+		response, result := resourceRequest(t, server, "GET", "/api/v1/configs/"+url.PathEscape(target), "")
+		if response.Code != http.StatusBadRequest || result.Code != "api.invalid_request" {
 			t.Fatalf("配置路径未拒绝 %s: %s", target, response.Body.String())
 		}
 	}
 	resourceWriteFile(t, filepath.Join(server.options.RuntimeDir, "config.json"), "{}")
 	var snapshot map[string]string
-	resourceAssertSuccess(t, server, "GET", "/api/v1/config?target=runtime/config.json", "", "config.read", &snapshot)
-	response, _ := resourceRequest(t, server, "PUT", "/api/v1/config?target=runtime/config.json", resourceJSON(t, map[string]string{"revision": snapshot["revision"], "content": "{}"}))
+	resourceAssertSuccess(t, server, "GET", "/api/v1/configs/runtime%2Fconfig.json", "", "config.read", &snapshot)
+	response, _ := resourceRequest(t, server, "PUT", "/api/v1/configs/runtime%2Fconfig.json", resourceJSON(t, map[string]string{"revision": snapshot["revision"], "content": "{}"}))
 	if response.Code == http.StatusOK {
 		t.Fatal("运行时配置可写")
 	}
@@ -319,11 +324,11 @@ func TestResourcesReadConfigCanRecoverBrokenEditorContent(t *testing.T) {
 	broken := `{"auto_start":`
 	resourceWriteFile(t, server.options.ModuleConfig, broken)
 	var document map[string]string
-	resourceAssertSuccess(t, server, "GET", "/api/v1/config?target=module", "", "config.read", &document)
+	resourceAssertSuccess(t, server, "GET", "/api/v1/configs/module", "", "config.read", &document)
 	if document["content"] != broken || document["revision"] == "" {
 		t.Fatalf("损坏原文不可修复: %+v", document)
 	}
-	resourceAssertSuccess(t, server, "PUT", "/api/v1/config?target=module", resourceJSON(t, map[string]string{"revision": document["revision"], "content": resourceTestModule}), "config.apply", nil)
+	resourceAssertSuccess(t, server, "PUT", "/api/v1/configs/module", resourceJSON(t, map[string]string{"revision": document["revision"], "content": resourceTestModule}), "config.apply", nil)
 	resourceAssertSuccess(t, server, "GET", "/api/v1/service", "", "service.status", nil)
 }
 
@@ -331,7 +336,7 @@ func TestResourcesServiceActionsAndUnknownCommands(t *testing.T) {
 	server := resourceFixture(t)
 	for _, action := range []string{"start", "stop", "restart", "reload", "check"} {
 		response, result := resourceRequest(t, server, "POST", "/api/v1/service/"+action, `{"binary":"/bin/sh"}`)
-		if response.Code != http.StatusBadRequest || result.Code != "usage.invalid" {
+		if response.Code != http.StatusBadRequest || result.Code != "api.invalid_request" {
 			t.Fatalf("服务操作未校验请求 %s: %s", action, response.Body.String())
 		}
 	}
@@ -342,7 +347,7 @@ func TestResourcesServiceActionsAndUnknownCommands(t *testing.T) {
 		}
 	}
 	response, result := resourceRequest(t, server, "POST", "/api/v1/service/check", "")
-	if response.Code == http.StatusOK || result.Code == "usage.invalid" || result.Code == "api.not_found" {
+	if response.Code == http.StatusOK || result.Code == "api.invalid_request" || result.Code == "api.not_found" {
 		t.Fatalf("领域检查错误未向上返回: %s", response.Body.String())
 	}
 }
@@ -357,17 +362,17 @@ func TestResourcesRejectMalformedBodiesAndQueryTargets(t *testing.T) {
 		"{\"group_id\":\"default\",\"node_tag\":\"\xff\"}",
 	} {
 		response, result := resourceRequest(t, server, "POST", "/api/v1/nodes", body)
-		if response.Code != http.StatusBadRequest || result.Code != "usage.invalid" {
+		if response.Code != http.StatusBadRequest || result.Code != "api.invalid_request" {
 			t.Fatalf("接受非法 JSON: %s", response.Body.String())
 		}
 	}
 	for _, target := range []string{
 		"/api/v1/nodes?group_id=..", "/api/v1/nodes?group_id=staging", "/api/v1/nodes?group_id=a%2Fb", "/api/v1/nodes?group_id=a%5Cb",
-		"/api/v1/nodes/get?group_id=default", "/api/v1/nodes?source=/data/secret", "/api/v1/logs?kind=/data/secret",
-		"/api/v1/logs?lines=0", "/api/v1/logs?lines=2001", "/api/v1/logs?lines=-1", "/api/v1/config?target=module&source=/data/secret",
+		"/api/v1/nodes/detail?group_id=default", "/api/v1/nodes?source=/data/secret", "/api/v1/logs?kind=/data/secret",
+		"/api/v1/logs?lines=0", "/api/v1/logs?lines=2001", "/api/v1/logs?lines=-1", "/api/v1/configs/module?source=%2Fdata%2Fsecret",
 	} {
 		response, result := resourceRequest(t, server, "GET", target, "")
-		if response.Code != http.StatusBadRequest || result.Code != "usage.invalid" {
+		if response.Code != http.StatusBadRequest || result.Code != "api.invalid_request" {
 			t.Fatalf("接受非法资源参数 %s: %s", target, response.Body.String())
 		}
 	}

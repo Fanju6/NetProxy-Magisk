@@ -1,0 +1,4206 @@
+{
+  "openapi": "3.1.2",
+  "info": {
+    "title": "NetProxy API",
+    "version": "1.0.0",
+    "description": "管理宿主 REST 与快照式 SSE。只连接可信设备。写入结果未知时先回读，不自动重发。"
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:9091/api/v1"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/info": {
+      "get": {
+        "tags": [
+          "模块"
+        ],
+        "operationId": "getInfo",
+        "summary": "查询宿主版本、进程、能力和内存",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "查询宿主版本、进程、能力和内存",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "api.info" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Info" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "api.info",
+                  "message": "查询宿主版本、进程、能力和内存",
+                  "data": {
+                    "api_version": 1,
+                    "version": "8.7.7",
+                    "version_code": "1171",
+                    "instance_id": "example",
+                    "pid": 1234,
+                    "platform": "android",
+                    "capabilities": [],
+                    "memory": {
+                      "heap_alloc_bytes": 0,
+                      "heap_inuse_bytes": 0,
+                      "heap_released_bytes": 0,
+                      "stack_inuse_bytes": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/service": {
+      "get": {
+        "tags": [
+          "服务"
+        ],
+        "operationId": "getService",
+        "summary": "读取服务状态与核心身份",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "读取服务状态与核心身份",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "service.status" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Status" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "service.status",
+                  "message": "读取服务状态与核心身份",
+                  "data": {
+                    "state": "stopped",
+                    "configured_backend": "tun",
+                    "active_backend": null,
+                    "pid": null,
+                    "started_at": 0,
+                    "core_started_at_millis": 0,
+                    "ready_at": 0,
+                    "uptime_seconds": 0,
+                    "error": "",
+                    "outbound_mode": "",
+                    "configured_outbound_mode": "Rule",
+                    "available_outbound_modes": [
+                      "Rule"
+                    ],
+                    "memory_bytes": 0,
+                    "process_cpu_ticks": 0,
+                    "system_cpu_ticks": 0,
+                    "cpu_count": 0,
+                    "connections_in": 0,
+                    "connections_out": 0,
+                    "upload_total": 0,
+                    "download_total": 0,
+                    "worker_state": "running",
+                    "worker_pid": null
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/service/start": {
+      "post": {
+        "tags": [
+          "服务"
+        ],
+        "operationId": "startService",
+        "summary": "启动代理",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "启动代理",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "service.start" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/ServiceResult" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "service.start",
+                  "message": "启动代理",
+                  "data": {
+                    "action": "start",
+                    "status": {
+                      "state": "ready",
+                      "configured_backend": "tun",
+                      "active_backend": null,
+                      "pid": 4321,
+                      "started_at": 0,
+                      "core_started_at_millis": 1790000000000,
+                      "ready_at": 0,
+                      "uptime_seconds": 0,
+                      "error": "",
+                      "outbound_mode": "",
+                      "configured_outbound_mode": "Rule",
+                      "available_outbound_modes": [
+                        "Rule"
+                      ],
+                      "memory_bytes": 0,
+                      "process_cpu_ticks": 0,
+                      "system_cpu_ticks": 0,
+                      "cpu_count": 0,
+                      "connections_in": 0,
+                      "connections_out": 0,
+                      "upload_total": 0,
+                      "download_total": 0,
+                      "worker_state": "running",
+                      "worker_pid": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/service/stop": {
+      "post": {
+        "tags": [
+          "服务"
+        ],
+        "operationId": "stopService",
+        "summary": "停止代理，管理宿主继续运行",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "停止代理，管理宿主继续运行",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "service.stop" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/ServiceResult" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "service.stop",
+                  "message": "停止代理，管理宿主继续运行",
+                  "data": {
+                    "action": "stop",
+                    "status": {
+                      "state": "stopped",
+                      "configured_backend": "tun",
+                      "active_backend": null,
+                      "pid": null,
+                      "started_at": 0,
+                      "core_started_at_millis": 0,
+                      "ready_at": 0,
+                      "uptime_seconds": 0,
+                      "error": "",
+                      "outbound_mode": "",
+                      "configured_outbound_mode": "Rule",
+                      "available_outbound_modes": [
+                        "Rule"
+                      ],
+                      "memory_bytes": 0,
+                      "process_cpu_ticks": 0,
+                      "system_cpu_ticks": 0,
+                      "cpu_count": 0,
+                      "connections_in": 0,
+                      "connections_out": 0,
+                      "upload_total": 0,
+                      "download_total": 0,
+                      "worker_state": "running",
+                      "worker_pid": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/service/restart": {
+      "post": {
+        "tags": [
+          "服务"
+        ],
+        "operationId": "restartService",
+        "summary": "重启代理并重新确认核心身份",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "重启代理并重新确认核心身份",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "service.restart" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/ServiceResult" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "service.restart",
+                  "message": "重启代理并重新确认核心身份",
+                  "data": {
+                    "action": "restart",
+                    "status": {
+                      "state": "ready",
+                      "configured_backend": "tun",
+                      "active_backend": null,
+                      "pid": 4321,
+                      "started_at": 0,
+                      "core_started_at_millis": 1790000000000,
+                      "ready_at": 0,
+                      "uptime_seconds": 0,
+                      "error": "",
+                      "outbound_mode": "",
+                      "configured_outbound_mode": "Rule",
+                      "available_outbound_modes": [
+                        "Rule"
+                      ],
+                      "memory_bytes": 0,
+                      "process_cpu_ticks": 0,
+                      "system_cpu_ticks": 0,
+                      "cpu_count": 0,
+                      "connections_in": 0,
+                      "connections_out": 0,
+                      "upload_total": 0,
+                      "download_total": 0,
+                      "worker_state": "running",
+                      "worker_pid": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/service/reload": {
+      "post": {
+        "tags": [
+          "服务"
+        ],
+        "operationId": "reloadService",
+        "summary": "重载代理配置",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "重载代理配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "service.reload" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/ServiceResult" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "service.reload",
+                  "message": "重载代理配置",
+                  "data": {
+                    "action": "reload",
+                    "status": {
+                      "state": "ready",
+                      "configured_backend": "tun",
+                      "active_backend": null,
+                      "pid": 4321,
+                      "started_at": 0,
+                      "core_started_at_millis": 1790000000000,
+                      "ready_at": 0,
+                      "uptime_seconds": 0,
+                      "error": "",
+                      "outbound_mode": "",
+                      "configured_outbound_mode": "Rule",
+                      "available_outbound_modes": [
+                        "Rule"
+                      ],
+                      "memory_bytes": 0,
+                      "process_cpu_ticks": 0,
+                      "system_cpu_ticks": 0,
+                      "cpu_count": 0,
+                      "connections_in": 0,
+                      "connections_out": 0,
+                      "upload_total": 0,
+                      "download_total": 0,
+                      "worker_state": "running",
+                      "worker_pid": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/service/check": {
+      "post": {
+        "tags": [
+          "服务"
+        ],
+        "operationId": "checkService",
+        "summary": "检查服务配置",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "检查服务配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "service.check" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/ServiceResult" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "service.check",
+                  "message": "检查服务配置",
+                  "data": {
+                    "action": "check",
+                    "status": {
+                      "state": "stopped",
+                      "configured_backend": "tun",
+                      "active_backend": null,
+                      "pid": null,
+                      "started_at": 0,
+                      "core_started_at_millis": 0,
+                      "ready_at": 0,
+                      "uptime_seconds": 0,
+                      "error": "",
+                      "outbound_mode": "",
+                      "configured_outbound_mode": "Rule",
+                      "available_outbound_modes": [
+                        "Rule"
+                      ],
+                      "memory_bytes": 0,
+                      "process_cpu_ticks": 0,
+                      "system_cpu_ticks": 0,
+                      "cpu_count": 0,
+                      "connections_in": 0,
+                      "connections_out": 0,
+                      "upload_total": 0,
+                      "download_total": 0,
+                      "worker_state": "running",
+                      "worker_pid": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/mode": {
+      "get": {
+        "tags": [
+          "服务"
+        ],
+        "operationId": "getMode",
+        "summary": "查询持久模式及实际运行模式",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "查询持久模式及实际运行模式",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "mode.current" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/ModeState" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "mode.current",
+                  "message": "查询持久模式及实际运行模式",
+                  "data": {
+                    "mode": "Rule",
+                    "available": [
+                      "Rule"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "put": {
+        "tags": [
+          "服务"
+        ],
+        "operationId": "setMode",
+        "summary": "设置出站模式，取值来自可用模式",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "设置出站模式，取值来自可用模式",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "mode.changed" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/ModeState" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "mode.changed",
+                  "message": "设置出站模式，取值来自可用模式",
+                  "data": {
+                    "mode": "Rule",
+                    "available": [
+                      "Rule"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ModeWrite" },
+              "example": {
+                "mode": "Rule"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/policy-groups": {
+      "get": {
+        "tags": [
+          "策略组"
+        ],
+        "operationId": "listPolicies",
+        "summary": "读取策略组；指定来源可强制读取持久配置",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "description": "强制读取配置",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "config"
+              ]
+            },
+            "example": "config"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "读取策略组；指定来源可强制读取持久配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "policy.groups" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/PolicySnapshot" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "policy.groups",
+                  "message": "读取策略组；指定来源可强制读取持久配置",
+                  "data": {
+                    "groups": [
+                      {
+                        "tag": "Proxy",
+                        "type": "selector",
+                        "expanded": false,
+                        "selectable": true,
+                        "items": [
+                          {
+                            "tag": "Auto",
+                            "type": "urltest"
+                          }
+                        ],
+                        "configured_default": "Auto"
+                      }
+                    ],
+                    "live": false,
+                    "core_started_at_millis": 0
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/policy-groups/select": {
+      "post": {
+        "tags": [
+          "策略组"
+        ],
+        "operationId": "selectMember",
+        "summary": "选择成员；停服时实例标识传0，运行中传当前实例标识",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "选择成员；停服时实例标识传0，运行中传当前实例标识",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "policy.selected" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/PolicySnapshot" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "policy.selected",
+                  "message": "选择成员；停服时实例标识传0，运行中传当前实例标识",
+                  "data": {
+                    "groups": [
+                      {
+                        "tag": "Proxy",
+                        "type": "selector",
+                        "expanded": false,
+                        "selectable": true,
+                        "items": [
+                          {
+                            "tag": "Auto",
+                            "type": "urltest"
+                          }
+                        ],
+                        "configured_default": "Auto"
+                      }
+                    ],
+                    "live": false,
+                    "core_started_at_millis": 0
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/Select" },
+              "example": {
+                "group_tag": "Proxy",
+                "member_tag": "Auto",
+                "core_started_at_millis": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "/policy-groups/delay": {
+      "post": {
+        "tags": [
+          "策略组"
+        ],
+        "operationId": "measureDelay",
+        "summary": "请求测速；已接受不代表返回了新的延迟",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "请求测速；已接受不代表返回了新的延迟",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "policy.delay_requested" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/PolicyTarget" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "policy.delay_requested",
+                  "message": "请求测速；已接受不代表返回了新的延迟",
+                  "data": {
+                    "core_started_at_millis": 0,
+                    "group_tag": "Proxy"
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PolicyTarget" },
+              "example": {
+                "core_started_at_millis": 0,
+                "group_tag": "Proxy"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalog/groups": {
+      "get": {
+        "tags": [
+          "资源"
+        ],
+        "operationId": "listGroups",
+        "summary": "列出本地与订阅资源",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "列出本地与订阅资源",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "catalog.groups" },
+                    "message": { "type": "string" },
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/GroupSummary" }
+                    }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "catalog.groups",
+                  "message": "列出本地与订阅资源",
+                  "data": [
+                    {
+                      "id": "default",
+                      "name": "本地配置",
+                      "runtime_tag": "本地配置",
+                      "type": "local",
+                      "node_count": 0,
+                      "revision": 0,
+                      "auto_update": false,
+                      "update_interval_seconds": 86400,
+                      "update_via_proxy": "auto",
+                      "usage": null,
+                      "profile_title": "",
+                      "profile_web_page_url": "",
+                      "last_attempt_at": "",
+                      "last_success_at": "",
+                      "next_update_at": "",
+                      "last_error": "",
+                      "updated_at": "",
+                      "progress": null
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "tags": [
+          "资源"
+        ],
+        "operationId": "addSubscription",
+        "summary": "创建URL订阅并更新",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "创建URL订阅并更新",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "subscription.added" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/SubscriptionResult" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "subscription.added",
+                  "message": "创建URL订阅并更新",
+                  "data": {
+                    "group_id": "example",
+                    "node_count": 0,
+                    "revision": 0,
+                    "not_modified": false,
+                    "structure_changed": false,
+                    "used_proxy": false,
+                    "persisted": true,
+                    "runtime_synced": false,
+                    "runtime_sync_state": "",
+                    "runtime_sync_pending": false
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/NewSubscription" },
+              "example": {
+                "url": "https://example.invalid/list"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalog/groups/{id}": {
+      "get": {
+        "tags": [
+          "资源"
+        ],
+        "operationId": "getGroup",
+        "summary": "读取分组与节点摘要",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "资源 ID",
+            "schema": { "type": "string" },
+            "example": "default"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "读取分组与节点摘要",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "catalog.group" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/GroupSnapshot" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "catalog.group",
+                  "message": "读取分组与节点摘要",
+                  "data": {
+                    "group": {
+                      "id": "default",
+                      "name": "本地配置",
+                      "runtime_tag": "本地配置",
+                      "type": "local",
+                      "node_count": 0,
+                      "revision": 0,
+                      "auto_update": false,
+                      "update_interval_seconds": 86400,
+                      "update_via_proxy": "auto",
+                      "usage": null,
+                      "profile_title": "",
+                      "profile_web_page_url": "",
+                      "last_attempt_at": "",
+                      "last_success_at": "",
+                      "next_update_at": "",
+                      "last_error": "",
+                      "updated_at": "",
+                      "progress": null
+                    },
+                    "nodes": []
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "patch": {
+        "tags": [
+          "资源"
+        ],
+        "operationId": "editSubscription",
+        "summary": "仅修改传入的订阅字段",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "资源 ID",
+            "schema": { "type": "string" },
+            "example": "default"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "仅修改传入的订阅字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "subscription.edited" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/EditResult" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "subscription.edited",
+                  "message": "仅修改传入的订阅字段",
+                  "data": {
+                    "group_id": "example",
+                    "name_changed": false,
+                    "requires_update": false,
+                    "node_count": 0,
+                    "revision": 0,
+                    "structure_changed": false,
+                    "not_modified": false,
+                    "persisted": true,
+                    "runtime_synced": false,
+                    "runtime_sync_state": "",
+                    "runtime_sync_pending": false
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/EditSubscription" },
+              "example": {
+                "auto_update": false
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "资源"
+        ],
+        "operationId": "removeSubscription",
+        "summary": "删除订阅，存在有效引用时拒绝",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "资源 ID",
+            "schema": { "type": "string" },
+            "example": "default"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删除订阅，存在有效引用时拒绝",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "subscription.removed" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/GroupID" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "subscription.removed",
+                  "message": "删除订阅，存在有效引用时拒绝",
+                  "data": {
+                    "id": "default"
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/catalog/groups/{id}/settings": {
+      "get": {
+        "tags": [
+          "资源"
+        ],
+        "operationId": "getSettings",
+        "summary": "读取订阅编辑字段，含敏感地址和请求头",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "资源 ID",
+            "schema": { "type": "string" },
+            "example": "default"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "读取订阅编辑字段，含敏感地址和请求头",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "catalog.settings" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Settings" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "catalog.settings",
+                  "message": "读取订阅编辑字段，含敏感地址和请求头",
+                  "data": {
+                    "id": "example",
+                    "interval_source": "",
+                    "name": "示例订阅",
+                    "url": "https://example.invalid/list",
+                    "user_agent": "",
+                    "hwid": "",
+                    "custom_headers": {},
+                    "auto_update": false,
+                    "update_interval_seconds": 86400,
+                    "update_via_proxy": "auto",
+                    "include": "",
+                    "exclude": "",
+                    "allow_insecure": false,
+                    "download_timeout_seconds": 60
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/catalog/groups/{id}/update": {
+      "post": {
+        "tags": [
+          "资源"
+        ],
+        "operationId": "updateSubscription",
+        "summary": "更新单个订阅",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "资源 ID",
+            "schema": { "type": "string" },
+            "example": "default"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "更新单个订阅",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "subscription.updated" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/SubscriptionResult" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "subscription.updated",
+                  "message": "更新单个订阅",
+                  "data": {
+                    "group_id": "example",
+                    "node_count": 0,
+                    "revision": 0,
+                    "not_modified": false,
+                    "structure_changed": false,
+                    "used_proxy": false,
+                    "persisted": true,
+                    "runtime_synced": false,
+                    "runtime_sync_state": "",
+                    "runtime_sync_pending": false
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/catalog/update": {
+      "post": {
+        "tags": [
+          "资源"
+        ],
+        "operationId": "updateSubscriptions",
+        "summary": "更新所有订阅，注意部分成功",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "更新所有订阅，注意部分成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "subscription.updated_all" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Summary" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "subscription.updated_all",
+                  "message": "更新所有订阅，注意部分成功",
+                  "data": {
+                    "updated": [],
+                    "failed": [],
+                    "nearest": 0
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/catalog/groups/{id}/history": {
+      "get": {
+        "tags": [
+          "资源"
+        ],
+        "operationId": "getHistory",
+        "summary": "查询更新历史",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "资源 ID",
+            "schema": { "type": "string" },
+            "example": "default"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "查询更新历史",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "subscription.history" },
+                    "message": { "type": "string" },
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/History" }
+                    }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "subscription.history",
+                  "message": "查询更新历史",
+                  "data": []
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/catalog/groups/{id}/progress": {
+      "get": {
+        "tags": [
+          "资源"
+        ],
+        "operationId": "getProgress",
+        "summary": "查询订阅进度",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "资源 ID",
+            "schema": { "type": "string" },
+            "example": "default"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "查询订阅进度",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "subscription.progress" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/GroupProgress" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "subscription.progress",
+                  "message": "查询订阅进度",
+                  "data": {
+                    "id": "default",
+                    "progress": null
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/catalog/groups/{id}/cancel": {
+      "post": {
+        "tags": [
+          "资源"
+        ],
+        "operationId": "cancelUpdate",
+        "summary": "请求取消更新，以进度与历史确认结果",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "资源 ID",
+            "schema": { "type": "string" },
+            "example": "default"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求取消更新，以进度与历史确认结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "subscription.cancel_requested" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Cancel" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "subscription.cancel_requested",
+                  "message": "请求取消更新，以进度与历史确认结果",
+                  "data": {
+                    "id": "default",
+                    "requested": false
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/nodes": {
+      "get": {
+        "tags": [
+          "节点"
+        ],
+        "operationId": "listNodes",
+        "summary": "列出全部或指定分组的节点",
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "query",
+            "required": false,
+            "description": "资源 ID",
+            "schema": { "type": "string" },
+            "example": "default"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "列出全部或指定分组的节点",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "node.list" },
+                    "message": { "type": "string" },
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/GroupSnapshot" }
+                    }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "node.list",
+                  "message": "列出全部或指定分组的节点",
+                  "data": []
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "tags": [
+          "节点"
+        ],
+        "operationId": "addNode",
+        "summary": "添加本地节点，默认分组为default",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "添加本地节点，默认分组为default",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "node.added" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/MutationResult" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "node.added",
+                  "message": "添加本地节点，默认分组为default",
+                  "data": {
+                    "group_id": "default",
+                    "node_count": 1,
+                    "revision": 0,
+                    "structure_changed": false
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AddNode" },
+              "example": {
+                "content": "socks://127.0.0.1:1080#example"
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "节点"
+        ],
+        "operationId": "replaceNode",
+        "summary": "完整替换指定节点；使用原标签定位",
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "query",
+            "required": true,
+            "description": "资源 ID",
+            "schema": { "type": "string" },
+            "example": "default"
+          },
+          {
+            "name": "node_tag",
+            "in": "query",
+            "required": true,
+            "description": "节点原始标签",
+            "schema": { "type": "string" },
+            "example": "节点 / 02"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "完整替换指定节点；使用原标签定位",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "node.edited" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/MutationResult" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "node.edited",
+                  "message": "完整替换指定节点；使用原标签定位",
+                  "data": {
+                    "group_id": "default",
+                    "node_count": 1,
+                    "revision": 0,
+                    "structure_changed": false
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/NodeContent" },
+              "example": {
+                "content": "socks://127.0.0.1:1080#example"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "节点"
+        ],
+        "operationId": "removeNode",
+        "summary": "删除指定节点",
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "query",
+            "required": true,
+            "description": "资源 ID",
+            "schema": { "type": "string" },
+            "example": "default"
+          },
+          {
+            "name": "node_tag",
+            "in": "query",
+            "required": true,
+            "description": "节点原始标签",
+            "schema": { "type": "string" },
+            "example": "节点 / 02"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删除指定节点",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "node.removed" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/MutationResult" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "node.removed",
+                  "message": "删除指定节点",
+                  "data": {
+                    "group_id": "default",
+                    "node_count": 0,
+                    "revision": 0,
+                    "structure_changed": false
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/nodes/detail": {
+      "get": {
+        "tags": [
+          "节点"
+        ],
+        "operationId": "getNode",
+        "summary": "读取原始节点，含凭据",
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "query",
+            "required": true,
+            "description": "资源 ID",
+            "schema": { "type": "string" },
+            "example": "default"
+          },
+          {
+            "name": "node_tag",
+            "in": "query",
+            "required": true,
+            "description": "节点原始标签",
+            "schema": { "type": "string" },
+            "example": "节点 / 02"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "读取原始节点，含凭据",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "node.loaded" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Document" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "node.loaded",
+                  "message": "读取原始节点，含凭据",
+                  "data": {
+                    "outbounds": [
+                      {
+                        "type": "socks",
+                        "tag": "example",
+                        "server": "127.0.0.1",
+                        "server_port": 1080
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/nodes/export": {
+      "get": {
+        "tags": [
+          "节点"
+        ],
+        "operationId": "exportNode",
+        "summary": "生成节点分享链接，含凭据",
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "query",
+            "required": true,
+            "description": "资源 ID",
+            "schema": { "type": "string" },
+            "example": "default"
+          },
+          {
+            "name": "node_tag",
+            "in": "query",
+            "required": true,
+            "description": "节点原始标签",
+            "schema": { "type": "string" },
+            "example": "节点 / 02"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "生成节点分享链接，含凭据",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "node.exported" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/ExportedNode" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "node.exported",
+                  "message": "生成节点分享链接，含凭据",
+                  "data": {
+                    "tag": "example",
+                    "protocol": "socks",
+                    "link": "socks://127.0.0.1:1080#example"
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/nodes/import": {
+      "post": {
+        "tags": [
+          "节点"
+        ],
+        "operationId": "importNodes",
+        "summary": "将文本内容导入默认本地分组",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "将文本内容导入默认本地分组",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "node.imported" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/MutationResult" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "node.imported",
+                  "message": "将文本内容导入默认本地分组",
+                  "data": {
+                    "group_id": "default",
+                    "node_count": 1,
+                    "revision": 0,
+                    "structure_changed": false
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/NodeContent" },
+              "example": {
+                "content": "socks://127.0.0.1:1080#example"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/configs": {
+      "get": {
+        "tags": [
+          "配置"
+        ],
+        "operationId": "listConfigs",
+        "summary": "列出可访问配置",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "列出可访问配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "config.list" },
+                    "message": { "type": "string" },
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/ConfigDocument" }
+                    }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "config.list",
+                  "message": "列出可访问配置",
+                  "data": [
+                    {
+                      "id": "module",
+                      "filename": "module.json",
+                      "category": "module",
+                      "editable": true
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/configs/{target}": {
+      "get": {
+        "tags": [
+          "配置"
+        ],
+        "operationId": "getConfig",
+        "summary": "读取原文与修订标识",
+        "parameters": [
+          {
+            "name": "target",
+            "in": "path",
+            "required": true,
+            "description": "配置目标，斜杠编码为 %2F",
+            "schema": { "type": "string" },
+            "example": "module/auto_start"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "读取原文与修订标识",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "config.read" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Config" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "config.read",
+                  "message": "读取原文与修订标识",
+                  "data": {
+                    "target": "module/auto_start",
+                    "revision": "example-revision",
+                    "content": "{\"auto_start\":false}"
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "put": {
+        "tags": [
+          "配置"
+        ],
+        "operationId": "saveConfig",
+        "summary": "携带读取时的修订标识原子保存",
+        "parameters": [
+          {
+            "name": "target",
+            "in": "path",
+            "required": true,
+            "description": "配置目标，斜杠编码为 %2F",
+            "schema": { "type": "string" },
+            "example": "module/auto_start"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "携带读取时的修订标识原子保存",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "config.apply" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/ConfigResult" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "config.apply",
+                  "message": "携带读取时的修订标识原子保存",
+                  "data": {
+                    "target": "module/auto_start",
+                    "revision": "example-revision"
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ConfigWrite" },
+              "example": {
+                "revision": "example-revision",
+                "content": "{\"auto_start\":false}"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/configs/{target}/validate": {
+      "post": {
+        "tags": [
+          "配置"
+        ],
+        "operationId": "validateConfig",
+        "summary": "校验候选内容，不提交",
+        "parameters": [
+          {
+            "name": "target",
+            "in": "path",
+            "required": true,
+            "description": "配置目标，斜杠编码为 %2F",
+            "schema": { "type": "string" },
+            "example": "module/auto_start"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "校验候选内容，不提交",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "config.validate" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/ConfigResult" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "config.validate",
+                  "message": "校验候选内容，不提交",
+                  "data": {
+                    "target": "module/auto_start",
+                    "revision": "example-revision"
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ConfigWrite" },
+              "example": {
+                "revision": "example-revision",
+                "content": "{\"auto_start\":false}"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/network/wifi": {
+      "get": {
+        "tags": [
+          "平台"
+        ],
+        "operationId": "listWifi",
+        "summary": "列出已保存的无线网络",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "列出已保存的无线网络",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "network.wifi_list" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Wifi" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "network.wifi_list",
+                  "message": "列出已保存的无线网络",
+                  "data": {
+                    "ssids": []
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/app-policy": {
+      "get": {
+        "tags": [
+          "平台"
+        ],
+        "operationId": "getAppPolicy",
+        "summary": "读取应用代理策略",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "读取应用代理策略",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "app.list" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/AppPolicy" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "app.list",
+                  "message": "读取应用代理策略",
+                  "data": {
+                    "enabled": false,
+                    "mode": "Rule",
+                    "proxy_apps": "",
+                    "bypass_apps": ""
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/android/apps": {
+      "get": {
+        "tags": [
+          "平台"
+        ],
+        "operationId": "listApps",
+        "summary": "查询多用户应用清单及图标键",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "查询多用户应用清单及图标键",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "android.apps" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Apps" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "android.apps",
+                  "message": "查询多用户应用清单及图标键",
+                  "data": {
+                    "users": []
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/android/icons/{key}": {
+      "get": {
+        "tags": [
+          "平台"
+        ],
+        "operationId": "getIcon",
+        "summary": "获取应用图标",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "description": "清单返回的图标键",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "example": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "获取应用图标",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/logs": {
+      "get": {
+        "tags": [
+          "诊断"
+        ],
+        "operationId": "getLogs",
+        "summary": "读取脱敏日志",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "description": "日志类型",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "service",
+                "core"
+              ],
+              "default": "service"
+            },
+            "example": "service"
+          },
+          {
+            "name": "lines",
+            "in": "query",
+            "required": false,
+            "description": "尾部行数",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2000,
+              "default": 200
+            },
+            "example": 200
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "读取脱敏日志",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "logs.show" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/LogSnapshot" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "logs.show",
+                  "message": "读取脱敏日志",
+                  "data": {
+                    "kind": "service",
+                    "content": "{}",
+                    "entries": []
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "delete": {
+        "tags": [
+          "诊断"
+        ],
+        "operationId": "clearLogs",
+        "summary": "清空指定日志",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "description": "日志类型",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "service",
+                "core"
+              ],
+              "default": "service"
+            },
+            "example": "service"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "清空指定日志",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "logs.cleared" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/LogKind" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "logs.cleared",
+                  "message": "清空指定日志",
+                  "data": {
+                    "kind": "service"
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/diagnostics/ebpf": {
+      "post": {
+        "tags": [
+          "诊断"
+        ],
+        "operationId": "checkEbpf",
+        "summary": "检查配置能力，不代表实际挂载",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "检查配置能力，不代表实际挂载",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "ebpf.status" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/ProbeResult" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "ebpf.status",
+                  "message": "检查配置能力，不代表实际挂载",
+                  "data": {
+                    "mode": "Rule",
+                    "raw": false,
+                    "content": "{}",
+                    "report": {
+                      "platform": "android",
+                      "kernel_release": "",
+                      "architecture": "",
+                      "mode": "Rule",
+                      "network": [],
+                      "ipv6": false,
+                      "findings": [],
+                      "preflight": false,
+                      "exact_object_load": false,
+                      "summary": {
+                        "pass": 0,
+                        "warn": 0,
+                        "fail": 0,
+                        "unknown": 0,
+                        "required_failures": 0,
+                        "required_unknowns": 0,
+                        "required_issues": 0
+                      },
+                      "result": ""
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/Probe" },
+              "example": {
+                "mode": "configured"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/diagnostics/export": {
+      "get": {
+        "tags": [
+          "诊断"
+        ],
+        "operationId": "exportDiagnostics",
+        "summary": "下载诊断归档",
+        "parameters": [
+          {
+            "name": "manager_version",
+            "in": "query",
+            "required": false,
+            "description": "客户端版本",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "example": "8.7.7"
+          },
+          {
+            "name": "manager_version_code",
+            "in": "query",
+            "required": false,
+            "description": "客户端构建号",
+            "schema": {
+              "type": "string",
+              "maxLength": 20
+            },
+            "example": "1171"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "下载诊断归档",
+            "content": {
+              "application/gzip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/events": {
+      "get": {
+        "tags": [
+          "事件"
+        ],
+        "operationId": "subscribe",
+        "summary": "订阅实时快照，省略主题表示全部",
+        "parameters": [
+          {
+            "name": "topics",
+            "in": "query",
+            "required": false,
+            "description": "逗号分隔的事件名",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "status",
+                  "traffic",
+                  "groups",
+                  "subscriptions"
+                ]
+              },
+              "minItems": 1
+            },
+            "example": [
+              "status",
+              "traffic"
+            ],
+            "style": "form",
+            "explode": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "订阅实时快照，省略主题表示全部",
+            "content": {
+              "text/event-stream": {
+                "schema": { "type": "string" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        },
+        "x-sse-events": {
+          "status": {
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "service.status" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Status" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                { "$ref": "#/components/schemas/Error" }
+              ]
+            },
+            "example": {
+              "schema": 1,
+              "ok": true,
+              "code": "service.status",
+              "message": "status",
+              "data": {
+                "state": "stopped",
+                "configured_backend": "tun",
+                "active_backend": null,
+                "pid": null,
+                "started_at": 0,
+                "core_started_at_millis": 0,
+                "ready_at": 0,
+                "uptime_seconds": 0,
+                "error": "",
+                "outbound_mode": "",
+                "configured_outbound_mode": "Rule",
+                "available_outbound_modes": [
+                  "Rule"
+                ],
+                "memory_bytes": 0,
+                "process_cpu_ticks": 0,
+                "system_cpu_ticks": 0,
+                "cpu_count": 0,
+                "connections_in": 0,
+                "connections_out": 0,
+                "upload_total": 0,
+                "download_total": 0,
+                "worker_state": "running",
+                "worker_pid": null
+              }
+            }
+          },
+          "groups": {
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "policy.groups" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/PolicySnapshot" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                { "$ref": "#/components/schemas/Error" }
+              ]
+            },
+            "example": {
+              "schema": 1,
+              "ok": true,
+              "code": "policy.groups",
+              "message": "groups",
+              "data": {
+                "groups": [],
+                "live": false,
+                "core_started_at_millis": 0
+              }
+            }
+          },
+          "traffic": {
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "api.runtime_status" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Traffic" }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                { "$ref": "#/components/schemas/Error" }
+              ]
+            },
+            "example": {
+              "schema": 1,
+              "ok": true,
+              "code": "api.runtime_status",
+              "message": "traffic",
+              "data": {
+                "available": false
+              }
+            }
+          },
+          "subscriptions": {
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "catalog.groups" },
+                    "message": { "type": "string" },
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/GroupSummary" }
+                    }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                { "$ref": "#/components/schemas/Error" }
+              ]
+            },
+            "example": {
+              "schema": 1,
+              "ok": true,
+              "code": "catalog.groups",
+              "message": "subscriptions",
+              "data": []
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "GroupSnapshot": {
+        "type": "object",
+        "properties": {
+          "group": { "$ref": "#/components/schemas/GroupSummary" },
+          "nodes": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/NodeSummary" }
+          }
+        },
+        "required": [
+          "group",
+          "nodes"
+        ]
+      },
+      "GroupItem": {
+        "type": "object",
+        "properties": {
+          "tag": { "type": "string" },
+          "type": { "type": "string" },
+          "display_name": { "type": "string" },
+          "url_test_time": { "type": "integer" },
+          "url_test_delay": {
+            "type": "integer",
+            "description": "延迟（毫秒）"
+          }
+        },
+        "required": [
+          "tag",
+          "type"
+        ]
+      },
+      "Group": {
+        "type": "object",
+        "properties": {
+          "tag": { "type": "string" },
+          "type": { "type": "string" },
+          "selectable": { "type": "boolean" },
+          "selected": { "type": "string" },
+          "expanded": { "type": "boolean" },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/GroupItem" }
+          },
+          "configured_default": { "type": "string" },
+          "unavailable_providers": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        },
+        "required": [
+          "tag",
+          "type",
+          "selectable",
+          "expanded",
+          "items"
+        ]
+      },
+      "ServiceResult": {
+        "type": "object",
+        "properties": {
+          "action": { "type": "string" },
+          "status": { "$ref": "#/components/schemas/Status" }
+        },
+        "required": [
+          "action",
+          "status"
+        ]
+      },
+      "ModeState": {
+        "type": "object",
+        "properties": {
+          "mode": { "type": "string" },
+          "runtime_mode": { "type": "string" },
+          "available": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        },
+        "required": [
+          "mode",
+          "available"
+        ]
+      },
+      "MutationResult": {
+        "type": "object",
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "description": "资源分组 ID"
+          },
+          "node_count": { "type": "integer" },
+          "revision": {
+            "type": "integer",
+            "description": "修订标识；配置写入须原样传回"
+          },
+          "structure_changed": { "type": "boolean" }
+        },
+        "required": [
+          "group_id",
+          "node_count",
+          "revision",
+          "structure_changed"
+        ]
+      },
+      "EditResult": {
+        "type": "object",
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "description": "资源分组 ID"
+          },
+          "name_changed": { "type": "boolean" },
+          "requires_update": { "type": "boolean" },
+          "node_count": { "type": "integer" },
+          "revision": {
+            "type": "integer",
+            "description": "修订标识；配置写入须原样传回"
+          },
+          "structure_changed": { "type": "boolean" },
+          "not_modified": { "type": "boolean" },
+          "persisted": { "type": "boolean" },
+          "runtime_synced": { "type": "boolean" },
+          "runtime_sync_state": { "type": "string" },
+          "runtime_sync_pending": { "type": "boolean" }
+        },
+        "required": [
+          "group_id",
+          "name_changed",
+          "requires_update",
+          "node_count",
+          "revision",
+          "structure_changed",
+          "not_modified",
+          "persisted",
+          "runtime_synced",
+          "runtime_sync_state",
+          "runtime_sync_pending"
+        ]
+      },
+      "Summary": {
+        "type": "object",
+        "properties": {
+          "updated": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "failed": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "nearest": { "type": "integer" }
+        },
+        "required": [
+          "updated",
+          "failed",
+          "nearest"
+        ]
+      },
+      "ConfigDocument": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "filename": { "type": "string" },
+          "category": { "type": "string" },
+          "editable": { "type": "boolean" },
+          "section": { "type": "string" }
+        },
+        "required": [
+          "id",
+          "filename",
+          "category",
+          "editable"
+        ]
+      },
+      "LogSnapshot": {
+        "type": "object",
+        "properties": {
+          "kind": { "type": "string" },
+          "content": {
+            "type": "string",
+            "description": "原始文本，不接受设备文件路径"
+          },
+          "entries": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Entry" }
+          }
+        },
+        "required": [
+          "kind",
+          "content",
+          "entries"
+        ]
+      },
+      "Entry": {
+        "type": "object",
+        "properties": {
+          "timestamp": { "type": "string" },
+          "level": { "type": "string" },
+          "component": { "type": "string" },
+          "event": { "type": "string" },
+          "result": { "type": "string" },
+          "error_code": { "type": "string" },
+          "message": { "type": "string" }
+        },
+        "required": [
+          "timestamp",
+          "level",
+          "component",
+          "event",
+          "result",
+          "error_code",
+          "message"
+        ]
+      },
+      "NodeSummary": {
+        "type": "object",
+        "properties": {
+          "tag": { "type": "string" },
+          "protocol": { "type": "string" },
+          "server": { "type": "string" },
+          "port": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "tag",
+          "protocol"
+        ]
+      },
+      "ProbeReport": {
+        "type": "object",
+        "properties": {
+          "platform": { "type": "string" },
+          "kernel_release": { "type": "string" },
+          "architecture": { "type": "string" },
+          "mode": { "type": "string" },
+          "local_data_plane": { "type": "string" },
+          "shared_data_plane": { "type": "string" },
+          "network": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "ipv6": { "type": "boolean" },
+          "findings": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ProbeFinding" }
+          },
+          "preflight": { "type": "boolean" },
+          "exact_object_load": { "type": "boolean" },
+          "summary": { "$ref": "#/components/schemas/ProbeSummary" },
+          "result": { "type": "string" }
+        },
+        "required": [
+          "platform",
+          "kernel_release",
+          "architecture",
+          "mode",
+          "network",
+          "ipv6",
+          "findings",
+          "preflight",
+          "exact_object_load",
+          "summary",
+          "result"
+        ]
+      },
+      "ProbeSummary": {
+        "type": "object",
+        "properties": {
+          "pass": { "type": "integer" },
+          "warn": { "type": "integer" },
+          "fail": { "type": "integer" },
+          "unknown": { "type": "integer" },
+          "required_failures": { "type": "integer" },
+          "required_unknowns": { "type": "integer" },
+          "required_issues": { "type": "integer" }
+        },
+        "required": [
+          "pass",
+          "warn",
+          "fail",
+          "unknown",
+          "required_failures",
+          "required_unknowns",
+          "required_issues"
+        ]
+      },
+      "ProbeFinding": {
+        "type": "object",
+        "properties": {
+          "status": { "type": "string" },
+          "reason": { "type": "string" },
+          "scope": { "type": "string" },
+          "importance": { "type": "string" },
+          "feature": { "type": "string" },
+          "detail": { "type": "string" }
+        },
+        "required": [
+          "status",
+          "scope",
+          "importance",
+          "feature",
+          "detail"
+        ]
+      },
+      "PolicySnapshot": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Group" }
+          },
+          "live": { "type": "boolean" },
+          "core_started_at_millis": {
+            "type": "integer",
+            "description": "核心实例 Unix 毫秒；0 表示未确认或停服"
+          },
+          "config_revision": { "type": "string" },
+          "can_select_offline": { "type": "boolean" }
+        },
+        "required": [
+          "groups",
+          "live",
+          "core_started_at_millis"
+        ]
+      },
+      "PolicyTarget": {
+        "type": "object",
+        "properties": {
+          "core_started_at_millis": {
+            "type": "integer",
+            "description": "核心实例 Unix 毫秒；0 表示未确认或停服"
+          },
+          "group_tag": { "type": "string" }
+        },
+        "required": [
+          "core_started_at_millis",
+          "group_tag"
+        ],
+        "additionalProperties": false
+      },
+      "GroupSummary": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "runtime_tag": { "type": "string" },
+          "type": { "type": "string" },
+          "node_count": { "type": "integer" },
+          "revision": {
+            "type": "integer",
+            "description": "修订标识；配置写入须原样传回"
+          },
+          "auto_update": { "type": "boolean" },
+          "update_interval_seconds": {
+            "type": "integer",
+            "description": "更新间隔（秒）"
+          },
+          "update_via_proxy": { "type": "string" },
+          "usage": {
+            "anyOf": [
+              { "$ref": "#/components/schemas/Usage" },
+              { "type": "null" }
+            ]
+          },
+          "profile_title": { "type": "string" },
+          "profile_web_page_url": { "type": "string" },
+          "last_attempt_at": { "type": "string" },
+          "last_success_at": { "type": "string" },
+          "next_update_at": { "type": "string" },
+          "last_error": { "type": "string" },
+          "updated_at": { "type": "string" },
+          "progress": {
+            "anyOf": [
+              { "$ref": "#/components/schemas/Progress" },
+              { "type": "null" }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "runtime_tag",
+          "type",
+          "node_count",
+          "revision",
+          "auto_update",
+          "update_interval_seconds",
+          "update_via_proxy",
+          "usage",
+          "profile_title",
+          "profile_web_page_url",
+          "last_attempt_at",
+          "last_success_at",
+          "next_update_at",
+          "last_error",
+          "updated_at",
+          "progress"
+        ]
+      },
+      "Status": {
+        "type": "object",
+        "properties": {
+          "state": { "type": "string" },
+          "configured_backend": { "type": "string" },
+          "active_backend": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pid": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "started_at": { "type": "integer" },
+          "core_started_at_millis": {
+            "type": "integer",
+            "description": "核心实例 Unix 毫秒；0 表示未确认或停服"
+          },
+          "ready_at": { "type": "integer" },
+          "uptime_seconds": {
+            "type": "integer",
+            "description": "运行秒数"
+          },
+          "error": { "type": "string" },
+          "outbound_mode": { "type": "string" },
+          "configured_outbound_mode": { "type": "string" },
+          "available_outbound_modes": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "memory_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "process_cpu_ticks": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "system_cpu_ticks": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cpu_count": { "type": "integer" },
+          "connections_in": { "type": "integer" },
+          "connections_out": { "type": "integer" },
+          "upload_total": { "type": "integer" },
+          "download_total": { "type": "integer" },
+          "worker_state": { "type": "string" },
+          "worker_pid": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "configured_backend",
+          "active_backend",
+          "pid",
+          "started_at",
+          "core_started_at_millis",
+          "ready_at",
+          "uptime_seconds",
+          "error",
+          "outbound_mode",
+          "configured_outbound_mode",
+          "available_outbound_modes",
+          "memory_bytes",
+          "process_cpu_ticks",
+          "system_cpu_ticks",
+          "cpu_count",
+          "connections_in",
+          "connections_out",
+          "upload_total",
+          "download_total",
+          "worker_state",
+          "worker_pid"
+        ]
+      },
+      "TrafficStats": {
+        "type": "object",
+        "properties": {
+          "memory": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "goroutines": { "type": "integer" },
+          "connections_in": { "type": "integer" },
+          "connections_out": { "type": "integer" },
+          "traffic_available": { "type": "boolean" },
+          "uplink": { "type": "integer" },
+          "downlink": { "type": "integer" },
+          "uplink_total": { "type": "integer" },
+          "downlink_total": { "type": "integer" }
+        },
+        "required": [
+          "memory",
+          "goroutines",
+          "connections_in",
+          "connections_out",
+          "traffic_available",
+          "uplink",
+          "downlink",
+          "uplink_total",
+          "downlink_total"
+        ]
+      },
+      "AppPolicy": {
+        "type": "object",
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "mode": { "type": "string" },
+          "proxy_apps": { "type": "string" },
+          "bypass_apps": { "type": "string" }
+        },
+        "required": [
+          "enabled",
+          "mode",
+          "proxy_apps",
+          "bypass_apps"
+        ]
+      },
+      "ExportedNode": {
+        "type": "object",
+        "properties": {
+          "tag": { "type": "string" },
+          "protocol": { "type": "string" },
+          "link": { "type": "string" }
+        },
+        "required": [
+          "tag",
+          "protocol",
+          "link"
+        ]
+      },
+      "SubscriptionResult": {
+        "type": "object",
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "description": "资源分组 ID"
+          },
+          "node_count": { "type": "integer" },
+          "revision": {
+            "type": "integer",
+            "description": "修订标识；配置写入须原样传回"
+          },
+          "not_modified": { "type": "boolean" },
+          "structure_changed": { "type": "boolean" },
+          "used_proxy": { "type": "boolean" },
+          "persisted": { "type": "boolean" },
+          "runtime_synced": { "type": "boolean" },
+          "runtime_sync_state": { "type": "string" },
+          "runtime_sync_pending": { "type": "boolean" }
+        },
+        "required": [
+          "group_id",
+          "node_count",
+          "revision",
+          "not_modified",
+          "structure_changed",
+          "used_proxy",
+          "persisted",
+          "runtime_synced",
+          "runtime_sync_state",
+          "runtime_sync_pending"
+        ]
+      },
+      "Diagnostic": {
+        "type": "object",
+        "properties": {
+          "index": { "type": "integer" },
+          "source": { "type": "string" },
+          "code": { "type": "string" },
+          "message": { "type": "string" }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "Usage": {
+        "type": "object",
+        "properties": {
+          "upload": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "download": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "total": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "expire": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": []
+      },
+      "Info": {
+        "type": "object",
+        "properties": {
+          "api_version": { "type": "integer" },
+          "version": { "type": "string" },
+          "version_code": { "type": "string" },
+          "instance_id": { "type": "string" },
+          "pid": { "type": "integer" },
+          "platform": { "type": "string" },
+          "capabilities": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "memory": { "$ref": "#/components/schemas/Memory" }
+        },
+        "required": [
+          "api_version",
+          "version",
+          "version_code",
+          "instance_id",
+          "pid",
+          "platform",
+          "capabilities",
+          "memory"
+        ]
+      },
+      "Memory": {
+        "type": "object",
+        "properties": {
+          "heap_alloc_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "heap_inuse_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "heap_released_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "stack_inuse_bytes": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "heap_alloc_bytes",
+          "heap_inuse_bytes",
+          "heap_released_bytes",
+          "stack_inuse_bytes"
+        ]
+      },
+      "Config": {
+        "type": "object",
+        "properties": {
+          "target": { "type": "string" },
+          "content": {
+            "type": "string",
+            "description": "原始文本，不接受设备文件路径"
+          },
+          "revision": {
+            "type": "string",
+            "description": "修订标识；配置写入须原样传回"
+          }
+        },
+        "required": [
+          "target",
+          "content",
+          "revision"
+        ]
+      },
+      "ConfigResult": {
+        "type": "object",
+        "properties": {
+          "target": { "type": "string" },
+          "revision": {
+            "type": "string",
+            "description": "修订标识；配置写入须原样传回"
+          }
+        },
+        "required": [
+          "target",
+          "revision"
+        ]
+      },
+      "ConfigWrite": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string",
+            "description": "修订标识；配置写入须原样传回"
+          },
+          "content": {
+            "type": "string",
+            "description": "原始文本，不接受设备文件路径"
+          }
+        },
+        "required": [
+          "revision",
+          "content"
+        ],
+        "additionalProperties": false
+      },
+      "Select": {
+        "type": "object",
+        "properties": {
+          "group_tag": { "type": "string" },
+          "member_tag": { "type": "string" },
+          "core_started_at_millis": {
+            "type": "integer",
+            "description": "核心实例 Unix 毫秒；0 表示未确认或停服"
+          }
+        },
+        "required": [
+          "group_tag",
+          "member_tag",
+          "core_started_at_millis"
+        ],
+        "additionalProperties": false
+      },
+      "ModeWrite": {
+        "type": "object",
+        "properties": {
+          "mode": { "type": "string" }
+        },
+        "required": [
+          "mode"
+        ],
+        "additionalProperties": false
+      },
+      "NodeContent": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "原始文本，不接受设备文件路径"
+          },
+          "allow_insecure": {
+            "type": "boolean",
+            "description": "是否允许跳过证书验证"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "additionalProperties": false
+      },
+      "AddNode": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "原始文本，不接受设备文件路径"
+          },
+          "group_id": {
+            "type": "string",
+            "description": "资源分组 ID"
+          },
+          "allow_insecure": {
+            "type": "boolean",
+            "description": "是否允许跳过证书验证"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "additionalProperties": false
+      },
+      "Document": {
+        "type": "object",
+        "properties": {
+          "outbounds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "outbounds"
+        ]
+      },
+      "Wifi": {
+        "type": "object",
+        "properties": {
+          "ssids": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        },
+        "required": [
+          "ssids"
+        ]
+      },
+      "Probe": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "configured",
+              "all",
+              "local",
+              "shared"
+            ]
+          },
+          "raw": { "type": "boolean" }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "ProbeResult": {
+        "type": "object",
+        "properties": {
+          "mode": { "type": "string" },
+          "raw": { "type": "boolean" },
+          "content": {
+            "type": "string",
+            "description": "原始文本，不接受设备文件路径"
+          },
+          "report": { "$ref": "#/components/schemas/ProbeReport" }
+        },
+        "required": [
+          "mode",
+          "raw",
+          "content",
+          "report"
+        ]
+      },
+      "Apps": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/User" }
+          }
+        },
+        "required": [
+          "users"
+        ]
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "name": { "type": "string" },
+          "revision": {
+            "type": "string",
+            "description": "修订标识；配置写入须原样传回"
+          },
+          "apps": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/App" }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "revision",
+          "apps"
+        ]
+      },
+      "App": {
+        "type": "object",
+        "properties": {
+          "package_name": { "type": "string" },
+          "uid": { "type": "integer" },
+          "label": { "type": "string" },
+          "system": { "type": "boolean" },
+          "version_code": { "type": "integer" },
+          "last_update_time": { "type": "integer" },
+          "icon_key": { "type": "string" }
+        },
+        "required": [
+          "package_name",
+          "uid",
+          "label",
+          "system",
+          "version_code",
+          "last_update_time",
+          "icon_key"
+        ]
+      },
+      "GroupID": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "Cancel": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "requested": { "type": "boolean" }
+        },
+        "required": [
+          "id",
+          "requested"
+        ]
+      },
+      "LogKind": {
+        "type": "object",
+        "properties": {
+          "kind": { "type": "string" }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "Progress": {
+        "type": "object",
+        "properties": {
+          "schema": { "type": "integer" },
+          "group_id": {
+            "type": "string",
+            "description": "资源分组 ID"
+          },
+          "stage": { "type": "string" },
+          "message": { "type": "string" },
+          "updated_at": { "type": "string" }
+        },
+        "required": []
+      },
+      "GroupProgress": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "progress": {
+            "anyOf": [
+              { "$ref": "#/components/schemas/Progress" },
+              { "type": "null" }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "progress"
+        ]
+      },
+      "History": {
+        "type": "object",
+        "properties": {
+          "at": { "type": "string" },
+          "ok": { "type": "boolean" },
+          "code": { "type": "string" },
+          "node_count": { "type": "integer" },
+          "revision": {
+            "type": "integer",
+            "description": "修订标识；配置写入须原样传回"
+          },
+          "duration_seconds": { "type": "integer" },
+          "diagnostics": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Diagnostic" }
+          },
+          "message": { "type": "string" }
+        },
+        "required": []
+      },
+      "Traffic": {
+        "type": "object",
+        "properties": {
+          "available": { "type": "boolean" },
+          "started_at_millis": {
+            "type": "integer",
+            "description": "核心启动 Unix 毫秒"
+          },
+          "status": { "$ref": "#/components/schemas/TrafficStats" },
+          "process_cpu_ticks": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "system_cpu_ticks": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cpu_count": { "type": "integer" }
+        },
+        "required": [
+          "available"
+        ],
+        "oneOf": [
+          {
+            "properties": {
+              "available": { "const": false }
+            }
+          },
+          {
+            "properties": {
+              "available": { "const": true }
+            },
+            "required": [
+              "status",
+              "started_at_millis",
+              "process_cpu_ticks",
+              "system_cpu_ticks",
+              "cpu_count"
+            ]
+          }
+        ]
+      },
+      "Settings": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "interval_source": { "type": "string" },
+          "name": { "type": "string" },
+          "url": { "type": "string" },
+          "user_agent": { "type": "string" },
+          "hwid": { "type": "string" },
+          "custom_headers": {
+            "type": "object",
+            "additionalProperties": { "type": "string" },
+            "description": "请求头，可能包含凭据"
+          },
+          "auto_update": { "type": "boolean" },
+          "update_interval_seconds": {
+            "type": "integer",
+            "description": "更新间隔（秒）"
+          },
+          "update_via_proxy": { "type": "string" },
+          "include": { "type": "string" },
+          "exclude": { "type": "string" },
+          "allow_insecure": {
+            "type": "boolean",
+            "description": "是否允许跳过证书验证"
+          },
+          "download_timeout_seconds": {
+            "type": "integer",
+            "description": "下载超时（秒）"
+          }
+        },
+        "required": [
+          "id",
+          "interval_source",
+          "name",
+          "url",
+          "user_agent",
+          "hwid",
+          "custom_headers",
+          "auto_update",
+          "update_interval_seconds",
+          "update_via_proxy",
+          "include",
+          "exclude",
+          "allow_insecure",
+          "download_timeout_seconds"
+        ]
+      },
+      "EditSubscription": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "url": { "type": "string" },
+          "user_agent": { "type": "string" },
+          "hwid": { "type": "string" },
+          "custom_headers": {
+            "type": "object",
+            "additionalProperties": { "type": "string" },
+            "description": "请求头，可能包含凭据"
+          },
+          "auto_update": { "type": "boolean" },
+          "update_interval_seconds": {
+            "type": "integer",
+            "description": "更新间隔（秒）",
+            "minimum": 900
+          },
+          "update_via_proxy": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "always",
+              "never"
+            ]
+          },
+          "include": { "type": "string" },
+          "exclude": { "type": "string" },
+          "allow_insecure": {
+            "type": "boolean",
+            "description": "是否允许跳过证书验证"
+          },
+          "download_timeout_seconds": {
+            "type": "integer",
+            "description": "下载超时（秒）",
+            "minimum": 1
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "NewSubscription": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "url": { "type": "string" },
+          "user_agent": { "type": "string" },
+          "hwid": { "type": "string" },
+          "custom_headers": {
+            "type": "object",
+            "additionalProperties": { "type": "string" },
+            "description": "请求头，可能包含凭据"
+          },
+          "auto_update": { "type": "boolean" },
+          "update_interval_seconds": {
+            "type": "integer",
+            "description": "更新间隔（秒）",
+            "minimum": 900
+          },
+          "update_via_proxy": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "always",
+              "never"
+            ]
+          },
+          "include": { "type": "string" },
+          "exclude": { "type": "string" },
+          "allow_insecure": {
+            "type": "boolean",
+            "description": "是否允许跳过证书验证"
+          },
+          "download_timeout_seconds": {
+            "type": "integer",
+            "description": "下载超时（秒）",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "schema": { "const": 1 },
+          "ok": { "const": false },
+          "code": { "type": "string" },
+          "message": { "type": "string" },
+          "data": {
+            "description": "可选诊断详情、已持久化标志或部分结果；没有详情时为 null。"
+          }
+        },
+        "required": [
+          "schema",
+          "ok",
+          "code",
+          "message",
+          "data"
+        ]
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "请求失败。依据 HTTP 状态与 code 分支，不解析 message。",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": {
+              "schema": 1,
+              "ok": false,
+              "code": "api.unauthorized",
+              "message": "需要有效的管理接口凭据",
+              "data": null
+            }
+          }
+        }
+      }
+    }
+  },
+  "x-error-codes": {
+    "400": [
+      "api.invalid_request",
+      "api.query_invalid",
+      "policy.invalid"
+    ],
+    "401": [
+      "api.unauthorized"
+    ],
+    "403": [
+      "api.origin_invalid",
+      "api.forbidden",
+      "api.host_invalid"
+    ],
+    "404": [
+      "api.not_found",
+      "android.icon.not_found",
+      "policy.group_not_found",
+      "policy.member_not_found",
+      "subscription.not_found"
+    ],
+    "405": [
+      "api.method_not_allowed"
+    ],
+    "408": [
+      "api.canceled",
+      "subscription.canceled"
+    ],
+    "409": [
+      "api.busy",
+      "config.conflict",
+      "subscription.conflict",
+      "subscription.busy",
+      "catalog.provider_in_use",
+      "catalog.provider_conflict",
+      "policy.core_changed"
+    ],
+    "413": [
+      "api.body_too_large"
+    ],
+    "415": [
+      "api.unsupported_media_type"
+    ],
+    "422": [
+      "subscription.invalid_target",
+      "subscription.invalid_group",
+      "subscription.read_only",
+      "subscription.interval_too_short",
+      "subscription.edit_invalid",
+      "subscription.proxy_mode_invalid",
+      "subscription.timeout_invalid",
+      "subscription.text_invalid",
+      "mode.invalid",
+      "mode.unavailable",
+      "tun.routing_mark_conflict",
+      "ebpf.status_invalid",
+      "ebpf.unsupported",
+      "network.direct_route_required",
+      "policy.not_selectable",
+      "policy.config_invalid",
+      "catalog.provider_missing"
+    ],
+    "500": [
+      "api.internal_error",
+      "api.encode_failed"
+    ],
+    "502": [
+      "node.runtime_sync_failed",
+      "mode.runtime_sync_failed",
+      "subscription.runtime_sync_failed",
+      "policy.api_failed",
+      "policy.outcome_unknown"
+    ],
+    "503": [
+      "api.stopping"
+    ],
+    "504": [
+      "api.timeout"
+    ],
+    "domain": [
+      "android.invalid_output",
+      "android.query_failed",
+      "android.unavailable",
+      "api.event_too_large",
+      "config.rollback_failed",
+      "ebpf.dns_mode_invalid",
+      "ebpf.fakeip_icmp_invalid",
+      "ebpf.local_cgroup_path_invalid",
+      "ebpf.local_data_plane_invalid",
+      "ebpf.mac_invalid",
+      "ebpf.network_invalid",
+      "ebpf.path_required",
+      "ebpf.port_invalid",
+      "ebpf.port_range_invalid",
+      "ebpf.shared_data_plane_invalid",
+      "ebpf.shared_interface_required",
+      "ebpf.status_failed",
+      "ebpf.udp_timeout",
+      "ebpf.udp_timeout_invalid",
+      "inbound.android_user_invalid",
+      "inbound.app_filter_conflict",
+      "inbound.app_mode_invalid",
+      "inbound.backend_invalid",
+      "inbound.cleanup_unconfirmed",
+      "inbound.config_invalid",
+      "inbound.field_required",
+      "inbound.native_invalid",
+      "inbound.object_required",
+      "inbound.package_invalid",
+      "inbound.package_list_failed",
+      "inbound.package_list_invalid",
+      "inbound.resolver_required",
+      "inbound.restart_required",
+      "inbound.root_policy_invalid",
+      "inbound.root_user_conflict",
+      "inbound.section_invalid",
+      "inbound.static_conflict",
+      "inbound.tag_invalid",
+      "inbound.type_invalid",
+      "inbound.uid_range_invalid",
+      "metadata.commit_failed",
+      "policy.cache_failed",
+      "provider.invalid",
+      "service.api_auth",
+      "service.api_timeout",
+      "service.api_unavailable",
+      "service.cgroup_failed",
+      "service.cleanup_failed",
+      "service.config_invalid",
+      "service.core_exit",
+      "service.core_fatal",
+      "service.instance_unchanged",
+      "service.launch_failed",
+      "service.mode_sync_failed",
+      "service.prepare_failed",
+      "service.ready_failed",
+      "service.stop_failed",
+      "subscription.commit_failed",
+      "subscription.convert_failed",
+      "subscription.edit_failed",
+      "subscription.history_write_failed",
+      "subscription.metadata_read_failed",
+      "subscription.persisted_effect_failed",
+      "subscription.progress_write_failed",
+      "subscription.recovery_failed",
+      "subscription.redirect_rejected",
+      "subscription.stage_failed",
+      "subscription.update_failed",
+      "tun.address_invalid",
+      "tun.address_required",
+      "tun.auto_route_required",
+      "tun.dns_mode_invalid",
+      "tun.interface_required",
+      "tun.legacy_field",
+      "tun.udp_timeout",
+      "tun.udp_timeout_invalid"
+    ]
+  }
+}

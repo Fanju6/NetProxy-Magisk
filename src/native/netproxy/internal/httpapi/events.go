@@ -37,6 +37,7 @@ type eventMessage struct {
 }
 
 type eventSubscriber struct {
+	exclude  string
 	topics   int
 	messages chan eventMessage
 	done     chan struct{}
@@ -66,19 +67,29 @@ type eventHub struct {
 }
 
 func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
+	if _, err := resourceQuery(r, "topics"); err != nil {
+		s.fail(w, r.Context(), err)
+		return
+	}
 	topics := allTopics
+	status, traffic := true, true
 	if value := r.URL.Query().Get("topics"); value != "" {
 		topics = 0
+		status, traffic = false, false
 		for name := range strings.SplitSeq(value, ",") {
 			switch name {
+			case "traffic":
+				traffic = true
+				topics |= topicStatus
 			case "status":
+				status = true
 				topics |= topicStatus
 			case "groups":
 				topics |= topicGroups
 			case "subscriptions":
 				topics |= topicSubscriptions
 			default:
-				s.fail(w, r.Context(), invalid("事件主题只能为 status、groups、subscriptions"))
+				s.fail(w, r.Context(), invalid("事件主题只能为 status、traffic、groups、subscriptions"))
 				return
 			}
 		}
@@ -117,6 +128,11 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	first := len(h.clients) == 0
 	client := &eventSubscriber{topics: topics, messages: make(chan eventMessage, 8), done: make(chan struct{}), seen: make(map[string]bool)}
+	if status && !traffic {
+		client.exclude = "traffic"
+	} else if traffic && !status {
+		client.exclude = "status"
+	}
 	h.clients[client] = struct{}{}
 	h.mu.Unlock()
 	s.eventMu.Unlock()
@@ -245,7 +261,7 @@ func (h *eventHub) emitAt(topic int, name string, response contract.Result, epoc
 	previous, exists := h.latest[name]
 	h.latest[name] = event
 	for client := range h.clients {
-		if client.topics&topic == 0 {
+		if client.exclude == name || client.topics&topic == 0 {
 			continue
 		}
 		if exists && previous.epoch == epoch && bytes.Equal(previous.content, content) && client.seen[name] {
@@ -269,7 +285,7 @@ func (h *eventHub) replay() {
 	defer h.mu.Unlock()
 	for client := range h.clients {
 		for _, event := range h.latest {
-			if client.topics&event.topic != 0 && !client.seen[event.name] {
+			if client.exclude != event.name && client.topics&event.topic != 0 && !client.seen[event.name] {
 				select {
 				case client.messages <- event:
 					client.seen[event.name] = true

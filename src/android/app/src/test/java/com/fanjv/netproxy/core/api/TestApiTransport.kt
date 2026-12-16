@@ -9,11 +9,11 @@ import java.io.InputStream
 internal data class ModuleHttpResponse(val status: Int, val content: String)
 
 internal data class ApiTestRequest(val method: String, val path: String, val body: JsonObject, val query: Map<String, String>, val mutation: Boolean) {
-    val target: String get() = query.getValue("target")
+    val target: String get() = java.net.URLDecoder.decode(path.removePrefix("/configs/").removeSuffix("/validate"), "UTF-8")
     fun text(key: String) = body.getValue(key).jsonPrimitive.content
     fun assertConfig(method: String, target: String, revision: String? = null) {
         org.junit.Assert.assertEquals(method, this.method)
-        org.junit.Assert.assertEquals(if (method == "POST") "/config/validate" else "/config", path)
+        org.junit.Assert.assertEquals("/configs/" + target.replace("/", "%2F") + if (method == "POST") "/validate" else "", path)
         org.junit.Assert.assertEquals(target, this.target)
         if (revision != null) org.junit.Assert.assertEquals(revision, text("revision"))
     }

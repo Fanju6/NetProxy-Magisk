@@ -356,7 +356,7 @@ func Update(ctx context.Context, options UpdateOptions) (Result, error) {
 	ctx = updateContext
 	if cancelled(ctx, options.ProgressDir, options.GroupID) {
 		clearProgress(options.ProgressDir, options.GroupID)
-		return Result{}, &Error{Code: "subscription.cancelled", Message: "订阅更新已取消"}
+		return Result{}, &Error{Code: "subscription.canceled", Message: "订阅更新已取消"}
 	}
 
 	started := options.Now
@@ -367,7 +367,7 @@ func Update(ctx context.Context, options UpdateOptions) (Result, error) {
 	response, usedProxy, fetchErr := fetchSubscription(ctx, metadata, options)
 	if fetchErr != nil {
 		if errors.Is(fetchErr, context.Canceled) || cancelled(ctx, options.ProgressDir, options.GroupID) {
-			return updateFailure(ctx, options, metadata, groupDir, started, response, "subscription.cancelled", "订阅更新已取消", fetchErr)
+			return updateFailure(ctx, options, metadata, groupDir, started, response, "subscription.canceled", "订阅更新已取消", fetchErr)
 		}
 		if _, ok := errors.AsType[*fetch.RedirectError](fetchErr); ok {
 			return updateFailure(ctx, options, metadata, groupDir, started, response, "subscription.redirect_rejected", "订阅重定向被拒绝", fetchErr)
@@ -391,7 +391,7 @@ func Update(ctx context.Context, options UpdateOptions) (Result, error) {
 	metadata.LastDiagnostics = append(response.Metadata.Diagnostics, parsed.Diagnostics...)
 	if parseErr != nil {
 		if cancelled(ctx, options.ProgressDir, options.GroupID) {
-			return updateFailure(ctx, options, metadata, groupDir, started, response, "subscription.cancelled", "订阅更新已取消", parseErr)
+			return updateFailure(ctx, options, metadata, groupDir, started, response, "subscription.canceled", "订阅更新已取消", parseErr)
 		}
 		return updateFailure(ctx, options, metadata, groupDir, started, response, "subscription.convert_failed", "订阅节点转换失败", parseErr)
 	}
@@ -412,7 +412,7 @@ func Update(ctx context.Context, options UpdateOptions) (Result, error) {
 		return updateFailure(ctx, options, metadata, groupDir, started, response, "provider.invalid", "节点配置校验失败", err)
 	}
 	if cancelled(ctx, options.ProgressDir, options.GroupID) {
-		return updateFailure(ctx, options, metadata, groupDir, started, response, "subscription.cancelled", "订阅更新已取消", errors.New("subscription update cancelled"))
+		return updateFailure(ctx, options, metadata, groupDir, started, response, "subscription.canceled", "订阅更新已取消", errors.New("subscription update cancelled"))
 	}
 	oldDocument, oldErr := provider.LoadAllowEmpty(ctx, providerPath)
 	if oldErr != nil && !os.IsNotExist(oldErr) {
@@ -491,7 +491,7 @@ func Update(ctx context.Context, options UpdateOptions) (Result, error) {
 		releaseGuard()
 		commitReleaseRoot()
 		clearProgress(options.ProgressDir, options.GroupID)
-		return Result{}, &Error{Code: "subscription.cancelled", Message: "订阅更新已取消"}
+		return Result{}, &Error{Code: "subscription.canceled", Message: "订阅更新已取消"}
 	}
 	err = catalog.CommitPairLocked(options.Root, groupDir, providerContent, metadataContent)
 	releaseGuard()

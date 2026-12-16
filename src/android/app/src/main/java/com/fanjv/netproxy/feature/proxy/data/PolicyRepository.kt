@@ -87,7 +87,7 @@ internal class PolicyRepository(
 ) {
     suspend fun openEditor(tag: String?): PolicyGroupDocument = groupDocument(tag, null)
 
-    private suspend fun catalogGroups() = client.read<List<CatalogGroupSummary>>("/subscriptions")
+    private suspend fun catalogGroups() = client.read<List<CatalogGroupSummary>>("/catalog/groups")
 
     private suspend fun groupDocument(tag: String?, resources: List<CatalogGroupSummary>?): PolicyGroupDocument = coroutineScope {
         // 候选项只供展示；写入仍使用出站分区的 revision，由模块校验最新引用。

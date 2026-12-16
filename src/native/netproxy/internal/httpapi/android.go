@@ -35,7 +35,7 @@ func (s *Server) registerAndroid() {
 		data, err := s.queryApps(ctx, cache)
 		return contract.Success("android.apps", "Android 应用", data), err
 	})
-	s.mux.HandleFunc("GET /api/v1/android/icons/{key}", s.readAndroidIcon)
+	s.handle("GET /api/v1/android/icons/{key}", s.readAndroidIcon)
 }
 
 func (s *Server) readAndroidIcon(w http.ResponseWriter, r *http.Request) {

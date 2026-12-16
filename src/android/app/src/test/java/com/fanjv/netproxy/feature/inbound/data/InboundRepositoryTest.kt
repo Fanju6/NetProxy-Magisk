@@ -49,7 +49,7 @@ class InboundRepositoryTest {
         assertNull(loaded.status!!.activeBackend)
         assertEquals("tun-revision", loaded.partitions.getValue("tun").revision)
         assertEquals(listOf("inbound/backend", "inbound/root_policy", "inbound/ebpf", "inbound/tun"),
-            calls.filter { it.path == "/config" }.map { it.target })
+            calls.filter { it.path.startsWith("/configs/") }.map { it.target })
         assertEquals("/service", calls.last().path)
     }
 

@@ -15,17 +15,18 @@ internal class ConfigRepository(
     suspend fun listDocuments(): List<ManagedConfigDocument> =
         client.read("/configs")
 
+    private fun configPath(target: String) = "/configs/" + java.net.URLEncoder.encode(target, "UTF-8").replace("+", "%20")
+
     suspend fun read(target: String): String =
         readSnapshot(target).content
 
     suspend fun readSnapshot(target: String): ConfigSnapshot {
         awaitPendingWrites(target)
-        return client.read("/config", mapOf("target" to target))
+        return client.read(configPath(target))
     }
 
     suspend fun apply(target: String, content: String, revision: String): String =
-        client.put("/config", buildJsonObject { put("content", content); put("revision", revision) },
-            mapOf("target" to target)).data.jsonObject["revision"]?.jsonPrimitive?.content
+        client.put(configPath(target), buildJsonObject { put("content", content); put("revision", revision) }).data.jsonObject["revision"]?.jsonPrimitive?.content
             ?: error("模块没有返回配置版本")
 
     suspend fun check() {
@@ -33,8 +34,8 @@ internal class ConfigRepository(
     }
 
     suspend fun validate(target: String, content: String, revision: String) {
-        client.post("/config/validate", buildJsonObject { put("content", content); put("revision", revision) },
-            mutation = false, query = mapOf("target" to target))
+        client.post(configPath(target) + "/validate", buildJsonObject { put("content", content); put("revision", revision) },
+            mutation = false)
     }
 
     suspend fun ebpfStatus(mode: String = "configured"): String =
@@ -43,5 +44,5 @@ internal class ConfigRepository(
             ?: error("模块没有返回 eBPF 诊断结果")
 
     suspend fun savedWifiNetworks(): List<String> =
-        client.json.decodeFromJsonElement(client.get("/network/wifi-list").data.jsonObject.getValue("ssids"))
+        client.json.decodeFromJsonElement(client.get("/network/wifi").data.jsonObject.getValue("ssids"))
 }

@@ -2,10 +2,8 @@ package module
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/catalog"
 )
@@ -73,26 +71,26 @@ func nodeAppend(ctx context.Context, options Options, groupID, action string, al
 }
 
 // NodeEdit 原子替换指定分组的节点。
-func NodeEdit(ctx context.Context, options Options, reference, input string, allowInsecure bool) (mutation catalog.MutationResult, err error) {
-	return mutateReferencedNode(ctx, options, reference, "edit", allowInsecure, func(ctx context.Context, mutationOptions catalog.MutationOptions) (catalog.MutationResult, error) {
+func NodeEdit(ctx context.Context, options Options, groupID, tag, input string, allowInsecure bool) (mutation catalog.MutationResult, err error) {
+	return mutateReferencedNode(ctx, options, groupID, tag, "edit", allowInsecure, func(ctx context.Context, mutationOptions catalog.MutationOptions) (catalog.MutationResult, error) {
 		mutationOptions.Input = input
 		return catalog.EditNode(ctx, mutationOptions)
 	})
 }
 
 // NodeEditContent 使用原始内容替换指定节点，不解释设备文件路径。
-func NodeEditContent(ctx context.Context, options Options, reference string, content []byte, allowInsecure bool) (catalog.MutationResult, error) {
-	return mutateReferencedNode(ctx, options, reference, "edit", allowInsecure, func(ctx context.Context, mutationOptions catalog.MutationOptions) (catalog.MutationResult, error) {
+func NodeEditContent(ctx context.Context, options Options, groupID, tag string, content []byte, allowInsecure bool) (catalog.MutationResult, error) {
+	return mutateReferencedNode(ctx, options, groupID, tag, "edit", allowInsecure, func(ctx context.Context, mutationOptions catalog.MutationOptions) (catalog.MutationResult, error) {
 		return catalog.EditNodeContent(ctx, mutationOptions, content)
 	})
 }
 
 // NodeRemove 删除指定资源节点。
-func NodeRemove(ctx context.Context, options Options, reference string) (mutation catalog.MutationResult, err error) {
-	return mutateReferencedNode(ctx, options, reference, "remove", false, catalog.RemoveNode)
+func NodeRemove(ctx context.Context, options Options, groupID, tag string) (mutation catalog.MutationResult, err error) {
+	return mutateReferencedNode(ctx, options, groupID, tag, "remove", false, catalog.RemoveNode)
 }
 
-func mutateReferencedNode(ctx context.Context, options Options, reference, action string, allowInsecure bool,
+func mutateReferencedNode(ctx context.Context, options Options, groupID, tag, action string, allowInsecure bool,
 	mutate func(context.Context, catalog.MutationOptions) (catalog.MutationResult, error),
 ) (mutation catalog.MutationResult, err error) {
 	message := "节点编辑"
@@ -105,10 +103,6 @@ func mutateReferencedNode(ctx context.Context, options Options, reference, actio
 		return catalog.MutationResult{}, err
 	}
 	defer release()
-	groupID, tag, err := splitReference(reference)
-	if err != nil {
-		return catalog.MutationResult{}, err
-	}
 	groupID, err = catalog.ResolveGroup(ctx, options.CatalogRoot, groupID)
 	if err != nil {
 		return catalog.MutationResult{}, err
@@ -137,12 +131,4 @@ func ensureDefaultGroup(ctx context.Context, options Options) error {
 		return err
 	}
 	return catalog.EnsureGroup(ctx, catalog.GroupOptions{Root: options.CatalogRoot, GroupID: "default", Name: "本地配置", Type: "local", ReservedNames: names})
-}
-
-func splitReference(reference string) (string, string, error) {
-	group, tag, found := strings.Cut(reference, "/")
-	if !found || group == "" || tag == "" {
-		return "", "", errors.New("节点引用格式应为 <group-id>/<tag>")
-	}
-	return group, tag, nil
 }

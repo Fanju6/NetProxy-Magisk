@@ -98,11 +98,11 @@ func TestTransferCancellationInterruptsDownloadKeepsProvider(t *testing.T) {
 			select {
 			case err := <-finished:
 				var structured *Error
-				if !errors.As(err, &structured) || structured.Code != "subscription.cancelled" {
+				if !errors.As(err, &structured) || structured.Code != "subscription.canceled" {
 					t.Fatalf("下载取消未返回取消错误: %v", err)
 				}
 				data, ok := structured.Data.(map[string]any)
-				if !ok || data["original_code"] != "subscription.cancelled" || data["persisted"] != false {
+				if !ok || data["original_code"] != "subscription.canceled" || data["persisted"] != false {
 					t.Fatalf("下载取消的原始错误或持久化语义异常: %#v", structured.Data)
 				}
 			case <-time.After(3 * time.Second):
@@ -129,7 +129,7 @@ func TestTransferCancellationInterruptsDownloadKeepsProvider(t *testing.T) {
 				t.Fatalf("下载取消覆盖了未完成的运行时同步状态: %+v", metadata)
 			}
 			history, err := os.ReadFile(filepath.Join(groupDir, "history.jsonl"))
-			if err != nil || !strings.Contains(string(history), "subscription.cancelled") || strings.Contains(string(history), "subscription.convert_failed") {
+			if err != nil || !strings.Contains(string(history), "subscription.canceled") || strings.Contains(string(history), "subscription.convert_failed") {
 				t.Fatalf("下载失败历史未落盘: %s %v", history, err)
 			}
 			if _, err := os.Stat(filepath.Join(options.ProgressDir, options.GroupID+".progress.json")); !os.IsNotExist(err) {

@@ -91,7 +91,7 @@ func TestNodeContentDoesNotReadSystemPaths(t *testing.T) {
 			return NodeAppendContent(t.Context(), options, "default", []byte(source), false)
 		},
 		"content-edit": func() (catalog.MutationResult, error) {
-			return NodeEditContent(t.Context(), options, "default/NODE", []byte(source), false)
+			return NodeEditContent(t.Context(), options, "default", "NODE", []byte(source), false)
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -113,7 +113,7 @@ func TestNodeContentDoesNotReadSystemPaths(t *testing.T) {
 	if _, err := NodeAppend(t.Context(), options, "default", inputFile, false); err != nil {
 		t.Fatal("私有内容文件无法安全添加节点", err)
 	}
-	if _, err := NodeEdit(t.Context(), options, "default/NODE", inputFile, false); err != nil {
+	if _, err := NodeEdit(t.Context(), options, "default", "NODE", inputFile, false); err != nil {
 		t.Fatal("私有内容文件无法安全编辑节点", err)
 	}
 }

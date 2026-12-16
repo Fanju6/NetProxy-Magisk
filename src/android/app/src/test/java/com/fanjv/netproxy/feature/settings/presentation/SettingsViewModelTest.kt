@@ -55,7 +55,7 @@ class SettingsViewModelTest {
                     val revision = if (target == "module/wifi") "wifi-$wifiRevision" else "auto-$autoStartRevision"
                     JsonObject(mapOf("content" to JsonPrimitive(content), "revision" to JsonPrimitive(revision))).toString()
                 } else {
-                    assertEquals("/config", args.path)
+                    org.junit.Assert.assertTrue(args.path.startsWith("/configs/"))
                     before(target)
                     val content = args.text("content")
                     assertEquals(setOf(target.substringAfter('/')), Json.parseToJsonElement(content).jsonObject.keys)

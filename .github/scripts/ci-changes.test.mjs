@@ -112,3 +112,9 @@ test('查询失败或范围不可得时保守执行全部检查', () => {
   }
   assert.deepEqual(checksForRange('invalid', 'a'.repeat(40)), allChecks)
 })
+
+test('API 契约变化验证 Go 与文档，无需重新打包', () => {
+  for (const path of ['docs/public/openapi.json', 'docs/scripts/check-api.mjs']) {
+    assert.deepEqual(classifyChanges([path]), { ...noChecks, core: true, docs: true })
+  }
+})

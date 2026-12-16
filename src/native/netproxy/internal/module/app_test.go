@@ -82,7 +82,7 @@ func TestCatalogRemovalWaitsForLifecycleBeforeCommit(t *testing.T) {
 			if subscriptionGroup {
 				err = RemoveSubscription(ctx, options, groupID)
 			} else {
-				_, err = NodeRemove(ctx, options, groupID+"/"+tag)
+				_, err = NodeRemove(ctx, options, groupID, tag)
 			}
 			if !errors.Is(err, context.DeadlineExceeded) {
 				t.Fatalf("等待生命周期锁未传播取消: %v", err)
@@ -105,7 +105,7 @@ func TestNodeRemovalRejectsBrokenNativeConfigBeforeCommit(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(options.SingBoxDir, "config.json"), []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NodeRemove(t.Context(), options, "default/NODE"); err == nil {
+	if _, err := NodeRemove(t.Context(), options, "default", "NODE"); err == nil {
 		t.Fatal("原生配置损坏时仍删除了节点")
 	}
 	after, err := os.ReadFile(providerPath)

@@ -266,7 +266,7 @@ func (f *coreFeed) refresh(topics int) {
 		data, err := service.ReadStatus(ctx, options)
 		f.statusReady = err == nil
 		if err != nil {
-			response, _ := contract.Failure(ctx, err)
+			response := contract.Failure(ctx, err)
 			f.h.emitAt(topicStatus, "status", response, epoch)
 		} else {
 			f.status = data
@@ -298,7 +298,7 @@ func (f *coreFeed) refresh(topics int) {
 		} else {
 			snapshot, err := service.ReadConfiguredPolicyGroups(ctx, f.h.server.controlOptions())
 			if err != nil {
-				response, _ := contract.Failure(ctx, err)
+				response := contract.Failure(ctx, err)
 				f.h.emitAt(topicGroups, "groups", response, epoch)
 			} else {
 				snapshot.CanSelectOffline = f.saved.CanSelectOffline(f.h.server.options.SingBoxPath)
@@ -310,10 +310,10 @@ func (f *coreFeed) refresh(topics int) {
 	if topics&topicSubscriptions != 0 {
 		groups, err := f.h.server.catalogSummaries(ctx)
 		if err != nil {
-			response, _ := contract.Failure(ctx, err)
+			response := contract.Failure(ctx, err)
 			f.h.emit(topicSubscriptions, "subscriptions", response)
 		} else {
-			f.h.emit(topicSubscriptions, "subscriptions", contract.Success("subscription.list", "订阅状态", groups))
+			f.h.emit(topicSubscriptions, "subscriptions", contract.Success("catalog.groups", "订阅状态", groups))
 		}
 	}
 }

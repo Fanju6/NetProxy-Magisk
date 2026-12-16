@@ -183,7 +183,7 @@ TUN 使用原生 `include_interface/exclude_interface`、CIDR、规则集与 MAC
 
 Go 生命周期控制器只将 `runtime/config.json` 传给核心。该只读文档由 `config/singbox/config.json`、内存中的 Catalog Local Provider 定义以及当前后端生成的唯一受管透明代理入站装配而成，不写入独立配置片段。
 
-主配置包含日志、实验特性/Clash API、DNS、用户入站、路由、HTTP Client 和 Service API。Android 的分区是 `config list` 返回的逻辑文档，不对应额外磁盘文件；完整编辑入口保留所有受核心支持的字段。运行时文件由 Go 生成并只读展示。
+主配置包含日志、实验特性/Clash API、DNS、用户入站、路由、HTTP Client 和 Service API。Android 的分区是 `GET /api/v1/configs` 返回的逻辑文档，不对应额外磁盘文件；完整编辑入口保留所有受核心支持的字段。运行时文件由 Go 生成并只读展示。
 
 `config read` 返回 `content` 和 `revision`；`config apply/validate --revision <值> <目标> <候选文件>` 检测并发修改。`singbox/dns` 等分区使用带顶层键的 JSON，空对象删除该字段；`singbox/config.json` 替换整份主配置。保存后的 revision 对应本次实际写入内容，不通过无锁重新读取生成。
 
@@ -239,13 +239,10 @@ Go 生命周期控制器只将 `runtime/config.json` 传给核心。该只读文
 - 敏感读取命令只能由 Root 客户端调用，普通列表只返回安全摘要。
 - 写操作使用稳定退出码，并保证 JSON 中 `ok` 与进程退出状态一致。
 
-- 机器接口固定使用 `schema=1` JSON。stdout 只能包含结果 JSON，日志与诊断写 stderr；字段、错误码或状态语义变化必须同步检查 Shell、Go、Android 和测试。
-
-
 ### 模块 HTTP 与 SSE
 
 - `config/api.json` 保存 listen、随机 256 bit secret 和 allow_origins（权限 0600）。默认 HTTP 127.0.0.1:9091；0.0.0.0 显式开放私网 IPv4。校验实际 Host、精确 Origin 与 Bearer，禁止通配 CORS 和 URL 凭据。Android 通过固定签名私有 Provider 接收凭据；禁止凭据进入日志、诊断或遥测。HTTP 不认证服务端，不能抵御端口冒用或窃听。
-- HTTP 复用 `schema=1`、原错误码、revision 和持久化副作用语义。客户端断线不取消已接受写入；服务关闭停止准入，并等待有界事务收尾。上传与下载仅使用服务端私有临时文件或内容接口，不接受设备路径。SSE 只在有订阅者时共享核心流，先发完整快照；旧核心启动身份的帧必须丢弃，慢客户端不得无限缓存。
+- 公开接口以 [OpenAPI 3.1](docs/public/openapi.json) 为准。JSON 响应固定返回 `schema=1`、`ok`、`code`、`message`、`data`，二进制下载和 SSE 独立编码。配置保存校验 revision。客户端断线不取消已接受写入；服务关闭停止准入，并等待有界事务收尾。上传与下载仅使用服务端私有临时文件或内容接口，不接受设备路径。SSE 只在有订阅者时共享核心流，先发完整快照；旧核心启动身份的帧必须丢弃，慢客户端不得无限缓存。
 - HTTP 的 `HEAD` 不进入领域函数或 SSE。节点添加、编辑与导入直接传内容，复用领域事务，不落临时输入文件。SSE 文件事件按相关主题合并刷新，溢出必须重新校准快照；监听失效必须断开，不能保持连接却静默漏报。
 - HTTP 请求体统一上限 4 MiB，超限返回 `api.body_too_large` 与 413；API 监听失败或意外退出按 1–30 秒退避恢复，不需要重启核心。
 - 事件流的服务状态缓存每次发送仍核对当前文件身份与修改时间，不能只信内存 epoch；核心流按启动身份隔离。groups 更新在固定 250ms 窗口合并，实际模式消费原生 SubscribeClashMode，不能从节点分组猜测或遗漏模式变化。

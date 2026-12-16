@@ -75,7 +75,7 @@ async function get(path,query){
   assert.equal(response.ok,true,response.message);
   return response.data;
 }
-const groups=await get('catalog');
+const groups=await get('catalog/groups');
 for(const [id,tag] of [['default','本地配置'],['secondary','备用配置']]){
   assert.equal(groups.find(g=>g.id===id).runtime_tag,tag);
 }
@@ -88,15 +88,15 @@ const modulePath = join(moduleDir, 'config', 'module.json');
 const moduleConfig = JSON.parse(readFileSync(modulePath, 'utf8'));
 const moduleTargets = ['module', 'module/wifi', 'module/auto_start'];
 for (const target of moduleTargets) {
-  const read = (await get('config',{target}));
+  const read = (await get(`configs/${encodeURIComponent(target)}`,{}));
   assert.equal(read.target, target);
   assert.equal(read.revision, createHash('sha256').update(read.content).digest('hex'));
   const section = target.split('/')[1];
   assert.deepEqual(JSON.parse(read.content), section ? { [section]: moduleConfig[section] } : moduleConfig);
 }
-const moduleRead = target => get('config',{target});
+const moduleRead = target => get(`configs/${encodeURIComponent(target)}`,{});
 const moduleWrite = (action,target,content,revision) =>
-  request(action === 'apply' ? 'PUT' : 'POST', action === 'apply' ? 'config' : 'config/validate', {target}, {revision,content:JSON.stringify(content)});
+  request(action === 'apply' ? 'PUT' : 'POST', `configs/${encodeURIComponent(target)}${action === 'apply' ? '' : '/validate'}`, {}, {revision,content:JSON.stringify(content)});
 const full = (await moduleRead('module'));
 const appliedModule = (await moduleWrite('apply', 'module', moduleConfig, full.revision));
 assert.equal(appliedModule.ok, true, appliedModule.message);
@@ -134,7 +134,7 @@ const template = JSON.parse(readFileSync(inboundPath, 'utf8'));
 for (const target of ['inbound', 'inbound/backend', 'inbound/root_policy', 'inbound/app', 'inbound/ebpf', 'inbound/tun']) {
   const document = documents.find(item => item.id === target);
   assert.equal(document.editable, true);
-  const read = (await get('config',{target}));
+  const read = (await get(`configs/${encodeURIComponent(target)}`,{}));
   assert.equal(read.target, target);
   assert.equal(read.revision, createHash('sha256').update(read.content).digest('hex'));
   const content = JSON.parse(read.content);
@@ -150,12 +150,12 @@ assert.deepEqual(documents.filter(item => item.category === 'runtime').map(item 
   ['runtime/config.json']);
 for (const target of ['runtime/config.json']) {
   assert.equal(documents.find(item => item.id === target).editable, false);
-  (await get('config',{target}));
-  assert.equal((await request('PUT','config',{target},{content:'{}',revision:'invalid'})).ok, false);
+  (await get(`configs/${encodeURIComponent(target)}`,{}));
+  assert.equal((await request('PUT',`configs/${encodeURIComponent(target)}`,{},{content:'{}',revision:'invalid'})).ok, false);
 }
 for (const target of ['ebpf', 'runtime/ebpf.json', 'inbound/unknown', 'module/selection', 'module/unknown']) {
-  assert.equal((await request('GET','config',{target})).ok, false);
-  assert.equal((await request('PUT','config',{target},{content:'{}',revision:'invalid'})).ok, false);
+  assert.equal((await request('GET',`configs/${encodeURIComponent(target)}`,{})).ok, false);
+  assert.equal((await request('PUT',`configs/${encodeURIComponent(target)}`,{},{content:'{}',revision:'invalid'})).ok, false);
 }
 assert.equal((await (await request('GET','tun'))).ok,false);
 for (const backend of ['ebpf', 'tun']) {

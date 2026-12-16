@@ -1,5 +1,7 @@
 # HTTP API
 
+第三方接入请参见[开发者 API](/api/)及[实时事件](/api/events)。
+
 模块 HTTP API 管理持久配置、Catalog、订阅和服务生命周期。Android 管理器使用此接口，核心停止时仍可读取、编辑和修复配置。
 
 sing-box Service API 位于 9090，负责核心运行时；模块 HTTP API 默认位于 9091，两者的凭据与生命周期独立。

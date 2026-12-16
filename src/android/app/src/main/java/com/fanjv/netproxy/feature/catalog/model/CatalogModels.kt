@@ -11,7 +11,7 @@ internal data class CatalogGroupSummary(
     @SerialName("node_count") val nodeCount: Int = 0,
     val revision: Long = 0,
     @SerialName("auto_update") val autoUpdate: Boolean = false,
-    @SerialName("update_interval") val updateInterval: Long = 86400,
+    @SerialName("update_interval_seconds") val updateInterval: Long = 86400,
     @SerialName("update_via_proxy") val updateViaProxy: String = "auto",
     val usage: SubscriptionUsage? = null,
     @SerialName("profile_title") val profileTitle: String = "",

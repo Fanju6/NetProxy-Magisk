@@ -177,7 +177,7 @@ func TestHeadNeverEntersResourcesOrEvents(t *testing.T) {
 	client := &http.Client{Timeout: time.Second, Transport: &http.Transport{}}
 	defer client.CloseIdleConnections()
 	for _, test := range []struct{ path, allowed string }{
-		{"/api/v1/info", "GET"}, {"/api/v1/config?target=module", "GET, PUT"}, {"/api/v1/events", "GET"},
+		{"/api/v1/info", "GET"}, {"/api/v1/configs/module", "GET, PUT"}, {"/api/v1/events", "GET"},
 	} {
 		request, err := http.NewRequestWithContext(t.Context(), http.MethodHead, server.config.Connection().Address+test.path, nil)
 		if err != nil {
@@ -331,7 +331,7 @@ func TestInfoAndWholeConfigReadSurviveBrokenModule(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, path := range []string{"/api/v1/info", "/api/v1/config?target=module", "/api/v1/config?target=inbound"} {
+	for _, path := range []string{"/api/v1/info", "/api/v1/configs/module", "/api/v1/configs/inbound"} {
 		request := httptest.NewRequest("GET", path, nil)
 		request.Host = server.config.Listen
 		request.Header.Set("Authorization", "Bearer "+server.config.Secret)
@@ -426,7 +426,7 @@ func TestShutdownCancelsSubscriptionTransferButPreservesProvider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.config.Connection().Address+"/api/v1/subscriptions/slow-subscription/update", nil)
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.config.Connection().Address+"/api/v1/catalog/groups/slow-subscription/update", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -499,9 +499,9 @@ func TestHTTPStatusIsExplicitAndDoesNotChangeCLIExitStatus(t *testing.T) {
 		status int
 	}{
 		{"subscription.read_only", 422}, {"subscription.interval_too_short", 422},
-		{"subscription.invalid_target", 422}, {"subscription.busy", 409}, {"subscription.cancelled", 408},
+		{"subscription.invalid_target", 422}, {"subscription.busy", 409}, {"subscription.canceled", 408},
 		{"node.runtime_sync_failed", 502}, {"node.persisted_effect_failed", 500},
-		{"catalog.provider_in_use", 409}, {"command.timeout", 504},
+		{"catalog.provider_in_use", 409}, {"api.timeout", 504},
 		{"unregistered.invalid", 500}, {"unregistered.not_found", 500},
 	} {
 		err := &subscription.Error{Code: test.code, Message: "匿名错误"}
@@ -509,10 +509,10 @@ func TestHTTPStatusIsExplicitAndDoesNotChangeCLIExitStatus(t *testing.T) {
 			t.Errorf("%s: %d", test.code, actual)
 		}
 	}
-	err := &contract.Error{Status: 2, HTTPStatus: 422, Code: "fixture", Message: "匿名错误"}
-	_, exit := contract.Failure(t.Context(), err)
-	if exit != 2 || failureStatus(err.Code, err) != 422 {
-		t.Fatal("混用了 HTTP 状态与 CLI 退出码", exit)
+	err := &contract.Error{HTTPStatus: 422, Code: "fixture", Message: "匿名错误"}
+	result := contract.Failure(t.Context(), err)
+	if result.Code != err.Code || failureStatus(err.Code, err) != 422 {
+		t.Fatal("错误状态未保留", result.Code)
 	}
 }
 
@@ -588,7 +588,7 @@ func TestEventsSendSnapshotAndCloseWithServer(t *testing.T) {
 	server, cancel, done := serveFixture(t)
 	ctx, stop := context.WithTimeout(t.Context(), 3*time.Second)
 	defer stop()
-	request, err := http.NewRequestWithContext(ctx, "GET", server.config.Connection().Address+"/api/v1/events?topics=status,subscriptions", nil)
+	request, err := http.NewRequestWithContext(ctx, "GET", server.config.Connection().Address+"/api/v1/events?topics=status,traffic,subscriptions", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
