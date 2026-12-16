@@ -16,9 +16,6 @@ outputs:
   core:
     description: 'Native/Shell 核心是否受影响'
     value: ${{ steps.changes.outputs.core }}
-  webui:
-    description: 'WebUI 是否受影响'
-    value: ${{ steps.changes.outputs.webui }}
   android:
     description: 'Android 管理器是否受影响'
     value: ${{ steps.changes.outputs.android }}

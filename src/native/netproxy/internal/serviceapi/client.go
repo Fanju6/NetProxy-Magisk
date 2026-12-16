@@ -379,7 +379,7 @@ func (c *Client) readResponse(ctx context.Context, method string, payload []byte
 	request.Header.Set("Content-Type", "application/grpc-web+proto")
 	request.Header.Set("Accept", "application/grpc-web+proto")
 	request.Header.Set("X-Grpc-Web", "1")
-	request.Header.Set("X-User-Agent", "netproxyctl/1")
+	request.Header.Set("X-User-Agent", "netproxyd/1")
 	if c.secret != "" {
 		request.Header.Set("Authorization", "Bearer "+c.secret)
 	}

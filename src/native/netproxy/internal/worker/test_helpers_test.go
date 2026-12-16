@@ -12,7 +12,7 @@ func newTestOptions(root string) Options {
 	options := NewOptions(root)
 	testDevRoot := filepath.Join(filepath.Dir(root), filepath.Base(root)+"-dev")
 	options.ProgressDir = filepath.Join(testDevRoot, "subscriptions")
-	options.PIDFile = filepath.Join(testDevRoot, "worker.pid")
+	options.PIDFile = filepath.Join(testDevRoot, "daemon.pid")
 	options.LogFile = filepath.Join(testDevRoot, "worker.log")
 	options.ModuleConfig = filepath.Join(root, "module.json")
 	options.SyncCatalog = func(ctx context.Context, groupID string, _ bool) (string, bool, error) {

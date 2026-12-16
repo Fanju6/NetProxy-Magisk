@@ -9,7 +9,7 @@ set -eu
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 BUILD_DIR="${NETPROXY_CI_BUILD_DIR:-$ROOT/.agents/runs/ci-$$}"
 NATIVE_DIR="$ROOT/src/native/netproxy"
-HOST_BIN="$BUILD_DIR/netproxyctl"
+HOST_BIN="$BUILD_DIR/netproxyd"
 if [ "$(go env GOOS)" = windows ]; then
   HOST_BIN="$HOST_BIN.exe"
 fi
@@ -20,7 +20,7 @@ mkdir -p "$BUILD_DIR"
 # 构建主机测试程序与 Android arm64 产物
 #######################################
 build_binaries() {
-  printf '%s\n' '开始构建 netproxyctl'
+  printf '%s\n' '开始构建 netproxyd'
   if [ "${NETPROXY_TELEMETRY_REQUIRED:-0}" = 1 ]; then
     case "${POSTHOG_PROJECT_TOKEN:-}" in phc_*) ;; *) printf '%s\n' '缺少 PostHog Project Token' >&2; return 1 ;; esac
     case "$POSTHOG_PROJECT_TOKEN" in *[!A-Za-z0-9_]*) printf '%s\n' '无效的 PostHog Project Token' >&2; return 1 ;; esac
@@ -32,15 +32,15 @@ build_binaries() {
     go test ./...
     go vet ./...
     CGO_ENABLED=0 go build -trimpath -buildvcs=false -pgo=auto \
-      -o "$HOST_BIN" ./cmd/netproxyctl
+      -o "$HOST_BIN" ./cmd/netproxyd
     CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build \
       -trimpath -buildvcs=false -pgo=auto \
       -ldflags="-s -w -buildid= -X github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/telemetry.ProjectToken=${POSTHOG_PROJECT_TOKEN:-} -X github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/telemetry.IngestionHost=${POSTHOG_HOST:-}" \
-      -o "$BUILD_DIR/netproxyctl-android" \
-      ./cmd/netproxyctl
-    go version -m "$BUILD_DIR/netproxyctl-android" | grep -q -- '-pgo=default.pgo'
-    go version -m "$BUILD_DIR/netproxyctl-android" | grep -q 'github.com/reF1nd/sing-box'
-    file "$BUILD_DIR/netproxyctl-android" | grep -q 'ARM aarch64'
+      -o "$BUILD_DIR/netproxyd-android" \
+      ./cmd/netproxyd
+    go version -m "$BUILD_DIR/netproxyd-android" | grep -q -- '-pgo=default.pgo'
+    go version -m "$BUILD_DIR/netproxyd-android" | grep -q 'github.com/reF1nd/sing-box'
+    file "$BUILD_DIR/netproxyd-android" | grep -q 'ARM aarch64'
   )
 }
 

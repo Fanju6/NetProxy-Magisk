@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url'
 
 const REPORT_FILES = {
   rules: 'rules.json',
-  dashboard: 'sing-box-dashboard.json',
   singBox: 'sing-box.json',
   npm: 'npm.json',
   android: 'android.json',
@@ -110,32 +109,6 @@ function renderRules(lines, rules) {
   lines.push('')
 }
 
-function renderDashboard(lines, item) {
-  if (!item) return
-  lines.push('##### sing-box Dashboard', '')
-  lines.push(`- 部署版本：${markdownLink(`${shortSha(item.currentCommit)} → ${shortSha(item.latestCommit)}`, item.deployCommitUrl)}`)
-
-  if (item.currentSourceCommit || item.latestSourceCommit) {
-    lines.push(`- 源码版本：${markdownLink(`${shortSha(item.currentSourceCommit)} → ${shortSha(item.latestSourceCommit)}`, item.compareUrl)}`)
-  }
-
-  if (item.fileCount !== undefined) {
-    lines.push(`- 代码变化：${item.fileCount} 个文件，+${item.additions || 0} / -${item.deletions || 0}`)
-  }
-
-  if (Array.isArray(item.commits) && item.commits.length > 0) {
-    lines.push('- 上游提交：')
-    for (const commit of item.commits.slice(0, 8)) {
-      lines.push(`  - ${markdownLink(shortSha(commit.sha), commit.url)} ${firstLine(commit.message)}`)
-    }
-    if (item.commits.length > 8 && item.compareUrl) {
-      lines.push(`  - 其余 ${item.commits.length - 8} 条提交请查看[完整比较](${item.compareUrl})`)
-    }
-  }
-
-  lines.push(`- 模块目录：\`${item.path}\``, '')
-}
-
 function renderSingBox(lines, item) {
   if (!item) return
   lines.push('#### sing-box 内核', '')
@@ -239,7 +212,7 @@ function reviewRequirements(data, npmProjects, androidUpdated, actions) {
   if (actions.length > 0) {
     requirements.push('**工具链候选项**：仅生成报告，不自动升级 GitHub Actions；请在独立变更中人工处理。')
   }
-  if (requirements.length === 0 && (data.rules?.length > 0 || data.dashboard)) {
+  if (requirements.length === 0 && data.rules?.length > 0) {
     requirements.push('**内容更新**：核对上游提交、文件校验和与构建结果。')
   }
   return requirements
@@ -247,7 +220,6 @@ function reviewRequirements(data, npmProjects, androidUpdated, actions) {
 
 export function buildReport(data, context = {}) {
   const rules = Array.isArray(data.rules) ? data.rules : []
-  const dashboard = data.dashboard
   const npmProjects = Array.isArray(data.npm) ? data.npm : []
   const npmDirectChanges = npmProjects.reduce((total, project) => total + (project.changes?.length || 0), 0)
   const npmLockChanges = npmProjects.reduce((total, project) => total + (project.lockfileChangeCount || 0), 0)
@@ -259,7 +231,6 @@ export function buildReport(data, context = {}) {
 
   const categories = [
     { id: 'rules', label: '规则资源', changed: rules.length > 0, result: `${rules.length} 个文件` },
-    { id: 'web', label: 'Web 面板', changed: Boolean(dashboard), result: '1 个面板' },
     { id: 'core', label: 'sing-box 内核', changed: Boolean(data.singBox), result: '1 个版本' },
     {
       id: 'npm',
@@ -291,12 +262,11 @@ export function buildReport(data, context = {}) {
 
   const changedCategories = categories.filter((category) => category.changed)
   const npmItemCount = npmDirectChanges > 0 ? npmDirectChanges : npmProjects.length
-  const itemCount = rules.length + (dashboard ? 1 : 0) + (data.singBox ? 1 : 0) + npmItemCount + androidUpdated.length
+  const itemCount = rules.length + (data.singBox ? 1 : 0) + npmItemCount + androidUpdated.length
   const titleParts = []
 
   if (rules.length === 1) titleParts.push(`${rules[0].name || path.basename(rules[0].path, '.srs')} 规则`)
   else if (rules.length > 1) titleParts.push(`${rules.length} 项规则资源`)
-  if (dashboard) titleParts.push(dashboard.name)
   if (data.singBox) titleParts.push('sing-box 内核')
   if (npmProjects.length > 0) titleParts.push('npm 依赖')
   if (androidUpdated.length > 0) titleParts.push('Android 依赖')
@@ -329,10 +299,6 @@ export function buildReport(data, context = {}) {
   if (changedCategories.length > 0) {
     lines.push('### 更新详情', '')
     renderRules(lines, rules)
-    if (dashboard) {
-      lines.push('#### Web 面板', '')
-      renderDashboard(lines, dashboard)
-    }
     renderSingBox(lines, data.singBox)
     renderNpm(lines, npmProjects)
     renderAndroid(lines, android)
@@ -363,7 +329,6 @@ export function buildReport(data, context = {}) {
 export function loadReport(reportDir) {
   return {
     rules: readJson(reportDir, 'rules', []),
-    dashboard: readJson(reportDir, 'dashboard', null),
     singBox: readJson(reportDir, 'singBox', null),
     npm: readJson(reportDir, 'npm', []),
     android: readJson(reportDir, 'android', null),

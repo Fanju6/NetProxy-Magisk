@@ -138,7 +138,7 @@ func TestNodeImportContentWaitsForLifecycleLock(t *testing.T) {
 
 func TestWorkerOptionsIncludesAPIConfig(t *testing.T) {
 	options := newTestOptions(t.TempDir())
-	if got := workerOptions(options).APIConfig; got != paths.New(options.ModuleDir).APIConfig() {
+	if got := WorkerOptions(options).APIConfig; got != paths.New(options.ModuleDir).APIConfig() {
 		t.Fatal("后台宿主未取得 API 配置路径", got)
 	}
 }

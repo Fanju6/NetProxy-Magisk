@@ -8,7 +8,6 @@ on:
       - 'src/module/**'
       - 'src/native/netproxy/**'
       - 'src/android/**'
-      - 'src/webui/**'
       - 'tests/**'
       - '.github/workflows/ci.yml'
       - '.github/workflows/build-module.yml'

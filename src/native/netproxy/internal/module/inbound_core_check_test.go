@@ -255,7 +255,7 @@ func targetCoreFixture(t *testing.T, core string, content []byte) (Options, map[
 	options := NewOptions(root)
 	options.SingBoxPath = core
 	options.StateFile = filepath.Join(root, "state", "service.json")
-	options.WorkerPIDFile = filepath.Join(root, "state", "worker.pid")
+	options.WorkerPIDFile = filepath.Join(root, "state", "daemon.pid")
 	options.ProgressDir = filepath.Join(root, "state", "subscriptions")
 	options.WiFiStateFile = filepath.Join(root, "state", "wifi_state")
 	options.Telemetry = nil
@@ -499,7 +499,7 @@ func TestInboundTargetCoreCheck(t *testing.T) {
 			case "ebpf-default":
 				content = []byte(testInboundConfig)
 			case "tun-default":
-				content = targetCoreRead(t, filepath.Join("..", "..", "..", "..", "module", "config", "inbound", "inbound.json"))
+				content = targetCoreRead(t, filepath.Join("..", "..", "..", "..", "module", "config", "singbox", "inbound.json"))
 			default:
 				content = targetCoreRead(t, filepath.Join("..", "inbound", "testdata", fixture.name+".json"))
 			}

@@ -103,7 +103,7 @@ func TestReadStatusDoesNotWaitForCatalogLock(t *testing.T) {
 		CatalogRoot: root, ModuleConfig: moduleConfig,
 		StateFile:     filepath.Join(temp, "service.json"),
 		ProgressDir:   filepath.Join(temp, "subscriptions"),
-		WorkerPIDFile: filepath.Join(temp, "worker.pid"),
+		WorkerPIDFile: filepath.Join(temp, "daemon.pid"),
 	})
 	if err != nil {
 		t.Fatalf("读取状态不应等待 Catalog 锁: %v", err)
@@ -299,12 +299,12 @@ func TestReadStatusOldSnapshotDoesNotClaimConfiguredMode(t *testing.T) {
 
 func TestProcessMatchingDoesNotMatchControlCommand(t *testing.T) {
 	if processMatches(os.Getpid(), "sing-box") {
-		t.Fatal("当前 netproxyctl 进程不应被识别为 sing-box")
+		t.Fatal("当前 netproxyd 进程不应被识别为 sing-box")
 	}
 	if executableMatches("/data/adb/modules/netproxy/bin/sing-box", "/data/adb/modules/netproxy/bin/sing-box") != true {
 		t.Fatal("相同的可执行文件路径应匹配")
 	}
-	if executableMatches("/data/adb/modules/netproxy/bin/netproxyctl", "/data/adb/modules/netproxy/bin/sing-box") {
+	if executableMatches("/data/adb/modules/netproxy/bin/netproxyd", "/data/adb/modules/netproxy/bin/sing-box") {
 		t.Fatal("不同的可执行文件不应匹配")
 	}
 	if executableMatches("/data/adb/modules/other/bin/sing-box", "/data/adb/modules/netproxy/bin/sing-box") {

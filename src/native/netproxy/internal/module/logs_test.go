@@ -189,7 +189,7 @@ func TestExportLogsIncludesRuntimeConfigAndRedactsSecrets(t *testing.T) {
 	}
 	logDir := filepath.Join(root, "logs")
 	moduleConfig := filepath.Join(root, "config", "module.json")
-	inboundConfig := filepath.Join(root, "config", "inbound", "inbound.json")
+	inboundConfig := filepath.Join(root, "config", "singbox", "inbound.json")
 	singboxDir := filepath.Join(root, "config", "singbox")
 	runtimeDir := filepath.Join(root, "runtime")
 	catalogRoot := filepath.Join(root, "data", "catalog", "group")

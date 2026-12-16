@@ -10,11 +10,9 @@ CLAUDE.local.md
 /.agents/
 /skills-lock.json
 
-# NetProxy WebUI 构建产物
-src/module/webroot/netproxy/
 
 # 本地构建的 NetProxy 原生组件
-src/module/bin/netproxyctl
+src/module/bin/netproxyd
 
 # CI 打包时临时生成的含管理器发行资产
 src/module/NetProxy.apk
@@ -32,12 +30,6 @@ src/android/**/*.jks
 src/android/**/*.keystore
 src/android/**/keystore.properties
 
-# WebUI 本地依赖与构建产物
-src/webui/**/node_modules/
-src/webui/**/dist/
-src/webui/**/.DS_Store
-src/webui/**/*.log
-src/webui/**/*.tsbuildinfo
 
 # 文档站本地依赖、缓存与构建产物
 docs/**/logs/

@@ -9,7 +9,7 @@ func newTestOptions(root string) Options {
 	testDevRoot := filepath.Join(filepath.Dir(root), filepath.Base(root)+"-dev")
 	options.StateFile = filepath.Join(testDevRoot, "service.json")
 	options.ProgressDir = filepath.Join(testDevRoot, "subscriptions")
-	options.WorkerPIDFile = filepath.Join(testDevRoot, "worker.pid")
+	options.WorkerPIDFile = filepath.Join(testDevRoot, "daemon.pid")
 	options.WiFiStateFile = filepath.Join(testDevRoot, "wifi_state")
 	options.ServiceAddress = "127.0.0.1:0"
 	return options

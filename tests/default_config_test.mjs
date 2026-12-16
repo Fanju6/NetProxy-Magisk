@@ -6,7 +6,7 @@ import { test } from 'node:test'
 const root = new URL('../', import.meta.url)
 const readJSON = path => JSON.parse(readFileSync(new URL(path, root), 'utf8'))
 const config = readJSON('src/module/config/singbox/config.json')
-const managed = readJSON('src/module/config/inbound/inbound.json')
+const managed = readJSON('src/module/config/singbox/inbound.json')
 const upstream = readJSON('tests/fixtures/singbox-upstream.json')
 const { raw: resources, singBox } = readJSON('.github/resources.json')
 const list = value => value === undefined ? [] : Array.isArray(value) ? value : [value]
@@ -28,13 +28,13 @@ test('默认配置只提供 Proxy 和 Auto 策略组，并保留模式与 DNS �
   expected.$schema = `https://raw.githubusercontent.com/${singBox.repo}/${singBox.currentVersion}/docs/schema.json`
   expected.route.default_http_client = 's-download'
   expected.log.output = 'stderr'
-  expected.experimental.cache_file.path = '/data/adb/modules/netproxy/config/singbox/cache.db'
+  expected.experimental.cache_file.path = '/data/adb/modules/netproxy/data/singbox/cache.db'
   expected.experimental.clash_api.external_controller = '127.0.0.1:9999'
   delete expected.experimental.clash_api.external_ui
   delete expected.experimental.clash_api.external_ui_download_url
   expected.services[0].listen = '127.0.0.1'
   expected.services[0].listen_port = 9090
-  expected.services[0].dashboard.path = '/data/adb/modules/netproxy/webroot/sing-box-dashboard'
+  delete expected.services[0].dashboard
   expected.inbounds = expected.inbounds.filter(inbound => inbound.type !== 'ebpf')
   expected.inbounds[0].listen = '127.0.0.1'
   expected.outbounds = [

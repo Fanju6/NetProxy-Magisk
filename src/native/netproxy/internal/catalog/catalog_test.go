@@ -67,6 +67,20 @@ func TestScanAndBuildRuntime(t *testing.T) {
 	}
 }
 
+func TestOfflineInspectionLeavesCatalogTransactionsAlone(t *testing.T) {
+	root := t.TempDir()
+	tx := filepath.Join(root, stagingDirName, txPrefix+"pending")
+	if err := os.MkdirAll(tx, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := InspectRuntime(t.Context(), root, nil); err == nil {
+		t.Fatal("accepted pending transaction")
+	}
+	if _, err := os.Stat(tx); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestConcurrentCreationAllocatesNamesAcrossResourceTypes(t *testing.T) {
 	root := t.TempDir()
 	const name = "我的机场"

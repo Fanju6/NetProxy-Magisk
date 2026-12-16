@@ -18,6 +18,7 @@ import (
 	"runtime"
 	"runtime/metrics"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -105,6 +106,14 @@ func (s *Server) Serve(ctx context.Context) error {
 	listener, err := net.Listen("tcp", s.config.Listen)
 	if err != nil {
 		return err
+	}
+	if s.options.WorkerPIDFile != "" {
+		ready := s.options.WorkerPIDFile + ".ready"
+		if err := os.WriteFile(ready, []byte(strconv.Itoa(os.Getpid())), 0600); err != nil {
+			listener.Close()
+			return err
+		}
+		defer os.Remove(ready)
 	}
 	return s.serveListener(ctx, listener)
 }
@@ -252,7 +261,7 @@ func (s *Server) registerRoute(pattern string, budget time.Duration, expensive, 
 			return
 		}
 		if pattern != "GET /api/v1/info" && pattern != "POST /api/v1/auth/provision" && !strings.Contains(pattern, "/android/") {
-			moduleapp.RecordActivity(ctx, s.options, false)
+			moduleapp.RecordActivity(ctx, s.options)
 		}
 		writeResult(w, http.StatusOK, response)
 	})

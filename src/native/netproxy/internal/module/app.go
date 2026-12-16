@@ -94,6 +94,10 @@ type AppPolicy struct {
 
 // Prepare 生成 Catalog、出站和当前受管入站运行时配置。
 func Prepare(ctx context.Context, options Options) (PrepareResult, error) {
+	return prepareRuntime(ctx, options, false)
+}
+
+func prepareRuntime(ctx context.Context, options Options, offline bool) (PrepareResult, error) {
 	if err := options.validate(); err != nil {
 		return PrepareResult{}, err
 	}
@@ -113,7 +117,11 @@ func Prepare(ctx context.Context, options Options) (PrepareResult, error) {
 	if config.Backend == "tun" {
 		validate = validateTUNProvider
 	}
-	runtime, err := catalog.BuildRuntimeChecked(ctx, options.CatalogRoot, validate)
+	project := catalog.BuildRuntimeChecked
+	if offline {
+		project = catalog.InspectRuntime
+	}
+	runtime, err := project(ctx, options.CatalogRoot, validate)
 	if err != nil {
 		return PrepareResult{}, err
 	}
@@ -306,15 +314,12 @@ func addPackageRef(current []string, value string) []string {
 }
 
 // RecordActivity 仅记录公共客户端的活跃；停服入口不能为统计重新启动 Worker。
-func RecordActivity(ctx context.Context, options Options, startWorker bool) {
+func RecordActivity(ctx context.Context, options Options) {
 	if options.Telemetry == nil || ctx.Err() != nil {
 		return
 	}
 	if added, err := options.Telemetry.RecordActive(time.Now()); added && err == nil {
 		options.Telemetry.Notify()
-		if startWorker {
-			_ = EnsureWorker(ctx, options)
-		}
 	}
 }
 

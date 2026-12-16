@@ -2,7 +2,7 @@
 set -eu
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-NETPROXYCTL_BIN="${1:-$ROOT/src/module/bin/netproxyctl}"
+DAEMON="${1:-$ROOT/src/module/bin/netproxyd}"
 TMP_ROOT="$(mktemp -d)"
 trap 'rm -rf "$TMP_ROOT"' EXIT INT TERM
 export NETPROXY_DEV_ROOT="$TMP_ROOT/state"
@@ -14,12 +14,10 @@ CATALOG_DIR="$TEST_MODULE/data/catalog"
 SINGBOX_DIR="$MODDIR/config/singbox"
 MIXED_INBOUND_FILE="$SINGBOX_DIR/config.json"
 SUBSCRIPTION_UPDATE_SOURCE="$ROOT/src/native/netproxy/internal/subscription/update.go"
-CATALOG_LIST_OUTPUT="$TMP_ROOT/catalog-list.json"
-CATALOG_SHOW_OUTPUT="$TMP_ROOT/catalog-show.json"
 
-mkdir -p "$TEST_MODULE/config/inbound" "$CATALOG_DIR/default" "$CATALOG_DIR/secondary" "$CATALOG_DIR/staging"
+mkdir -p "$TEST_MODULE/config/singbox" "$CATALOG_DIR/default" "$CATALOG_DIR/secondary" "$CATALOG_DIR/staging"
 cp "$MODDIR/config/module.json" "$MODULE_JSON"
-cp "$MODDIR/config/inbound/inbound.json" "$TEST_MODULE/config/inbound/inbound.json"
+cp "$MODDIR/config/singbox/inbound.json" "$TEST_MODULE/config/singbox/inbound.json"
 mkdir -p "$TEST_MODULE/config/singbox" "$TEST_MODULE/runtime"
 cp "$SINGBOX_DIR/config.json" "$TEST_MODULE/config/singbox/config.json"
 printf '%s\n' '{"inbounds":[],"providers":[],"outbounds":[]}' > "$TEST_MODULE/runtime/config.json"
@@ -33,43 +31,56 @@ printf '%s\n' '{"outbounds":[{"type":"socks","tag":"SOCKS","server":"example.com
 printf '%s\n' '{"outbounds":[{"type":"http","tag":"HTTP","server":"example.net","server_port":8080}]}' \
   > "$CATALOG_DIR/secondary/provider.json"
 
-NETPROXY_MODULE_DIR="$TEST_MODULE" SUB_RUNTIME_DIR="$TMP_ROOT/subscriptions" \
-  "$NETPROXYCTL_BIN" --json catalog list > "$CATALOG_LIST_OUTPUT"
-grep -q '"code":"catalog.groups"' "$CATALOG_LIST_OUTPUT"
-grep -q '"id":"default"' "$CATALOG_LIST_OUTPUT"
-grep -q '"runtime_tag":"本地配置"' "$CATALOG_LIST_OUTPUT"
-grep -q '"id":"secondary"' "$CATALOG_LIST_OUTPUT"
-grep -q '"runtime_tag":"备用配置"' "$CATALOG_LIST_OUTPUT"
+export NETPROXY_MODULE_DIR="$TEST_MODULE"
+"$DAEMON" &
+DAEMON_PID=$!
+export DAEMON_PID
+trap 'kill "$DAEMON_PID" 2>/dev/null || true; wait "$DAEMON_PID" || true; rm -rf "$TMP_ROOT"' EXIT INT TERM
+for i in $(seq 1 100); do
+  [ -s "$NETPROXY_DEV_ROOT/daemon.pid.ready" ] && break
+  sleep 0.1
+done
+[ "$(cat "$NETPROXY_DEV_ROOT/daemon.pid.ready")" = "$DAEMON_PID" ]
+if "$DAEMON" 2>/dev/null; then exit 1; fi
+if "$DAEMON" service status 2>/dev/null; then exit 1; fi
 
-NETPROXY_MODULE_DIR="$TEST_MODULE" SUB_RUNTIME_DIR="$TMP_ROOT/subscriptions" \
-  "$NETPROXYCTL_BIN" --json catalog show default > "$CATALOG_SHOW_OUTPUT"
-grep -q '"code":"catalog.show"' "$CATALOG_SHOW_OUTPUT"
-grep -q '"tag":"SOCKS"' "$CATALOG_SHOW_OUTPUT"
-
-# 在隔离模块目录验证客户端共同消费的目标、revision 和空实例状态，不启动核心。
-node --input-type=module - "$NETPROXYCTL_BIN" "$TEST_MODULE" <<'NODE'
+node --input-type=module - "$TEST_MODULE" <<'NODE'
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import https from 'node:https';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const [binary, moduleDir] = process.argv.slice(2);
-const env = { ...process.env, NETPROXY_MODULE_DIR: moduleDir };
-const run = (...args) => {
-  const result = spawnSync(binary, ['--json', ...args], { env, encoding: 'utf8', timeout: 15000 });
-  assert.ifError(result.error);
-  const response = JSON.parse(result.stdout);
-  assert.equal(response.schema, 1);
-  assert.equal(response.ok, result.status === 0);
-  return response;
-};
-const success = (...args) => {
-  const response = run(...args);
-  assert.equal(response.ok, true, response.message);
+const moduleDir = process.argv[2];
+const config = JSON.parse(readFileSync(join(moduleDir,'data/identity/api.json')));
+function request(method,path,query={},body) {
+  return new Promise((resolve,reject)=>{
+    const url = new URL('https://' + config.listen + '/api/v1/' + path);
+    url.search = new URLSearchParams(query);
+    const req = https.request(url,{method,ca:config.certificate,headers:{
+      Authorization:'Bearer '+config.secret,'Content-Type':'application/json'
+    }},res=>{
+      let text='';
+      res.setEncoding('utf8');
+      res.on('data',chunk=>text+=chunk);
+      res.on('end',()=>{try{resolve(JSON.parse(text))}catch(err){reject(err)}});
+    });
+    req.on('error',reject);
+    req.end(JSON.stringify(body));
+  });
+}
+async function get(path,query){
+  const response=await request('GET',path,query);
+  assert.equal(response.schema,1);
+  assert.equal(response.ok,true,response.message);
   return response.data;
-};
-const documents = success('config', 'list');
+}
+const groups=await get('catalog');
+for(const [id,tag] of [['default','本地配置'],['secondary','备用配置']]){
+  assert.equal(groups.find(g=>g.id===id).runtime_tag,tag);
+}
+assert.match(JSON.stringify(await get('nodes',{group_id:'default'})),/"tag":"SOCKS"/);
+const documents = (await get('configs'));
 assert.deepEqual(documents.filter(item => item.category === 'inbound').map(item => item.id),
   ['inbound', 'inbound/backend', 'inbound/root_policy', 'inbound/app', 'inbound/ebpf', 'inbound/tun']);
 assert.equal(new Set(documents.map(item => item.id)).size, documents.length);
@@ -77,56 +88,53 @@ const modulePath = join(moduleDir, 'config', 'module.json');
 const moduleConfig = JSON.parse(readFileSync(modulePath, 'utf8'));
 const moduleTargets = ['module', 'module/wifi', 'module/auto_start'];
 for (const target of moduleTargets) {
-  const read = success('config', 'read', target);
+  const read = (await get('config',{target}));
   assert.equal(read.target, target);
   assert.equal(read.revision, createHash('sha256').update(read.content).digest('hex'));
   const section = target.split('/')[1];
   assert.deepEqual(JSON.parse(read.content), section ? { [section]: moduleConfig[section] } : moduleConfig);
 }
-const moduleSource = join(moduleDir, 'module-candidate.json');
-const moduleRead = target => success('config', 'read', target);
-const moduleWrite = (action, target, content, revision) => {
-  writeFileSync(moduleSource, JSON.stringify(content));
-  return run('config', action, '--revision', revision, target, moduleSource);
-};
-const full = moduleRead('module');
-const appliedModule = moduleWrite('apply', 'module', moduleConfig, full.revision);
+const moduleRead = target => get('config',{target});
+const moduleWrite = (action,target,content,revision) =>
+  request(action === 'apply' ? 'PUT' : 'POST', action === 'apply' ? 'config' : 'config/validate', {target}, {revision,content:JSON.stringify(content)});
+const full = (await moduleRead('module'));
+const appliedModule = (await moduleWrite('apply', 'module', moduleConfig, full.revision));
 assert.equal(appliedModule.ok, true, appliedModule.message);
-assert.deepEqual(JSON.parse(moduleRead('module').content), moduleConfig);
-const wifi = moduleRead('module/wifi');
-const autoStart = moduleRead('module/auto_start');
+assert.deepEqual(JSON.parse((await moduleRead('module')).content), moduleConfig);
+const wifi = (await moduleRead('module/wifi'));
+const autoStart = (await moduleRead('module/auto_start'));
 const nextWiFi = { ...moduleConfig.wifi, blacklist: [' Home, Wi-Fi ', 'Office'] };
-assert.equal(moduleWrite('validate', 'module/wifi', { wifi: nextWiFi }, wifi.revision).ok, true);
-assert.deepEqual(JSON.parse(moduleRead('module/wifi').content), { wifi: moduleConfig.wifi });
-const appliedWiFi = moduleWrite('apply', 'module/wifi', { wifi: nextWiFi }, wifi.revision);
+assert.equal((await moduleWrite('validate', 'module/wifi', { wifi: nextWiFi }, wifi.revision)).ok, true);
+assert.deepEqual(JSON.parse((await moduleRead('module/wifi')).content), { wifi: moduleConfig.wifi });
+const appliedWiFi = (await moduleWrite('apply', 'module/wifi', { wifi: nextWiFi }, wifi.revision));
 assert.equal(appliedWiFi.ok, true, appliedWiFi.message);
-assert.equal(appliedWiFi.data.revision, moduleRead('module/wifi').revision);
-assert.equal(moduleRead('module/auto_start').revision, autoStart.revision);
-const wifiRevision = moduleRead('module/wifi').revision;
-const appliedAutoStart = moduleWrite('apply', 'module/auto_start', { auto_start: true }, autoStart.revision);
+assert.equal(appliedWiFi.data.revision, (await moduleRead('module/wifi')).revision);
+assert.equal((await moduleRead('module/auto_start')).revision, autoStart.revision);
+const wifiRevision = (await moduleRead('module/wifi')).revision;
+const appliedAutoStart = (await moduleWrite('apply', 'module/auto_start', { auto_start: true }, autoStart.revision));
 assert.equal(appliedAutoStart.ok, true, appliedAutoStart.message);
-assert.equal(appliedAutoStart.data.revision, moduleRead('module/auto_start').revision);
-assert.equal(moduleRead('module/wifi').revision, wifiRevision);
-assert.deepEqual(JSON.parse(moduleRead('module').content), { ...moduleConfig, auto_start: true, wifi: nextWiFi });
+assert.equal(appliedAutoStart.data.revision, (await moduleRead('module/auto_start')).revision);
+assert.equal((await moduleRead('module/wifi')).revision, wifiRevision);
+assert.deepEqual(JSON.parse((await moduleRead('module')).content), { ...moduleConfig, auto_start: true, wifi: nextWiFi });
 for (const action of ['apply', 'validate']) {
-  assert.equal(moduleWrite(action, 'module/wifi', { wifi: moduleConfig.wifi }, wifi.revision).code, 'config.conflict');
-  assert.equal(moduleWrite(action, 'module/auto_start', { auto_start: false }, autoStart.revision).code, 'config.conflict');
+  assert.equal((await moduleWrite(action, 'module/wifi', { wifi: moduleConfig.wifi }, wifi.revision)).code, 'config.conflict');
+  assert.equal((await moduleWrite(action, 'module/auto_start', { auto_start: false }, autoStart.revision)).code, 'config.conflict');
   for (const target of moduleTargets.slice(1)) {
-    const revision = moduleRead(target).revision;
-    assert.equal(moduleWrite(action, target, {}, revision).ok, false);
-    assert.equal(moduleWrite(action, target, moduleConfig, revision).ok, false);
+    const revision = (await moduleRead(target)).revision;
+    assert.equal((await moduleWrite(action, target, {}, revision)).ok, false);
+    assert.equal((await moduleWrite(action, target, moduleConfig, revision)).ok, false);
   }
 }
-assert.deepEqual(JSON.parse(moduleRead('module').content), { ...moduleConfig, auto_start: true, wifi: nextWiFi });
-const stopped = success('service', 'status');
+assert.deepEqual(JSON.parse((await moduleRead('module')).content), { ...moduleConfig, auto_start: true, wifi: nextWiFi });
+const stopped = (await get('service'));
 assert.equal(stopped.pid, null);
-assert.equal(stopped.worker_pid, null);
-const inboundPath = join(moduleDir, 'config', 'inbound', 'inbound.json');
+assert.equal(stopped.worker_pid, Number(process.env.DAEMON_PID));
+const inboundPath = join(moduleDir, 'config', 'singbox', 'inbound.json');
 const template = JSON.parse(readFileSync(inboundPath, 'utf8'));
 for (const target of ['inbound', 'inbound/backend', 'inbound/root_policy', 'inbound/app', 'inbound/ebpf', 'inbound/tun']) {
   const document = documents.find(item => item.id === target);
   assert.equal(document.editable, true);
-  const read = success('config', 'read', target);
+  const read = (await get('config',{target}));
   assert.equal(read.target, target);
   assert.equal(read.revision, createHash('sha256').update(read.content).digest('hex'));
   const content = JSON.parse(read.content);
@@ -142,24 +150,30 @@ assert.deepEqual(documents.filter(item => item.category === 'runtime').map(item 
   ['runtime/config.json']);
 for (const target of ['runtime/config.json']) {
   assert.equal(documents.find(item => item.id === target).editable, false);
-  success('config', 'read', target);
-  assert.equal(run('config', 'apply', target, inboundPath).ok, false);
+  (await get('config',{target}));
+  assert.equal((await request('PUT','config',{target},{content:'{}',revision:'invalid'})).ok, false);
 }
 for (const target of ['ebpf', 'runtime/ebpf.json', 'inbound/unknown', 'module/selection', 'module/unknown']) {
-  assert.equal(run('config', 'read', target).ok, false);
-  assert.equal(run('config', 'apply', target, inboundPath).ok, false);
+  assert.equal((await request('GET','config',{target})).ok, false);
+  assert.equal((await request('PUT','config',{target},{content:'{}',revision:'invalid'})).ok, false);
 }
-assert.equal(run('tun', 'status').code, 'usage.invalid');
+assert.equal((await (await request('GET','tun'))).ok,false);
 for (const backend of ['ebpf', 'tun']) {
   template.backend = backend;
   writeFileSync(inboundPath, JSON.stringify(template));
-  const status = success('service', 'status');
+  const status = (await get('service'));
   assert.equal(status.configured_backend, backend);
   assert.equal(status.active_backend, null);
   assert.equal(status.pid, null);
   assert.equal(['stopped', 'failed'].includes(status.state), true);
 }
 NODE
+"$DAEMON" stop
+wait "$DAEMON_PID"
+trap 'rm -rf "$TMP_ROOT"' EXIT INT TERM
+[ ! -e "$NETPROXY_DEV_ROOT/daemon.pid" ]
+[ ! -e "$NETPROXY_DEV_ROOT/daemon.pid.ready" ]
+
 
 grep -q '"external_controller": "127.0.0.1:9999"' "$SINGBOX_DIR/config.json"
 grep -q '"listen": "127.0.0.1"' "$SINGBOX_DIR/config.json"

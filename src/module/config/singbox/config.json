@@ -7,7 +7,7 @@
     "timestamp": true
   },
   "experimental": {
-    "cache_file": { "enabled": true, "path": "/data/adb/modules/netproxy/config/singbox/cache.db" },
+    "cache_file": { "enabled": true, "path": "/data/adb/modules/netproxy/data/singbox/cache.db" },
     "clash_api": { "default_mode": "Rule", "external_controller": "127.0.0.1:9999", "secret": "singbox" }
   },
   "services": [
@@ -15,12 +15,7 @@
       "type": "api",
       "listen": "127.0.0.1",
       "listen_port": 9090,
-      "secret": "singbox",
-      "dashboard": {
-        "enabled": true,
-        "path": "/data/adb/modules/netproxy/webroot/sing-box-dashboard",
-        "http_client": "s-download"
-      }
+      "secret": "singbox"
     }
   ],
   "http_clients": [

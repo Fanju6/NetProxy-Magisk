@@ -7,16 +7,15 @@ import (
 	"io"
 	"log"
 	"os"
-	"os/exec"
+
 	"runtime"
 	"runtime/debug"
 	"strings"
 	"time"
 
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/logfile"
+	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/processlock"
 )
-
-const workerStartTimeout = 2 * time.Second
 
 // RunProcess 安装系统信号并运行 Worker。
 func RunProcess(ctx context.Context, options Options, logger *log.Logger) error {
@@ -31,6 +30,11 @@ func RunProcess(ctx context.Context, options Options, logger *log.Logger) error 
 	if err := validateOptions(options); err != nil {
 		return err
 	}
+	lock, err := processlock.TryAcquire(options.PIDFile + ".flock")
+	if err != nil {
+		return err
+	}
+	defer lock.Release()
 	if err := acquirePID(options.PIDFile); err != nil {
 		return err
 	}
@@ -40,6 +44,11 @@ func RunProcess(ctx context.Context, options Options, logger *log.Logger) error 
 	defer cleanup()
 	processContext, cancel := context.WithCancel(processContext)
 	defer cancel()
+	if options.Initialize != nil {
+		if err := options.Initialize(processContext); err != nil {
+			return err
+		}
+	}
 	if options.RunServer == nil {
 		return Run(processContext, options, wake, logger)
 	}
@@ -63,7 +72,7 @@ func RunProcess(ctx context.Context, options Options, logger *log.Logger) error 
 	}()
 	serverDone := make(chan error, 1)
 	go func() { serverDone <- options.RunServer(processContext, serverWake) }()
-	err := Run(processContext, options, taskWake, logger)
+	err = Run(processContext, options, taskWake, logger)
 	cancel()
 	serverErr := <-serverDone
 	<-wakeDone
@@ -75,54 +84,6 @@ func prepareProcessEnvironment() error {
 	return errors.Join(os.Chdir("/"), os.Unsetenv("TMPDIR"))
 }
 
-// Start 启动唯一后台实例；API 不因核心停止或没有调度任务而退出。
-func Start(ctx context.Context, options Options, executable string) (Status, error) {
-	if err := validateOptions(options); err != nil {
-		return Status{}, err
-	}
-	if pid := readPID(options.PIDFile); pid > 0 && isWorkerProcessPID(pid) {
-		_ = wakeProcess(pid)
-		return Status{State: "running", PID: pid}, nil
-	}
-	nearest, err := NextUpdate(ctx, options.Root, options.Now())
-	if err != nil && options.Telemetry == nil && options.APIConfig == "" {
-		return Status{}, err
-	}
-	if nearest == 0 && !(options.NetworkWatchEnabled && options.NetworkEvaluate != nil) && options.Telemetry == nil && options.APIConfig == "" {
-		return Status{State: "stopped", Nearest: 0}, nil
-	}
-	if executable == "" {
-		return Status{}, errors.New("Worker 可执行文件不能为空")
-	}
-	arguments := []string{"__internal", "worker", "run"}
-	arguments = appendWorkerFlags(arguments, options)
-	// 调用方 context 只约束启动确认；成功驻留后不能因公共命令返回而杀死 Worker。
-	if err := ctx.Err(); err != nil {
-		return Status{}, err
-	}
-	command := exec.Command(executable, arguments...)
-	devNull, err := os.OpenFile(os.DevNull, os.O_RDWR, 0)
-	if err != nil {
-		return Status{}, err
-	}
-	defer devNull.Close()
-	command.Stdin = devNull
-	command.Stdout = devNull
-	command.Stderr = devNull
-	detachCommand(command)
-	if err := command.Start(); err != nil {
-		return Status{}, err
-	}
-	pid := command.Process.Pid
-	if err := waitForWorkerPID(ctx, options.PIDFile, pid, workerStartTimeout); err != nil {
-		_ = terminateProcess(pid)
-		_ = command.Process.Release()
-		return Status{}, err
-	}
-	_ = command.Process.Release()
-	return Status{State: "running", PID: pid, Nearest: nearest}, nil
-}
-
 // Wake 仅通知已存在的 Worker，不因保存停止状态的配置而启动后台进程。
 func Wake(options Options) error {
 	if pid := readPID(options.PIDFile); pid > 0 && isWorkerProcessPID(pid) {
@@ -131,33 +92,10 @@ func Wake(options Options) error {
 	return nil
 }
 
-func waitForWorkerPID(ctx context.Context, path string, pid int, timeout time.Duration) error {
-	if pid <= 0 {
-		return errors.New("Worker 启动失败：进程 PID 无效")
-	}
-	deadline := time.NewTimer(timeout)
-	defer deadline.Stop()
-	ticker := time.NewTicker(10 * time.Millisecond)
-	defer ticker.Stop()
-	for {
-		if readPID(path) == pid {
-			return nil
-		}
-		select {
-		case <-ctx.Done():
-			return fmt.Errorf("Worker 启动被取消: %w", ctx.Err())
-		case <-deadline.C:
-			return errors.New("Worker 启动失败：PID 状态未成功写入")
-		case <-ticker.C:
-		}
-	}
-}
-
 // Stop 请求 Worker 优雅退出。
 func Stop(options Options) error {
 	pid := readPID(options.PIDFile)
 	if pid <= 0 || !isWorkerProcessPID(pid) {
-		_ = os.Remove(options.PIDFile)
 		return nil
 	}
 	if err := terminateProcess(pid); err != nil {
@@ -171,18 +109,6 @@ func Stop(options Options) error {
 		return fmt.Errorf("Worker 未在限定时间内退出: %d", pid)
 	}
 	return nil
-}
-
-func appendWorkerFlags(arguments []string, options Options) []string {
-	arguments = append(arguments, "--root", options.Root, "--progress-dir", options.ProgressDir,
-		"--pid-file", options.PIDFile, "--log-file", options.LogFile,
-		"--module-config", options.ModuleConfig,
-		"--sing-box", options.SingBoxPath, "--service-address", options.ServiceAddress,
-		"--service-secret", options.ServiceSecret)
-	if options.APIConfig != "" {
-		arguments = append(arguments, "--api-config", options.APIConfig)
-	}
-	return arguments
 }
 
 // OpenLogger 创建 Worker 日志。日志文件为空时返回 stderr logger。

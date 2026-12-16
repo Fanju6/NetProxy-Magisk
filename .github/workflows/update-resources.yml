@@ -228,7 +228,6 @@ jobs:
           cache: npm
           cache-dependency-path: |
             docs/package-lock.json
-            src/webui/package-lock.json
 
       - name: 更新原始资源文件
         id: raw
@@ -366,108 +365,6 @@ jobs:
 
           jq . <<< "$report" > "$UPDATE_REPORT_DIR/rules.json"
 
-      - name: 更新 sing-box Dashboard
-        id: singbox_dashboard
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          repo="$(jq -r '.githubArchive[0].repo' .github/resources.json)"
-          ref="$(jq -r '.githubArchive[0].ref' .github/resources.json)"
-          dest="$(jq -r '.githubArchive[0].path' .github/resources.json)"
-          current="$(jq -r '.githubArchive[0].currentCommit' .github/resources.json)"
-          current_source="$(jq -r '.githubArchive[0].currentSourceCommit // empty' .github/resources.json)"
-          latest_json="$(gh api "repos/${repo}/commits/${ref}")"
-          latest="$(jq -r '.sha' <<< "$latest_json")"
-          latest_source="$(jq -r '.commit.message' <<< "$latest_json" | sed -nE 's/^Deploy ([0-9a-f]{40}).*/\1/p')"
-
-          echo "sing-box Dashboard 当前: '${current:-无}'，最新: '$latest'"
-
-          if [ "$latest" != "$current" ]; then
-            echo "发现上游更新，开始同步..."
-            rm -rf tmp-sing-box-dashboard
-            mkdir -p tmp-sing-box-dashboard/extract
-
-            if curl -fsSL --retry 3 --connect-timeout 15 \
-              "https://github.com/${repo}/archive/${latest}.zip" \
-              -o tmp-sing-box-dashboard/dashboard.zip; then
-              unzip -q tmp-sing-box-dashboard/dashboard.zip -d tmp-sing-box-dashboard/extract
-              srcdir="$(find tmp-sing-box-dashboard/extract -mindepth 1 -maxdepth 1 -type d | head -n 1)"
-
-              if [ -n "$srcdir" ] && [ -f "$srcdir/index.html" ]; then
-                rm -rf "$dest"
-                mkdir -p "$dest"
-                cp -r "$srcdir"/. "$dest"/
-
-                tmpjson="$(mktemp)"
-                jq --arg commit "$latest" --arg sourceCommit "$latest_source" \
-                  '.githubArchive[0].currentCommit = $commit |
-                   if $sourceCommit != ""
-                   then .githubArchive[0].currentSourceCommit = $sourceCommit
-                   else .
-                   end' \
-                  .github/resources.json > "$tmpjson"
-                mv "$tmpjson" .github/resources.json
-
-                compare_json='{}'
-                if [ -n "$current_source" ] && [ -n "$latest_source" ] && [ "$current_source" != "$latest_source" ]; then
-                  compare_json="$(gh api "repos/${repo}/compare/${current_source}...${latest_source}" 2>/dev/null || printf '{}')"
-                fi
-
-                commits="$(jq -c '[.commits[]? | {
-                  sha: .sha,
-                  message: .commit.message,
-                  date: .commit.committer.date,
-                  url: .html_url
-                }]' <<< "$compare_json")"
-                file_count="$(jq '[.files[]?] | length' <<< "$compare_json")"
-                additions="$(jq '[.files[]?.additions] | add // 0' <<< "$compare_json")"
-                deletions="$(jq '[.files[]?.deletions] | add // 0' <<< "$compare_json")"
-                compare_url="$(jq -r '.html_url // empty' <<< "$compare_json")"
-
-                jq -n \
-                  --arg name "sing-box Dashboard" \
-                  --arg repo "$repo" \
-                  --arg path "$dest" \
-                  --arg currentCommit "$current" \
-                  --arg latestCommit "$latest" \
-                  --arg currentSourceCommit "$current_source" \
-                  --arg latestSourceCommit "$latest_source" \
-                  --arg deployCommitUrl "$(jq -r '.html_url // empty' <<< "$latest_json")" \
-                  --arg compareUrl "$compare_url" \
-                  --argjson fileCount "$file_count" \
-                  --argjson additions "$additions" \
-                  --argjson deletions "$deletions" \
-                  --argjson commits "$commits" \
-                  '{
-                    name: $name,
-                    repo: $repo,
-                    path: $path,
-                    currentCommit: $currentCommit,
-                    latestCommit: $latestCommit,
-                    currentSourceCommit: $currentSourceCommit,
-                    latestSourceCommit: $latestSourceCommit,
-                    deployCommitUrl: $deployCommitUrl,
-                    compareUrl: $compareUrl,
-                    fileCount: $fileCount,
-                    additions: $additions,
-                    deletions: $deletions,
-                    commits: $commits
-                  }' > "$UPDATE_REPORT_DIR/sing-box-dashboard.json"
-              else
-                echo "::warning::归档中没有找到 Dashboard 入口文件，跳过更新"
-              fi
-            else
-              echo "::warning::下载 sing-box Dashboard 失败，跳过更新"
-            fi
-
-            rm -rf tmp-sing-box-dashboard
-          else
-            echo "已是最新，跳过"
-          fi
-
       - name: 更新 npm 依赖
         id: npm
         shell: bash
@@ -550,7 +447,6 @@ jobs:
           }
 
           update_npm_project "docs" "文档站"
-          update_npm_project "src/webui" "WebUI"
 
           jq . <<< "$report" > "$UPDATE_REPORT_DIR/npm.json"
 
@@ -651,7 +547,7 @@ jobs:
           set -euo pipefail
 
           checks='[]'
-          for project in docs src/webui; do
+          for project in docs; do
             if ! git diff --quiet -- "$project"; then
               npm ci --prefix "$project" --no-audit --no-fund
               npm run build --prefix "$project"

@@ -4,16 +4,12 @@ package worker
 
 import (
 	"os"
-	"os/exec"
+
 	"strconv"
 	"strings"
 	"syscall"
 	"time"
 )
-
-func detachCommand(command *exec.Cmd) {
-	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-}
 
 func isProcessRunningPID(pid int) bool {
 	if pid <= 0 {
@@ -26,20 +22,17 @@ func isProcessRunningPID(pid int) bool {
 }
 
 func isWorkerProcessPID(pid int) bool {
-	if !isProcessRunningPID(pid) {
-		return false
-	}
-	content, err := os.ReadFile("/proc/" + itoa(pid) + "/cmdline")
+	self, err := os.Stat("/proc/self/exe")
 	if err != nil {
 		return false
 	}
-	arguments := strings.Split(string(content), "\x00")
-	for index, argument := range arguments {
-		if argument == "worker" && index+1 < len(arguments) && arguments[index+1] == "run" {
-			return true
-		}
+	root := "/proc/" + itoa(pid)
+	other, err := os.Stat(root + "/exe")
+	if err != nil || !os.SameFile(self, other) {
+		return false
 	}
-	return false
+	cmd, err := os.ReadFile(root + "/cmdline")
+	return err == nil && strings.Count(string(cmd), "\x00") == 1
 }
 
 func isProcessRunning(binary string) bool {

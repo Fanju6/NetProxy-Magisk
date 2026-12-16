@@ -180,14 +180,5 @@
       "tfogo_checklinkname0",
       "with_ebpf"
     ]
-  },
-  "githubArchive": [
-    {
-      "path": "src/module/webroot/sing-box-dashboard",
-      "repo": "SagerNet/sing-box-dashboard",
-      "ref": "gh-pages",
-      "currentCommit": "bec64e5eed3044d9e651babe8314c72b160f73b9",
-      "currentSourceCommit": "3a163ae240bc106fb0bb2c8892dc018cf83b6d09"
-    }
-  ]
+  }
 }

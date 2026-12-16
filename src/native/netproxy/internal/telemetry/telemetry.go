@@ -78,7 +78,7 @@ type compatibility struct {
 	Manufacturer  string
 }
 
-// Reporter 由 CLI 与唯一 Worker 共用同一状态文件；HTTP 只在 Worker 中执行。
+// Reporter 由 管理 API 与调度任务 共用同一状态文件；HTTP 只在 Worker 中执行。
 type Reporter struct {
 	statePath, lockPath, token, endpoint string
 	version, versionCode                 string
@@ -461,7 +461,7 @@ func (r *Reporter) flush(ctx context.Context, now time.Time) (time.Time, error) 
 			delays := [...]time.Duration{15 * time.Minute, time.Hour, 6 * time.Hour}
 			s.NextAttempt = now.Add(max(wait, delays[s.RetryCount-1]))
 		} else {
-			// 仅确认本次快照，HTTP 期间其他 CLI 新增的事件不得丢失。
+			// 仅确认本次快照，HTTP 期间其他请求 新增的事件不得丢失。
 			s.Pending = slices.DeleteFunc(s.Pending, func(e event) bool {
 				return slices.ContainsFunc(snapshot, func(sent event) bool { return sent.UUID == e.UUID })
 			})
@@ -493,7 +493,7 @@ func (r *Reporter) send(ctx context.Context, events []event, now time.Time) (tim
 		// 查询失败保留空值，下次既有上传机会只重试缺失字段；成功的 unknown 也可缓存。
 		r.compatibility = r.inspect(ctx, r.compatibility)
 	}
-	// 身份只在 Worker 中派生，CLI 和离线队列均不保存设备标识。
+	// 身份只在 Worker 中派生，客户端和离线队列均不保存设备标识。
 	for i := range events {
 		events[i].Properties.DistinctID = r.deviceID
 		events[i].Properties.RootFramework = cmp.Or(r.compatibility.RootFramework, "unknown")

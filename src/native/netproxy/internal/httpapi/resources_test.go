@@ -63,7 +63,7 @@ func resourceFixture(t testing.TB) *Server {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	config, err := apiconfig.Initialize(t.Context(), filepath.Join(root, "config", "api.json"))
+	config, err := apiconfig.Initialize(t.Context(), paths.New(root).APIConfig())
 	if err != nil {
 		t.Fatal(err)
 	}

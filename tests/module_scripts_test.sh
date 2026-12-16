@@ -26,7 +26,7 @@ check_service_bridge() {
     printf '%s\n' "缺少模块开机桥接脚本: $MODULE_DIR/service.sh" >&2
     return 1
   }
-  grep -q '__internal boot' "$MODULE_DIR/service.sh"
+  grep -q 'NETPROXY_START=boot' "$MODULE_DIR/service.sh"
   ! grep -q 'module boot' "$MODULE_DIR/service.sh"
   ! grep -q 'setuidgid\|nohup\|service_main' "$MODULE_DIR/service.sh"
 }
@@ -35,7 +35,7 @@ check_service_bridge() {
 # 确认管理器操作按钮不在 Shell 中推断服务状态
 #######################################
 check_action_bridge() {
-  grep -q 'service toggle' "$MODULE_DIR/action.sh"
+  grep -q 'am start' "$MODULE_DIR/action.sh"
   ! grep -q 'pidof\|is_sing_box_running' "$MODULE_DIR/action.sh"
   ! grep -q 'grep.*schema\|grep.*json' "$MODULE_DIR/action.sh"
 }
@@ -76,9 +76,9 @@ check_removed_legacy_ebpf_assets() {
 # 返回: 0=通过，1=默认布局或安装锁仍使用旧路径。
 #######################################
 check_inbound_layout() {
-  [ -s "$MODULE_DIR/config/inbound/inbound.json" ]
+  [ -s "$MODULE_DIR/config/singbox/inbound.json" ]
   [ ! -e "$MODULE_DIR/config/ebpf/ebpf.conf" ]
-  grep -Fq 'config/inbound/inbound.json.lock' "$MODULE_DIR/customize.sh"
+  grep -Fq 'config/singbox/inbound.json.lock' "$MODULE_DIR/customize.sh"
   ! grep -q 'config/ebpf\|ebpf.conf' "$MODULE_DIR/customize.sh"
 }
 
@@ -97,13 +97,9 @@ check_module_layout() {
 # 确认升级/卸载只通过 PID 感知的 Worker 入口操作
 #######################################
 check_worker_lifecycle() {
-  grep -q 'netproxyctl" api init' "$MODULE_DIR/customize.sh"
-  ! grep -q 'pkill -f' "$MODULE_DIR/customize.sh"
-  grep -q 'worker stop' "$MODULE_DIR/customize.sh"
-  grep -q -- '--module-dir' "$MODULE_DIR/customize.sh"
-  grep -q 'worker stop' "$MODULE_DIR/uninstall.sh"
-  grep -q 'stop_worker_processes' "$MODULE_DIR/uninstall.sh"
-  grep -q -- '--module-dir' "$MODULE_DIR/uninstall.sh"
+  grep -q 'bin/netproxyd" stop' "$MODULE_DIR/customize.sh"
+  grep -q 'bin/netproxyd" stop' "$MODULE_DIR/uninstall.sh"
+  ! grep -q 'pkill -f\|__internal' "$MODULE_DIR/customize.sh"
   ! grep -q 'sync_to_live\|restart_proxy_if_needed' "$MODULE_DIR/customize.sh"
   grep -q 'schedule_hot_update' "$MODULE_DIR/customize.sh"
   grep -q 'with_user_data_locks commit_hot_update' "$MODULE_DIR/customize.sh"

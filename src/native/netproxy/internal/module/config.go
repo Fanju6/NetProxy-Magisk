@@ -418,7 +418,7 @@ func applyConfigLocked(ctx context.Context, options Options, target, destination
 			return "", errors.Join(fmt.Errorf("提交配置事务失败: %w", err), transaction.rollback())
 		}
 		if moduleTarget {
-			_ = worker.Wake(workerOptions(options))
+			_ = worker.Wake(WorkerOptions(options))
 		}
 		return revision, nil
 	}
@@ -467,7 +467,7 @@ func applyConfigLocked(ctx context.Context, options Options, target, destination
 		return "", rollbackAfterCommitFailure(ctx, options, transaction, err)
 	}
 	if moduleTarget {
-		_ = worker.Wake(workerOptions(options))
+		_ = worker.Wake(WorkerOptions(options))
 	}
 	return revision, nil
 }

@@ -173,7 +173,7 @@ func TestToggleServiceAction(t *testing.T) {
 }
 
 func TestWorkerOptionsKeepNetworkWatcherEnabled(t *testing.T) {
-	options := workerOptions(newTestOptions(t.TempDir()))
+	options := WorkerOptions(newTestOptions(t.TempDir()))
 	if !options.NetworkWatchEnabled {
 		t.Fatal("Worker 必须默认监听 Android 网络变化")
 	}

@@ -22,7 +22,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** 通过 netproxyctl 配置事务驱动 sing-box 配置工作台。 */
+/** 通过 netproxyd 配置事务驱动 sing-box 配置工作台。 */
 internal class SingBoxConfigViewModel(
     private val repository: ConfigRepository,
     private val serviceRepository: ServiceRepository,

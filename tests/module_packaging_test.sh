@@ -36,7 +36,7 @@ assert_contains "$ANDROID_ACTION" 'sh .github/scripts/build-metadata.sh'
 assert_contains "$BUILD_ACTION" 'sh .github/scripts/package-module.sh'
 assert_contains "$ROOT/.github/scripts/package-module.sh" '7z a -tzip -mm=XZ:d=64m -mx=9'
 assert_contains "$BUILD_ACTION" 'sh tests/ci_verify.sh'
-assert_contains "$BUILD_ACTION" 'install -m 0755 "$NETPROXY_CI_BUILD_DIR/netproxyctl-android" src/module/bin/netproxyctl'
+assert_contains "$BUILD_ACTION" 'install -m 0755 "$NETPROXY_CI_BUILD_DIR/netproxyd-android" src/module/bin/netproxyd'
 assert_not_contains "$BUILD_ACTION" 'gradlew|setup-java|setup-gradle|keytool'
 assert_contains "$ANDROID_ACTION" 'set -- :app:assembleRelease'
 assert_contains "$ANDROID_ACTION" 'set -- "$@" testDebugUnitTest lintDebug'
@@ -52,11 +52,10 @@ assert_contains "$ANDROID_ACTION" 'apksigner" verify --verbose'
 assert_contains "$ANDROID_ACTION" 'install -m 0644 "$SIGNED_APK" src/module/NetProxy.apk'
 assert_contains "$ROOT/src/android/app/build.gradle.kts" 'versionName = if (ciManagerBuild)'
 assert_contains "$ROOT/.gitignore" 'src/module/NetProxy.apk'
-assert_contains "$VERIFY_SCRIPT" './cmd/netproxyctl'
-assert_contains "$DEVELOPER_VERIFY_SCRIPT" 'quick|webui|android|docs|full'
+assert_contains "$VERIFY_SCRIPT" './cmd/netproxyd'
+assert_contains "$DEVELOPER_VERIFY_SCRIPT" 'quick|android|docs|full'
 assert_contains "$PR_VERIFY_WORKFLOW" 'pull_request:'
 assert_contains "$PR_VERIFY_WORKFLOW" 'sh tests/verify.sh quick'
-assert_contains "$PR_VERIFY_WORKFLOW" 'sh tests/verify.sh webui'
 assert_contains "$PR_VERIFY_WORKFLOW" "build-manager: 'false'"
 assert_contains "$PR_VERIFY_WORKFLOW" "assemble-debug: 'true'"
 assert_contains "$PR_VERIFY_WORKFLOW" 'cache-dependency-path: src/native/netproxy/go.sum'
@@ -77,20 +76,13 @@ assert_not_contains "$BUILD_ACTION" 'netproxy-native|cmd/netproxy-native'
   printf '%s\n' '模块目录仍包含已删除的 netproxy-native' >&2
   exit 1
 }
-find "$ROOT/src/module/webroot" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' |
-  while IFS= read -r directory; do
-    case "$directory" in
-      netproxy|sing-box-dashboard) ;;
-      *)
-        printf '模块 Web 根目录包含未声明的面板资源: %s\n' "$directory" >&2
-        exit 1
-        ;;
-    esac
-  done
-[ -d "$ROOT/src/module/webroot/sing-box-dashboard" ] || {
-  printf '%s\n' '模块 Web 根目录缺少 sing-box Dashboard' >&2
+[ ! -e "$ROOT/src/module/webroot" ] || {
+  printf '%s\n' '模块不应包含 WebUI 资源' >&2
   exit 1
 }
+assert_not_contains "$ROOT/src/module/module.prop" 'webuiIcon'
+assert_not_contains "$ROOT/src/module/config/singbox/config.json" '"dashboard"|"external_ui_'
+assert_not_contains "$ROOT/.github/resources.json" 'sing-box-dashboard'
 ! grep -q '"external_ui"' "$ROOT/src/module/config/singbox/config.json" || {
   printf '%s\n' '默认配置仍声明已删除的外部 UI' >&2
   exit 1
@@ -173,7 +165,7 @@ assert_contains "$TEMP/metadata" "module_name=NetProxy_${version}_${commit_count
 assert_contains "$TEMP/metadata" "manager_version=${version#v}"
 assert_contains "$TEMP/metadata" "short_sha=$short_sha"
 assert_contains "$TEMP/metadata" "commit_count=$commit_count"
-mkdir -p "$TEMP/module/config/singbox" "$TEMP/module/config/inbound" "$TEMP/module/runtime" "$TEMP/module/bin"
+mkdir -p "$TEMP/module/config/singbox" "$TEMP/module/runtime" "$TEMP/module/bin"
 printf 'id=netproxy\nversion=test\n' > "$TEMP/module/module.prop"
 # 小文件可能自动使用 Store；可压缩内容才能验证实际压缩方法。
 {
@@ -182,9 +174,9 @@ printf 'id=netproxy\nversion=test\n' > "$TEMP/module/module.prop"
     printf '%s\n' 'anonymous module packaging fixture: core and manager compression verification'
     count=$((count + 1))
   done
-} > "$TEMP/module/bin/netproxyctl"
+} > "$TEMP/module/bin/netproxyd"
 printf '{}\n' > "$TEMP/module/config/singbox/config.json"
-cp "$ROOT/src/module/config/inbound/inbound.json" "$TEMP/module/config/inbound/inbound.json"
+cp "$ROOT/src/module/config/singbox/inbound.json" "$TEMP/module/config/singbox/inbound.json"
 : > "$TEMP/module/runtime/.gitkeep"
 
 sh "$ROOT/.github/scripts/package-module.sh" "$TEMP/module" "$TEMP/output" module.zip > "$TEMP/package.log"
@@ -200,7 +192,7 @@ if sh "$ROOT/.github/scripts/complete-module.sh" "$TEMP/output/module.zip" "$TEM
   exit 1
 fi
 cmp "$TEMP/before.zip" "$TEMP/output/module.zip"
-cp "$TEMP/module/bin/netproxyctl" "$TEMP/module/NetProxy.apk"
+cp "$TEMP/module/bin/netproxyd" "$TEMP/module/NetProxy.apk"
 for dex in missing empty; do
   if [ "$dex" = empty ]; then : > "$TEMP/module/bin/android-platform.dex"; fi
   if sh "$ROOT/.github/scripts/complete-module.sh" "$TEMP/output/module.zip" "$TEMP/module/NetProxy.apk" "$TEMP/module/bin/android-platform.dex" >/dev/null 2>&1; then
@@ -210,19 +202,19 @@ for dex in missing empty; do
   cmp "$TEMP/before.zip" "$TEMP/output/module.zip"
 done
 printf '%s\n' 'anonymous dex packaging fixture' > "$TEMP/module/bin/android-platform.dex"
-7z l -slt "$TEMP/before.zip" bin/netproxyctl > "$TEMP/before.core"
+7z l -slt "$TEMP/before.zip" bin/netproxyd > "$TEMP/before.core"
 sh "$ROOT/.github/scripts/complete-module.sh" "$TEMP/output/module.zip" "$TEMP/module/NetProxy.apk" "$TEMP/module/bin/android-platform.dex" >> "$TEMP/package.log"
 7z l -slt "$TEMP/output/module.zip" | tr '\\' '/' > "$TEMP/module.list"
 assert_contains "$TEMP/module.list" 'Path = module.prop'
 [ "$(grep -c '^Path = module.prop$' "$TEMP/module.list")" -eq 1 ]
 7z l -slt "$TEMP/output/module.zip" module.prop > "$TEMP/prop.list"
 assert_contains "$TEMP/prop.list" 'Method = Store'
-assert_contains "$TEMP/module.list" 'Path = config/inbound/inbound.json'
+assert_contains "$TEMP/module.list" 'Path = config/singbox/inbound.json'
 assert_not_contains "$TEMP/module.list" 'Path = config/ebpf/ebpf.conf'
 assert_contains "$TEMP/module.list" 'Path = runtime/.gitkeep'
 assert_contains "$TEMP/module.list" 'Path = NetProxy.apk'
 [ "$(find "$TEMP/output" -type f | wc -l)" -eq 1 ]
-7z l -slt "$TEMP/output/module.zip" bin/netproxyctl > "$TEMP/core.list"
+7z l -slt "$TEMP/output/module.zip" bin/netproxyd > "$TEMP/core.list"
 grep -Eiq '^Method = xz$' "$TEMP/core.list" || {
   printf '%s\n' '模块核心未使用 XZ 压缩' >&2
   exit 1
@@ -230,7 +222,7 @@ grep -Eiq '^Method = xz$' "$TEMP/core.list" || {
 grep -E '^(Packed Size|CRC|Method) = ' "$TEMP/before.core" > "$TEMP/before.compression"
 grep -E '^(Packed Size|CRC|Method) = ' "$TEMP/core.list" > "$TEMP/after.compression"
 cmp "$TEMP/before.compression" "$TEMP/after.compression"
-for file in module.prop bin/netproxyctl config/singbox/config.json config/inbound/inbound.json NetProxy.apk bin/android-platform.dex; do
+for file in module.prop bin/netproxyd config/singbox/config.json config/singbox/inbound.json NetProxy.apk bin/android-platform.dex; do
   7z x -so "$TEMP/output/module.zip" "$file" > "$TEMP/extracted"
   cmp "$TEMP/module/$file" "$TEMP/extracted"
 done

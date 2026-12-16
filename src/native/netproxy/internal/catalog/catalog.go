@@ -233,7 +233,15 @@ func BuildRuntimeChecked(ctx context.Context, root string, validate func(provide
 	if root == "" {
 		return RuntimeResult{}, errors.New("Catalog 根目录不能为空")
 	}
-	groups, contents, err := runtimeSnapshot(ctx, root, validate != nil)
+	return projectRuntime(ctx, root, validate, false)
+}
+
+func InspectRuntime(ctx context.Context, root string, validate func(provider.Document) error) (RuntimeResult, error) {
+	return projectRuntime(ctx, root, validate, true)
+}
+
+func projectRuntime(ctx context.Context, root string, validate func(provider.Document) error, offline bool) (RuntimeResult, error) {
+	groups, contents, err := runtimeSnapshot(ctx, root, validate != nil, offline)
 	if err != nil {
 		return RuntimeResult{}, err
 	}
@@ -270,12 +278,25 @@ func BuildRuntimeChecked(ctx context.Context, root string, validate func(provide
 	return result, nil
 }
 
-func runtimeSnapshot(ctx context.Context, root string, withContent bool) ([]*loadedGroup, [][]byte, error) {
-	release, err := acquireCatalogRootAndRecover(ctx, root)
+func runtimeSnapshot(ctx context.Context, root string, withContent, offline bool) ([]*loadedGroup, [][]byte, error) {
+	release, err := AcquireRoot(ctx, root)
 	if err != nil {
 		return nil, nil, err
 	}
 	defer release()
+	if offline {
+		entries, err := os.ReadDir(filepath.Join(root, stagingDirName))
+		if err != nil && !os.IsNotExist(err) {
+			return nil, nil, err
+		}
+		for _, entry := range entries {
+			if entry.IsDir() && strings.HasPrefix(entry.Name(), txPrefix) {
+				return nil, nil, errors.New("Catalog 事务未完成，请先启动守护进程恢复")
+			}
+		}
+	} else if err := recoverTransactionsLocked(root); err != nil {
+		return nil, nil, err
+	}
 	groups, err := loadGroups(ctx, root, withContent)
 	if err != nil || !withContent {
 		return groups, nil, err

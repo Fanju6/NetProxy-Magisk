@@ -142,7 +142,7 @@ func TestSubscriptionsOverContinuousGRPCWeb(t *testing.T) {
 				}
 				for key, want := range map[string]string{
 					"Authorization": "Bearer test-secret", "Content-Type": "application/grpc-web+proto",
-					"Accept": "application/grpc-web+proto", "X-Grpc-Web": "1", "X-User-Agent": "netproxyctl/1",
+					"Accept": "application/grpc-web+proto", "X-Grpc-Web": "1", "X-User-Agent": "netproxyd/1",
 				} {
 					if got := request.Header.Get(key); got != want {
 						t.Errorf("请求头 %s=%q，预期 %q", key, got, want)

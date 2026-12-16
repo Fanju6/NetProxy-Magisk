@@ -3,7 +3,7 @@ import { appendFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
 function allChecks() {
-  return { module: true, core: true, webui: true, android: true, docs: true }
+  return { module: true, core: true, android: true, docs: true }
 }
 
 function isSharedBuildInput(path) {
@@ -25,27 +25,20 @@ export function classifyChanges(paths) {
     '.github/workflows/verify.yml', '.gitattributes',
   ].includes(path))) return allChecks()
   const shared = paths.some(isSharedBuildInput)
-  // WebUI 构建产物属于模块发布内容，但不需要触发 Native/Shell 核心验证。
-  const moduleFiles = paths.some((path) =>
-    path.startsWith('src/module/') && !path.startsWith('src/module/webroot/netproxy/'))
+  const moduleFiles = paths.some((path) => path.startsWith('src/module/'))
   const native = paths.some((path) => path.startsWith('src/native/netproxy/'))
   const tests = paths.some((path) => path.startsWith('tests/'))
-  const webuiSource = paths.some((path) =>
-    path.startsWith('src/webui/') || path.startsWith('src/module/webroot/netproxy/'))
   const androidSource = paths.some((path) => path.startsWith('src/android/'))
   const moduleConfig = paths.some((path) => path.startsWith('src/module/config/'))
-  const inboundConfig = paths.some((path) => path.startsWith('src/module/config/inbound/'))
   const docs = paths.some((path) =>
     path.startsWith('docs/') || path === '.github/workflows/docs.yml')
   const storeMetadata = paths.some((path) => path === 'module.yaml' || path.startsWith('.github/kernelsu/'))
   const core = shared || moduleFiles || native || tests || storeMetadata
   const android = shared || native || androidSource || moduleConfig
-  const webui = shared || webuiSource || inboundConfig
 
   return {
-    module: core || webui || android,
+    module: core || android,
     core,
-    webui,
     android,
     docs,
   }

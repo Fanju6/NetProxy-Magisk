@@ -30,7 +30,6 @@ body:
         - eBPF、分应用或共享网络
         - Wi-Fi 自动策略或网络切换
         - Android 管理器
-        - 模块 WebUI
         - 其他或无法判断
     validations:
       required: true

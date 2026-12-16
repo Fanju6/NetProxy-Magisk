@@ -32,7 +32,7 @@ func TestSubscriptionPathsPassTransferContext(t *testing.T) {
 			options := newTestOptions(t.TempDir())
 			writeCatalogNativeConfig(t, options)
 			options.TransferContext = transferContext
-			if workerOptions(options).TransferContext != transferContext {
+			if WorkerOptions(options).TransferContext != transferContext {
 				t.Fatal("Worker 构造丢失 TransferContext")
 			}
 			groupID := "transfer-fixture"

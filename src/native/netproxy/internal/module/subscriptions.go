@@ -49,7 +49,7 @@ func AddSubscription(ctx context.Context, options SubscriptionOptions) (result s
 	if err != nil {
 		return subscription.Result{}, err
 	}
-	workerOptions := workerOptions(options.Options)
+	workerOptions := WorkerOptions(options.Options)
 	// 分组初始化已经提交；首次下载失败时也必须向客户端报告设置已持久化。
 	workerOptions.PersistedBeforeUpdate = true
 	return worker.UpdateGroup(ctx, workerOptions, groupID, time.Now(), nil)
@@ -105,7 +105,7 @@ func UpdateSubscription(ctx context.Context, options Options, query string) (res
 	if err != nil {
 		return subscription.Result{}, err
 	}
-	return worker.UpdateGroup(ctx, workerOptions(options), groupID, time.Now(), nil)
+	return worker.UpdateGroup(ctx, WorkerOptions(options), groupID, time.Now(), nil)
 }
 
 // EditSubscription 保存订阅编辑，并将需要变更的运行时状态交给 Worker 应用。
@@ -139,7 +139,7 @@ func EditSubscription(ctx context.Context, options Options, query string, edit s
 		return edited, nil
 	}
 
-	workerOpts := workerOptions(options)
+	workerOpts := WorkerOptions(options)
 	workerOpts.ProxyURL = edit.ProxyURL
 	workerOpts.FallbackDirect = edit.FallbackDirect
 	workerOpts.PersistedBeforeUpdate = true
@@ -235,7 +235,7 @@ func UpdateAllSubscriptions(ctx context.Context, options Options) (result worker
 	var firstUpdateErr error
 	persistedFailed := []string{}
 	for _, id := range ids {
-		if item, updateErr := worker.UpdateGroup(ctx, workerOptions(options), id, time.Now(), nil); updateErr != nil {
+		if item, updateErr := worker.UpdateGroup(ctx, WorkerOptions(options), id, time.Now(), nil); updateErr != nil {
 			if item.Persisted {
 				persistedFailed = append(persistedFailed, id)
 			}
@@ -268,7 +268,7 @@ func UpdateAllSubscriptions(ctx context.Context, options Options) (result worker
 	return summary, &subscription.Error{Code: code, Message: fmt.Sprintf("订阅更新：成功 %d 个，失败 %d 个；%s", len(summary.Updated), len(summary.Failed), reason), Data: data}
 }
 
-func workerOptions(options Options) worker.Options {
+func WorkerOptions(options Options) worker.Options {
 	workerOptions := worker.Options{
 		Root:                options.CatalogRoot,
 		ProgressDir:         options.ProgressDir,

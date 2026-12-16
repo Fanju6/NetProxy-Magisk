@@ -9,8 +9,8 @@
 SKIPUNZIP=1
 umask 077
 readonly MODULE_ID=netproxy
-readonly CONFIG_ENTRIES="config/module.json config/inbound/inbound.json config/singbox/config.json"
-readonly EXECUTABLE_FILES="bin/sing-box bin/netproxyctl action.sh netproxyctl service.sh uninstall.sh"
+readonly CONFIG_ENTRIES="config/module.json config/singbox/inbound.json config/singbox/config.json"
+readonly EXECUTABLE_FILES="bin/sing-box bin/netproxyd action.sh service.sh uninstall.sh"
 
 INSTALL_MODE=fresh
 LIVE_DIR=/data/adb/modules/netproxy
@@ -222,8 +222,8 @@ set_permissions() {
 validate_stage() {
   grep -qx "id=$MODULE_ID" "$MODPATH/module.prop" || return 1
   local entry
-  for entry in bin/netproxyctl bin/sing-box bin/android-platform.dex netproxyctl service.sh \
-    config/module.json config/inbound/inbound.json config/singbox/config.json \
+  for entry in bin/netproxyd bin/sing-box bin/android-platform.dex service.sh \
+    config/module.json config/singbox/inbound.json config/singbox/config.json \
     data/catalog/default/meta.json data/catalog/default/provider.json; do
     [ -s "$MODPATH/$entry" ] || return 1
   done
@@ -235,26 +235,31 @@ validate_stage() {
 #######################################
 stop_proxy_if_running() {
   has_existing_user_data || return 0
-  [ -x "$LIVE_DIR/bin/netproxyctl" ] || return 1
+  [ -x "$LIVE_DIR/bin/netproxyd" ] || return 1
   if pidof -s "$LIVE_DIR/bin/sing-box" >/dev/null 2>&1; then
     PROXY_WAS_RUNNING=true
   fi
   # Worker 可能独立运行；即使核心已停止，也必须确认调度进程已退出。
   SERVICE_STOPPED=true
-  "$LIVE_DIR/bin/netproxyctl" __internal worker stop --module-dir "$LIVE_DIR" >/dev/null 2>&1 \
-    && "$LIVE_DIR/netproxyctl" service stop >/dev/null 2>&1
+  "$LIVE_DIR/bin/netproxyd" stop >/dev/null 2>&1
 }
 
 # 参数: 无。
 # 返回: 0=成功或无需恢复，1=恢复失败。
 restore_live_service() {
   [ "$SERVICE_STOPPED" = true ] || return 0
-  local result=0
-  su -c "\"$LIVE_DIR/bin/netproxyctl\" __internal worker start --module-dir \"$LIVE_DIR\"" >/dev/null 2>&1 || result=1
-  if [ "$PROXY_WAS_RUNNING" = true ]; then
-    su -c "\"$LIVE_DIR/netproxyctl\" service start" >/dev/null 2>&1 || result=1
-  fi
-  return "$result"
+  local mode=idle
+  [ "$PROXY_WAS_RUNNING" != true ] || mode=resume
+  [ ! -s /dev/netproxy/daemon.pid.ready ] || return 1
+  su -c "cd '$LIVE_DIR' && (NETPROXY_START=$mode '$LIVE_DIR/bin/netproxyd' </dev/null >/dev/null 2>&1 &)" || return 1
+  local tries=0 pid
+  while [ "$tries" -lt 30 ]; do
+    tries=$((tries + 1))
+    sleep 1
+    pid="$(cat /dev/netproxy/daemon.pid.ready 2>/dev/null)" || continue
+    [ -n "$pid" ] && [ "$pid" = "$(cat /dev/netproxy/daemon.pid 2>/dev/null)" ] && return 0
+  done
+  return 1
 }
 
 #######################################
@@ -263,6 +268,9 @@ restore_live_service() {
 #######################################
 copy_catalog_state() {
   local target="$1" group file
+  for group in "$LIVE_DIR/data/catalog/staging"/catalog-*; do
+    [ ! -d "$group" ] || return 1
+  done
   mkdir -p "$target" || return 1
   for group in "$LIVE_DIR/data/catalog"/*; do
     [ -d "$group" ] || continue
@@ -279,7 +287,7 @@ copy_catalog_state() {
 # 返回: 0=输出保留清单，1=安装模式无效。
 persistent_entries() {
   case "$INSTALL_MODE" in
-    preserve) printf '%s\n' config data/catalog logs ;;
+    preserve) printf '%s\n' config data/catalog data/identity data/telemetry data/singbox logs ;;
     nodes) printf '%s\n' data/catalog logs ;;
     fresh) ;;
     *) return 1 ;;
@@ -351,7 +359,7 @@ copy_user_data_locked() {
   if [ "$failed" = false ] && [ "${1:-}" = verify ]; then
     # 此时仍持有 live 的生命周期锁，暂存配置和校验状态必须使用独立的锁。
     NETPROXY_MODULE_DIR="$MODPATH" NETPROXY_DEV_ROOT="$snapshot/check" \
-      "$MODPATH/bin/netproxyctl" config check >/dev/null 2>&1 || failed=true
+      "$MODPATH/bin/netproxyd" check >/dev/null 2>&1 || failed=true
   fi
   if [ "$failed" = true ]; then
     rollback_snapshot "$snapshot" || return 1
@@ -392,13 +400,13 @@ with_user_data_locks() (
   exec 9>/dev/netproxy/service.lock.flock
   # mksh 默认关闭外部命令的额外描述符，必须显式重定向传给 flock。
   flock -n 9 9>&9 || exit 1
-  mkdir -p "$LIVE_DIR/config/inbound" || exit 1
-  exec 8>"$LIVE_DIR/config/inbound/inbound.json.lock"
-  flock -n 8 8>&8 || exit 1
+  mkdir -p "$LIVE_DIR/config/singbox" || exit 1
   exec 7>"$LIVE_DIR/config/module.json.lock"
   flock -n 7 7>&7 || exit 1
   exec 6>"$LIVE_DIR/config/singbox/config.json.lock"
   flock -n 6 6>&6 || exit 1
+  exec 8>"$LIVE_DIR/config/singbox/inbound.json.lock"
+  flock -n 8 8>&8 || exit 1
   exec 3>/dev/netproxy/telemetry.lock.flock
   flock -n 3 3>&3 || exit 1
   local digest file
@@ -417,7 +425,6 @@ with_user_data_locks() (
 # 参数: 无。
 # 返回: 0=当前事务已恢复且快照完成，1=失败。
 synchronize_user_data() {
-  [ "$INSTALL_MODE" = fresh ] || "$LIVE_DIR/netproxyctl" catalog list >/dev/null 2>&1 || return 1
   with_user_data_locks copy_user_data_locked
 }
 
@@ -446,11 +453,10 @@ write_log() {
 commit_hot_update() {
   local backup_dir="$(dirname "$LIVE_DIR")/.netproxy.install-backup.$$" entry
   copy_user_data_locked verify && set_permissions || return 1
-  NETPROXY_MODULE_DIR="$MODPATH" "$MODPATH/bin/netproxyctl" api init >/dev/null 2>&1 || return 1
   rm -f "$MODPATH/data"/.catalog.netproxy-*.lock || return 1
   # 等待中的 Go 命令必须继续使用原来的锁，而不是目录切换后的第二个锁。
   if has_existing_user_data; then
-    for entry in config/inbound/inbound.json.lock config/module.json.lock config/singbox/config.json.lock; do
+    for entry in config/singbox/inbound.json.lock config/module.json.lock config/singbox/config.json.lock; do
       ln -f "$LIVE_DIR/$entry" "$MODPATH/$entry" || return 1
     done
     for entry in "$LIVE_DIR/data"/.catalog.netproxy-*.lock; do
@@ -484,13 +490,10 @@ apply_hot_update() {
   sleep 3
   validate_stage && [ -f "$LIVE_DIR/update" ] || return 1
   stop_proxy_if_running || return 1
-  [ "$INSTALL_MODE" = fresh ] || "$LIVE_DIR/netproxyctl" catalog list >/dev/null 2>&1 || return 1
   with_user_data_locks commit_hot_update || return 1
   write_log INFO success - "后台热更新已完成，无需重启设备"
   SERVICE_STOPPED=true
-  restore_live_service || write_log WARN failed service.restore_failed "新版已应用，后台 Worker 或服务恢复失败，请在管理器中检查"
-  "$LIVE_DIR/bin/netproxyctl" __internal google-firewall --module-dir "$LIVE_DIR" </dev/null >/dev/null 2>&1 \
-    || write_log WARN failed google_firewall.launch_failed "新版已应用，未能执行 Google 联网修复"
+  restore_live_service || write_log WARN failed service.restore_failed "新版已应用，守护进程未确认就绪，请在管理器中检查"
 }
 
 # 参数: 无。
@@ -539,7 +542,7 @@ finish_install() {
 if [ "$BACKGROUND" = true ]; then
   if ! apply_hot_update; then
     write_log WARN failed module.update_failed "后台热更新未提交，保留暂存模块，由管理器下次开机处理"
-    restore_live_service || write_log WARN failed service.restore_failed "安装前的 Worker 或服务恢复失败"
+    restore_live_service || write_log WARN failed service.restore_failed "安装前的守护进程未确认就绪"
     exit 1
   fi
   exit 0
@@ -568,15 +571,13 @@ install_bundled_manager || { print_error "管理器安装步骤失败"; exit 1; 
 print_title "安装模块"
 ui_print "  安装完成前请勿修改模块配置、节点或订阅"
 synchronize_user_data && set_permissions || { print_error "保留用户数据或权限设置失败"; exit 1; }
-NETPROXY_MODULE_DIR="$MODPATH" "$MODPATH/bin/netproxyctl" api init > "$INSTALL_TMP/api.log" 2>&1 \
-  || { print_error "管理接口凭据初始化失败，未替换当前模块"; exit 1; }
 if [ "${BOOTMODE:-false}" = true ]; then
-  NETPROXY_MODULE_DIR="$MODPATH" "$MODPATH/bin/netproxyctl" config check > "$INSTALL_TMP/check.log" 2>&1 \
+  NETPROXY_MODULE_DIR="$MODPATH" "$MODPATH/bin/netproxyd" check > "$INSTALL_TMP/check.log" 2>&1 \
     || { print_error "配置检查失败，未替换当前模块；请检查安装模式与当前配置"; exit 1; }
   print_ok "模块配置检查通过"
 fi
 
-if [ "${BOOTMODE:-false}" = true ] && schedule_hot_update; then
+if [ "${BOOTMODE:-false}" = true ] && { ! has_existing_user_data || [ -x "$LIVE_DIR/bin/netproxyd" ]; } && schedule_hot_update; then
   print_title "安装完成"
   ui_print "  正在后台应用新版本，无需重启设备"
   ui_print "  接下来约 3 秒请不要重启；若立即重启，"

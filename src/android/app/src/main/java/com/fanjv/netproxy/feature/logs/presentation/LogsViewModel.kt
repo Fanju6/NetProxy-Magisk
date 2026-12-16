@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
 
-/** 通过 netproxyctl 读取、清理并导出脱敏日志。 */
+/** 通过 netproxyd 读取、清理并导出脱敏日志。 */
 internal class LogsViewModel(
     private val repository: LogRepository,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

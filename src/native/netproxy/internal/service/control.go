@@ -38,7 +38,7 @@ type Options struct {
 	RequestTimeout time.Duration
 }
 
-// Status 是仪表盘使用的服务状态快照，字段与 netproxyctl schema=1 保持一致。
+// Status 是仪表盘使用的服务状态快照，字段与 netproxyd schema=1 保持一致。
 type Status struct {
 	State                  string   `json:"state"`
 	ConfiguredBackend      string   `json:"configured_backend"`
@@ -64,7 +64,7 @@ type Status struct {
 	WorkerPID              *int     `json:"worker_pid"`
 }
 
-// Error 是控制操作可以直接返回给 netproxyctl 的结构化错误。
+// Error 是控制操作可以直接返回给 netproxyd 的结构化错误。
 type Error struct {
 	Code    string
 	Message string

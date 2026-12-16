@@ -7,7 +7,6 @@ on:
       - 'src/module/**'
       - 'src/native/netproxy/**'
       - 'src/android/**'
-      - 'src/webui/**'
       - 'docs/**'
       - 'tests/**'
       - '.github/actions/**'
@@ -39,7 +38,6 @@ jobs:
     timeout-minutes: 3
     outputs:
       core: ${{ steps.detect.outputs.core }}
-      webui: ${{ steps.detect.outputs.webui }}
       android: ${{ steps.detect.outputs.android }}
       docs: ${{ steps.detect.outputs.docs }}
     steps:
@@ -97,31 +95,6 @@ jobs:
           module-dir: ${{ runner.temp }}/module-fixture
           dry-run: true
 
-  webui:
-    name: 验证 WebUI 与生成产物
-    needs: changes
-    if: needs.changes.outputs.webui == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: 拉取 WebUI 源码
-        uses: actions/checkout@v7
-        with:
-          sparse-checkout: |
-            src/webui
-            src/module/config
-            tests/verify.sh
-
-      - name: 配置 Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: src/webui/package-lock.json
-
-      - name: 构建并检查 WebUI 产物
-        run: sh tests/verify.sh webui
-
   android:
     name: 验证 Android 管理器
     needs: changes
@@ -171,7 +144,7 @@ jobs:
 
   summary:
     name: 汇总验证结果
-    needs: [changes, core, webui, android, docs]
+    needs: [changes, core, android, docs]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -179,12 +152,10 @@ jobs:
       - name: 输出验证摘要
         env:
           CORE_ENABLED: ${{ needs.changes.outputs.core }}
-          WEBUI_ENABLED: ${{ needs.changes.outputs.webui }}
           ANDROID_ENABLED: ${{ needs.changes.outputs.android }}
           DOCS_ENABLED: ${{ needs.changes.outputs.docs }}
           CHANGES_RESULT: ${{ needs.changes.result }}
           CORE_RESULT: ${{ needs.core.result }}
-          WEBUI_RESULT: ${{ needs.webui.result }}
           ANDROID_RESULT: ${{ needs.android.result }}
           DOCS_RESULT: ${{ needs.docs.result }}
         run: |
@@ -197,12 +168,11 @@ jobs:
             echo '| 范围 | 是否执行 | 结果 |'
             echo '| --- | --- | --- |'
             echo "| Native / 模块 | ${CORE_ENABLED:-false} | ${CORE_RESULT:-skipped} |"
-            echo "| WebUI | ${WEBUI_ENABLED:-false} | ${WEBUI_RESULT:-skipped} |"
             echo "| Android | ${ANDROID_ENABLED:-false} | ${ANDROID_RESULT:-skipped} |"
             echo "| 文档站 | ${DOCS_ENABLED:-false} | ${DOCS_RESULT:-skipped} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
-          for result in "$CHANGES_RESULT" "$CORE_RESULT" "$WEBUI_RESULT" "$ANDROID_RESULT" "$DOCS_RESULT"; do
+          for result in "$CHANGES_RESULT" "$CORE_RESULT" "$ANDROID_RESULT" "$DOCS_RESULT"; do
             case "$result" in
               failure|cancelled)
                 printf '%s\n' "验证任务失败或被取消: $result" >&2

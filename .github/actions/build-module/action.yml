@@ -1,5 +1,5 @@
 name: 构建模块内容
-description: 验证并构建原生组件与 WebUI，生成等待追加管理器的 XZ 模块内容
+description: 验证并构建原生组件，生成等待追加管理器的 XZ 模块内容
 
 inputs:
   posthog-project-token:
@@ -45,8 +45,6 @@ runs:
       uses: actions/setup-node@v7
       with:
         node-version: 24
-        cache: npm
-        cache-dependency-path: src/webui/package-lock.json
 
     - name: 构建发布验证用 Linux 核心
       if: startsWith(github.ref, 'refs/tags/v')
@@ -74,14 +72,7 @@ runs:
       run: |
         set -euo pipefail
         sh tests/ci_verify.sh
-        install -m 0755 "$NETPROXY_CI_BUILD_DIR/netproxyctl-android" src/module/bin/netproxyctl
-
-    - name: 构建 WebUI（产物 → src/module/webroot/netproxy）
-      shell: bash
-      working-directory: src/webui
-      run: |
-        npm ci --no-audit --no-fund
-        npm run build
+        install -m 0755 "$NETPROXY_CI_BUILD_DIR/netproxyd-android" src/module/bin/netproxyd
 
     - name: 计算构建元信息
       id: meta

@@ -8,16 +8,15 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
+	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/catalog"
 	moduleconfig "github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/config"
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/inbound"
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/logfile"
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/paths"
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/service"
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/serviceapi"
-	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/worker"
 )
 
 const (
@@ -107,12 +106,6 @@ func ManageService(ctx context.Context, options Options, action string) (Service
 	}
 	if err != nil {
 		return ServiceResult{}, err
-	}
-	if action == "start" || action == "restart" {
-		if err := EnsureWorker(ctx, options); err != nil {
-			// Worker 独立于 sing-box，不能因为订阅调度启动失败而把已经就绪的核心判为失败。
-			logService(options, "WARN", "worker.start", "failed", "后台 Worker 启动失败: %v", err)
-		}
 	}
 	return serviceResult(ctx, options, action)
 }
@@ -400,7 +393,9 @@ func CheckService(ctx context.Context, options Options) error {
 		return err
 	}
 	defer lock.release()
-	if err := recoverConfigApply(ctx, options); err != nil {
+	if _, err := os.Stat(configTransactionPath(options)); err == nil {
+		return errors.New("配置事务未完成，请先启动守护进程恢复")
+	} else if !os.IsNotExist(err) {
 		return err
 	}
 	options, release, err := lockConfigFiles(ctx, options, options.ModuleConfig, options.InboundConfig, paths.SingBoxConfig(options.SingBoxDir))
@@ -415,53 +410,41 @@ func CheckService(ctx context.Context, options Options) error {
 	defer os.RemoveAll(temporary)
 	checkOptions := options
 	checkOptions.RuntimeDir = temporary
-	prepared, err := Prepare(ctx, checkOptions)
+	prepared, err := prepareRuntime(ctx, checkOptions, true)
 	if err != nil {
 		return err
 	}
 	return checkPreparedConfiguration(ctx, checkOptions, prepared)
 }
 
-// Boot 承载 service 阶段的最小开机流程：等待系统、按配置启动服务并拉起唯一 Worker。
-func Boot(ctx context.Context, options Options) error {
-	if err := os.MkdirAll(options.LogDir, 0o700); err != nil {
-		return err
-	}
-	logService(options, "INFO", "module.boot", "started", "NetProxy 开机服务启动")
-	logService(options, "INFO", "module.boot", "waiting", "等待 Android 启动完成")
-	if err := newBootCompletedWaitCommand(ctx).Run(); err != nil {
-		return fmt.Errorf("等待系统启动完成失败: %w", err)
-	}
-	logService(options, "INFO", "module.boot", "ready", "Android 启动完成")
-	var compatibility sync.WaitGroup
-	compatibility.Go(func() { RepairGoogleConnectivity(ctx, options, time.Minute) })
-	defer compatibility.Wait()
-	if err := EnsureWorker(ctx, options); err != nil {
-		logService(options, "WARN", "worker.start", "failed", "后台 Worker 启动失败，可稍后手动重试: %v", err)
-	}
-	config, err := moduleconfig.LoadModule(options.ModuleConfig)
-	if err != nil {
-		return fmt.Errorf("加载模块配置失败: %w", err)
-	}
-	if config.AutoStart {
-		if _, err := ManageService(ctx, options, "start"); err != nil {
-			logService(options, "WARN", "service.start", "failed", "代理服务开机启动失败，可在导入节点或修正配置后手动启动: %v", err)
+// InitializeHost 在开放请求和调度之前恢复事务。仅开机读取 auto_start，热更新遵循停机前的意图。
+func InitializeHost(ctx context.Context, options Options, reason string) error {
+	if reason == "boot" {
+		if err := newBootCompletedWaitCommand(ctx).Run(); err != nil {
+			return fmt.Errorf("等待系统启动完成失败: %w", err)
 		}
-	} else {
-		logService(options, "INFO", "service.start", "skipped", "开机自启动已禁用，跳过启动")
 	}
-	logService(options, "INFO", "module.boot", "success", "开机服务流程结束")
-	return nil
-}
-
-func newBootCompletedWaitCommand(ctx context.Context) *exec.Cmd {
-	return exec.CommandContext(ctx, "resetprop", "-w", "sys.boot_completed", "0")
-}
-
-func EnsureWorker(ctx context.Context, options Options) error {
-	executable := paths.New(options.ModuleDir).Executable()
-	if _, err := worker.Start(ctx, workerOptions(options), executable); err != nil {
+	lock, err := waitLifecycleLock(ctx, options.StateFile)
+	if err != nil {
 		return err
+	}
+	defer lock.release()
+	if err := catalog.Recover(ctx, options.CatalogRoot); err != nil {
+		return err
+	}
+	if err := recoverConfigApply(ctx, options); err != nil {
+		return err
+	}
+	start := reason == "resume"
+	if reason == "boot" {
+		config, err := moduleconfig.LoadModule(options.ModuleConfig)
+		if err != nil {
+			return err
+		}
+		start = config.AutoStart
+	}
+	if start && !service.ProcessRunning(options.SingBoxPath) {
+		return StartService(ctx, options)
 	}
 	return nil
 }
@@ -694,4 +677,8 @@ func cleanupRuntimeFiles(options Options) error {
 
 func logService(options Options, level, event, result, format string, args ...any) {
 	logEvent(options, level, "service", event, result, format, args...)
+}
+
+func newBootCompletedWaitCommand(ctx context.Context) *exec.Cmd {
+	return exec.CommandContext(ctx, "resetprop", "-w", "sys.boot_completed", "0")
 }

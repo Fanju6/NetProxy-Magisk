@@ -835,7 +835,7 @@ func TestRunExitsWhenNoAutomaticSubscription(t *testing.T) {
 	}
 	options := newTestOptions(root)
 	options.ModuleConfig = moduleConf
-	options.PIDFile = filepath.Join(t.TempDir(), "worker.pid")
+	options.PIDFile = filepath.Join(t.TempDir(), "daemon.pid")
 	options.Now = time.Now
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
@@ -999,7 +999,7 @@ func TestRunUsesControllableClockForWakeCancelAndRestart(t *testing.T) {
 	root, moduleConf := prepareWorkerFixture(t, server.URL, clock.Now())
 	options := newTestOptions(root)
 	options.ModuleConfig = moduleConf
-	options.PIDFile = filepath.Join(t.TempDir(), "worker.pid")
+	options.PIDFile = filepath.Join(t.TempDir(), "daemon.pid")
 	options.ProgressDir = filepath.Join(t.TempDir(), "progress")
 	options.Now = clock.Now
 	options.NewTimer = clock.NewTimer
@@ -1040,7 +1040,7 @@ func TestRunWakeProcessesMultipleRoundsAndRestarts(t *testing.T) {
 	root, moduleConf := prepareWorkerFixture(t, server.URL, clock.Now())
 	options := newTestOptions(root)
 	options.ModuleConfig = moduleConf
-	options.PIDFile = filepath.Join(t.TempDir(), "worker.pid")
+	options.PIDFile = filepath.Join(t.TempDir(), "daemon.pid")
 	options.ProgressDir = filepath.Join(t.TempDir(), "progress")
 	options.Now = clock.Now
 	options.NewTimer = clock.NewTimer
@@ -1107,7 +1107,7 @@ func TestConcurrentSubscriptionUpdateSerializesPerGroup(t *testing.T) {
 	root, moduleConf := prepareWorkerFixture(t, server.URL, now)
 	options := newTestOptions(root)
 	options.ModuleConfig = moduleConf
-	options.PIDFile = filepath.Join(root, "worker.pid")
+	options.PIDFile = filepath.Join(root, "daemon.pid")
 	options.Now = func() time.Time { return now }
 	firstDone := make(chan error, 1)
 	secondDone := make(chan error, 1)
@@ -1230,7 +1230,7 @@ func TestWorkerRunBacksOffScheduleFailures(t *testing.T) {
 	clock := newManualClock(time.Unix(1_700_400_000, 0))
 	options := newTestOptions(filepath.Join(t.TempDir(), "missing-catalog"))
 	options.ModuleConfig = filepath.Join(t.TempDir(), "module.json")
-	options.PIDFile = filepath.Join(t.TempDir(), "worker.pid")
+	options.PIDFile = filepath.Join(t.TempDir(), "daemon.pid")
 	options.Now = clock.Now
 	options.NewTimer = clock.NewTimer
 
@@ -1271,7 +1271,7 @@ func TestWorkerRetrySuccessRestoresNormalSchedule(t *testing.T) {
 	root, moduleConf := prepareWorkerFixture(t, server.URL, clock.Now())
 	options := newTestOptions(root)
 	options.ModuleConfig = moduleConf
-	options.PIDFile = filepath.Join(t.TempDir(), "worker.pid")
+	options.PIDFile = filepath.Join(t.TempDir(), "daemon.pid")
 	options.ProgressDir = filepath.Join(t.TempDir(), "progress")
 	options.Now = clock.Now
 	options.NewTimer = clock.NewTimer
@@ -1326,59 +1326,45 @@ func TestWorkerPIDLockHandlesStaleReuseAndForeignRelease(t *testing.T) {
 	livePID := 12345
 	workerProcessPID = func(pid int) bool { return pid == livePID }
 
-	path := filepath.Join(t.TempDir(), "worker.pid")
-	lock := path + ".lock"
-	if err := os.MkdirAll(lock, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(lock, "pid"), []byte("12345\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := acquirePID(path); err == nil {
-		t.Fatal("live Worker lock was not rejected")
-	}
-
-	workerProcessPID = func(int) bool { return false }
-	if err := acquirePID(path); err != nil {
-		t.Fatalf("stale Worker lock was not recovered: %v", err)
-	}
-	releasePID(path)
-	if _, err := os.Stat(lock); !os.IsNotExist(err) {
-		t.Fatalf("recovered lock remains: %v", err)
-	}
-
-	for _, pidContent := range []string{"not-a-pid\n", "12345\n"} {
-		if err := os.MkdirAll(lock, 0o700); err != nil {
+	path := filepath.Join(t.TempDir(), "daemon.pid")
+	for _, content := range []string{"12345\n", "not-a-pid", "12346"} {
+		if err := os.WriteFile(path, []byte(content), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(lock, "pid"), []byte(pidContent), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if err := acquirePID(path); err != nil {
-			t.Fatalf("PID lock %q was not recovered: %v", pidContent, err)
+		err := acquirePID(path)
+		if content == "12345\n" {
+			if err == nil {
+				t.Fatal("live process was not rejected")
+			}
+		} else if err != nil || readPID(path) != os.Getpid() {
+			t.Fatalf("stale PID was not replaced: %v", err)
 		}
 		releasePID(path)
+		if content == "12345\n" && readPID(path) != livePID {
+			t.Fatal("removed foreign PID")
+		}
+		if content != "12345\n" && readPID(path) != 0 {
+			t.Fatal("stale PID")
+		}
 	}
-
-	if err := acquirePID(path); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(lock, "pid"), []byte("54321\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	releasePID(path)
-	if _, err := os.Stat(lock); err != nil {
-		t.Fatalf("release removed a foreign lock: %v", err)
-	}
-	_ = os.RemoveAll(lock)
-	_ = os.Remove(path)
 }
 
-func TestWorkerStartRequiresPIDState(t *testing.T) {
-	ctx := t.Context()
-	err := waitForWorkerPID(ctx, filepath.Join(t.TempDir(), "worker.pid"), os.Getpid(), 20*time.Millisecond)
-	if err == nil || !strings.Contains(err.Error(), "PID") {
-		t.Fatalf("missing PID state was not reported: %v", err)
+func TestDaemonInitOwnsPID(t *testing.T) {
+	opts := NewOptions(t.TempDir())
+	opts.ModuleConfig = filepath.Join(t.TempDir(), "module.json")
+	opts.PIDFile = filepath.Join(t.TempDir(), "daemon.pid")
+	expected := errors.New("init failed")
+	opts.Initialize = func(context.Context) error {
+		if readPID(opts.PIDFile) != os.Getpid() {
+			t.Fatal("missing daemon PID")
+		}
+		return expected
+	}
+	if err := RunProcess(t.Context(), opts, nil); !errors.Is(err, expected) {
+		t.Fatal(err)
+	}
+	if readPID(opts.PIDFile) != 0 {
+		t.Fatal("stale daemon PID")
 	}
 }
 

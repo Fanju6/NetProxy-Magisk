@@ -85,6 +85,7 @@ type Options struct {
 	Now                     func() time.Time
 	NewTimer                TimerFactory
 	CoreRunning             func() bool
+	Initialize              func(context.Context) error
 	RunServer               func(context.Context, <-chan struct{}) error
 	Telemetry               interface {
 		Run(context.Context, func() bool, func())
@@ -635,45 +636,17 @@ func validateOptions(options Options) error {
 	return nil
 }
 
+// 调用者持有进程级 flock；PID 文件只用于查询身份和发送信号。
 func acquirePID(path string) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	lock := path + ".lock"
-	if err := os.Mkdir(lock, 0o700); err != nil {
-		if os.IsExist(err) {
-			owner := readPID(filepath.Join(lock, "pid"))
-			if owner > 0 && workerProcessPID(owner) {
-				return errors.New("后台 Worker 已在运行")
-			}
-			_ = os.RemoveAll(lock)
-			if err = os.Mkdir(lock, 0o700); err != nil {
-				return err
-			}
-		}
-		if !os.IsExist(err) && err != nil {
-			return err
-		}
-	}
-	if err := os.WriteFile(filepath.Join(lock, "pid"), []byte(fmt.Sprintf("%d\n", os.Getpid())), 0o600); err != nil {
-		_ = os.RemoveAll(lock)
-		return err
-	}
 	if pid := readPID(path); pid > 0 && pid != os.Getpid() && workerProcessPID(pid) {
-		_ = os.RemoveAll(lock)
-		return fmt.Errorf("后台 Worker 已在运行: %d", pid)
+		return fmt.Errorf("守护进程已在运行: %d", pid)
 	}
-	if err := os.WriteFile(path, []byte(fmt.Sprintf("%d\n", os.Getpid())), 0o600); err != nil {
-		_ = os.RemoveAll(lock)
-		return err
-	}
-	return nil
+	return os.WriteFile(path, []byte(fmt.Sprintf("%d\n", os.Getpid())), 0600)
 }
 
 func releasePID(path string) {
-	if readPID(path) == os.Getpid() && readPID(filepath.Join(path+".lock", "pid")) == os.Getpid() {
+	if readPID(path) == os.Getpid() {
 		_ = os.Remove(path)
-		_ = os.RemoveAll(path + ".lock")
 	}
 }
 

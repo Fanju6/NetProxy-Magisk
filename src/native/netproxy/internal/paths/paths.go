@@ -57,16 +57,16 @@ func (l Layout) Catalog() string { return filepath.Join(l.Data(), "catalog") }
 // ModuleConfig 返回模块配置文件路径。
 func (l Layout) ModuleConfig() string { return filepath.Join(l.Config(), "module.json") }
 
-func (l Layout) APIConfig() string { return filepath.Join(l.Config(), "api.json") }
+func (l Layout) APIConfig() string { return filepath.Join(l.Data(), "identity", "api.json") }
 
 func (l Layout) APITempDir() string { return filepath.Join(l.DevRoot(), "http") }
 
 func (l Layout) AndroidPlatformDEX() string { return filepath.Join(l.Bin(), "android-platform.dex") }
 
-func (l Layout) AndroidIcons() string { return filepath.Join(l.Data(), "cache", "android-icons") }
+func (l Layout) AndroidIcons() string { return filepath.Join(l.moduleRoot, "cache", "android-icons") }
 
 // InboundConfig 返回受管入站配置文件路径。
-func (l Layout) InboundConfig() string { return filepath.Join(l.Config(), "inbound", "inbound.json") }
+func (l Layout) InboundConfig() string { return filepath.Join(l.Config(), "singbox", "inbound.json") }
 
 // SingBoxDir 返回 sing-box 静态配置根目录。
 func (l Layout) SingBoxDir() string { return filepath.Join(l.Config(), "singbox") }
@@ -84,7 +84,7 @@ func (l Layout) ModuleProp() string { return filepath.Join(l.moduleRoot, "module
 func (l Layout) IsLive() bool { return l.moduleRoot == "/data/adb/modules/netproxy" }
 
 // TelemetryState 返回不参与配置编辑与日志导出的设备统计状态。
-func (l Layout) TelemetryState() string { return filepath.Join(l.Config(), "telemetry", "state.json") }
+func (l Layout) TelemetryState() string { return filepath.Join(l.Data(), "telemetry", "state.json") }
 
 // TelemetryLock 返回目录热切换期间仍保持同一 inode 的统计锁。
 func (l Layout) TelemetryLock() string { return filepath.Join(l.DevRoot(), "telemetry.lock.flock") }
@@ -96,7 +96,7 @@ func (l Layout) Bin() string { return filepath.Join(l.moduleRoot, "bin") }
 func (l Layout) SingBox() string { return filepath.Join(l.Bin(), "sing-box") }
 
 // Executable 返回模块唯一 Go 可执行文件路径。
-func (l Layout) Executable() string { return filepath.Join(l.Bin(), "netproxyctl") }
+func (l Layout) Executable() string { return filepath.Join(l.Bin(), "netproxyd") }
 
 // ServiceLog 返回统一服务日志路径。
 func (l Layout) ServiceLog() string { return filepath.Join(l.Logs(), "service.log") }
@@ -108,7 +108,7 @@ func (l Layout) DevRoot() string { return l.devRoot }
 func (l Layout) ServiceState() string { return filepath.Join(l.DevRoot(), "service.json") }
 
 // WorkerPID 返回后台 Worker PID 文件路径。
-func (l Layout) WorkerPID() string { return filepath.Join(l.DevRoot(), "worker.pid") }
+func (l Layout) WorkerPID() string { return filepath.Join(l.DevRoot(), "daemon.pid") }
 
 // ProgressDir 返回订阅进度目录。
 func (l Layout) ProgressDir() string { return filepath.Join(l.DevRoot(), "subscriptions") }

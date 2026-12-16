@@ -1,14 +1,14 @@
 #!/usr/bin/env sh
 # 文件: tests/customize_hot_update_test.sh
 # 功能: 验证安装选择、当前数据快照、热切换互斥和失败恢复。
-# 用法: sh tests/customize_hot_update_test.sh [netproxyctl 测试程序]
+# 用法: sh tests/customize_hot_update_test.sh [netproxyd 测试程序]
 # 依赖: POSIX sh、awk、sed、mktemp；Linux 锁测试需要 flock。
 
 set -eu
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 CUSTOMIZE="$ROOT/src/module/customize.sh"
-BUNDLED_INBOUND="$ROOT/src/module/config/inbound/inbound.json"
-NATIVE_CTL="${1:-}"
+BUNDLED_INBOUND="$ROOT/src/module/config/singbox/inbound.json"
+DAEMON="${1:-}"
 WORKDIR="$(mktemp -d)"
 trap 'rm -rf "$WORKDIR"' EXIT HUP INT TERM
 LIVE="$WORKDIR/modules/netproxy"
@@ -17,6 +17,7 @@ STAGE="$WORKDIR/modules_update/netproxy"
 FUNCTIONS="$WORKDIR/functions.sh"
 CALL_LOG="$WORKDIR/calls"
 export CALL_LOG
+export MOCK_STATE="$WORKDIR/state"
 
 # 只替换测试状态目录；所有被测函数直接取自生产脚本。
 awk '
@@ -31,7 +32,7 @@ ui_print() { printf '%s\n' "$*"; }
 chown() { :; }
 chcon() { :; }
 pidof() { [ "${TEST_RUNNING:-false}" = true ]; }
-su() { [ "$1" = -c ]; sh -c "$2"; }
+su() { [ "$1" = -c ]; sh -c "${2% &)*})"; }
 
 # 参数: $1 TUN 接口名，用于区分快照来源。
 # 返回: 0=输出不含真实凭据的当前入站 JSON。
@@ -47,20 +48,20 @@ module_fixture() {
 
 write_module() {
   target="$1" label="$2"
-  mkdir -p "$target/bin" "$target/config/inbound" "$target/config/singbox/rules/custom" \
+  mkdir -p "$target/bin" "$target/data/singbox" "$target/config/singbox/rules/custom" \
     "$target/config/singbox/rules/remote" "$target/config/singbox/custom-state" \
     "$target/data/catalog/default" "$target/runtime" "$target/logs"
   printf 'id=netproxy\nversion=%s\n' "$label" > "$target/module.prop"
   module_fixture "$label" > "$target/config/module.json"
   if [ "$label" = package ]; then
-    cp "$BUNDLED_INBOUND" "$target/config/inbound/inbound.json"
+    cp "$BUNDLED_INBOUND" "$target/config/singbox/inbound.json"
   else
-    inbound_fixture "$label" > "$target/config/inbound/inbound.json"
+    inbound_fixture "$label" > "$target/config/singbox/inbound.json"
   fi
   printf '%s\n' "$label-config" > "$target/config/singbox/config.json"
   printf '%s\n' "$label-local" > "$target/config/singbox/rules/custom/custom.json"
   printf '%s\n' "$label-remote" > "$target/config/singbox/rules/remote/test.srs"
-  printf '%s\n' "$label-cache" > "$target/config/singbox/cache.db"
+  printf '%s\n' "$label-cache" > "$target/data/singbox/cache.db"
   printf '%s\n' "$label-state" > "$target/config/singbox/custom-state/state.json"
   printf '%s\n' "$label-meta" > "$target/data/catalog/default/meta.json"
   printf '%s\n' "$label-provider" > "$target/data/catalog/default/provider.json"
@@ -68,30 +69,29 @@ write_module() {
   printf '%s\n' "$label-log" > "$target/logs/service.log"
   printf '%s\n' "$label-runtime" > "$target/runtime/config.json"
   printf '%s\n' '#!/bin/sh' \
-    'printf "%s\n" "$*" >> "$CALL_LOG"' \
-    'case "$1:$2:$3" in' \
-    '  __internal:worker:stop) exit "${TEST_WORKER_STOP:-0}" ;;' \
-    '  __internal:google-firewall:--module-dir) exit "${TEST_GOOGLE_FIREWALL:-0}" ;;' \
-    '  service:stop:) exit "${TEST_SERVICE_STOP:-0}" ;;' \
-    '  config:check:) exit "${TEST_CONFIG_CHECK:-0}" ;;' \
-    '  api:init:) exit "${TEST_API_INIT:-0}" ;;' \
-    'esac' > "$target/bin/netproxyctl"
-  cp "$target/bin/netproxyctl" "$target/netproxyctl"
+    'printf "%s\n" "${1:-${NETPROXY_START:-idle}}" >> "$CALL_LOG"' \
+    'case "$1" in' \
+    '  stop) exit "${TEST_WORKER_STOP:-${TEST_SERVICE_STOP:-0}}" ;;' \
+    '  check) exit "${TEST_CONFIG_CHECK:-0}" ;;' \
+    '  "") mkdir -p "$MOCK_STATE"; echo $$ > "$MOCK_STATE/daemon.pid"; echo $$ > "$MOCK_STATE/daemon.pid.ready" ;;' \
+    '  *) exit 2 ;;' \
+    'esac' > "$target/bin/netproxyd"
   printf '%s\n' 'core fixture' > "$target/bin/sing-box"
   printf '%s\n' 'anonymous dex fixture' > "$target/bin/android-platform.dex"
   for file in service.sh action.sh uninstall.sh; do
     printf '%s\n' '#!/bin/sh' > "$target/$file"
   done
-  chmod +x "$target/bin/netproxyctl" "$target/netproxyctl"
+  chmod +x "$target/bin/netproxyd"
 }
 
 reset_modules() {
+  rm -f "$MOCK_STATE/daemon.pid.ready" "$MOCK_STATE/daemon.pid"
   rm -rf "$WORKDIR/modules" "$WORKDIR/modules_update" "$WORKDIR/state"
   write_module "$STAGE" package
   write_module "$LIVE" current
   mkdir -p "$LIVE/data/catalog/staging" "$LIVE/data/catalog/subscription"
-  mkdir -p "$LIVE/config/telemetry"
-  printf '%s\n' 'current-telemetry-queue' > "$LIVE/config/telemetry/state.json"
+  mkdir -p "$LIVE/data/telemetry"
+  printf '%s\n' 'current-telemetry-queue' > "$LIVE/data/telemetry/state.json"
   printf '%s\n' 'temporary' > "$LIVE/data/catalog/staging/download.tmp"
   printf '%s\n' 'subscription-meta' > "$LIVE/data/catalog/subscription/meta.json"
   printf '%s\n' 'subscription-provider' > "$LIVE/data/catalog/subscription/provider.json"
@@ -103,7 +103,7 @@ reset_modules() {
   SERVICE_STOPPED=false
   KEY_PID=""
   TEST_RUNNING=false
-  unset TEST_WORKER_STOP TEST_SERVICE_STOP TEST_CONFIG_CHECK TEST_PIDOF TEST_API_INIT TEST_GOOGLE_FIREWALL
+  unset TEST_WORKER_STOP TEST_SERVICE_STOP TEST_CONFIG_CHECK TEST_PIDOF
 }
 
 assert_value() { grep -Fxq "$2" "$1"; }
@@ -232,20 +232,20 @@ test_snapshot_modes() (
       assert_value "$STAGE/logs/service.log" current-log
     fi
     if [ "$mode" = preserve ]; then
-      assert_inbound "$STAGE/config/inbound/inbound.json" current
+      assert_inbound "$STAGE/config/singbox/inbound.json" current
       assert_module "$STAGE/config/module.json" current
       assert_value "$STAGE/config/singbox/config.json" current-config
       assert_value "$STAGE/config/singbox/rules/custom/custom.json" current-local
-      assert_value "$STAGE/config/singbox/cache.db" current-cache
+      assert_value "$STAGE/data/singbox/cache.db" current-cache
       assert_value "$STAGE/config/singbox/custom-state/state.json" current-state
-      assert_value "$STAGE/config/telemetry/state.json" current-telemetry-queue
+      assert_value "$STAGE/data/telemetry/state.json" current-telemetry-queue
     else
-      assert_inbound "$STAGE/config/inbound/inbound.json" package
+      assert_inbound "$STAGE/config/singbox/inbound.json" package
       assert_module "$STAGE/config/module.json" package
       assert_value "$STAGE/config/singbox/rules/custom/custom.json" package-local
-      assert_value "$STAGE/config/singbox/cache.db" package-cache
+      assert_value "$STAGE/data/singbox/cache.db" package-cache
       assert_value "$STAGE/config/singbox/custom-state/state.json" package-state
-      [ ! -e "$STAGE/config/telemetry/state.json" ]
+      [ ! -e "$STAGE/data/telemetry/state.json" ]
     fi
     assert_value "$STAGE/config/singbox/rules/remote/test.srs" package-remote
     assert_value "$STAGE/runtime/config.json" package-runtime
@@ -270,8 +270,8 @@ test_snapshot_rename_failure() (
   }
   if copy_user_data_locked; then exit 1; fi
   assert_module "$STAGE/config/module.json" package
-  assert_inbound "$STAGE/config/inbound/inbound.json" package
-  assert_value "$STAGE/config/singbox/cache.db" package-cache
+  assert_inbound "$STAGE/config/singbox/inbound.json" package
+  assert_value "$STAGE/data/singbox/cache.db" package-cache
   [ -z "$(find "$STAGE" -name '.install-state.*' -print)" ]
 )
 
@@ -291,18 +291,18 @@ test_missing_current_data() (
 # 返回: 0=缺失入站时安装模式与包校验符合契约，非零=回归失败。
 test_missing_inbound() (
   reset_modules
-  rm -rf "$LIVE/config/inbound"
+  rm "$LIVE/config/singbox/inbound.json"
   wait_volume_key() { VOLUME_KEY=timeout; }
   if choose_install_mode > "$WORKDIR/menu"; then exit 1; fi
-  grep -Fq 'config/inbound/inbound.json' "$WORKDIR/menu"
+  grep -Fq 'config/singbox/inbound.json' "$WORKDIR/menu"
   grep -Fq '请选择仅保留节点与订阅或全新安装' "$WORKDIR/menu"
   if copy_user_data_locked; then exit 1; fi
-  assert_inbound "$STAGE/config/inbound/inbound.json" package
+  assert_inbound "$STAGE/config/singbox/inbound.json" package
   for mode in nodes fresh; do
     INSTALL_MODE="$mode"
     if command -v flock >/dev/null 2>&1; then
       with_user_data_locks commit_hot_update
-      assert_inbound "$LIVE/config/inbound/inbound.json" package
+      assert_inbound "$LIVE/config/singbox/inbound.json" package
       if [ "$mode" = nodes ]; then
         assert_value "$LIVE/data/catalog/default/provider.json" current-provider
         assert_value "$LIVE/logs/service.log" current-log
@@ -311,12 +311,12 @@ test_missing_inbound() (
       fi
     else
       copy_user_data_locked
-      assert_inbound "$STAGE/config/inbound/inbound.json" package
+      assert_inbound "$STAGE/config/singbox/inbound.json" package
     fi
     reset_modules
-    rm -rf "$LIVE/config/inbound"
+    rm "$LIVE/config/singbox/inbound.json"
   done
-  rm "$STAGE/config/inbound/inbound.json"
+  rm "$STAGE/config/singbox/inbound.json"
   if validate_stage; then exit 1; fi
 )
 
@@ -346,7 +346,7 @@ test_permissions() (
   case "$(uname -s)" in
     MINGW*|MSYS*) printf '%s\n' 'NTFS 权限位不作断言，权限断言需在 Linux 执行' ;;
     *)
-      for file in config/module.json config/inbound/inbound.json data/catalog/default/provider.json logs/service.log; do
+      for file in config/module.json config/singbox/inbound.json data/catalog/default/provider.json logs/service.log; do
         [ "$(stat -c '%a' "$STAGE/$file")" = 600 ]
       done
       [ "$(stat -c '%a' "$STAGE/config")" = 700 ]
@@ -357,6 +357,16 @@ test_permissions() (
   if set_permissions; then exit 1; fi
 )
 
+test_missing_ready() (
+  reset_modules
+  SERVICE_STOPPED=true
+  waits=0
+  su() { :; }
+  sleep() { waits=$((waits + 1)); [ "$waits" -le 30 ] || exit 1; }
+  if restore_live_service; then exit 1; fi
+  [ "$waits" -eq 30 ]
+)
+
 test_service_failures() (
   reset_modules
   TEST_RUNNING=true
@@ -365,14 +375,14 @@ test_service_failures() (
   if stop_proxy_if_running; then exit 1; fi
   [ "$(wc -l < "$CALL_LOG")" -eq 1 ]
   restore_live_service
-  grep -q '^service start$' "$CALL_LOG"
+  grep -q '^resume$' "$CALL_LOG"
   reset_modules
   TEST_SERVICE_STOP=1
   export TEST_SERVICE_STOP
   if stop_proxy_if_running; then exit 1; fi
   restore_live_service
-  grep -q '^__internal worker start' "$CALL_LOG"
-  ! grep -q '^service start$' "$CALL_LOG"
+  grep -q '^\(resume\|idle\)$' "$CALL_LOG"
+  ! grep -q '^resume$' "$CALL_LOG"
 )
 
 test_manager_install() (
@@ -452,11 +462,10 @@ test_hot_update() (
     INSTALL_MODE="$mode"
     INSTALLER_PID=99999999
     if [ "$mode" = preserve ]; then TEST_RUNNING=true; fi
-    if [ "$mode" = nodes ]; then export TEST_GOOGLE_FIREWALL=1; fi
     sleep() { :; }
     with_user_data_locks() {
       CATALOG_LOCK=data/.catalog.netproxy-test.lock
-      for entry in config/inbound/inbound.json.lock config/module.json.lock config/singbox/config.json.lock "$CATALOG_LOCK"; do
+      for entry in config/singbox/inbound.json.lock config/module.json.lock config/singbox/config.json.lock "$CATALOG_LOCK"; do
         : > "$LIVE/$entry"
       done
       "$@"
@@ -465,17 +474,11 @@ test_hot_update() (
     [ ! -e "$STAGE" ] && [ ! -e "$LIVE/update" ]
     assert_value "$LIVE/module.prop" version=package
     grep -Fq '后台热更新已完成' "$LIVE/logs/service.log"
-    grep -q '^__internal worker start' "$CALL_LOG"
-    grep -Fxq 'api init' "$CALL_LOG"
-    [ "$(grep -Fxc "__internal google-firewall --module-dir $LIVE" "$CALL_LOG")" -eq 1 ]
-    [ "$(tail -n 1 "$CALL_LOG")" = "__internal google-firewall --module-dir $LIVE" ]
+    grep -q '^\(resume\|idle\)$' "$CALL_LOG"
     if [ "$mode" = preserve ]; then
-      grep -Fxq 'service start' "$CALL_LOG"
+      grep -Fxq 'resume' "$CALL_LOG"
     else
-      ! grep -Fxq 'service start' "$CALL_LOG"
-    fi
-    if [ "$mode" = nodes ]; then
-      grep -Fq 'google_firewall.launch_failed' "$LIVE/logs/service.log"
+      ! grep -Fxq 'resume' "$CALL_LOG"
     fi
     [ -z "$(find "$WORKDIR/modules" -name '.netproxy.install-backup.*' -print)" ]
   done
@@ -498,11 +501,11 @@ test_hot_update_guards() (
   [ -d "$STAGE" ] && [ -f "$LIVE/update" ]
 
   reset_modules
-  TEST_API_INIT=1
-  export TEST_API_INIT
+  TEST_CONFIG_CHECK=1
+  export TEST_CONFIG_CHECK
   if commit_hot_update; then exit 1; fi
-  [ "$(cat "$CALL_LOG")" = "$(printf 'config check\napi init')" ]
-  [ "$(wc -l < "$CALL_LOG")" -eq 2 ]
+  [ "$(cat "$CALL_LOG")" = check ]
+  [ "$(wc -l < "$CALL_LOG")" -eq 1 ]
   assert_value "$LIVE/module.prop" version=current
   assert_module "$LIVE/config/module.json" current
   [ -d "$STAGE" ] && [ -f "$LIVE/update" ]
@@ -519,7 +522,7 @@ test_hot_update_latest_data() (
   }
   with_user_data_locks() {
     CATALOG_LOCK=data/.catalog.netproxy-test.lock
-    for entry in config/inbound/inbound.json.lock config/module.json.lock config/singbox/config.json.lock "$CATALOG_LOCK"; do
+    for entry in config/singbox/inbound.json.lock config/module.json.lock config/singbox/config.json.lock "$CATALOG_LOCK"; do
       : > "$LIVE/$entry"
     done
     "$@"
@@ -530,7 +533,7 @@ test_hot_update_latest_data() (
 
   reset_modules
   copy_user_data_locked
-  NETPROXY_MODULE_DIR="$STAGE" "$STAGE/bin/netproxyctl" config check
+  NETPROXY_MODULE_DIR="$STAGE" "$STAGE/bin/netproxyd" check
   export TEST_CONFIG_CHECK=1
   if apply_hot_update; then exit 1; fi
   restore_live_service
@@ -539,9 +542,8 @@ test_hot_update_latest_data() (
   assert_value "$STAGE/data/catalog/default/provider.json" current-provider
   assert_module "$STAGE/config/module.json" current
   [ -f "$LIVE/update" ]
-  [ "$(grep -Fxc 'config check' "$CALL_LOG")" -eq 2 ]
-  grep -q '^__internal worker start' "$CALL_LOG"
-  ! grep -q '^__internal google-firewall' "$CALL_LOG"
+  [ "$(grep -Fxc 'check' "$CALL_LOG")" -eq 2 ]
+  grep -q '^\(resume\|idle\)$' "$CALL_LOG"
 
   reset_modules
   rm "$LIVE/config/singbox/config.json"
@@ -549,14 +551,13 @@ test_hot_update_latest_data() (
   restore_live_service
   [ -d "$STAGE" ] && [ -f "$LIVE/update" ]
   assert_value "$LIVE/data/catalog/default/provider.json" latest-provider
-  grep -q '^__internal worker start' "$CALL_LOG"
-  ! grep -q '^__internal google-firewall' "$CALL_LOG"
+  grep -q '^\(resume\|idle\)$' "$CALL_LOG"
 )
 
 test_hot_rename_failure() (
   reset_modules
   CATALOG_LOCK=data/.catalog.netproxy-test.lock
-  for entry in config/inbound/inbound.json.lock config/module.json.lock config/singbox/config.json.lock "$CATALOG_LOCK"; do
+  for entry in config/singbox/inbound.json.lock config/module.json.lock config/singbox/config.json.lock "$CATALOG_LOCK"; do
     : > "$LIVE/$entry"
   done
   mv() {
@@ -565,7 +566,7 @@ test_hot_rename_failure() (
   }
   if commit_hot_update; then exit 1; fi
   assert_value "$LIVE/module.prop" version=current
-  assert_inbound "$LIVE/config/inbound/inbound.json" current
+  assert_inbound "$LIVE/config/singbox/inbound.json" current
   [ -f "$LIVE/update" ] && [ -d "$STAGE" ]
 )
 
@@ -579,8 +580,8 @@ test_linux_locks() (
   catalog_lock="$(find "$LIVE/data" -name '.catalog.netproxy-*.lock')"
   inode="$(stat -c '%i' "$catalog_lock")"
   config_inode="$(stat -c '%i' "$LIVE/config/module.json.lock")"
-  inbound_inode="$(stat -c '%i' "$LIVE/config/inbound/inbound.json.lock")"
-  for busy in "$catalog_lock" "$LIVE/config/module.json.lock" "$LIVE/config/inbound/inbound.json.lock" "$WORKDIR/state/service.lock.flock"; do
+  inbound_inode="$(stat -c '%i' "$LIVE/config/singbox/inbound.json.lock")"
+  for busy in "$catalog_lock" "$LIVE/config/module.json.lock" "$LIVE/config/singbox/inbound.json.lock" "$WORKDIR/state/service.lock.flock"; do
     (
       exec 3>"$busy"
       flock -n 3 3>&3
@@ -597,31 +598,31 @@ test_linux_locks() (
   with_user_data_locks commit_hot_update
   [ "$(stat -c '%i' "$LIVE/data/${catalog_lock##*/}")" = "$inode" ]
   [ "$(stat -c '%i' "$LIVE/config/module.json.lock")" = "$config_inode" ]
-  [ "$(stat -c '%i' "$LIVE/config/inbound/inbound.json.lock")" = "$inbound_inode" ]
+  [ "$(stat -c '%i' "$LIVE/config/singbox/inbound.json.lock")" = "$inbound_inode" ]
   [ -f "$LIVE/data/${group_lock##*/}" ]
 )
 
 test_native_catalog_lock() (
-  [ -n "$NATIVE_CTL" ] && command -v flock >/dev/null 2>&1 || exit 0
+  [ -n "$DAEMON" ] && command -v flock >/dev/null 2>&1 || exit 0
   reset_modules
   cp "$ROOT/src/module/config/module.json" "$LIVE/config/module.json"
-  cp "$ROOT/src/module/config/inbound/inbound.json" "$LIVE/config/inbound/inbound.json"
+  cp "$ROOT/src/module/config/singbox/inbound.json" "$LIVE/config/singbox/inbound.json"
   cp "$ROOT/src/module/data/catalog/default/meta.json" "$LIVE/data/catalog/default/meta.json"
   cp "$ROOT/src/module/data/catalog/default/provider.json" "$LIVE/data/catalog/default/provider.json"
   rm -rf "$LIVE/data/catalog/subscription"
+  export NETPROXY_DEV_ROOT="$WORKDIR/state"
   native_must_wait() {
-    if NETPROXY_MODULE_DIR="$LIVE" "$NATIVE_CTL" --timeout 100ms catalog list > "$WORKDIR/lock-result" 2>&1; then
-      printf '%s\n' 'Shell 快照锁未阻止 Go Catalog 读取' >&2
-      return 1
-    fi
-    grep -Fq '"code":"command.timeout"' "$WORKDIR/lock-result" || { cat "$WORKDIR/lock-result" >&2; return 1; }
+    NETPROXY_MODULE_DIR="$LIVE" timeout 1 "$DAEMON" check && return 1
+    [ "$?" -eq 124 ]
   }
-  with_user_data_locks native_must_wait
-  NETPROXY_MODULE_DIR="$LIVE" "$NATIVE_CTL" catalog list > "$WORKDIR/lock-result"
-  grep -Fq '"ok":true' "$WORKDIR/lock-result"
-
+  printf '%s\n' '{"outbounds":[{"type":"direct","tag":"direct"}],"route":{"auto_detect_interface":true}}' > "$LIVE/config/singbox/config.json"
+  (
+    digest="$(printf '%s\000root' "$LIVE/data/catalog" | sha256sum | cut -c1-16)"
+    exec 5>"$LIVE/data/.catalog.netproxy-$digest.lock"
+    with_catalog_root_lock native_must_wait
+  )
   [ -n "${NETPROXY_TEST_SINGBOX:-}" ] || exit 0
-  cp "$NATIVE_CTL" "$STAGE/bin/netproxyctl"
+  cp "$DAEMON" "$STAGE/bin/netproxyd"
   cp "$NETPROXY_TEST_SINGBOX" "$STAGE/bin/sing-box"
   chmod +x "$STAGE/bin/sing-box"
   printf '%s\n' '{"outbounds":[{"type":"direct","tag":"direct"}],"route":{"auto_detect_interface":true}}' > "$LIVE/config/singbox/config.json"
@@ -646,7 +647,7 @@ test_installer_entrypoints() (
   printf '%s\n' '#!/bin/sh' '[ -p /proc/self/fd/1 ] || exit 2' \
     '[ "$#" -eq 3 ] && [ "$1" = install ] && [ "$2" = -r ] && [ -s "$3" ]' > "$mocks/pm"
   printf '%s\n' '#!/bin/sh' '[ "$1" = -c ] || exit 1' \
-    'case "$2" in */system/bin/sh*) exit 0 ;; esac' 'exec sh -c "$2"' > "$mocks/su"
+    'case "$2" in */system/bin/sh*) exit 0 ;; esac' 'exec sh -c "${2% &)*})"' > "$mocks/su"
   chmod +x "$mocks"/*
   PATH="$mocks:$PATH"
   export PATH
@@ -684,39 +685,20 @@ test_installer_entrypoints() (
   [ ! -e "$LIVE" ]
   [ ! -e "$STAGE/NetProxy.apk" ]
   grep -Fq '管理器安装成功' "$WORKDIR/install-output"
-  assert_inbound "$STAGE/config/inbound/inbound.json" package
-  assert_value "$CALL_LOG" 'api init'
-  [ "$(wc -l < "$CALL_LOG")" -eq 1 ]
-
+  assert_inbound "$STAGE/config/singbox/inbound.json" package
+  [ ! -s "$CALL_LOG" ]
   original_stage="$STAGE"
   STAGE="$LIVE"
   mkdir -p "$LIVE"
   run_foreground
-  assert_inbound "$LIVE/config/inbound/inbound.json" package
-  [ "$(grep -Fxc 'api init' "$CALL_LOG")" -eq 2 ]
-  [ "$(wc -l < "$CALL_LOG")" -eq 2 ]
+  assert_inbound "$LIVE/config/singbox/inbound.json" package
   if run_foreground; then exit 1; fi
-  assert_inbound "$LIVE/config/inbound/inbound.json" package
-  [ "$(wc -l < "$CALL_LOG")" -eq 2 ]
+  [ ! -s "$CALL_LOG" ]
   STAGE="$original_stage"
-
-  # 管理接口初始化失败时必须取消安装，不能覆盖现有模块。
-  reset_modules
-  TEST_API_INIT=1
-  export TEST_API_INIT
-  if run_foreground; then exit 1; fi
-  grep -Fq '管理接口凭据初始化失败' "$WORKDIR/install-output"
-  assert_value "$LIVE/module.prop" version=current
-  [ -d "$STAGE" ]
-  # 保留数据安装会先验证现有 Catalog，再初始化新包 API。
-  [ "$(sed -n '1p' "$CALL_LOG")" = 'catalog list' ]
-  [ "$(sed -n '2p' "$CALL_LOG")" = 'api init' ]
-  [ "$(wc -l < "$CALL_LOG")" -eq 2 ]
-  unset TEST_API_INIT
 
   reset_modules
   run_foreground
-  assert_inbound "$STAGE/config/inbound/inbound.json" current
+  assert_inbound "$STAGE/config/singbox/inbound.json" current
   assert_value "$LIVE/module.prop" version=current
 
   reset_modules
@@ -725,9 +707,9 @@ test_installer_entrypoints() (
   if run_foreground; then exit 1; fi
   assert_value "$LIVE/module.prop" version=current
   [ -d "$STAGE" ]
-  grep -q '^config check$' "$CALL_LOG"
-  ! grep -q '^service stop$' "$CALL_LOG"
-  ! grep -q '^__internal worker stop' "$CALL_LOG"
+  grep -q '^check$' "$CALL_LOG"
+  ! grep -q '^stop$' "$CALL_LOG"
+  ! grep -q '^stop' "$CALL_LOG"
 
   reset_modules
   rm "$STAGE/bin/sing-box"
@@ -740,10 +722,9 @@ test_installer_entrypoints() (
   # 安装器可以清理 customize.sh，后台只依赖已经打开的标准输入。
   sh -s -- --apply-update 99999999 "$STAGE" "$LIVE" preserve < "$script"
   [ ! -e "$STAGE" ] && [ ! -e "$LIVE/update" ]
-  assert_inbound "$LIVE/config/inbound/inbound.json" current
-  grep -q '^__internal worker start' "$CALL_LOG"
-  ! grep -q '^service start$' "$CALL_LOG"
-  grep -Fxq "__internal google-firewall --module-dir $LIVE" "$CALL_LOG"
+  assert_inbound "$LIVE/config/singbox/inbound.json" current
+  grep -q '^\(resume\|idle\)$' "$CALL_LOG"
+  ! grep -q '^resume$' "$CALL_LOG"
 )
 
 test_title_spacing
@@ -757,6 +738,7 @@ test_missing_current_data
 test_missing_inbound
 test_missing_module
 test_permissions
+test_missing_ready
 test_service_failures
 test_manager_install
 test_hot_update
