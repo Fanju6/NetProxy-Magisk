@@ -55,7 +55,7 @@ NetProxy 是面向已 Root Android 设备的系统级透明代理模块，支持
 
 ## 安装与开始使用
 
-运行环境为 `arm64-v8a` Android 设备与 Magisk、KernelSU 或 APatch，使用 Root 权限接管流量。
+运行环境为 `arm64-v8a` Android 11（API 30）及以上设备与 Magisk、KernelSU 或 APatch，使用 Root 权限接管流量。
 
 全新安装默认使用 TUN 接管本机流量，可在“设置 → 入站设置”中切换至 eBPF。保留数据升级沿用所选后端。设备能力要求与安装选项见[安装与升级](https://www.netproxy.store/guide/installation)。
 

@@ -8,6 +8,11 @@ on:
   schedule:
     - cron: '0 16 * * 0'   # 每周一 00:00 北京时间（= 周日 16:00 UTC）
   workflow_dispatch:
+    inputs:
+      rebuild:
+        description: 使用当前构建参数重编最新匹配标签
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -59,7 +64,7 @@ jobs:
             exit 1
           fi
 
-          changed=false
+          changed="${{ inputs.rebuild || false }}"
           # A -next snapshot can be newer than the last upstream release tag.
           if [ "$latest" != "${current%-next.*}" ]; then
             changed=true
@@ -70,6 +75,7 @@ jobs:
           echo "current_version=$current" >> "$GITHUB_OUTPUT"
           echo "latest_version=$latest" >> "$GITHUB_OUTPUT"
           echo "target=$target" >> "$GITHUB_OUTPUT"
+          echo "go_version=$(jq -r '.singBox.goVersion' .github/resources.json)" >> "$GITHUB_OUTPUT"
           echo "build_tags=$build_tags" >> "$GITHUB_OUTPUT"
 
       - name: 拉取 sing-box 上游源码
@@ -83,30 +89,11 @@ jobs:
           persist-credentials: false
           path: .sing-box-source
 
-      - name: 确定 Go 工具链版本
-        if: steps.singbox_check.outputs.changed == 'true'
-        id: singbox_go
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          native_version="$(awk '$1 == "go" { print $2; exit }' src/native/netproxy/go.mod)"
-          singbox_version="$(awk '$1 == "go" { print $2; exit }' .sing-box-source/go.mod)"
-          selected_version="$(printf '%s\n%s\n' "$native_version" "$singbox_version" | sort -V | tail -n 1)"
-
-          if [ -z "$native_version" ] || [ -z "$singbox_version" ] || [ -z "$selected_version" ]; then
-            echo "::error::无法从 go.mod 确定 Go 工具链版本"
-            exit 1
-          fi
-
-          echo "version=$selected_version" >> "$GITHUB_OUTPUT"
-          echo "NetProxy 需要 Go $native_version，sing-box 需要 Go $singbox_version，使用 Go $selected_version"
-
       - name: 配置 sing-box Go 环境
         if: steps.singbox_check.outputs.changed == 'true'
         uses: actions/setup-go@v7
         with:
-          go-version: ${{ steps.singbox_go.outputs.version }}
+          go-version: ${{ steps.singbox_check.outputs.go_version }}
           cache-dependency-path: .sing-box-source/go.sum
 
       - name: 更新 sing-box 内核
@@ -115,7 +102,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAGS: ${{ steps.singbox_check.outputs.build_tags }}
-          CGO_ENABLED: '0'
+          GOTOOLCHAIN: local
+          CGO_ENABLED: '1'
           GOOS: android
           GOARCH: arm64
           SING_BOX_TARGET: ${{ steps.singbox_check.outputs.target }}
@@ -130,12 +118,20 @@ jobs:
             old_size="$(stat -c '%s' "$SING_BOX_TARGET")"
           fi
 
-          make -C .sing-box-source build
+          ndk="$(jq -r '.singBox.ndkVersion' .github/resources.json)"
+          api="$(jq -r '.singBox.androidApi' .github/resources.json)"
+          toolchain="$ANDROID_HOME/ndk/$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          if [ ! -x "$toolchain/clang" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk"
+          fi
+          CC="$toolchain/aarch64-linux-android$api-clang" make -C .sing-box-source build VERSION="${LATEST_VERSION#v}"
           test -s .sing-box-source/sing-box
           file .sing-box-source/sing-box | grep -q 'ARM aarch64'
-          go version -m .sing-box-source/sing-box | grep -q "${LATEST_VERSION#v}"
-          go version -m .sing-box-source/sing-box | grep -q 'with_ebpf'
-          go version -m .sing-box-source/sing-box | grep -q 'with_tailscale'
+          info="$(go version -m .sing-box-source/sing-box)"
+          grep -Fq "${LATEST_VERSION#v}" <<< "$info"
+          grep -Fxq $'\tbuild\t-tags='"$TAGS" <<< "$info"
+          grep -Fxq $'\tbuild\tCGO_ENABLED=1' <<< "$info"
+          grep -Fq "go${{ steps.singbox_check.outputs.go_version }}" <<< "$info"
 
           # 上游标签可能未提交重新生成后的 Schema，必须按同一源码与构建标签现场生成。
           (
@@ -202,7 +198,7 @@ jobs:
               newSize: $newSize,
               sha256: $sha256,
               buildTags: $buildTags,
-              checks: ["ARM64 架构", "版本信息匹配", "包含 eBPF", "包含 Tailscale", "已同步 JSON Schema"]
+              checks: ["ARM64 架构", "版本信息匹配", "构建标签匹配", "Go 版本匹配", "CGO 已启用", "已同步 JSON Schema"]
             }' > "$UPDATE_REPORT_DIR/sing-box.json"
 
           echo "sing-box SHA-256: $binary_sha256"

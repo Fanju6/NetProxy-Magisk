@@ -6,7 +6,7 @@ description: NetProxy 的设备要求、模块安装、数据保留方式、管�
 
 ## 安装前准备
 
-- `arm64-v8a` Android 设备；使用管理器需 Android 8.0（API 26）或更高版本
+- 内置 sing-box 面向 `arm64-v8a` Android 11（API 30）及以上设备构建，管理器 APK 的最低安装版本仍为 Android 8.0（API 26）
 - Magisk、KernelSU 或 APatch，以及可用的 Root 权限
 - 满足所选 eBPF 或 TUN 入站要求的内核与网络能力
 
@@ -64,6 +64,7 @@ Release 与 CI 统一提供 `NetProxy_<版本>_<构建号>.zip`，包含模块�
 
 从旧布局升级时，若缺少 `config/singbox/inbound.json`，请先自行备份配置，选择「仅保留节点与订阅」并重启设备。不会迁移旧入站配置或自动热替换旧宿主。新布局更新时，「保留现有数据」同时保留 `config/api.json`、`data/singbox` 和 `data/telemetry`。
 
+- 内置 sing-box 已移除 Tailscale 支持。使用自定义配置时，请在升级前移除 Tailscale 端点、DNS 服务器、证书提供方及对应引用。
 - 若保留的主配置仍启用了旧版内置面板，请在管理器「内核配置」中移除 API 服务的 `dashboard` 字段，保留服务本身。新版不再附带面板文件。
 - 不要从旧安装包手工复制二进制、运行时文件或临时状态目录。
 - 运行时配置会根据持久设置重新生成，不需要备份。

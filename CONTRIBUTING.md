@@ -6,6 +6,12 @@
 
 修改 HTTP 或 SSE 时，同步更新 [OpenAPI](docs/public/openapi.json)、Go 实现和 Android 调用方。仓库根目录运行 `npm ci --prefix docs` 后执行 `node docs/scripts/check-api.mjs --go`，核对路由、请求、响应和事件。
 
+## sing-box 内核
+
+Android arm64 内核的构建参数集中在 [资源清单](.github/resources.json) 的 `singBox`。当前使用 Go 1.27.5、NDK r30（30.0.16248370）、`aarch64-linux-android30-clang` 和 `CGO_ENABLED=1`。标签取自 `buildTags`，已移除 `with_tailscale`。上游 Schema 仍可能列出未编译的功能。
+
+更新工作流按上游标签构建。只变更工具链或标签时，可手动勾选 `rebuild` 重编最新匹配版本。通过 `go version -m src/module/bin/sing-box` 核对 Go、CGO 和标签，通过 NDK 的 `llvm-readelf -n` 核对 Android API 与 NDK 标识。
+
 ## 提交前
 
 - 运行 `git diff --check`，按[本地验证](#本地验证)选择相关检查，在 PR 中说明结果和未覆盖的场景。
