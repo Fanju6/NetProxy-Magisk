@@ -8,9 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strings"
 
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/processlock"
 )
@@ -18,22 +21,40 @@ import (
 const DefaultListen = "127.0.0.1:9091"
 
 type Config struct {
-	Listen      string `json:"listen"`
-	Secret      string `json:"secret"`
-	Certificate string `json:"certificate"`
-	PrivateKey  string `json:"private_key"`
+	Listen       string   `json:"listen"`
+	Secret       string   `json:"secret"`
+	AllowOrigins []string `json:"allow_origins"`
 }
 
 func (config Config) Validate() error {
 	address, err := netip.ParseAddrPort(config.Listen)
-	if err != nil || !address.Addr().Unmap().IsLoopback() || address.Port() == 0 {
-		return errors.New("API 监听地址必须为带有效端口的本机 IP 地址")
+	if err != nil || !slices.Contains([]string{"127.0.0.1", "::1", "0.0.0.0"}, address.Addr().String()) || address.String() != config.Listen || address.Port() == 0 {
+		return errors.New("API 监听地址必须为带有效端口的回环地址或 0.0.0.0")
 	}
 	secret, err := hex.DecodeString(config.Secret)
-	if err != nil || len(secret) != 32 {
+	if err != nil || len(secret) != 32 || config.Secret != strings.ToLower(config.Secret) {
 		return errors.New("API secret 必须为 32 字节随机值的十六进制编码")
 	}
-	return config.validateCertificate(address.Addr().Unmap())
+	for _, origin := range config.AllowOrigins {
+		u, err := url.Parse(origin)
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" || strings.Contains(origin, "*") || origin != u.Scheme+"://"+u.Host {
+			return errors.New("allow_origins 必须为精确的 HTTP(S) 来源")
+		}
+	}
+	return nil
+}
+
+func (c Config) Equal(other Config) bool {
+	return c.Listen == other.Listen && c.Secret == other.Secret && slices.Equal(c.AllowOrigins, other.AllowOrigins)
+}
+
+type Connection struct {
+	Address string `json:"address"`
+	Secret  string `json:"secret"`
+}
+
+func (c Config) Connection() Connection {
+	return Connection{"http://" + strings.Replace(c.Listen, "0.0.0.0:", "127.0.0.1:", 1), c.Secret}
 }
 
 func Load(path string) (Config, error) {
@@ -73,9 +94,7 @@ func Initialize(ctx context.Context, path string) (Config, error) {
 		return Config{}, err
 	}
 	config := Config{Listen: DefaultListen, Secret: hex.EncodeToString(random[:])}
-	if err := config.generateCertificate(); err != nil {
-		return Config{}, err
-	}
+	config.AllowOrigins = []string{}
 	content, err := json.Marshal(config, json.Deterministic(true))
 	if err != nil {
 		return Config{}, err

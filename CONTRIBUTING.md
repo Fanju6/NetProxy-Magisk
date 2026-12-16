@@ -4,7 +4,7 @@
 
 目录见 [README](README.md) 的「源码结构」。协作与编码约定见 [AGENTS.md](AGENTS.md)；涉及跨组件行为时查阅[架构与契约](ARCHITECTURE.md)的对应章节，Android 内部分层见 [Android 架构](src/android/ARCHITECTURE.md)。
 
-Android 管理器通过模块 HTTPS API 的 `schema=1` JSON 契约访问模块。修改命令字段、错误码或状态语义时，必须同步检查原生组件、Shell 和 Android 调用方。
+Android 管理器通过模块 HTTP API 的 `schema=1` JSON 契约访问模块。修改命令字段、错误码或状态语义时，必须同步检查原生组件、Shell 和 Android 调用方。
 
 ## 提交前
 

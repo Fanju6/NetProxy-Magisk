@@ -4,16 +4,39 @@
 
 sing-box Service API 位于 9090，负责核心运行时；模块 HTTP API 默认位于 9091，两者的凭据与生命周期独立。
 
-## 连接
+## 连接与升级
 
-官方 Android 管理器会自动连接，无需申请 Root 或复制凭据。
+默认地址 `http://127.0.0.1:9091`。官方 Android 管理器通过固定签名的私有 Provider 自动接收地址和密钥，不申请 Root。自定义端口后，可点击仪表盘连接失败卡片填写新的回环 HTTP 地址。
 
-如果主动修改了接口地址后又清除管理器数据，点击仪表盘的连接失败卡片，填写实际本机 HTTPS 地址即可重新连接，不需要填写凭据。
+模块与管理器须同步升级并重启。没有 HTTPS 回退，不读取或迁移旧身份目录。首次启动生成 `config/api.json`（0600），以后保留已有配置；格式或权限错误时不会自动覆盖。用 Root 编辑并重启设备生效。示意如下，保留文件内实际生成的密钥：
 
-守护进程首次启动时创建本机身份，管理器通过私有 Provider 接收凭据。
+```json
+{
+  "listen": "127.0.0.1:9091",
+  "secret": "<随机 32 字节，64 位小写十六进制>",
+  "allow_origins": []
+}
+```
 
-官方管理器将安装证书作为固定本机身份，精确校验证书和主机名，不依赖证书日期或设备时钟。更新时保留已有身份，不需要周期性重新配对；第三方客户端同样须校验已取得的指纹，不能直接接受任意自签名证书。
+- 本机可用 127.0.0.1 或 [::1]。显式改为 `0.0.0.0:9091` 开放所有 IPv4 接口，仅允许回环或私网到私网的访问。Android 仍使用 127.0.0.1。远端填写设备私网 IP 和端口，Host 必须与目标一致。
+- 仅在可信网络开启。私网可能包括 VPN、热点等，不等于可信 Wi-Fi。HTTP 无加密和服务端身份验证，链路监听者或抢占本机端口的应用可能取得完整管理权限。不要映射公网；疑似泄露时更换随机密钥并重启。
+- 网页另需明确授权，例如 `"allow_origins":["https://panel.example.org"]`，不可使用通配符、路径或尾斜杠。只信任能托管完整管理密钥的网站。CORS 不是鉴权，非浏览器客户端不依赖它。
+- 允许匹配来源的 OPTIONS 预检和私网访问预检。浏览器仍可能要求本地网络权限，或因 HTTPS 页面访问 HTTP 的混合内容策略阻止请求。授权来源不能绕过浏览器限制。
+
+## REST 与事件流
+
+所有业务请求使用 `Authorization: Bearer <secret>`，不用 Cookie，不在 URL、日志或公开脚本保存密钥。仅本机无 Origin 的 `POST /api/v1/auth/provision` 可触发 Android 私有交付，响应不返回凭据。
+
+```js
+const headers = { Authorization: 'Bearer ' + secret }
+const options = { headers, redirect: 'error', credentials: 'omit' }
+const info = await fetch(address + '/api/v1/info', options)
+if (!info.ok) throw new Error(String(info.status))
+const stream = await fetch(address + '/api/v1/events?topics=status,traffic', options)
+if (!stream.ok) throw new Error(String(stream.status))
+// 按 SSE 帧解析 stream.body，跨数据块保留未完成的帧。
+```
+
+浏览器原生 EventSource 不能附加 Bearer，请用 fetch 流。重连后等待完整快照；写入结果未知时回读核对，不自动重发。配置保存沿用 revision。
 
 `service` 与 `status` 事件中的 `core_started_at_millis` 是已验证核心身份；未确认时为 `0`。合并实时流量时须与 `traffic.started_at_millis` 一致，不能把旧核心的流量带到新实例。
-
-`data/identity/api.json` 仅允许 loopback IP，文件权限为 `0600`，secret 为随机 32 字节的十六进制编码。凭据不进入日志、诊断包或遥测；不要粘贴到聊天、网址、公开脚本或 Git 仓库。

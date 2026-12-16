@@ -19,8 +19,8 @@ class ModuleApiClientTest {
                 return apiSuccess("{}", "api.info")
             }
         })
-        client.reconnect("https://127.0.0.1:9092")
-        assertEquals(listOf("https://127.0.0.1:9092", "GET/info"), steps)
+        client.reconnect("http://127.0.0.1:9092")
+        assertEquals(listOf("http://127.0.0.1:9092", "GET/info"), steps)
     }
 
     @Test fun subscriptionListAndStreamUseTheSameSummaryContract() = runBlocking {
@@ -61,12 +61,12 @@ class ModuleApiClientTest {
 
     @Test fun connectionOnlyAllowsPinnedNumericLoopback() {
         val secret = "a".repeat(64)
-        for (address in listOf("https://127.0.0.1:9091", "https://[::1]:9091")) {
-            ModuleConnection(address, secret, secret).validate()
+        for (address in listOf("http://127.0.0.1:9091", "http://[::1]:9091")) {
+            ModuleConnection(address, secret).validate()
         }
-        for (address in listOf("http://127.0.0.1:9091", "https://localhost:9091", "https://192.168.1.1:9091",
-            "https://127.0.0.1:9091/", "https://127.0.0.1:9091?secret=x", "https://user@127.0.0.1:9091")) {
-            assertThrows(IllegalArgumentException::class.java) { ModuleConnection(address, secret, secret).validate() }
+        for (address in listOf("https://127.0.0.1:9091", "http://localhost:9091", "http://192.168.1.1:9091",
+            "http://127.0.0.1:9091/", "http://127.0.0.1:9091?secret=x", "http://user@127.0.0.1:9091")) {
+            assertThrows(IllegalArgumentException::class.java) { ModuleConnection(address, secret).validate() }
         }
     }
 

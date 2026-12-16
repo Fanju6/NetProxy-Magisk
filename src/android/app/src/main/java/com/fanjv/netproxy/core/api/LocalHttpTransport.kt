@@ -35,23 +35,14 @@ import java.net.InetSocketAddress
 import java.net.Proxy
 import java.net.ProtocolException
 import java.net.Socket
-import java.security.MessageDigest
-import java.security.SecureRandom
-import java.security.cert.CertificateException
-import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
-import javax.net.ssl.SSLContext
-import javax.net.ssl.SSLHandshakeException
-import javax.net.ssl.SSLPeerUnverifiedException
-import javax.net.ssl.SSLProtocolException
-import javax.net.ssl.X509TrustManager
 import javax.net.SocketFactory
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 internal class LocalHttpTransport internal constructor(
     private val connections: ConnectionStore,
-    private val defaultAddress: String = "https://127.0.0.1:9091",
+    private val defaultAddress: String = "http://127.0.0.1:9091",
 ) : ModuleApiTransport {
     constructor(context: Context) : this(ConnectionStore(context.applicationContext))
 
@@ -60,8 +51,8 @@ internal class LocalHttpTransport internal constructor(
     private val requestDispatcher = okhttp3.Dispatcher().apply { maxRequestsPerHost = 8 }
     private val eventDispatcher = okhttp3.Dispatcher().apply { maxRequests = 1; maxRequestsPerHost = 1 }
     @Volatile private var address = defaultAddress
-    @Volatile private var pinnedClient: Pair<String, OkHttpClient>? = null
-    private val provisioningClient by lazy { client(null).newBuilder().connectTimeout(3, TimeUnit.SECONDS).build() }
+    private val httpClient = client()
+    private val provisioningClient by lazy { httpClient.newBuilder().connectTimeout(3, TimeUnit.SECONDS).build() }
 
     suspend fun connect(): ModuleConnection = withContext(Dispatchers.IO) {
         connections.read()?.let { return@withContext it }
@@ -81,7 +72,7 @@ internal class LocalHttpTransport internal constructor(
             if (error is CancellationException) throw error
             null
         }
-        // 未认证连接只触发私有 Provider 交付，独立客户端不携带 Bearer，也不复用业务连接。
+        // 未认证连接只触发私有 Provider 交付，不携带 Bearer。
         val request = Request.Builder().url("$address/api/v1/auth/provision")
             .post("{}".toRequestBody(JSON_MEDIA_TYPE)).build()
         execute(provisioningClient, request, null, 20_000) { response ->
@@ -112,14 +103,14 @@ internal class LocalHttpTransport internal constructor(
         }
         val request = requestBuilder(credentials, path, query)
             .method(method, body?.toString()?.toRequestBody(JSON_MEDIA_TYPE)).build()
-        return execute(pinned(credentials.certificate_sha256), request, credentials, timeout) { response ->
+        return execute(httpClient, request, credentials, timeout) { response ->
             decode(response.code, LimitedInputStream(response.body.byteStream(), RESPONSE_LIMIT))
         }
     }
 
     override suspend fun image(path: String): ByteArray {
         val credentials = connect()
-        return execute(pinned(credentials.certificate_sha256), requestBuilder(credentials, path, emptyMap()).build(),
+        return execute(httpClient, requestBuilder(credentials, path, emptyMap()).build(),
             credentials, 15_000) { response ->
             if (response.code != 200) fail(response, "api.image_failed", "无法读取应用图标")
             require(response.body.contentType()?.toString() == "image/png")
@@ -130,7 +121,7 @@ internal class LocalHttpTransport internal constructor(
     override suspend fun download(path: String, query: Map<String, String>, destination: File) {
         try {
             val credentials = connect()
-            execute(pinned(credentials.certificate_sha256), requestBuilder(credentials, path, query).build(),
+            execute(httpClient, requestBuilder(credentials, path, query).build(),
                 credentials, 150_000) { response ->
                 if (!response.isSuccessful) fail(response, "api.download_failed", "诊断包下载失败")
                 require(response.body.contentType()?.toString() == "application/gzip")
@@ -157,7 +148,7 @@ internal class LocalHttpTransport internal constructor(
         val credentials = connect()
         val request = requestBuilder(credentials, "/events", mapOf("topics" to topics.sorted().joinToString(",")))
             .header("Connection", "close").build()
-        val client = pinned(credentials.certificate_sha256).newBuilder()
+        val client = httpClient.newBuilder()
             .dispatcher(eventDispatcher)
             .connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))
             .protocols(listOf(Protocol.HTTP_1_1)).readTimeout(30, TimeUnit.SECONDS).build()
@@ -165,7 +156,7 @@ internal class LocalHttpTransport internal constructor(
             val call = client.newCall(request)
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) {
-                    close(transportError(e, credentials, call))
+                    close(transportError(e))
                 }
 
                 override fun onResponse(call: Call, response: Response) {
@@ -202,7 +193,7 @@ internal class LocalHttpTransport internal constructor(
                             throw ModuleApiException("api.disconnected", "模块事件连接已断开")
                         }
                     } catch (error: Exception) {
-                        close(transportError(error, credentials, call))
+                        close(transportError(error))
                     }
                 }
             })
@@ -231,7 +222,7 @@ internal class LocalHttpTransport internal constructor(
         continuation.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
-                continuation.resumeWithException(transportError(e, credentials, call))
+                continuation.resumeWithException(transportError(e))
             }
 
             override fun onResponse(call: Call, response: Response) {
@@ -242,7 +233,7 @@ internal class LocalHttpTransport internal constructor(
                     }
                     continuation.resume(result)
                 } catch (error: Exception) {
-                    continuation.resumeWithException(transportError(error, credentials, call))
+                    continuation.resumeWithException(transportError(error))
                 }
             }
         })
@@ -254,17 +245,9 @@ internal class LocalHttpTransport internal constructor(
         }
     }
 
-    private fun transportError(error: Exception, credentials: ModuleConnection?, call: Call): Exception = when {
-        error.isIdentityFailure() && !call.isCanceled() && credentials != null -> {
-            if (connections.invalidate(credentials)) address = credentials.address
-            ModuleApiException("api.unauthorized", "模块身份验证失败，请重新连接")
-        }
+    private fun transportError(error: Exception): Exception = when {
         error is IOException -> ModuleApiException("api.connection_failed", "无法连接模块后台，操作结果需要重新确认")
         else -> error
-    }
-
-    private fun Throwable.isIdentityFailure(): Boolean = generateSequence(this) { it.cause }.any {
-        it is SSLPeerUnverifiedException || it is CertificateException
     }
 
     private fun fail(response: Response, code: String, message: String): Nothing {
@@ -272,27 +255,7 @@ internal class LocalHttpTransport internal constructor(
         throw ModuleApiException(code, message)
     }
 
-    private fun pinned(fingerprint: String): OkHttpClient {
-        pinnedClient?.takeIf { it.first == fingerprint }?.let { return it.second }
-        return synchronized(this) {
-            pinnedClient?.takeIf { it.first == fingerprint }?.second
-                ?: client(fingerprint).also { pinnedClient = fingerprint to it }
-        }
-    }
-
-    private fun client(fingerprint: String?): OkHttpClient {
-        val expected = fingerprint?.chunked(2)?.map { it.toInt(16).toByte() }?.toByteArray()
-        val trust = object : X509TrustManager {
-            override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
-            override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = throw CertificateException()
-            override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
-                if (expected == null) return
-                val certificate = chain?.singleOrNull() ?: throw CertificateException()
-                val actual = MessageDigest.getInstance("SHA-256").digest(certificate.encoded)
-                if (!MessageDigest.isEqual(actual, expected)) throw CertificateException()
-            }
-        }
-        val tls = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), SecureRandom()) }
+    private fun client(): OkHttpClient {
         return OkHttpClient.Builder().proxy(Proxy.NO_PROXY).socketFactory(DirectSocketFactory)
             .dispatcher(requestDispatcher).connectionPool(ConnectionPool(5, 30, TimeUnit.SECONDS))
             .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
@@ -302,10 +265,9 @@ internal class LocalHttpTransport internal constructor(
                 try {
                     timed.proceed(chain.request())
                 } catch (error: IOException) {
-                    // 只恢复尚未取得响应的只读请求，正文解码、超时、取消和身份失败不重试。
+                    // 只恢复尚未取得响应的只读请求，正文解码、超时、取消和协议失败不重试。
                     if (policy?.retryRead != true || chain.call().isCanceled() || error is InterruptedIOException ||
-                        error.isIdentityFailure() || error is SSLHandshakeException ||
-                        error is SSLProtocolException || error is ProtocolException) throw error
+                        error is ProtocolException) throw error
                     timed.proceed(chain.request())
                 }
             }
@@ -314,7 +276,7 @@ internal class LocalHttpTransport internal constructor(
                 // OkHttp 的 503 Retry-After 重发不受连接重试开关控制，领域请求必须只发一次。
                 if (response.code == 503) response.newBuilder().removeHeader("Retry-After").build() else response
             }
-            .connectTimeout(5, TimeUnit.SECONDS).sslSocketFactory(tls.socketFactory, trust).build()
+            .build()
     }
 
     private companion object {

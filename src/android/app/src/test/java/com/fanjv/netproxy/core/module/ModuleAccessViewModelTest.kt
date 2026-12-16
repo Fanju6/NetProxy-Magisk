@@ -17,13 +17,13 @@ class ModuleAccessViewModelTest {
                 try { awaitCancellation() } finally { cancelled.complete(Unit) }
             }
             override suspend fun reconnect(address: String) {
-                assertEquals("https://127.0.0.1:9092", address)
+                assertEquals("http://127.0.0.1:9092", address)
                 assertTrue(cancelled.isCompleted)
                 connected.complete(Unit)
             }
         }, this)
         vm.refresh()
-        withTimeout(5_000) { entered.await(); vm.reconnect("https://127.0.0.1:9092"); connected.await() }
+        withTimeout(5_000) { entered.await(); vm.reconnect("http://127.0.0.1:9092"); connected.await() }
         assertTrue(vm.state.value!!.available)
     }
 

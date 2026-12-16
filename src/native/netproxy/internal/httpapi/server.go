@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
-	"crypto/tls"
 	"encoding/hex"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
@@ -13,6 +12,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"runtime"
@@ -103,7 +103,11 @@ func (s *Server) unmatched(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) Serve(ctx context.Context) error {
-	listener, err := net.Listen("tcp", s.config.Listen)
+	network := "tcp4"
+	if strings.HasPrefix(s.config.Listen, "[") {
+		network = "tcp6"
+	}
+	listener, err := net.Listen(network, s.config.Listen)
 	if err != nil {
 		return err
 	}
@@ -119,12 +123,6 @@ func (s *Server) Serve(ctx context.Context) error {
 }
 
 func (s *Server) serveListener(ctx context.Context, listener net.Listener) error {
-	tlsConfig, err := s.config.ServerTLS()
-	if err != nil {
-		listener.Close()
-		return err
-	}
-	listener = tls.NewListener(listener, tlsConfig)
 	server := &http.Server{Handler: s, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, IdleTimeout: time.Minute, MaxHeaderBytes: 16 << 10}
 	done := make(chan error, 1)
 	go func() { done <- server.Serve(listener) }()
@@ -141,7 +139,7 @@ func (s *Server) serveListener(ctx context.Context, listener net.Listener) error
 	s.stopEvents()
 	drain, cancel := context.WithTimeout(context.WithoutCancel(ctx), maxOperationTime+15*time.Second)
 	defer cancel()
-	err = server.Shutdown(drain)
+	err := server.Shutdown(drain)
 	if err != nil {
 		// 关闭连接不等于领域写入完成，PID 必须保留到所有处理器真正退出。
 		_ = server.Close()
@@ -162,25 +160,67 @@ func (s *Server) serveListener(ctx context.Context, listener net.Listener) error
 	return err
 }
 
+func (s *Server) allowBrowser(w http.ResponseWriter, r *http.Request) bool {
+	origins := r.Header.Values("Origin")
+	if len(origins) == 0 {
+		return true
+	}
+	if len(origins) != 1 || !slices.Contains(s.config.AllowOrigins, origins[0]) || r.URL.Path == "/api/v1/auth/provision" {
+		writeResult(w, http.StatusForbidden, contract.Result{Schema: 1, Code: "api.origin_invalid", Message: "此网页不能访问管理接口"})
+		return false
+	}
+	w.Header().Set("Access-Control-Allow-Origin", origins[0])
+	w.Header().Set("Vary", "Origin")
+	if r.Method != http.MethodOptions {
+		return true
+	}
+	method := r.Header.Get("Access-Control-Request-Method")
+	probe := r.Clone(r.Context())
+	probe.Method = method
+	_, pattern := s.mux.Handler(probe)
+	if !slices.Contains([]string{"GET", "POST", "PUT", "DELETE"}, method) || pattern == "/" || pattern == "" {
+		http.Error(w, "forbidden", 403)
+		return false
+	}
+	for _, key := range strings.Split(strings.ToLower(r.Header.Get("Access-Control-Request-Headers")), ",") {
+		if !slices.Contains([]string{"", "authorization", "content-type", "last-event-id"}, strings.TrimSpace(key)) {
+			http.Error(w, "forbidden", 403)
+			return false
+		}
+	}
+	w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Last-Event-ID")
+	w.Header().Set("Access-Control-Allow-Methods", method)
+	w.Header().Set("Access-Control-Max-Age", "600")
+	if r.Header.Get("Access-Control-Request-Private-Network") == "true" {
+		w.Header().Set("Access-Control-Allow-Private-Network", "true")
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return false
+}
+
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	if r.Host != s.config.Listen {
+	host := r.Host
+	if strings.HasSuffix(s.config.Listen, ":80") && !strings.HasSuffix(host, ":80") {
+		host += ":80"
+	}
+	if strings.HasPrefix(s.config.Listen, "0.0.0.0:") {
+		addr, ok := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr)
+		remote, _ := netip.ParseAddrPort(r.RemoteAddr)
+		local := remote.Addr().IsLoopback()
+		if !ok || addr.String() != host ||
+			(local && !addr.IP.IsLoopback()) ||
+			(!local && (!remote.Addr().IsPrivate() || !addr.IP.IsPrivate() || r.URL.Path == "/api/v1/auth/provision")) {
+			http.Error(w, "forbidden", 403)
+			return
+		}
+	} else if host != s.config.Listen {
 		writeResult(w, http.StatusForbidden, contract.Result{Schema: 1, Code: "api.host_invalid", Message: "管理接口 Host 无效"})
 		return
 	}
-	if len(r.Header.Values("Origin")) > 1 {
-		writeResult(w, http.StatusForbidden, contract.Result{Schema: 1, Code: "api.origin_invalid", Message: "此网页不能访问管理接口"})
+	if !s.allowBrowser(w, r) {
 		return
-	}
-	if origin := r.Header.Get("Origin"); origin != "" {
-		parsed, err := url.Parse(origin)
-		if err != nil || parsed.Scheme != "https" || parsed.Host != s.config.Listen || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.Fragment != "" {
-			writeResult(w, http.StatusForbidden, contract.Result{Schema: 1, Code: "api.origin_invalid", Message: "此网页不能访问管理接口"})
-			return
-		}
-		w.Header().Set("Access-Control-Allow-Origin", origin)
-		w.Header().Set("Vary", "Origin")
 	}
 	query, queryErr := url.ParseQuery(r.URL.RawQuery)
 	if queryErr != nil {

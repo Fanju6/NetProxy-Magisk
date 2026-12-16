@@ -46,18 +46,18 @@ if "$DAEMON" service status 2>/dev/null; then exit 1; fi
 
 node --input-type=module - "$TEST_MODULE" <<'NODE'
 import assert from 'node:assert/strict';
-import https from 'node:https';
+import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const moduleDir = process.argv[2];
-const config = JSON.parse(readFileSync(join(moduleDir,'data/identity/api.json')));
+const config = JSON.parse(readFileSync(join(moduleDir,'config/api.json')));
 function request(method,path,query={},body) {
   return new Promise((resolve,reject)=>{
-    const url = new URL('https://' + config.listen + '/api/v1/' + path);
+    const url = new URL('http://' + config.listen + '/api/v1/' + path);
     url.search = new URLSearchParams(query);
-    const req = https.request(url,{method,ca:config.certificate,headers:{
+    const req = http.request(url,{method,headers:{
       Authorization:'Bearer '+config.secret,'Content-Type':'application/json'
     }},res=>{
       let text='';

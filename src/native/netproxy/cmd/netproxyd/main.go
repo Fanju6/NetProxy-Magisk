@@ -180,7 +180,7 @@ func runAPIHost(ctx context.Context, path string, wake <-chan struct{}, report f
 			retry = nil
 		default:
 		}
-		if cancel != nil && config == active {
+		if cancel != nil && config.Equal(active) {
 			delay, lastError = time.Second, ""
 			continue
 		}

@@ -1,6 +1,6 @@
 # netproxyd
 
-`netproxyd` 是唯一 Go 宿主，统一提供本机 HTTPS、调度和生命周期管理。
+`netproxyd` 是唯一 Go 宿主，统一提供本机 HTTP、调度和生命周期管理。
 
 跨组件职责、Catalog/Provider 状态和公开接口边界见仓库根目录的 [ARCHITECTURE.md](../../../ARCHITECTURE.md)。
 
@@ -13,7 +13,7 @@
 - 下载订阅并解析 HTTP 元数据；
 - 调用 reF1nd sing-box Service API。
 
-直接运行 `bin/netproxyd`；`stop` 关闭整个模块，`check` 只校验。日常启停代理通过 HTTPS 接口完成。
+直接运行 `bin/netproxyd`；`stop` 关闭整个模块，`check` 只校验。日常启停代理通过 HTTP 接口完成。
 
 ## 验证
 

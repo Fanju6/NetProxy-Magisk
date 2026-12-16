@@ -6,38 +6,33 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.FileNotFoundException
-import java.net.InetAddress
 import java.net.URI
 
 @Serializable
 internal data class ModuleConnection(
     val address: String,
     val secret: String,
-    val certificate_sha256: String,
 ) {
     fun validate(): ModuleConnection {
         validateModuleAddress(address)
-        require(secret.matches(secretPattern) && certificate_sha256.matches(fingerprintPattern))
+        require(secret.matches(secretPattern))
         return this
     }
 
 }
 
 private val secretPattern = Regex("[0-9a-fA-F]{64}")
-private val fingerprintPattern = Regex("[0-9a-f]{64}")
-private val ipv4Pattern = Regex("[0-9]{1,3}(\\.[0-9]{1,3}){3}")
 
 internal fun validateModuleAddress(address: String) {
     val uri = URI(address)
-    require(uri.scheme == "https" && uri.userInfo == null && uri.rawQuery == null && uri.rawFragment == null)
+    require(uri.scheme == "http" && uri.userInfo == null && uri.rawQuery == null && uri.rawFragment == null)
     require(uri.path.isNullOrEmpty() && uri.port in 1..65535)
     val host = requireNotNull(uri.host).removeSurrounding("[", "]")
-    require((host.contains(':') && host.all { it.isDigit() || it in ":.abcdefABCDEF" }
-        || host.matches(ipv4Pattern)) && InetAddress.getByName(host).isLoopbackAddress)
+    require(host == "127.0.0.1" || host == "::1")
 }
 
 internal class ConnectionStore private constructor(private val state: State) {
-    constructor(context: Context) : this(sharedState(File(context.noBackupFilesDir, "module-connection.json")))
+    constructor(context: Context) : this(sharedState(File(context.noBackupFilesDir, "module-http.json")))
 
     internal constructor(readContent: () -> String?, persistContent: (String) -> Unit) :
         this(State(readContent, persistContent))

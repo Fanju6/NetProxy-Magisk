@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
-	"crypto/tls"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"io"
@@ -27,27 +26,77 @@ import (
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/subscription"
 )
 
-func TestUntrustedPortOwnerNeverReceivesBearer(t *testing.T) {
-	trusted := resourceFixture(t).config
-	other := resourceFixture(t).config
-	var requests atomic.Int32
-	impostor := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		requests.Add(1)
-		w.WriteHeader(http.StatusOK)
-	}))
-	var err error
-	impostor.TLS, err = other.ServerTLS()
-	if err != nil {
-		t.Fatal(err)
+func TestBrowserAccess(t *testing.T) {
+	s := resourceFixture(t)
+	s.config.AllowOrigins = []string{"https://example.org"}
+	for _, tc := range []struct {
+		method, path string
+		code         int
+	}{
+		{"OPTIONS", "/api/v1/events", 204}, {"GET", "/api/v1/events", 401}, {"OPTIONS", "/api/v1/auth/provision", 403},
+	} {
+		req := httptest.NewRequest(tc.method, tc.path, nil)
+		req.Host = s.config.Listen
+		req.Header.Set("Origin", "https://example.org")
+		req.Header.Set("Access-Control-Request-Method", "GET")
+		req.Header.Set("Access-Control-Request-Headers", "authorization")
+		req.Header.Set("Access-Control-Request-Private-Network", "true")
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, req)
+		if w.Code != tc.code || (tc.code == 204 && w.Header().Get("Access-Control-Allow-Private-Network") != "true") {
+			t.Fatal(w.Code)
+		}
 	}
-	impostor.StartTLS()
-	defer impostor.Close()
-	trusted.Listen = impostor.Listener.Addr().String()
-	if _, err := Probe(t.Context(), trusted); err == nil {
-		t.Fatal("接受了其他安装的服务身份")
+}
+
+func TestPreflightRejectsUnknownCapabilities(t *testing.T) {
+	s := resourceFixture(t)
+	s.config.AllowOrigins = []string{"https://example.org"}
+	for _, tc := range []struct{ method, key string }{
+		{"POST", "Authorization"}, {"GET", "X-Custom"}, {"HEAD", "Authorization"},
+	} {
+		req := httptest.NewRequest("OPTIONS", "/api/v1/info", nil)
+		req.Host = s.config.Listen
+		req.Header.Set("Origin", s.config.AllowOrigins[0])
+		req.Header.Set("Access-Control-Request-Method", tc.method)
+		req.Header.Set("Access-Control-Request-Headers", tc.key)
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, req)
+		if w.Code != 403 {
+			t.Fatal(tc, w.Code)
+		}
 	}
-	if requests.Load() != 0 {
-		t.Fatal("证书校验前发送了认证请求")
+}
+
+func TestLANAccess(t *testing.T) {
+	s := resourceFixture(t)
+	s.config.Listen = "0.0.0.0:9091"
+	s.config.AllowOrigins = []string{"https://example.org"}
+	for _, tc := range []struct {
+		peer, host, path string
+		code             int
+	}{
+		{"192.168.1.3", "192.168.1.2", "info", 200},
+		{"127.0.0.1", "127.0.0.1", "info", 200},
+		{"192.168.1.3", "192.168.1.2", "auth/provision", 403},
+		{"203.0.113.1", "192.168.1.2", "info", 403},
+		{"192.168.1.3", "203.0.113.1", "info", 403},
+	} {
+		addr := &net.TCPAddr{IP: net.ParseIP(tc.host), Port: 9091}
+		ctx := context.WithValue(t.Context(), http.LocalAddrContextKey, addr)
+		req := httptest.NewRequestWithContext(ctx, "GET", "/api/v1/"+tc.path, nil)
+		req.Host, req.RemoteAddr = addr.String(), tc.peer+":1234"
+		if tc.path == "auth/provision" {
+			req.Method = "POST"
+		} else {
+			req.Header.Set("Authorization", "Bearer "+s.config.Secret)
+			req.Header.Set("Origin", "https://example.org")
+		}
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, req)
+		if w.Code != tc.code || (tc.code == 200 && w.Header().Get("Access-Control-Allow-Origin") != "https://example.org") {
+			t.Fatalf("%+v: %d", tc, w.Code)
+		}
 	}
 }
 
@@ -89,7 +138,7 @@ func TestHTTPBoundaryRejectsUntrustedRequests(t *testing.T) {
 
 func TestUnauthorizedSlowBodyCannotHoldConnection(t *testing.T) {
 	server, cancel, done := serveFixture(t)
-	connection, err := tls.Dial("tcp", server.config.Listen, server.config.ClientTLS())
+	connection, err := net.Dial("tcp", server.config.Listen)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +174,7 @@ func TestHeadNeverEntersResourcesOrEvents(t *testing.T) {
 	for range cap(server.writeSlots) {
 		server.writeSlots <- struct{}{}
 	}
-	client := &http.Client{Timeout: time.Second, Transport: &http.Transport{TLSClientConfig: server.config.ClientTLS()}}
+	client := &http.Client{Timeout: time.Second, Transport: &http.Transport{}}
 	defer client.CloseIdleConnections()
 	for _, test := range []struct{ path, allowed string }{
 		{"/api/v1/info", "GET"}, {"/api/v1/config?target=module", "GET, PUT"}, {"/api/v1/events", "GET"},
@@ -213,7 +262,7 @@ func TestServerStartsWithoutInvokingAndroidPlatform(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- server.serveListener(ctx, listener) }()
 	t.Cleanup(func() { cancel(); <-done })
-	client := &http.Client{Transport: &http.Transport{TLSClientConfig: server.config.ClientTLS()}}
+	client := &http.Client{Transport: &http.Transport{}}
 	defer client.CloseIdleConnections()
 	request, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, server.config.Connection().Address+"/api/v1/info", nil)
 	request.Header.Set("Authorization", "Bearer "+server.config.Secret)
@@ -244,7 +293,7 @@ func TestAcceptedWriteSurvivesDisconnectAndShutdownDrains(t *testing.T) {
 	request.Header.Set("Authorization", "Bearer "+server.config.Secret)
 	requestDone := make(chan error, 1)
 	go func() {
-		client := &http.Client{Transport: &http.Transport{TLSClientConfig: server.config.ClientTLS()}}
+		client := &http.Client{Transport: &http.Transport{}}
 		defer client.CloseIdleConnections()
 		response, err := client.Do(request)
 		if response != nil {
@@ -348,7 +397,7 @@ func TestAndroidAppReadCanExceedFifteenSeconds(t *testing.T) {
 		t.Fatal(err)
 	}
 	request.Header.Set("Authorization", "Bearer "+server.config.Secret)
-	client := &http.Client{Transport: &http.Transport{TLSClientConfig: server.config.ClientTLS()}}
+	client := &http.Client{Transport: &http.Transport{}}
 	defer client.CloseIdleConnections()
 	response, err := client.Do(request)
 	if err != nil {
@@ -382,7 +431,7 @@ func TestShutdownCancelsSubscriptionTransferButPreservesProvider(t *testing.T) {
 		t.Fatal(err)
 	}
 	request.Header.Set("Authorization", "Bearer "+server.config.Secret)
-	client := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{TLSClientConfig: server.config.ClientTLS()}}
+	client := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{}}
 	defer client.CloseIdleConnections()
 	finished := make(chan error, 1)
 	go func() {
@@ -514,7 +563,7 @@ func TestEventsRemainConnectedPastRequestReadDeadline(t *testing.T) {
 		t.Fatal(err)
 	}
 	request.Header.Set("Authorization", "Bearer "+server.config.Secret)
-	client := &http.Client{Transport: &http.Transport{TLSClientConfig: server.config.ClientTLS()}}
+	client := &http.Client{Transport: &http.Transport{}}
 	defer client.CloseIdleConnections()
 	response, err := client.Do(request)
 	if err != nil {
@@ -544,7 +593,7 @@ func TestEventsSendSnapshotAndCloseWithServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	request.Header.Set("Authorization", "Bearer "+server.config.Secret)
-	client := &http.Client{Transport: &http.Transport{TLSClientConfig: server.config.ClientTLS()}}
+	client := &http.Client{Transport: &http.Transport{}}
 	defer client.CloseIdleConnections()
 	response, err := client.Do(request)
 	if err != nil {

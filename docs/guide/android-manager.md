@@ -6,7 +6,7 @@ description: NetProxy Android 管理器的页面功能、配置与运行状态�
 
 Android 管理器是 NetProxy 的日常图形化入口，随每个 Release 与 CI 模块包提供。刷入模块时可选择安装或更新管理器，也可跳过；跳过不会影响模块安装。
 
-管理器通过本机 HTTPS 接口管理 NetProxy，无需授予应用 Root 权限。官方签名的管理器首次打开时自动取得连接资料；模块后台仍由 Root 框架运行。
+管理器通过本机 HTTP 接口管理 NetProxy，无需授予应用 Root 权限。官方签名的管理器首次打开时自动取得连接资料；模块后台仍由 Root 框架运行。
 
 ## 页面功能
 

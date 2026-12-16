@@ -258,8 +258,8 @@
     <string name="module_identity_failed">Falha na verificação de identidade do módulo. Toque para reconectar.</string>
     <string name="module_reconnect">Reconectar</string>
     <string name="module_connecting">Conectando…</string>
-    <string name="module_address">Endereço HTTPS local</string>
-    <string name="module_address_invalid">Use um endereço HTTPS de loopback numérico, como https://127.0.0.1:9091</string>
+    <string name="module_address">Endereço HTTP local</string>
+    <string name="module_address_invalid">Use um endereço HTTP de loopback numérico, como http://127.0.0.1:9091</string>
     <string name="no_module_summary">Verifique se o serviço em segundo plano do módulo está em execução. Toque para reconectar.</string>
     <string name="about_source_code">Ver o código-fonte no %1$s&lt;br/&gt;Entre no nosso canal %2$s</string>
     <string name="settings_theme">Aparência</string>

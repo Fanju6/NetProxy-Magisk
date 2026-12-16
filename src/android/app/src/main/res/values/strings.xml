@@ -258,8 +258,8 @@
     <string name="module_identity_failed">Module identity verification failed. Tap to reconnect.</string>
     <string name="module_reconnect">Reconnect</string>
     <string name="module_connecting">Connecting…</string>
-    <string name="module_address">Local HTTPS address</string>
-    <string name="module_address_invalid">Use a numeric loopback HTTPS address, such as https://127.0.0.1:9091</string>
+    <string name="module_address">Local HTTP address</string>
+    <string name="module_address_invalid">Use a numeric loopback HTTP address, such as http://127.0.0.1:9091</string>
     <string name="no_module_summary">Check that the module background service is running. Tap to reconnect.</string>
     <string name="about_source_code">View source on %1$s&lt;br/&gt;Join our %2$s channel</string>
     <string name="settings_theme">Appearance</string>

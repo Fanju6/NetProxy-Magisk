@@ -274,7 +274,7 @@ internal fun NetProxyApp(themeViewModel: ThemeViewModel) {
 
 @Composable
 private fun ModuleConnectionDialog(show: Boolean, connect: suspend (String) -> Unit, onDismiss: () -> Unit) {
-    var address by rememberSaveable { mutableStateOf("https://127.0.0.1:9091") }
+    var address by rememberSaveable { mutableStateOf("http://127.0.0.1:9091") }
     var connecting by remember { mutableStateOf(false) }
     var request by remember { mutableStateOf<Job?>(null) }
     var error by remember { mutableStateOf("") }

@@ -29,21 +29,10 @@ import java.net.ProxySelector
 import java.net.SocketAddress
 import java.net.URI
 import java.nio.file.Files
-import java.security.KeyStore
-import java.security.MessageDigest
-import java.security.cert.CertificateException
-import java.security.cert.X509Certificate
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
-import javax.net.ssl.KeyManagerFactory
-import javax.net.ssl.SSLContext
-import javax.net.ssl.SSLException
-import javax.net.ssl.SSLHandshakeException
-import javax.net.ssl.SSLPeerUnverifiedException
-import javax.net.ssl.SSLProtocolException
-import javax.net.ssl.SSLSocketFactory
 
 class LocalHttpTransportTest {
     private lateinit var server: MockWebServer
@@ -55,17 +44,16 @@ class LocalHttpTransportTest {
     @Before fun setUp() {
         server = MockWebServer().apply {
             protocols = listOf(Protocol.HTTP_1_1)
-            useHttps(identity.socketFactory)
             start(InetAddress.getByName("127.0.0.1"), 0)
         }
-        credentials = ModuleConnection("https://127.0.0.1:${server.port}", "a".repeat(64), identity.fingerprint)
+        credentials = ModuleConnection("http://127.0.0.1:${server.port}", "a".repeat(64))
         store = ConnectionStore({ diskReads.incrementAndGet(); Json.encodeToString(credentials) }, {})
         transport = LocalHttpTransport(store, credentials.address)
     }
 
     @After fun tearDown() { server.close() }
 
-    @Test fun reusesPinnedConnectionAndCachedCredentials() = runBlocking {
+    @Test fun reusesConnectionAndCachedCredentials() = runBlocking {
         server.enqueue(MockResponse(body = "first"))
         server.enqueue(MockResponse(body = "second"))
         assertEquals("first", read())
@@ -178,11 +166,10 @@ class LocalHttpTransportTest {
     @Test fun failedReconnectKeepsCredentialsAndAutomaticConnectionAddress() = runBlocking {
         val old = requireNotNull(store.read())
         MockWebServer().use { unavailable ->
-            unavailable.useHttps(identity.socketFactory)
             unavailable.start(InetAddress.getByName("127.0.0.1"), 0)
             unavailable.enqueue(MockResponse(code = 503,
                 body = """{"schema":1,"ok":false,"code":"api.busy","message":"busy","data":{}}"""))
-            val error = runCatching { transport.reconnect("https://127.0.0.1:${unavailable.port}") }.exceptionOrNull() as ModuleApiException
+            val error = runCatching { transport.reconnect("http://127.0.0.1:${unavailable.port}") }.exceptionOrNull() as ModuleApiException
             assertEquals("api.busy", error.resultCode)
             assertSame(old, store.read())
         }
@@ -271,11 +258,11 @@ class LocalHttpTransportTest {
         assertNotNull(store.read())
     }
 
-    @Test fun tlsConnectionResetRecoversReadOnceWithoutInvalidatingCredentials() = runBlocking {
+    @Test fun connectionResetRecoversReadOnceWithoutInvalidatingCredentials() = runBlocking {
         val old = requireNotNull(store.read())
         val attempts = AtomicInteger()
         failBeforeResponse {
-            if (attempts.incrementAndGet() == 1) SSLException("Read error: Connection reset by peer") else null
+            if (attempts.incrementAndGet() == 1) IOException("Read error: Connection reset by peer") else null
         }
         server.enqueue(MockResponse(body = "recovered"))
         assertEquals("recovered", read())
@@ -289,7 +276,7 @@ class LocalHttpTransportTest {
         val attempts = AtomicInteger()
         failBeforeResponse {
             attempts.incrementAndGet()
-            SSLException("Read error: Connection reset by peer")
+            IOException("Read error: Connection reset by peer")
         }
         assertEquals("api.connection_failed", (runCatching { read() }.exceptionOrNull() as ModuleApiException).resultCode)
         assertEquals(2, attempts.get())
@@ -304,28 +291,9 @@ class LocalHttpTransportTest {
         }
     }
 
-    @Test fun certificateAndPeerFailuresNeverRetryEvenWhenWrapped() = runBlocking {
-        val failures = listOf(
-            SSLPeerUnverifiedException("Hostname mismatch"),
-            SSLHandshakeException("Certificate rejected").apply { initCause(CertificateException()) },
-            SSLException("Wrapped certificate failure", IOException(CertificateException())),
-            IOException(SSLPeerUnverifiedException("Wrapped hostname mismatch")),
-        )
-        for (failure in failures) {
-            store.write(Json.encodeToString(credentials))
-            transport = LocalHttpTransport(store, credentials.address)
-            val attempts = AtomicInteger()
-            failBeforeResponse { attempts.incrementAndGet(); failure }
-            val error = runCatching { read() }.exceptionOrNull() as ModuleApiException
-            assertEquals("api.unauthorized", error.resultCode)
-            assertEquals(1, attempts.get())
-            assertNull(store.read())
-        }
-    }
-
-    @Test fun nonIdentityHandshakeAndProtocolFailuresRetainCredentialsWithoutRetry() = runBlocking {
+    @Test fun protocolFailuresRetainCredentialsWithoutRetry() = runBlocking {
         val old = requireNotNull(store.read())
-        for (failure in listOf(SSLHandshakeException("Handshake aborted"), SSLProtocolException("Invalid TLS record"))) {
+        for (failure in listOf(java.net.ProtocolException("invalid"))) {
             transport = LocalHttpTransport(store, credentials.address)
             val attempts = AtomicInteger()
             failBeforeResponse { attempts.incrementAndGet(); failure }
@@ -336,21 +304,21 @@ class LocalHttpTransportTest {
         }
     }
 
-    @Test fun tlsBodyFailureDoesNotRetryOrInvalidateCredentials() = runBlocking {
+    @Test fun responseBodyFailureDoesNotRetryOrInvalidateCredentials() = runBlocking {
         val old = requireNotNull(store.read())
         server.enqueue(MockResponse(body = "response started"))
         val error = runCatching {
-            transport.request("GET", "/info", null, emptyMap(), false) { _, _ -> throw SSLException("Read reset") }
+            transport.request("GET", "/info", null, emptyMap(), false) { _, _ -> throw IOException("Read reset") }
         }.exceptionOrNull() as ModuleApiException
         assertEquals("api.connection_failed", error.resultCode)
         assertEquals(1, server.requestCount)
         assertSame(old, store.read())
     }
 
-    @Test fun tlsEventFailureKeepsCredentialsWithoutRetryingTheStream() = runBlocking {
+    @Test fun eventFailureKeepsCredentialsWithoutRetryingTheStream() = runBlocking {
         val old = requireNotNull(store.read())
         val attempts = AtomicInteger()
-        failBeforeResponse { attempts.incrementAndGet(); SSLException("Read reset") }
+        failBeforeResponse { attempts.incrementAndGet(); IOException("Read reset") }
         val error = runCatching { transport.watch(setOf("status")) {} }.exceptionOrNull() as ModuleApiException
         assertEquals("api.connection_failed", error.resultCode)
         assertEquals(1, attempts.get())
@@ -449,37 +417,6 @@ class LocalHttpTransportTest {
             finishProvision.countDown()
             reconnect.await()
         }
-    }
-
-    @Test fun acceptsSelfSignedPinnedCertificateButRejectsDifferentIdentity() = runBlocking {
-        store.write(Json.encodeToString(credentials.copy(certificate_sha256 = "0".repeat(64))))
-        server.enqueue(MockResponse(body = "must not arrive"))
-        val error = runCatching { read() }.exceptionOrNull() as ModuleApiException
-        assertEquals("api.unauthorized", error.resultCode)
-        assertNull(store.read())
-        assertEquals(0, server.requestCount)
-    }
-
-    @Test fun matchingFingerprintDoesNotBypassHostnameValidation() = runBlocking {
-        server.useHttps(wrongHostIdentity.socketFactory)
-        store.write(Json.encodeToString(credentials.copy(certificate_sha256 = wrongHostIdentity.fingerprint)))
-        server.enqueue(MockResponse(body = "must not arrive"))
-        val error = runCatching { read() }.exceptionOrNull() as ModuleApiException
-        assertEquals("api.unauthorized", error.resultCode)
-        assertNull(store.read())
-        assertEquals(0, server.requestCount)
-    }
-
-    @Test fun pinnedInstallationIdentityDoesNotDependOnCertificateDates() = runBlocking {
-        for (startDate in listOf("2000/01/01", "2050/01/01")) {
-            val dated = identity("ip:127.0.0.1", startDate)
-            server.useHttps(dated.socketFactory)
-            store.write(Json.encodeToString(credentials.copy(certificate_sha256 = dated.fingerprint)))
-            server.enqueue(MockResponse(body = "pinned identity"))
-            assertEquals("pinned identity", read())
-            assertNotNull(store.read())
-        }
-        assertEquals(2, server.requestCount)
     }
 
     @Test fun redirectsAreReturnedWithoutFollowingOrLeakingBearer() = runBlocking {
@@ -617,51 +554,12 @@ class LocalHttpTransportTest {
     private fun recorded(): RecordedRequest = requireNotNull(server.takeRequest(3, TimeUnit.SECONDS))
 
     private fun failBeforeResponse(failure: () -> IOException?) {
-        // JVM TLS 不产生 Conscrypt 的全部异常类型，在真实传输链中注入相同类型，不给生产构造器增加测试钩子。
-        val pinned = LocalHttpTransport::class.java.getDeclaredMethod("pinned", String::class.java).apply { isAccessible = true }
-        val client = pinned.invoke(transport, credentials.certificate_sha256) as okhttp3.OkHttpClient
+        val field = LocalHttpTransport::class.java.getDeclaredField("httpClient").apply { isAccessible = true }
+        val client = field.get(transport) as okhttp3.OkHttpClient
         val failing = client.newBuilder().addNetworkInterceptor { chain ->
             failure()?.let { throw it }
             chain.proceed(chain.request())
         }.build()
-        LocalHttpTransport::class.java.getDeclaredField("pinnedClient").apply { isAccessible = true }
-            .set(transport, credentials.certificate_sha256 to failing)
-    }
-
-    private data class Identity(val socketFactory: SSLSocketFactory, val fingerprint: String)
-
-    private companion object {
-        val identity by lazy { identity("ip:127.0.0.1,dns:localhost") }
-        val wrongHostIdentity by lazy { identity("ip:127.0.0.2") }
-
-        fun identity(san: String, startDate: String? = null): Identity {
-            // 仅在测试时生成匿名临时证书，不提交任何私钥，也不增加 TLS 测试依赖。
-            val parent = File("build/tmp").apply { mkdirs() }.toPath()
-            val directory = Files.createTempDirectory(parent, "transport-tls-").toFile()
-            val file = File(directory, "identity.p12")
-            val password = UUID.randomUUID().toString().toCharArray()
-            val keytool = File(System.getProperty("java.home"), "bin/keytool${if (System.getProperty("os.name").orEmpty().startsWith("Windows")) ".exe" else ""}")
-            try {
-                val arguments = mutableListOf(keytool.absolutePath, "-genkeypair", "-alias", "test", "-keyalg", "EC",
-                    "-groupname", "secp256r1", "-dname", "CN=localhost", "-ext", "SAN=$san", "-validity", "2",
-                    "-storetype", "PKCS12", "-keystore", file.absolutePath, "-storepass", String(password), "-noprompt")
-                if (startDate != null) arguments += listOf("-startdate", startDate)
-                val process = ProcessBuilder(arguments)
-                    .redirectErrorStream(true).start()
-                try {
-                    check(process.waitFor(15, TimeUnit.SECONDS) && process.exitValue() == 0) { "Unable to generate test TLS identity" }
-                } finally { if (process.isAlive) process.destroyForcibly() }
-                val keys = KeyStore.getInstance("PKCS12").apply { file.inputStream().use { load(it, password) } }
-                val managers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(keys, password) }
-                val tls = SSLContext.getInstance("TLS").apply { init(managers.keyManagers, null, null) }
-                val certificate = keys.getCertificate("test") as X509Certificate
-                val fingerprint = MessageDigest.getInstance("SHA-256").digest(certificate.encoded).joinToString("") { "%02x".format(it) }
-                return Identity(tls.socketFactory, fingerprint)
-            } finally {
-                password.fill('\u0000')
-                file.delete()
-                directory.delete()
-            }
-        }
+        field.set(transport, failing)
     }
 }

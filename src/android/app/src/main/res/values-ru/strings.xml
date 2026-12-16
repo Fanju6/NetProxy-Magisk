@@ -258,8 +258,8 @@
     <string name="module_identity_failed">Не удалось подтвердить подлинность модуля. Нажмите для подключения.</string>
     <string name="module_reconnect">Подключить</string>
     <string name="module_connecting">Подключение…</string>
-    <string name="module_address">Локальный HTTPS-адрес</string>
-    <string name="module_address_invalid">Укажите HTTPS-адрес с числовым loopback IP, например https://127.0.0.1:9091</string>
+    <string name="module_address">Локальный HTTP-адрес</string>
+    <string name="module_address_invalid">Укажите HTTP-адрес с числовым loopback IP, например http://127.0.0.1:9091</string>
     <string name="no_module_summary">Проверьте, что фоновая служба модуля работает. Нажмите для подключения.</string>
     <string name="about_source_code">Исходный код на %1$s&lt;br/&gt;Наш канал в %2$s</string>
     <string name="settings_theme">Оформление</string>
