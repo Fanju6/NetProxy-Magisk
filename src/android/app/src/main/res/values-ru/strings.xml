@@ -241,6 +241,8 @@
     <string name="show_system_apps">Показывать системные приложения</string>
     <string name="app_proxy_mode_blacklist">Чёрный список</string>
     <string name="app_proxy_mode_whitelist">Белый список</string>
+    <string name="proxy_mode_on">Включено</string>
+    <string name="policy_all_outbounds">Все исходящие</string>
     <string name="proxy_mode_off">Выключено</string>
     <string name="app_selected_first">Выбранные в начале</string>
     <string name="app_reverse_sort">Обратный порядок</string>

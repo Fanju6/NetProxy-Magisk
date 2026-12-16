@@ -46,6 +46,7 @@ internal data class PolicyGroupDocument(
     val originalTag: String?,
     val memberTags: List<String>,
     val providerChoices: List<String>,
+    val endpoints: List<JsonObject> = emptyList(),
 ) {
     private val index = originalTag?.let { tag ->
         outbounds.indexOfFirst { it.text("tag") == tag }.also { require(it >= 0) }
@@ -62,9 +63,30 @@ internal data class PolicyGroupDocument(
         AUTO_POLICY_TAG !in memberTags && AUTO_POLICY_TAG !in initial.outbounds &&
         outbounds.any { it.text("tag") == "block" && it.text("type") == "block" }
 
+    // 从当前组反向查找所有依赖它的出站；引用其中任意一个都会成环。
+    private val dependents by lazy {
+        buildMap<String, MutableList<String>> {
+            for (item in outbounds + endpoints) {
+                val owner = item.text("tag")
+                for (target in item.names("outbounds") + item.names("detour")) {
+                    getOrPut(target) { mutableListOf() }.add(owner)
+                }
+            }
+        }
+    }
+
+    fun blockedMembers(tag: String): Set<String> = buildSet {
+        val pending = ArrayDeque<String>()
+        pending.add(tag)
+        while (pending.isNotEmpty()) {
+            val current = pending.removeFirst()
+            if (add(current)) pending.addAll(dependents[current].orEmpty())
+        }
+    }
+
     fun updated(draft: PolicyGroupDraft): String {
         val tag = originalTag ?: draft.tag.trim()
-        require(tag.isNotBlank() && draft.hasMembers && tag !in draft.outbounds)
+        require(tag.isNotBlank() && draft.hasMembers && draft.outbounds.none(blockedMembers(tag)::contains))
         require(draft.type in typeChoices)
         require(originalTag == null || draft.tag == originalTag)
         require(index != null || tag !in memberTags)

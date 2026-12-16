@@ -24,6 +24,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import com.fanjv.netproxy.core.ui.UiText
+import com.fanjv.netproxy.core.ui.toUiText
+import com.fanjv.netproxy.feature.proxy.data.PolicyGroup
+import kotlinx.coroutines.CancellationException
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -274,12 +280,13 @@ internal fun PolicyGroupEditorScreen(
 
     if (draft != null && document != null) picker?.let { kind ->
         val members = kind == PolicyPicker.Members
+        val blocked = remember(document, draft.tag) { document.blockedMembers(tag ?: draft.tag.trim()) }
         PolicyChoicesDialog(
             kind = kind,
             selected = if (members) draft.outbounds else draft.providers,
-            choices = if (members) {
-                document.memberTags.filter { it != (tag ?: draft.tag.trim()) }
-            } else document.providerChoices,
+            choices = if (members) document.memberTags else document.providerChoices,
+            blocked = if (members) blocked else emptySet(),
+            loadGroups = if (members) viewModel::configuredGroups else null,
             onDismiss = { picker = null },
             onApply = { next ->
                 if (members) change { current ->
@@ -324,26 +331,59 @@ private fun PolicyChoicesDialog(
     kind: PolicyPicker,
     selected: List<String>,
     choices: List<String>,
+    blocked: Set<String>,
+    loadGroups: (suspend () -> List<PolicyGroup>)?,
     onDismiss: () -> Unit,
     onApply: (List<String>) -> Unit,
 ) {
     var checked by rememberSaveable(kind, selected) { mutableStateOf(ArrayList(selected)) }
-    val entries = (choices + selected).distinct()
+    var groups by remember { mutableStateOf(emptyList<PolicyGroup>()) }
+    var source by rememberSaveable { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<UiText>(UiText.Empty) }
+    LaunchedEffect(kind) {
+        if (loadGroups != null) try {
+            groups = loadGroups()
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (failure: Exception) {
+            error = failure.toUiText()
+        }
+    }
+    val group = groups.find { it.tag == source }
+    val entries = remember(group, choices, checked, blocked) {
+        // 选择组只切换浏览范围。引用组本身写组 tag，单选成员写完整出站 tag。
+        val tags = if (group == null) choices + checked else listOf(group.tag) + group.items.map { it.tag }
+        tags.distinct().filter { it !in blocked || it in checked }
+    }
     OverlayDialog(show = true, title = stringResource(kind.title), onDismissRequest = onDismiss) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (groups.isNotEmpty()) {
+                OverlayDropdownPreference(
+                    title = stringResource(R.string.routing_policy_group),
+                    items = listOf(stringResource(R.string.policy_all_outbounds)) + groups.map { it.tag },
+                    selectedIndex = groups.indexOf(group) + 1,
+                    insideMargin = PaddingValues(0.dp),
+                    onSelectedIndexChange = { source = groups.getOrNull(it - 1)?.tag },
+                )
+            }
+            if (error != UiText.Empty) Text(error.resolve(), color = colorScheme.error)
             if (entries.isEmpty()) {
                 Text(stringResource(R.string.policy_group_no_choices), color = colorScheme.onSurfaceVariantSummary)
             } else {
-                LazyColumn(Modifier.heightIn(max = 360.dp).weight(1f, fill = false), overscrollEffect = null) {
-                    items(entries, key = { it }) { choice ->
-                        CheckboxPreference(
-                            title = choice,
-                            checked = choice in checked,
-                            insideMargin = PaddingValues(vertical = 12.dp),
-                            onCheckedChange = { value ->
-                                checked = ArrayList(if (value) checked + choice else checked - choice)
-                            },
-                        )
+                key(group?.tag) {
+                    LazyColumn(Modifier.heightIn(max = 360.dp).weight(1f, fill = false), overscrollEffect = null) {
+                        items(entries, key = { it }) { choice ->
+                            CheckboxPreference(
+                                title = if (choice == group?.tag) {
+                                    stringResource(R.string.routing_policy_group) + " · " + choice
+                                } else choice,
+                                checked = choice in checked,
+                                insideMargin = PaddingValues(vertical = 12.dp),
+                                onCheckedChange = { value ->
+                                    checked = ArrayList(if (value) checked + choice else checked - choice)
+                                },
+                            )
+                        }
                     }
                 }
             }

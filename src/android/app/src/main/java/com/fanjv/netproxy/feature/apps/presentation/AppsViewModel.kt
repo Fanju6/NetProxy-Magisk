@@ -117,7 +117,7 @@ internal class AppsViewModel(
     }
 
     fun setProxySettings(enabled: Boolean, mode: String? = null) {
-        editPolicy { it.copy(enabled = enabled, mode = if (enabled && mode != null) mode else it.mode) }
+        editPolicy { it.copy(enabled = enabled, mode = mode ?: it.mode) }
     }
 
     fun toggle(appId: String) {

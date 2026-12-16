@@ -25,6 +25,29 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PolicyGroupEditorTest {
+    @Test fun groupReferencesRejectIndirectLoopsAndPreserveQualifiedMemberTags() {
+        val items = parsePolicySection("""{"outbounds":[
+            {"tag":"Work","type":"selector","outbounds":["direct"]},
+            {"tag":"A","type":"urltest","outbounds":["Work"]},
+            {"tag":"B","type":"selector","outbounds":"A"},
+            {"tag":"C","type":"socks","detour":"B"},
+            {"tag":"Auto","type":"urltest","providers":["Local"]}
+        ]}""", "outbounds")
+        val doc = PolicyGroupDocument(items, "r1", "Work", items.map { it.text("tag") }, listOf("Local"))
+        assertEquals(setOf("Work", "A", "B", "C"), doc.blockedMembers("Work"))
+        for (type in listOf("selector", "urltest")) {
+            for (tag in doc.blockedMembers("Work")) {
+                assertTrue(runCatching { doc.updated(doc.initial.copy(type = type, outbounds = listOf(tag))) }
+                    .exceptionOrNull() is IllegalArgumentException)
+            }
+            val draft = doc.initial.copy(type = type, outbounds = listOf("Auto", "Local/Asia/01"))
+            val saved = parsePolicySection(doc.updated(draft), "outbounds")
+            assertEquals(JsonArray(draft.outbounds.map(::JsonPrimitive)), saved.first()["outbounds"])
+            assertEquals(items.last(), saved.last())
+            assertFalse("providers" in saved.first())
+        }
+    }
+
     @Test fun deletesOnlyTheConfirmedGroupWithTheCurrentRevision() = runBlocking {
         var writes = 0
         val original = parsePolicySection(source, "outbounds")

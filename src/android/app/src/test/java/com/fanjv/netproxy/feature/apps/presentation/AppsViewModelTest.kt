@@ -260,6 +260,22 @@ class AppsViewModelTest {
         assertFalse(transport.config.enabled)
     }
 
+    @Test fun changingModeWhileOffDoesNotEnableOrModifyLists() = runBlocking {
+        val transport = Transport()
+        val original = transport.config.copy(enabled = false, proxyApps = listOf("0:alpha.example"),
+            bypassApps = listOf("0:beta.example"))
+        transport.config = original
+        val vm = model(this, transport)
+        vm.load(); vm.loaded()
+        vm.setProxySettings(false, "blacklist")
+        vm.toggle("0:alpha.example")
+        assertTrue(vm.flushPolicy())
+        assertEquals(original.copy(mode = "blacklist"), transport.config)
+        vm.setProxySettings(true)
+        assertTrue(vm.state.value.appProxyEnabled)
+        assertEquals("blacklist", vm.state.value.appProxyMode)
+    }
+
     @Test fun returningToOriginalPolicyDoesNotWrite() = runBlocking {
         val transport = Transport()
         val vm = model(this, transport)

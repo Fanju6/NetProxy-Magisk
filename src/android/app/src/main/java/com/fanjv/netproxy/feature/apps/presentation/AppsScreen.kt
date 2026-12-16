@@ -74,7 +74,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import com.fanjv.netproxy.core.ui.component.StatusTag
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
 import com.fanjv.netproxy.core.ui.component.rememberCommitOnLeave
-import com.fanjv.netproxy.core.ui.component.deferredTopPadding
 import com.fanjv.netproxy.feature.apps.data.AppIconCache
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import com.fanjv.netproxy.core.ui.component.AppContentCard
@@ -90,7 +89,6 @@ import com.fanjv.netproxy.core.ui.component.AppTopAppBar as TopAppBar
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import com.fanjv.netproxy.core.ui.component.AppDropdown as OverlayDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import com.fanjv.netproxy.core.ui.component.appBarOverscroll
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -173,16 +171,30 @@ internal fun AppsScreen(
         apps.appReverseSort, apps.appProxyEnabled) { apps.orderedApps() }
     val results = remember(apps.searchResults, apps.proxiedApps, apps.appSelectedFirst,
         apps.appReverseSort, apps.appProxyEnabled) { apps.orderedApps(apps.searchResults) }
-    val entries = listOf(DropdownEntry(items = listOf(
-        DropdownItem(text = stringResource(R.string.show_system_apps), selected = apps.showSystemApps,
-            onClick = { viewModel.setShowSystemApps(!apps.showSystemApps) }),
-        DropdownItem(text = stringResource(R.string.app_selected_first), selected = apps.appSelectedFirst,
-            onClick = { viewModel.setSelectedFirst(!apps.appSelectedFirst) }),
-        DropdownItem(text = stringResource(R.string.app_reverse_sort), selected = apps.appReverseSort,
-            onClick = { viewModel.setReverseSort(!apps.appReverseSort) }),
-        DropdownItem(text = stringResource(R.string.app_show_package_name), selected = apps.appShowPackageName,
-            onClick = { viewModel.setShowPackageName(!apps.appShowPackageName) }),
-    )))
+    val entries = listOf(
+        DropdownEntry(items = listOf(
+            DropdownItem(text = stringResource(R.string.proxy_mode_on), selected = apps.appProxyEnabled,
+                onClick = { viewModel.setProxySettings(true) }),
+            DropdownItem(text = stringResource(R.string.proxy_mode_off), selected = !apps.appProxyEnabled,
+                onClick = { viewModel.setProxySettings(false) }),
+        )),
+        DropdownEntry(items = listOf(
+            DropdownItem(text = stringResource(R.string.app_proxy_mode_blacklist), selected = apps.appProxyMode == "blacklist",
+                onClick = { viewModel.setProxySettings(apps.appProxyEnabled, "blacklist") }),
+            DropdownItem(text = stringResource(R.string.app_proxy_mode_whitelist), selected = apps.appProxyMode == "whitelist",
+                onClick = { viewModel.setProxySettings(apps.appProxyEnabled, "whitelist") }),
+        )),
+        DropdownEntry(items = listOf(
+            DropdownItem(text = stringResource(R.string.show_system_apps), selected = apps.showSystemApps,
+                onClick = { viewModel.setShowSystemApps(!apps.showSystemApps) }),
+            DropdownItem(text = stringResource(R.string.app_selected_first), selected = apps.appSelectedFirst,
+                onClick = { viewModel.setSelectedFirst(!apps.appSelectedFirst) }),
+            DropdownItem(text = stringResource(R.string.app_reverse_sort), selected = apps.appReverseSort,
+                onClick = { viewModel.setReverseSort(!apps.appReverseSort) }),
+            DropdownItem(text = stringResource(R.string.app_show_package_name), selected = apps.appShowPackageName,
+                onClick = { viewModel.setShowPackageName(!apps.appShowPackageName) }),
+        )),
+    )
     ManagerMenu(entries, stringResource(R.string.more_actions)) { moreButton ->
         Box(Modifier.fillMaxSize()) {
             Scaffold(
@@ -197,16 +209,7 @@ internal fun AppsScreen(
                                 IconButton(onClick = { searching = true }, enabled = apps.hasLoadedApps) {
                                     Icon(MiuixIcons.Symbol.Search.toImageVector(), stringResource(R.string.search), tint = colorScheme.onSurface)
                                 }
-                                if (apps.hasLoadedApps && apps.appProxyEnabled) moreButton()
-                            },
-                            bottomContent = {
-                                if (apps.hasLoadedApps) {
-                                    Box(Modifier.deferredTopPadding {
-                                        8.dp + 4.dp * (1f - scroll.state.collapsedFraction)
-                                    }) {
-                                        AppProxyMode(apps, viewModel::setProxySettings)
-                                    }
-                                }
+                                if (apps.hasLoadedApps) moreButton()
                             },
                         )
                     }
@@ -293,29 +296,6 @@ internal fun AppsScreen(
         }
     }
 }
-
-@Composable
-private fun AppProxyMode(apps: AppsUiState, onChange: (Boolean, String?) -> Unit) {
-    AppContentCard(Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp).fillMaxWidth()) {
-        OverlayDropdownPreference(
-            title = stringResource(R.string.app_proxy_mode),
-            items = listOf(
-                stringResource(R.string.proxy_mode_off),
-                stringResource(R.string.app_proxy_mode_blacklist),
-                stringResource(R.string.app_proxy_mode_whitelist)
-            ),
-            selectedIndex = if (!apps.appProxyEnabled) 0 else if (apps.appProxyMode == "blacklist") 1 else 2,
-            onSelectedIndexChange = { index ->
-                onChange(index != 0, when (index) {
-                    1 -> "blacklist"
-                    2 -> "whitelist"
-                    else -> null
-                })
-            }
-        )
-    }
-}
-
 
 @Composable
 private fun AppItem(

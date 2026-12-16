@@ -98,11 +98,13 @@ internal class PolicyRepository(
         }
         val snapshot = config.readSnapshot("singbox/outbounds")
         val outbounds = parsePolicySection(snapshot.content, "outbounds")
+        val endpointItems = endpoints.await()
         PolicyGroupDocument(
             outbounds, snapshot.revision, tag,
-            (outbounds + endpoints.await()).map { it.text("tag") }.filter(String::isNotBlank).distinct(),
+            (outbounds + endpointItems).map { it.text("tag") }.filter(String::isNotBlank).distinct(),
             (nativeProviders.await() + catalog.await().filter { it.nodeCount > 0 }.map { it.runtimeTag })
                 .filter(String::isNotBlank).distinct(),
+            endpoints = endpointItems,
         )
     }
 
