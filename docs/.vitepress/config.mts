@@ -109,13 +109,11 @@ export default defineConfig({
             { text: '节点与订阅', link: '/guide/nodes-subscriptions' },
             { text: '透明代理与分应用策略', link: '/guide/transparent-proxy' },
             { text: 'Wi-Fi 自动策略', link: '/guide/wifi-policy' },
-            { text: '控制面板与 API', link: '/guide/control-panel' }
           ]
         },
         {
           text: '进阶与支持',
           items: [
-            { text: 'CLI', link: '/guide/cli' },
             { text: '常见问题与诊断', link: '/guide/faq' },
             { text: '设计理念', link: '/guide/philosophy' }
           ]
@@ -140,7 +138,6 @@ export default defineConfig({
             { text: '路由与 DNS', link: '/config/routing' },
             { text: '策略分组配置', link: '/config/policy-groups' },
             { text: 'HTTP API', link: '/config/http-api' },
-            { text: 'CLI', link: '/guide/cli' }
           ]
         }
       ],

@@ -4,7 +4,7 @@ description: 使用 Android 管理器导入节点、添加订阅、选择节点�
 
 # 快速开始
 
-推荐先用 Android 管理器完成第一次配置。CLI 适合没有管理器的环境和高级排查。
+推荐先用 Android 管理器完成第一次配置。
 
 ## 1. 添加节点
 
@@ -40,12 +40,4 @@ description: 使用 Android 管理器导入节点、添加订阅、选择节点�
 
 先打开“日志”页查看模块日志和核心日志。反馈问题时使用导出功能生成脱敏诊断包，不要直接发送 Catalog 或原始节点配置。
 
-没有管理器时，可从终端检查：
-
-```sh
-su -c '/data/adb/modules/netproxy/netproxyctl service status'
-su -c '/data/adb/modules/netproxy/netproxyctl config check'
-su -c '/data/adb/modules/netproxy/netproxyctl logs show service 100'
-```
-
-完整命令见 [CLI](/guide/cli)，常见故障见[常见问题与诊断](/guide/faq)。
+常见故障见[常见问题与诊断](/guide/faq)。

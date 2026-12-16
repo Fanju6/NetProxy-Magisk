@@ -29,8 +29,8 @@ features:
     details: 按 Android 用户分别配置应用黑白名单，兼容多用户、应用分身和工作资料。
   - title: Wi-Fi 自动策略
     details: 结合 SSID 与真实出口判断，在 Wi-Fi、移动数据和双连接场景下自动评估出站模式。
-  - title: 多种管理入口
-    details: 使用 Android 管理器完成日常操作，也可通过终端 WebUI、CLI 和 sing-box 面板管理。
+  - title: Android 管理器
+    details: 查看运行状态、切换策略组、管理订阅并导出诊断包。
   - title: 灵活配置
     details: 在管理器中调整常用选项，也可编辑完整的 sing-box 配置。
 ---

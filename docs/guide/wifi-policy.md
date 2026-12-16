@@ -67,11 +67,6 @@ Worker 监听路由、接口、地址与 Wi-Fi 连接事件，按实际默认出
 
 网络未知时不视为移动网络，运行中保持当前策略。开机尚无默认路由时先使用默认模式，等待网络就绪。正常运行不定时轮询网络；监听失败时重新订阅。
 
-查看策略日志和系统候选：
-
-```sh
-su -c '/data/adb/modules/netproxy/netproxyctl logs show service 200'
-su -c '/data/adb/modules/netproxy/netproxyctl network wifi-list'
-```
+在「设置 → 日志」查看服务日志，在「网络匹配」中检查系统候选。
 
 若策略未触发，核对名单名称、实际出口和日志中的 `network` 事件。设备的 nl80211 查询不可用时会明确报错，不从文本猜测 Wi-Fi 状态。

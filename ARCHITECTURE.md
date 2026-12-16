@@ -5,17 +5,15 @@
 ## 系统边界
 
 ```text
-Android 管理器 → ModuleApiClient → 模块 HTTPS API ┐
-                                                ├→ Go 领域函数 → sing-box
-终端与模块 WebUI → netproxyctl CLI ────────────────┘
+Android 管理器 → LocalHttpTransport → 模块 HTTPS API → Go 领域函数 → sing-box
 Go 领域函数 → sing-box Service API（核心状态与控制）
-模块 service.sh → netproxyctl __internal boot → Worker（含模块 HTTPS API）
+service.sh → bin/netproxyd → 初始化、调度与 HTTPS 监听
 ```
 
-唯一长期 Go 进程是模块启动的后台宿主，复用 Worker 进程身份，负责模块 HTTP API、订阅调度、Android 网络事件、策略评估和设备统计。HTTP 与 CLI 调用同一领域函数；`service.sh` 仅在模块 service 阶段进入 Go（有 `su` 时使用 `su -c`，否则直接执行）。代理服务停止不关闭模块 API，错误的代理配置也不得阻断完整配置读取与修复入口。
+`netproxyd` 是唯一长期 Go 宿主，负责订阅调度、网络事件、厂商联网修复、统计与 HTTPS。停止代理核心不关闭宿主；代理配置错误不应阻断修复入口。
 
-- `netproxyctl` 是仓库唯一 Go 可执行文件；CLI 与模块 HTTP API 直接复用同一领域函数，Android 仅通过模块 HTTPS API 调用业务，当前终端 WebUI 仍调用 CLI。模块生命周期使用同一二进制的隐藏 `__internal` 入口。
-- `__internal` 只允许 `boot`、热更新后的 `google-firewall` 与 `worker start|stop|run` 这类进程生命周期入口。Catalog、节点、订阅、配置、eBPF、Service API 和服务操作必须由公共命令直接调用 Go 领域处理器，不得重新建立内部命令转发层。
+- 仅保留无参数运行、`stop` 关闭宿主和核心、`check` 离线校验。无业务 CLI 或隐藏子命令。
+- 安装器热更新用 `NETPROXY_START=resume` 恢复原运行意图，未运行时保持空闲。`service.sh` 使用 `boot`，仅开机读取 auto_start。
 - 模块、配置、Catalog、运行时、日志、二进制与 `/dev/netproxy` 状态路径统一由 `internal/paths.Layout` 推导。生产代码不得自行拼接这些布局；测试和用户指定的导入、导出、临时路径仍可显式注入。
 
 ## 事实源
@@ -25,22 +23,22 @@ Go 领域函数 → sing-box Service API（核心状态与控制）
 | 模块版本 | `src/module/module.prop` | `versionCode` 由打包工作流写入 |
 | 模块设置 | `src/module/config/module.json` | `auto_start` 与 `wifi` |
 | 默认出站模式 | `config/singbox/config.json` 的 `experimental.clash_api.default_mode` | 可选模式来自 route/DNS 规则与默认模式；API 报告运行时实际模式 |
-| 设备统计队列 | `config/telemetry/state.json` | 每日去重和离线队列；设备身份由 Worker 从系统派生，不作为用户配置展示 |
-| 入站与应用策略 | `src/module/config/inbound/inbound.json` | backend、root_policy、app 与 eBPF/TUN 原生对象；只生成当前所选入站 |
+| 设备统计队列 | `data/telemetry/state.json` | 每日去重和离线队列；设备身份由 Worker 从系统派生，不作为用户配置展示 |
+| 入站与应用策略 | `src/module/config/singbox/inbound.json` | backend、root_policy、app 与 eBPF/TUN 原生对象；只生成当前所选入站 |
 | 节点与订阅 | `src/module/data/catalog/<group-id>/` | `meta.json` + `provider.json` |
 | sing-box 静态配置 | `src/module/config/singbox/config.json` | 单一主配置，支持整份或按顶层字段编辑 |
 | sing-box 运行时配置 | `src/module/runtime/` | config.json；可重建，不由客户端编辑或安装保留 |
 | 服务状态 | `/dev/netproxy/service.json` | 本次启动周期的状态快照；缺失时按 stopped 处理 |
 | 实时核心状态 | Service API / Clash API | 连接、流量、测速和实际选择 |
 
-Android 和 WebUI 不建立另一份节点数据库，也不直接修改这些文件。Android 的持久与运行状态通过模块 HTTPS API 读取和变更；终端 WebUI 通过 `netproxyctl` 获取，核心状态由 Go 对接 sing-box API。
+Android 不建立另一份节点数据库，也不直接修改这些文件。核心状态由 Go 对接 sing-box API。
 
 ## 命令入口与脚本布局
 
-- `src/module/netproxyctl` 只负责定位 `bin/netproxyctl`；公共实现位于 `src/native/netproxy/cmd/netproxyctl`。Shell 不再保留公共命令 dispatcher。
-- 命令组权威清单：`service catalog node policy sub mode network app ebpf config logs api`。新增命令组必须同时更新 Go CLI、Android `ModuleApiClient`、WebUI 命令表与传输判断和契约测试。
+- 源码入口 `src/native/netproxy/cmd/netproxyd`，模块只打包 `bin/netproxyd` 一个管理二进制。
+- 业务接口以 `internal/httpapi` 为准。
 - `scripts/` 不承载运行时业务；配置、Catalog、状态和 Service API 业务统一由 Go 实现。
-- 设备上的调用形式是 `su -c /data/adb/modules/netproxy/netproxyctl [--json] <命令组> <命令>`；文档和排查步骤按此形式给出，不要写成裸 `netproxyctl`，它不在 PATH 里。
+- `/dev/netproxy/daemon.pid` 标识宿主，`.flock` 覆盖整个进程生命周期，`.ready` 标识监听已建立，不代表代理已启动。
 
 ### Shell 约定
 
@@ -54,9 +52,9 @@ Android 和 WebUI 不建立另一份节点数据库，也不直接修改这些�
 - 允许且仅允许一个长期 Go 后台宿主，复用 Worker 进程身份。HTTP 管理服务、订阅调度、Android 网络监听和设备统计并列运行；调度配置错误不得关闭管理接口。PID 所有权覆盖 HTTP 事务收尾，不能在调度退出时提前释放。HTTP 不执行 CLI 或 Shell，不新增第二个守护进程或代理核心。
 - Android Worker 进入长期运行前必须切换到稳定的 `/` 工作目录并清除继承的 `TMPDIR`，使用 Android 原生临时目录；安装器临时目录删除后会使 ART 初始化 `user.dir` 原生崩溃，或使配置校验报 `stat /dev/tmp`。不能仅修复单个 Java 调用或配置保存入口。
 - Worker 关停只取消 HTTP 订阅的网络下载阶段；下载完成后的持久事务继续按原有有界上下文收尾，不能以缩短关停时间为由中断提交。Android Worker 默认使用 64 MiB 的 Go 软内存目标，显式 GOMEMLIMIT 优先；目标不包含文件映射或 Java 子进程，不在请求后强制 GC。
-- 设备统计只从 Go 公共命令与真实核心启动采集 `module_active`、`service_start_result`，不增加 Android/WebUI SDK。Worker 以 Root 查询用户 0 的 `ANDROID_ID`，用固定 NetProxy 命名空间的 SHA-256 派生设备身份，每个 Worker 成功读取后只缓存在内存；读取失败不得回退随机身份。CLI 不查询设备标识，`config/telemetry/state.json` 只保存每日去重和有界队列，不进入编辑器、日志或诊断包；原始标识不得落盘或上传，Token 只由构建注入。损坏状态不得静默覆盖，系统查询和网络请求不得持有状态锁，上传不得阻塞业务命令。停服入口不得为统计重新启动 Worker，以免停服操作产生后台启动副作用。
+- 设备统计只从 管理 API与真实核心启动采集 `module_active`、`service_start_result`，不增加 Android SDK。Worker 以 Root 查询用户 0 的 `ANDROID_ID`，用固定 NetProxy 命名空间的 SHA-256 派生设备身份，每个 Worker 成功读取后只缓存在内存；读取失败不得回退随机身份。CLI 不查询设备标识，`data/telemetry/state.json` 只保存每日去重和有界队列，不进入编辑器、日志或诊断包；原始标识不得落盘或上传，Token 只由构建注入。损坏状态不得静默覆盖，系统查询和网络请求不得持有状态锁，上传不得阻塞业务命令。停服入口不得为统计重新启动 Worker，以免停服操作产生后台启动副作用。
 - Native JSON 编解码统一使用 Go 标准库 `encoding/json/v2` 与 `encoding/json/jsontext`，依赖严格字段匹配、重复键拒绝和 UTF-8 校验；持久文件与 `schema=1` 输出必须显式传入 `json.Deterministic(true)`，不要回退到 v1 或设置 `GOEXPERIMENT=nojsonv2`。
-- `cmd/netproxyctl/default.pgo` 只使用真实 Android 上的只读工作负载生成；正式构建保持 `-pgo=auto`，更新 profile 前必须确认不含订阅、节点或设备数据，并对比非 PGO 产物。
+- `cmd/netproxyd/default.pgo` 只使用真实 Android 上的只读工作负载生成；正式构建保持 `-pgo=auto`，更新 profile 前必须确认不含订阅、节点或设备数据，并对比非 PGO 产物。
 
 ## 日志与诊断
 
@@ -117,7 +115,7 @@ data/catalog/
 -> 创建 staging
 -> 条件下载
 -> 解析 HTTP Header
--> netproxyctl 内部转换
+-> netproxyd 内部转换
 -> Provider 校验
 -> 原子替换 Provider 与元数据
 -> 通知运行中的 Local Provider
@@ -160,7 +158,7 @@ eBPF 与 TUN 只负责透明代理入站。停止服务由 sing-box 关闭并清
 ## 入站与应用策略
 
 - eBPF 与 TUN 都是 sing-box 的入站实现，不是独立代理核心。服务、模式和节点切换文案继续使用“服务”或“sing-box”，不要泛化为“eBPF 服务”或“TUN 服务”。
-- `config/inbound/inbound.json` 是 backend、独立 Root 策略、共用 app 策略与两套原生入站参数的唯一事实源，不在 module.json 或客户端偏好中双写。外层固定为 `backend/root_policy/app/ebpf/tun`，两个原生对象的 type 匹配分区、tag 均固定为 `netproxy-in`；主配置不得重复定义受管 eBPF/TUN 或占用该标签。
+- `config/singbox/inbound.json` 是 backend、独立 Root 策略、共用 app 策略与两套原生入站参数的唯一事实源，不在 module.json 或客户端偏好中双写。外层固定为 `backend/root_policy/app/ebpf/tun`，两个原生对象的 type 匹配分区、tag 均固定为 `netproxy-in`；主配置不得重复定义受管 eBPF/TUN 或占用该标签。
 - `root_policy=default/include/exclude` 独立于 app 开关与名单模式，只投影本机 UID 0，不改原生模板；default 不干预，include 覆盖 UID 0 的原生 UID 排除，exclude 排除 UID 0。空 include 原生表示不限 UID，不得为接管 Root 将其收窄为只含 0；空应用白名单仍可仅接管 Root。原生 include_android_user 通过内核生成排除范围，不能当成 UID include；接管 Root 时该用户范围必须包含用户 0，否则报冲突，不扩大用户范围。仅 eBPF shared 时不应用 Root 策略，也不因该字段变化重载。管理器通用选择即时保存，先提交已确认原生草稿；完整 JSON 编辑入口位于右上角菜单，不在应用列表伪造 Root 条目。
 - 唯一核心运行时配置为 `runtime/config.json`，追加当前选择的一个受管入站。切换不转换或清空另一套参数，失败不自动改用另一后端。
 - 出厂入站默认选择 TUN，用 `include_interface: ["lo"]` 仅接管本机，不扩大到热点或 USB 转发。保留数据升级不覆盖已选后端或两套原生参数；只保留节点与订阅时恢复出厂入站。
@@ -196,7 +194,7 @@ Go 生命周期控制器只将 `runtime/config.json` 传给核心。该只读文
 
 入站目标 `inbound` 替换完整五字段包装；`inbound/backend`、`inbound/root_policy`、`inbound/app`、`inbound/ebpf`、`inbound/tun` 分别使用对应顶层键。分区 revision 只跟踪该分区，完整 revision 跟踪整个文件；入站分区不支持空对象删除，所有写入在同一个配置文件锁内合并最新其他字段。
 
-`config list` 的六个入站逻辑目标归类为 `category=inbound`；Prepare JSON 使用 `config` 路径字段与 `backend`。schema=1 字段与类别变化需同步 Shell、Go、Android、WebUI 与 tests。
+`config list` 的六个入站逻辑目标归类为 `category=inbound`；Prepare JSON 使用 `config` 路径字段与 `backend`。schema=1 字段与类别变化需同步 Shell、Go、Android 与 tests。
 
 - 模块与入站分区都复用 `config read/apply/validate` 和配置事务；不增加 `module/selection`、公共 inbound 命令组或旧 config ebpf 别名。app 增删也共用 `inbound.json.lock`。
 
@@ -215,13 +213,13 @@ Go 生命周期控制器只将 `runtime/config.json` 传给核心。该只读文
 
 安装只处理当前数据布局，不读取、转换或清理旧版配置。保留现有数据包含整个用户配置目录（包括核心持久状态）、Catalog 与日志，但 `config/singbox/rules/remote` 始终使用本次安装包的内置规则；仅保留节点与订阅包含 Catalog 与日志；全新安装使用包内默认内容。保留模式要求对应数据完整，不能因缺失而静默回退默认配置。热切换前重新复制最新数据，不复制 Catalog staging 或可重建的运行时文件。
 
-保留全数据缺少当前 `config/module.json` 或 `config/inbound/inbound.json` 时明确失败；旧格式用户只能选择仅保留节点或全新安装，不检查版本、不读取或转换旧格式。快照锁固定顺序为生命周期、inbound、module、sing-box 主配置，再按既有统计和 Catalog 锁执行；目录切换保留 `config/inbound/inbound.json.lock`、`config/module.json.lock`、主配置与 Catalog 锁 inode。
+保留全数据缺少当前 `config/module.json` 或 `config/singbox/inbound.json` 时明确失败；旧格式用户只能选择仅保留节点或全新安装，不检查版本、不读取或转换旧格式。快照锁固定顺序为生命周期、inbound、module、sing-box 主配置，再按既有统计和 Catalog 锁执行；目录切换保留 `config/singbox/inbound.json.lock`、`config/module.json.lock`、主配置与 Catalog 锁 inode。
 
 安装快照与目录切换使用 Go 的生命周期、配置文件和 Catalog OS 锁，分组锁先于根锁；任一锁忙立即中止。Android mksh 调用外部 `flock` 时必须显式传递锁描述符（如 `9>&9`），否则会因 `Bad file descriptor` 回退。目录切换必须保留锁文件 inode，否则等待中的 Go 命令会与新命令使用两套锁。前台准备不停止服务，后台停服或切换失败尝试恢复提交前的 Worker 与服务；原先停止的服务不得自动开启。
 
 ## 管理接口
 
-`netproxyctl --json` 返回统一结构：
+模块业务 API 返回统一结构：
 
 ```json
 {
@@ -241,15 +239,14 @@ Go 生命周期控制器只将 `runtime/config.json` 传给核心。该只读文
 - 敏感读取命令只能由 Root 客户端调用，普通列表只返回安全摘要。
 - 写操作使用稳定退出码，并保证 JSON 中 `ok` 与进程退出状态一致。
 
-- 机器接口固定使用 `schema=1` JSON。stdout 只能包含结果 JSON，日志与诊断写 stderr；字段、错误码或状态语义变化必须同步检查 Shell、Go、Android、WebUI 和测试。
+- 机器接口固定使用 `schema=1` JSON。stdout 只能包含结果 JSON，日志与诊断写 stderr；字段、错误码或状态语义变化必须同步检查 Shell、Go、Android 和测试。
 
-`netproxyctl __internal` 只供模块生命周期内部使用。终端 WebUI 只能调用公开命令组；Android 只能调用模块 API，以免形成两套公共契约。
 
 ### 模块 HTTPS 与 SSE
 
-- 模块 HTTP API 的唯一监听与凭据事实源为 `config/api.json`，仅允许 loopback IP 和专用随机 256 bit secret；安装通过 `api init` 显式初始化，已有或损坏文件不得覆盖。API 使用每安装独立的 TLS 证书与私钥，凭据通过 Root 的 `api access` 或固定签名验证后的私有 Provider 交付，不进入日志、诊断、遥测或 URL。客户端校验证书 SHA-256，不允许明文、系统代理、重定向或 Root 回退。HTTP 同时检查 Host、Origin 与 Bearer header，不能用 loopback 代替鉴权或允许通配 CORS。
+- 模块 HTTP API 的唯一监听与凭据事实源为 `data/identity/api.json`，仅允许 loopback IP 和专用随机 256 bit secret；守护进程首次运行时初始化，已有或损坏文件不得覆盖。API 使用每安装独立的 TLS 证书与私钥，凭据通过 固定签名验证后的私有 Provider 交付，不进入日志、诊断、遥测或 URL。客户端校验证书 SHA-256，不允许明文、系统代理、重定向或 Root 回退。HTTP 同时检查 Host、Origin 与 Bearer header，不能用 loopback 代替鉴权或允许通配 CORS。
 - HTTP 复用 `schema=1`、原错误码、revision 和持久化副作用语义。客户端断线不取消已接受写入；服务关闭停止准入，并等待有界事务收尾。上传与下载仅使用服务端私有临时文件或内容接口，不接受设备路径。SSE 只在有订阅者时共享核心流，先发完整快照；旧核心启动身份的帧必须丢弃，慢客户端不得无限缓存。
-- HTTP 的 `HEAD` 不进入领域函数或 SSE。节点添加、编辑与导入直接传内容，共用 CLI 的领域事务，不落临时输入文件。SSE 文件事件按相关主题合并刷新，溢出必须重新校准快照；监听失效必须断开，不能保持连接却静默漏报。
+- HTTP 的 `HEAD` 不进入领域函数或 SSE。节点添加、编辑与导入直接传内容，复用领域事务，不落临时输入文件。SSE 文件事件按相关主题合并刷新，溢出必须重新校准快照；监听失效必须断开，不能保持连接却静默漏报。
 - HTTP 请求体统一上限 4 MiB，超限返回 `api.body_too_large` 与 413；API 监听失败或意外退出按 1–30 秒退避恢复，不需要重启核心。
 - 事件流的服务状态缓存每次发送仍核对当前文件身份与修改时间，不能只信内存 epoch；核心流按启动身份隔离。groups 更新在固定 250ms 窗口合并，实际模式消费原生 SubscribeClashMode，不能从节点分组猜测或遗漏模式变化。
 - API 启动不主动交付凭据或拉起管理器；首次连接、凭据失效与显式重连由客户端请求固定签名私有交付。成功交付后冷却 30 秒，失败有界退避，拒绝请求不延长窗口。凭据缓存只在这些边界重读，Provider 原子写入必须立即更新同进程缓存；旧请求的 401 不得清除其他请求已经取得的新凭据。主动重连不预先清空可用资料或修改回连地址，须等待新的 Provider 交付；失败不能覆盖并发新交付，不得重发已接受的写入。
@@ -258,7 +255,7 @@ Go 生命周期控制器只将 `runtime/config.json` 传给核心。该只读文
 
 ### 核心接口
 
-- Service API 与 Clash API 的固定监听和密钥位于 `config/singbox/config.json` 的 `services` 与 `experimental.clash_api`。不要重新引入运行时随机 bootstrap，现有 WebUI 依赖固定入口。
+- Service API 与 Clash API 的固定监听和密钥位于 `config/singbox/config.json` 的 `services` 与 `experimental.clash_api`。不要重新引入运行时随机 bootstrap。
 
 当前控制入口是稳定产品契约：
 
@@ -266,15 +263,13 @@ Go 生命周期控制器只将 `runtime/config.json` 传给核心。该只读文
 |---|---|---|
 | Service API | `127.0.0.1:9090` | 核心状态、流量、节点组、选择和测速 |
 | Clash API | `127.0.0.1:9999` | 第三方 Clash 客户端 |
-| 模块 WebUI | 模块管理器 WebView | 持久管理与状态展示 |
 
-静态配置默认只监听 `127.0.0.1`，本机客户端统一通过 loopback 访问；配置文件使用固定密钥 `singbox`，用于 WebUI 自动进入面板。需要 LAN 控制时必须显式修改监听范围并同步评估鉴权和网络安全影响，不能只改一端。
+静态配置默认只监听 `127.0.0.1`，本机客户端统一通过 loopback 访问；配置文件使用固定密钥 `singbox`。需要 LAN 控制时必须显式修改监听范围并同步评估鉴权和网络安全影响，不能只改一端。
 
 ## 客户端边界
 
 **Android**：按 `core/`、`feature/`、`navigation/` 组织。每个功能域拥有自己的 Repository、ViewModel 和 UI state；应用级长生命周期依赖由 `AppContainer` 组合。模块业务只从 `ModuleApiClient` 发出，页面不读取模块路径或执行 Shell。底部一级入口为「仪表盘 / 代理 / 资源 / 设置」。代理页通过 `/policy-groups` 读取与操作原生策略组；资源页管理 Catalog，不再操作活动组。
 
-**WebUI**：终端式界面，Root 命令经 `src/exec.ts` 统一发出。开发环境可以提供 mock，但 mock 不得改变生产契约或掩盖非零退出状态。
 
 两端的节点和订阅在服务停止时仍可浏览；延迟、流量和当前选择等运行状态在服务 ready 后合并。
 
@@ -295,7 +290,7 @@ Go 生命周期控制器只将 `runtime/config.json` 传给核心。该只读文
 ### 应用清单与图标
 
 - 框架 DEX 绘制应用原生图标直接读取 Android 资源；`loadIcon()` 的厂商主题扩展会在独立 `app_process` 读取系统 Provider 时被拒绝，造成整批图标消失。未声明图标时返回空 `icon_key`，由管理器显示占位图；不得调用 `getDefaultActivityIcon()`，其厂商扩展同样可能使辅助进程原生崩溃。
-- 应用清单通过一次 DEX 查询全部用户并准备固定 128px 的版本化 PNG，图标以 `icon_key` 经鉴权 HTTPS 单独读取；滚动与显示密度变化不得重新启动 DEX 或传输 Base64。独立 `app_process` 的 `systemMain` 不执行应用绑定阶段的字体初始化，必须在创建绘图线程池前加载缺失的系统字体映射，并将其中的 `sans-serif` 交给框架 `setDefault` 解析和注册。延迟字体的 `native_instance` 可合法为 0，不得读取该字段判断初始化成功，也不能只依赖公开 `Typeface.DEFAULT`；否则可能误判加载失败或使符号图标触发原生断言并终止整份查询。凭据交付不加载字体。缓存位于 `data/cache/android-icons` 的平目录，不进入诊断包；Worker 应用清单查询串行，全部用户成功完成后再统一清理，不能按一个用户的名单删除其他用户的图标。凭据交付使用自身互斥与冷却，不等待应用清单槽位。刷新清单不得清空正在显示的图标，仅在新资源就绪后替换。
+- 应用清单通过一次 DEX 查询全部用户并准备固定 128px 的版本化 PNG，图标以 `icon_key` 经鉴权 HTTPS 单独读取；滚动与显示密度变化不得重新启动 DEX 或传输 Base64。独立 `app_process` 的 `systemMain` 不执行应用绑定阶段的字体初始化，必须在创建绘图线程池前加载缺失的系统字体映射，并将其中的 `sans-serif` 交给框架 `setDefault` 解析和注册。延迟字体的 `native_instance` 可合法为 0，不得读取该字段判断初始化成功，也不能只依赖公开 `Typeface.DEFAULT`；否则可能误判加载失败或使符号图标触发原生断言并终止整份查询。凭据交付不加载字体。缓存位于 `cache/android-icons` 的平目录，不进入诊断包；Worker 应用清单查询串行，全部用户成功完成后再统一清理，不能按一个用户的名单删除其他用户的图标。凭据交付使用自身互斥与冷却，不等待应用清单槽位。刷新清单不得清空正在显示的图标，仅在新资源就绪后替换。
 
 ### 界面与导航
 
@@ -317,18 +312,10 @@ Go 生命周期控制器只将 `runtime/config.json` 传给核心。该只读文
 - 默认插入位置在全局模式和 DNS 接管之后、内置站点分流之前。无法推断时由用户选择路由插入位置。保留多条件、logical、invert 和其他原生字段，不维护规则数据库。
 - 默认 DNS 在查询前按域名选服务器，不做响应预查询。与 Route 共享域名优先级；IP、应用、端口和含 IP 的混合规则集只进入 Route，不能用 ENABLE_DEPRECATED_* 绕过核心检查。
 
-## WebUI
-
-- 当前 WebUI 是原生 TypeScript 终端式界面：所有 Root 命令统一经 `src/webui/src/exec.ts` 调用 `netproxyctl` 并渲染输出，其他模块不得自行拼接 Root 命令。
-- 持久节点和订阅在核心停止时也必须可读，数据来自 `netproxyctl`；运行时延迟、流量和选择状态再与 sing-box API 合并。
-- 不要把错误、加载状态或内部 UUID 直接暴露为界面主信息。
-- `npm run dev` 使用 mock 数据，可在普通浏览器开发，不需要设备。
-- 修改 WebUI 后必须构建并检查 `src/module/webroot/netproxy/` 产物路径，但不要手工编辑该生成目录。
-
 ## 构建与发布
 
-- CI 与 Release 共用 `build-module.yml` 的并行任务图；模块任务完成 Go/Shell 验证、`netproxyctl`、WebUI 与内容压缩，Android 任务构建当前源码的 APK 与框架辅助 DEX，并用固定密钥签名 APK；打包同时校验辅助程序固定的公开证书指纹。共享工作流等待两者成功后汇合为唯一模块包，发布任务只下载最终产物，不重新编译或打包。Android 源码变化必须触发模块重打包；任一构建或所需验证失败均不得发布。
-- `verify.yml` 面向 Pull Request 与手动源码验证，只读取公开源码并按变更范围执行 Native、WebUI、Android 或文档检查；它不得读取签名、发布、Telegram 或统计 Secrets，不得打包、上传或发布产物。只有 `main` 上的 `ci.yml` 和 tag 发布工作流可以构建签名管理器与模块包。
+- CI 与 Release 共用 `build-module.yml` 的并行任务图；模块任务完成 Go/Shell 验证、`netproxyd` 与内容压缩，Android 任务构建当前源码的 APK 与框架辅助 DEX，并用固定密钥签名 APK；打包同时校验辅助程序固定的公开证书指纹。共享工作流等待两者成功后汇合为唯一模块包，发布任务只下载最终产物，不重新编译或打包。Android 源码变化必须触发模块重打包；任一构建或所需验证失败均不得发布。
+- `verify.yml` 面向 Pull Request 与手动源码验证，只读取公开源码并按变更范围执行 Native、Android 或文档检查；它不得读取签名、发布、Telegram 或统计 Secrets，不得打包、上传或发布产物。只有 `main` 上的 `ci.yml` 和 tag 发布工作流可以构建签名管理器与模块包。
 - CI 变更范围从同分支上次成功验证的提交计算，不能只比较本次 push：前一轮被取消或失败的改动仍须验证；基线不可用时执行全部检查。
 - 版本计数与更新日志所需的 checkout 保留完整提交历史；可使用 `blob:none` 或稀疏检出减少历史文件下载。
 - 主仓库只发布 `NetProxy_<版本>_<构建号>.zip`，必须包含本次构建的管理器 APK。APK 只在首次解压检查时必需，用户安装或跳过后均清理，热切换校验不得要求它仍然存在。

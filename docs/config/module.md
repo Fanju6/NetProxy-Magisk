@@ -34,7 +34,7 @@
 - 策略组在原生 `config/singbox/config.json` 中定义，选择由核心缓存持久化。
 - 订阅更新后手动节点消失时回退到同组 Auto，不会回退到 `direct`。
 
-管理器和 CLI 在服务停止时也可保存选择，启动后自动应用。服务运行时通过 API 切换；若切换失败，已保存选择仍保留，命令会明确报告运行时未同步，不会自动重载核心。
+管理器在服务停止时也可保存选择，启动后自动应用。服务运行时通过 API 切换；若切换失败，已保存选择仍保留，命令会明确报告运行时未同步，不会自动重载核心。
 
 ## Wi-Fi 自动策略
 
@@ -52,14 +52,6 @@ Wi-Fi 自动策略只改变运行时实际模式和 DNS 接管参数，不覆盖
 `config read/apply/validate module` 读取或替换整份 JSON。只修改 Wi-Fi 或开机自启时，使用 `module/wifi` 或 `module/auto_start`，候选内容分别为 `{"wifi": {...}}` 与 `{"auto_start": true}`。分区必需，不能用 `{}` 删除或携带其他顶层字段。没有 `module/selection` 目标；原生策略组的运行时选择使用 `policy select`。
 
 `config read` 返回 `content` 和 `revision`。两个模块分区各自使用独立 revision；保存时在同一个 `module.json.lock` 内合并最新文件，保留其他分区。同分区冲突返回 `config.conflict`，需要重新读取，不能借用新 revision 重试旧草稿。
-
-```sh
-su -c '/data/adb/modules/netproxy/netproxyctl config read module'
-su -c '/data/adb/modules/netproxy/netproxyctl config read module/wifi'
-su -c '/data/adb/modules/netproxy/netproxyctl config read module/auto_start'
-su -c '/data/adb/modules/netproxy/netproxyctl config apply --revision <读到的revision> module/auto_start /sdcard/candidate.json'
-su -c '/data/adb/modules/netproxy/netproxyctl config check'
-```
 
 节点和订阅不保存在 `module.json`，而是在 `data/catalog/` 中维护。选择状态只保存分组 ID 和节点 tag，不要把节点文件路径或 UID 写入该文件。
 

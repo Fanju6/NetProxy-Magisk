@@ -1,6 +1,6 @@
-# netproxyctl
+# netproxyd
 
-`netproxyctl` 是 NetProxy 的唯一 Go 可执行文件，同时承载公共 schema=1 CLI 和模块内部生命周期入口。
+`netproxyd` 是唯一 Go 宿主，统一提供本机 HTTPS、调度和生命周期管理。
 
 跨组件职责、Catalog/Provider 状态和公开接口边界见仓库根目录的 [ARCHITECTURE.md](../../../ARCHITECTURE.md)。
 
@@ -13,17 +13,17 @@
 - 下载订阅并解析 HTTP 元数据；
 - 调用 reF1nd sing-box Service API。
 
-模块的公开管理入口仍是 `netproxyctl`。Shell 脚本只通过结构化 JSON 调用本程序，不应解析其内部文件或依赖未声明的输出文本。
+直接运行 `bin/netproxyd`；`stop` 关闭整个模块，`check` 只校验。日常启停代理通过 HTTPS 接口完成。
 
 ## 验证
 
 ```sh
 go test ./...
 go vet ./...
-CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -pgo=auto ./cmd/netproxyctl
+CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -pgo=auto ./cmd/netproxyd
 ```
 
-正式构建会自动读取 `cmd/netproxyctl/default.pgo`。该 profile 由真实 Android
+正式构建会自动读取 `cmd/netproxyd/default.pgo`。该 profile 由真实 Android
 设备上的只读工作负载生成，覆盖服务状态、节点快照和 Catalog 运行时投影；更新
 profile 时使用 `internal/pgoworkload`，不得把订阅、节点或设备数据写入仓库。
 
@@ -35,7 +35,7 @@ adb shell su -c 'NETPROXY_PGO_MODULE_DIR=/data/adb/modules/netproxy \
   /data/local/tmp/netproxy-pgo-bench -test.run=^$ \
   -test.bench=^BenchmarkAndroidPGO$ -test.benchtime=10s \
   -test.cpuprofile=/data/local/tmp/default.pgo'
-adb pull /data/local/tmp/default.pgo cmd/netproxyctl/default.pgo
+adb pull /data/local/tmp/default.pgo cmd/netproxyd/default.pgo
 ```
 
 只有真实热点发生明显变化时才重新采样；更新后必须重新对比 `-pgo=off` 和

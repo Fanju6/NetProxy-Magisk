@@ -1,6 +1,6 @@
 # NetProxy Android Manager
 
-这里是 [NetProxy](../../README.md) Android 管理器的源码目录。管理器通过 Root 权限调用模块提供的 `netproxyctl` JSON 接口，负责服务、节点、订阅、分应用代理、配置和日志等交互。
+这里是 [NetProxy](../../README.md) Android 管理器的源码目录。管理器通过受信 HTTPS 调用模块 API，负责服务、节点、订阅、分应用代理、配置和日志等交互。
 
 ## 获取应用
 
@@ -53,7 +53,7 @@ app/src/main/java/com/fanjv/netproxy/
 主要数据流：
 
 ```text
-Compose UI -> ViewModel -> Repository -> NetProxyCtlClient -> netproxyctl
+Compose UI -> ViewModel -> Repository -> ModuleApiClient -> HTTPS
 ```
 
 运行状态由模块管理接口和 sing-box API 提供。Android 管理器不直接修改 Catalog 或 sing-box 运行时文件。详细边界见 [ARCHITECTURE.md](ARCHITECTURE.md)。

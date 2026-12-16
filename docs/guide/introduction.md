@@ -4,7 +4,7 @@ description: NetProxy 的透明代理、节点与订阅、分应用代理、共�
 
 # 项目介绍
 
-NetProxy 是面向 Android Root 设备的 sing-box 透明代理模块。它支持 eBPF 与 TUN 入站，提供 Android 管理器、终端式模块 WebUI 和 CLI，用于管理节点、订阅、分应用代理、Wi-Fi 策略与运行状态。
+NetProxy 是面向 Android Root 设备的 sing-box 透明代理模块。它支持 eBPF 与 TUN 入站，提供 Android 管理器，用于管理节点、订阅、分应用代理、Wi-Fi 策略与运行状态。
 
 ## 适用环境
 
@@ -30,9 +30,7 @@ NetProxy 是面向 Android Root 设备的 sing-box 透明代理模块。它支�
 | 入口 | 适用场景 |
 |---|---|
 | Android 管理器 | 日常状态、节点、订阅、入站设置、网络匹配、配置和日志 |
-| 模块 WebUI | Root 管理器内的终端式命令界面 |
-| `netproxyctl` | 终端操作、自动化和故障排查 |
-| Service API Dashboard | sing-box 原生状态、连接和可观测性数据 |
+| 模块 API | 自动化和故障排查 |
 
 持久节点和订阅在服务停止时仍可管理；流量、连接、实际出站模式和运行时选择等信息在核心运行后由 API 提供。
 

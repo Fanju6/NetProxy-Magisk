@@ -1,6 +1,6 @@
 # 架构说明
 
-本文说明 NetProxy Android Manager 的代码边界、数据流和扩展原则。它不是模块实现文档；模块侧命令与 JSON 字段以兼容版本的 `netproxyctl` 契约为准。
+本文说明 NetProxy Android Manager 的代码边界、数据流和扩展原则。它不是模块实现文档；模块侧命令与 JSON 字段以兼容版本的 模块 API 契约为准。
 
 跨组件事实源、Catalog、Provider、sing-box 运行时与发布边界见仓库根目录的 [ARCHITECTURE.md](../../ARCHITECTURE.md)，自动化编码约束见 [AGENTS.md](../../AGENTS.md)。
 
@@ -9,7 +9,7 @@
 - Android 端只负责交互、Android 平台能力和状态呈现。
 - 节点、订阅、服务与配置的事实源位于 NetProxy 模块。
 - 页面不直接读写 `/data/adb`，也不通过 PID 猜测服务状态。
-- 所有模块业务通过本机 HTTPS API，管理器不申请 Root、不执行 CLI。
+- 所有模块业务通过本机 HTTPS API，管理器不申请 Root、不执行 Shell。
 - 功能域可以独立测试和演进，避免共享的全能 Repository 或 ViewModel。
 
 ## 分层
@@ -57,9 +57,9 @@ feature/<name>/
 - 代理页通过 `/policy-groups?source=config` 读取持久成员，通过运行态快照与 `groups` 事件确认当前核心信息。运行帧只提供状态，`config_revision` 变化时重读配置；停服帧已含对应修订的持久成员，可以直接复用。手动刷新、写后核对与运行转停服确认独立保留。仅在非实时快照明确返回 `can_select_offline=true` 时，允许查看和修改 Selector 默认选择；过渡态、校准中及缺少该字段时只读。测速必须有实时核心。策略组编辑使用同一份原生 `config.json`。
 - 资源页管理本地节点、文件导入和 URL 订阅，不保存代理选择。仪表盘只提供代理页入口，不再推断单一活动节点。
 
-- `feature/inbound` 管理入站后端、独立 `root_policy` 三态和原生 eBPF/TUN 表单，复用 `ConfigRepository` 的 HTTP 内容提交与分区 revision。唯一事实源为 `config/inbound/inbound.json`，表单更新只替换所拥有的原生字段并保留其余字段；冲突必须重新加载。Root 选择即时提交自己的分区，复用后端标量保存流程并先提交已确认原生草稿；不在应用列表创建 Root 条目，也不扩展应用名单格式。完整 JSON 编辑位于入站页右上角菜单。
+- `feature/inbound` 管理入站后端、独立 `root_policy` 三态和原生 eBPF/TUN 表单，复用 `ConfigRepository` 的 HTTP 内容提交与分区 revision。唯一事实源为 `config/singbox/inbound.json`，表单更新只替换所拥有的原生字段并保留其余字段；冲突必须重新加载。Root 选择即时提交自己的分区，复用后端标量保存流程并先提交已确认原生草稿；不在应用列表创建 Root 条目，也不扩展应用名单格式。完整 JSON 编辑位于入站页右上角菜单。
 - `SettingsViewModel` 管理模块开关与独立「网络匹配」页的 Wi-Fi 策略；通过 `ConfigRepository` 与 kotlinx.serialization 类型模型读取 `config/module.json` 的 `module/wifi`、`module/auto_start` 分区，各自持有独立 revision，只提交所拥有的分区，不读后合并整份旧快照。两个保存任务独立维护在途状态，写入阶段不重新读取配置。入站页只依赖 `InboundViewModel`，分应用入口位于入站页。分应用通过 `ConfigRepository` 保存带 revision 的 `inbound/app` 分区，Go 负责应用与回滚；`AppsViewModel` 合并全部模式、开关与名单编辑，仅在离页或进入后台提交，不设闲置计时器。应用条目不保存勾选状态，统一读取当前名单；搜索匹配结果与勾选独立，只有关键词、过滤条件和应用清单变化时重新计算。默认列表与搜索列表复用选中优先和反序的显示排序，勾选只更新名单与排序投影；搜索重排保持视口位置，不跟随已选条目上移。搜索使用官方 GlassSearchOverlay，模式设置不进入搜索浮层；普通列表与搜索列表分别持有滚动状态，模型筛选沿用查询代际隔离。
-- 模块 JSON 分区读取允许字段省略，沿用类型模型的构造默认值；写入始终包含默认字段，不能把全默认分区编码为 `{}`。模块内容复用现有 kotlinx.serialization 并单独拒绝未知字段；布尔字段在类型解码前检查 JSON primitive 类型，避免引号布尔值被宽容解码，不改变 CLI 响应的未知字段兼容策略。
+- 模块 JSON 分区读取允许字段省略，沿用类型模型的构造默认值；写入始终包含默认字段，不能把全默认分区编码为 `{}`。模块内容复用现有 kotlinx.serialization 并单独拒绝未知字段；布尔字段在类型解码前检查 JSON primitive 类型，避免引号布尔值被宽容解码，不改变模块 API 响应的未知字段兼容策略。
 - 应用代理默认关闭，读取时以持久配置为准；模式选择保持在普通页面顶部，搜索由顶栏按钮打开官方 GlassSearchOverlay，搜索层不复制模式设置。刷新图标缓存不重建条目的图标状态，新图加载成功才替换已展示图，重新进入列表时直接使用图标键匹配的缓存。
 - 网络匹配配置分别保存启用开关与黑/白名单模式，界面派生为关闭/黑名单/白名单三态；关闭只修改开关，保留原模式与两份 SSID JSON 名单。名称精确保留。添加弹窗通过 ConfigRepository 查询只读 `network wifi-list` 候选，查询失败仍允许手动输入；确认只修改页面草稿，取消和未确认输入不保存。列表只显示当前名单，不因网络变化刷新。候选不进入遥测，页面不读取系统 Wi-Fi 文件或执行额外 Root 命令。
 - 入站原生参数和网络匹配同样合并已确认的页面草稿，离页或进入后台时提交；未确认弹窗不进入草稿。普通返回先登记提交快照，立即导航，不展示待保存提示。`AppContainer` 持有应用级 `ConfigurationWrites`，只管理任务生命周期、按配置文件等待写入和失败通知；不管理草稿类型或配置事务。任务不随页面 ViewModel 销毁取消，`ConfigRepository` 只等待目标文件的在途写入，写后确认在解除等待后读取配置。草稿比较、revision 和事务结果仍归各功能域，没有磁盘草稿或后台保存服务。写入期间的新编辑和撤销继续保留，旧结果只推进确认基线与 revision；提交触发后的新编辑须等下次触发，不自动追随排队或在途保存。页面存续时失败保留草稿，重新加载须显式放弃，不借用新 revision 重试。后端切换、重启和进入入站子页仍先等待参数提交；已确认切换与重启由应用级任务完成收尾，未确认切换不在离页后执行。开机自启、节点、模式和主题保持即时操作，显式保存的编辑器不受影响。
@@ -94,7 +94,7 @@ Android 端只接受一份完整 JSON：
 
 约束如下：
 
-- JSON 响应与 HTTP 状态同时检查，沿用 CLI 的 `schema=1`、错误码和持久化语义。
+- JSON 响应与 HTTP 状态同时检查，沿用模块 API 的 `schema=1`、错误码和持久化语义。
 - `schema` 不匹配时拒绝解析，避免静默误读新旧接口。
 - 命令失败统一转换为 `ModuleApiException`，保留稳定错误码。
 - 文件导入与配置保存直接提交内容。诊断下载只写应用私有临时文件，流式校验 64 MiB 上限和长度，失败或取消删除部分下载。

@@ -76,4 +76,4 @@ sing-box 侧 DNS 服务器、域名解析策略和 DNS 路由位于 `config/sing
 2. 确认当前后端的原生绕过、接口、地址筛选和共用应用名单。
 3. 检查主配置所引用的规则集及 `rules/remote/` 是否存在且可读。
 4. 检查 `dns` 分区的 DNS 服务器和最终出站。
-5. 查看 sing-box 核心日志和 Service API Dashboard 的连接结果。
+5. 查看 sing-box 核心日志和管理器中的连接记录。

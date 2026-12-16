@@ -36,7 +36,7 @@
 
 NetProxy is a system-wide transparent proxy module for rooted Android devices, supporting **Magisk, KernelSU, and APatch**. It uses sing-box to intercept traffic through eBPF or TUN + auto_redirect.
 
-Manage everyday tasks with the bundled Android Manager, terminal-style module WebUI, CLI, or sing-box Dashboard. Nodes and subscriptions remain available for browsing and editing when the service is stopped.
+Manage everyday tasks with the bundled Android Manager. Nodes and subscriptions remain available for browsing and editing when the service is stopped.
 
 ## Screenshot
 
@@ -75,7 +75,6 @@ The service starts manually by default. Enable **Start on boot** in **Settings**
 | Inbounds, per-app proxy, and network sharing | [Inbound Configuration](https://www.netproxy.store/config/inbound) · [eBPF](https://www.netproxy.store/config/ebpf) · [TUN](https://www.netproxy.store/config/tun) |
 | Automatic network switching | [Wi-Fi Policies](https://www.netproxy.store/guide/wifi-policy) |
 | Routing, DNS, and proxy groups | [Configuration Reference](https://www.netproxy.store/config/singbox) · [Proxy Groups](https://www.netproxy.store/config/policy-groups) |
-| Terminal, dashboards, and third-party clients | [CLI](https://www.netproxy.store/guide/cli) · [Control Panels and APIs](https://www.netproxy.store/guide/control-panel) |
 | Troubleshooting and issue reports | [FAQ and Diagnostics](https://www.netproxy.store/guide/faq) |
 
 [Changelog](https://www.netproxy.store/changelog) · [Privacy Policy](https://www.netproxy.store/privacy)
@@ -98,7 +97,6 @@ The service starts manually by default. Enable **Start on boot** in **Settings**
 ```text
 src/module/          Module installation and runtime files
 src/native/netproxy/ Native Go component
-src/webui/           Terminal-style module WebUI
 src/android/         Android Manager
 docs/                User documentation
 tests/               Contract and regression tests

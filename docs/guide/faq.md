@@ -2,16 +2,9 @@
 
 ## 服务启动失败
 
-依次执行：
+在管理器仪表盘检查服务状态，再到「设置 → 日志」查看服务日志和核心日志。
 
-```sh
-su -c '/data/adb/modules/netproxy/netproxyctl config check'
-su -c '/data/adb/modules/netproxy/netproxyctl service status'
-su -c '/data/adb/modules/netproxy/netproxyctl logs show service 100'
-su -c '/data/adb/modules/netproxy/netproxyctl logs show core 100'
-```
-
-查看错误来自原生配置、Provider 引用、入站能力还是核心启动。默认配置没有代理节点也可以启动，但在「代理」页选择节点前，需要代理的流量会被阻断。eBPF 可补充执行 `su -c '/data/adb/modules/netproxy/netproxyctl ebpf status configured'`；TUN 没有独立 status 命令，配置 check 通过不代表实际设备能力足够。失败不会自动换后端。
+查看错误来自原生配置、Provider 引用、入站能力还是核心启动。默认配置没有代理节点也可以启动，但在「代理」页选择节点前，需要代理的流量会被阻断。配置校验通过不代表设备支持所选入站。启动失败不会自动换后端。
 
 ## 订阅更新失败会清空节点吗
 
@@ -32,7 +25,7 @@ eBPF 的 `local.bypass_rule_set`、`shared.bypass_rule_set`、私网绕过和应
 
 ## 升级提示缺少 module.json 或 inbound.json
 
-保留全数据要求当前 `config/module.json`、`config/inbound/inbound.json`、主配置与 Catalog 完整。旧格式用户只能选择“仅保留节点与订阅”或“全新安装”；前者保留 Catalog 与日志、恢复默认配置。安装器不检测版本、不读取或迁移旧格式，也不静默补默认。
+保留全数据要求当前 `config/module.json`、`config/singbox/inbound.json`、主配置与 Catalog 完整。旧格式用户只能选择“仅保留节点与订阅”或“全新安装”；前者保留 Catalog 与日志、恢复默认配置。安装器不检测版本、不读取或迁移旧格式，也不静默补默认。
 
 ## DNS 泄漏是什么
 
@@ -51,7 +44,7 @@ eBPF 的 `local.bypass_rule_set`、`shared.bypass_rule_set`、私网绕过和应
 在 Android 管理器日志页导出诊断包，或运行：
 
 ```sh
-su -c '/data/adb/modules/netproxy/netproxyctl logs export /sdcard/Download/netproxy-diagnostics.tar.gz'
+# 在管理器的日志页导出诊断包
 ```
 
 诊断包会脱敏日志和运行时摘要，不导出 Catalog 节点数据。请附上设备型号、Android 版本、内核版本、Root 方案、模块版本和复现步骤，不要发送原始订阅 URL 或节点凭据。

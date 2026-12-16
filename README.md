@@ -36,7 +36,7 @@
 
 NetProxy 是面向已 Root Android 设备的系统级透明代理模块，支持 **Magisk、KernelSU 与 APatch**。使用 sing-box，通过 eBPF 或 TUN + auto_redirect 接管流量。
 
-日常操作可使用随模块提供的 Android 管理器，也可通过终端式模块 WebUI、CLI 或 sing-box Dashboard 管理。节点与订阅在服务停止时仍可浏览和编辑。
+日常操作可使用随模块提供的 Android 管理器。节点与订阅在服务停止时仍可浏览和编辑。
 
 ## 界面预览
 
@@ -75,7 +75,6 @@ NetProxy 是面向已 Root Android 设备的系统级透明代理模块，支持
 | 入站、分应用与共享网络 | [入站配置](https://www.netproxy.store/config/inbound) · [eBPF](https://www.netproxy.store/config/ebpf) · [TUN](https://www.netproxy.store/config/tun) |
 | 网络自动切换 | [Wi-Fi 自动策略](https://www.netproxy.store/guide/wifi-policy) |
 | 路由、DNS 与策略组 | [配置参考](https://www.netproxy.store/config/singbox) · [策略分组](https://www.netproxy.store/config/policy-groups) |
-| 终端、面板与第三方客户端 | [CLI](https://www.netproxy.store/guide/cli) · [控制面板与 API](https://www.netproxy.store/guide/control-panel) |
 | 故障排查与问题反馈 | [常见问题与诊断](https://www.netproxy.store/guide/faq) |
 
 [更新日志](https://www.netproxy.store/changelog) · [隐私政策](https://www.netproxy.store/privacy)
@@ -98,7 +97,6 @@ NetProxy 是面向已 Root Android 设备的系统级透明代理模块，支持
 ```text
 src/module/          模块安装与运行文件
 src/native/netproxy/ Go 原生组件
-src/webui/           终端式模块 WebUI
 src/android/         Android 管理器
 docs/                用户文档站
 tests/               契约与回归测试

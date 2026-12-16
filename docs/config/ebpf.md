@@ -1,6 +1,6 @@
 # eBPF 原生参数
 
-eBPF 参数保存在 `config/inbound/inbound.json` 的 `ebpf` 对象。完整结构、共用应用策略与保存方法见 [入站配置](/config/inbound)。通过 `inbound/ebpf` 编辑时，候选文件必须保留 `{"ebpf": {...}}` 包装。
+eBPF 参数保存在 `config/singbox/inbound.json` 的 `ebpf` 对象。完整结构、共用应用策略与保存方法见 [入站配置](/config/inbound)。通过 `inbound/ebpf` 编辑时，候选文件必须保留 `{"ebpf": {...}}` 包装。
 
 ## 默认参数
 
@@ -90,9 +90,9 @@ eBPF `udp_timeout` 默认 `5m`，最小为 `5s`；可使用时长字符串或以
 
 ## 能力探测
 
-```sh
-su -c '/data/adb/modules/netproxy/netproxyctl ebpf status configured'
-su -c '/data/adb/modules/netproxy/netproxyctl ebpf status all --raw'
+```text
+ebpf status configured
+ebpf status all --raw
 ```
 
 `configured` 按保存的 eBPF 启用路径和数据平面检查，即使当前使用 TUN，也可检查 eBPF 能力。默认 `data.content` 是可读结论、问题与建议，`data.report` 保留结构化报告；`--raw` 让 `data.content` 返回核心原始 JSON。

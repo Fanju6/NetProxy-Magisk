@@ -60,9 +60,9 @@ eBPF 启用共享网络后，`shared.interface` 至少填写一个实际下游�
 
 模块直接调用 sing-box 内置探测，不再携带 `bpftool`：
 
-```sh
-su -c '/data/adb/modules/netproxy/netproxyctl ebpf status configured'
-su -c '/data/adb/modules/netproxy/netproxyctl ebpf status all --raw'
+```text
+ebpf status configured
+ebpf status all --raw
 ```
 
 默认输出面向用户的诊断；`--raw` 显示核心原始结果。探测不会挂载程序或修改实际流量。

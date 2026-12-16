@@ -3,7 +3,7 @@
 受管透明代理配置的唯一事实源是：
 
 ```text
-/data/adb/modules/netproxy/config/inbound/inbound.json
+/data/adb/modules/netproxy/config/singbox/inbound.json
 ```
 
 外层包含 `backend`、`root_policy`、`app`、`ebpf`、`tun`。全新安装或恢复出厂配置时，`backend` 为 `tun`，默认仅接管本机；也可选 `ebpf`。保留现有数据升级时沿用已选后端和参数。两套原生参数分别保存，切换不会转换、清空或同步另一套参数。一次只运行一个受管入站，不自动回退另一后端。
@@ -62,14 +62,6 @@ DNS 遵循所选入站的原生设置：eBPF `respect_policy` 遵循 UID 策略�
 入站分区必需，不能用 `{}` 删除。分区保存只替换自己拥有的字段，保留其他分区和数组顺序。整份保存校验两套参数；启动只校验当前选中分区，不探测未选后端。整份 JSON 损坏会失败，不会回退默认值。
 
 `config list` 将以上六个可编辑目标归为 `category: "inbound"`；只读生成物仍属 `runtime`。运行时准备结果 `Prepare` 返回 `config` 路径和选中的 `backend`。
-
-```sh
-su -c '/data/adb/modules/netproxy/netproxyctl config read inbound'
-su -c '/data/adb/modules/netproxy/netproxyctl config read inbound/backend'
-su -c '/data/adb/modules/netproxy/netproxyctl config read inbound/tun'
-su -c '/data/adb/modules/netproxy/netproxyctl config validate --revision <读到的revision> inbound/backend /sdcard/candidate.json'
-su -c '/data/adb/modules/netproxy/netproxyctl config apply --revision <读到的revision> inbound/backend /sdcard/candidate.json'
-```
 
 切换候选只需 `{"backend":"tun"}`，参数由保存的 `tun` 对象提供。同分区旧版本返回 `config.conflict`，需要重新读取；修改其他分区不会直接造成冲突。没有 `config ebpf` 配置目标或独立入站命令组。
 

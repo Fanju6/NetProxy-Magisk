@@ -35,15 +35,9 @@
 
 把示例服务器、端口和账号替换为自己的 SOCKS5 节点。`type` 是协议类型，`tag` 是节点名称；多个节点在同一数组中依次添加，不需要附带 DNS、路由或入站配置。
 
-在管理器「资源」页导入该文件，节点会出现在「本地配置」中。运行服务后，可以在引用该资源的策略组里选择节点。也可将文件放到手机 Download 目录，通过 CLI 导入和查看：
+在管理器「资源」页导入该文件，节点会出现在「本地配置」中。运行服务后，可以在引用该资源的策略组里选择节点。
 
-```sh
-su -c '/data/adb/modules/netproxy/netproxyctl node import /sdcard/Download/nodes.json'
-su -c '/data/adb/modules/netproxy/netproxyctl node list'
-su -c '/data/adb/modules/netproxy/netproxyctl policy groups'
-```
-
-为节点使用清晰、独特的 `tag`，避免与 `direct`、`block`、`Proxy` 等运行时标签重名。导入时重名节点会生成后缀，请按实际名称选择。不要直接修改 Catalog 中的 `provider.json`，应通过管理器或 CLI 编辑节点。
+为节点使用清晰、独特的 `tag`，避免与 `direct`、`block`、`Proxy` 等运行时标签重名。导入时重名节点会生成后缀，请按实际名称选择。不要直接修改 Catalog 中的 `provider.json`，应通过管理器编辑节点。
 
 其他协议同样使用对应的 sing-box 出站字段，参考 [Outbound 文档](https://sing-box.sagernet.org/configuration/outbound/)。
 
@@ -76,17 +70,3 @@ su -c '/data/adb/modules/netproxy/netproxyctl policy groups'
 ## 测速
 
 代理页和 `policy delay` 只在服务运行时请求核心测速。服务停止时，Selector 会高亮配置的默认节点，也可以换一个作为下次启动的默认节点。
-
-## CLI 示例
-
-```sh
-su -c '/data/adb/modules/netproxy/netproxyctl node add "vless://..."'
-su -c '/data/adb/modules/netproxy/netproxyctl node import /sdcard/Download/nodes.json'
-su -c '/data/adb/modules/netproxy/netproxyctl sub add https://example.com/sub'
-su -c '/data/adb/modules/netproxy/netproxyctl sub update <分组 ID>'
-su -c '/data/adb/modules/netproxy/netproxyctl policy groups'
-su -c '/data/adb/modules/netproxy/netproxyctl policy select "<策略组标签>" "<成员标签>"'
-su -c '/data/adb/modules/netproxy/netproxyctl policy delay "<策略组标签>"'
-```
-
-订阅 URL、Header 和节点凭据属于敏感信息。脚本化配置自定义请求头时应使用 `--headers-file`，不要直接放进命令行。

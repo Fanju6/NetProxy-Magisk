@@ -4,7 +4,7 @@ description: NetProxy TUN 入站的原生参数、接口筛选、DNS 接管、�
 
 # TUN 原生参数
 
-TUN 是 sing-box 的透明代理入站，在 NetProxy 中通过 Root 权限运行 `auto_route` 与 `auto_redirect`，接管本机及共享网络流量。参数保存在 `config/inbound/inbound.json` 的 `tun` 对象；切换方法见 [入站配置](/config/inbound)。
+TUN 是 sing-box 的透明代理入站，在 NetProxy 中通过 Root 权限运行 `auto_route` 与 `auto_redirect`，接管本机及共享网络流量。参数保存在 `config/singbox/inbound.json` 的 `tun` 对象；切换方法见 [入站配置](/config/inbound)。
 
 ## 默认参数
 
@@ -48,11 +48,11 @@ TUN 是 sing-box 的透明代理入站，在 NetProxy 中通过 Root 权限运�
 
 ## 检查与排障
 
-```sh
-su -c '/data/adb/modules/netproxy/netproxyctl config read inbound/tun'
-su -c '/data/adb/modules/netproxy/netproxyctl config check'
-su -c '/data/adb/modules/netproxy/netproxyctl service status'
-su -c '/data/adb/modules/netproxy/netproxyctl logs show core 100'
+```text
+config read inbound/tun
+config check
+service status
+logs show core 100
 ```
 
 没有 `tun status` 命令。配置 check 通过不等于设备具备 TUN、iptables/ip6tables、NFQUEUE 或 IPv6 TPROXY 能力，实际启动与清理仍需在目标设备验证。启动失败不会自动改用 eBPF；停止后仅 PID 消失也不能证明路由、TUN 或接管规则已清理。

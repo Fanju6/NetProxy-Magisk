@@ -30,7 +30,7 @@ runtime/           # 启动时生成的运行时配置
 - `inbounds`：用户自定义入站。
 - `route`：路由规则、规则集和出站选择。
 - `http_clients`：HTTP Client 设置。
-- `services`：Service API 与 Dashboard。
+- `services`：Service API。
 
 运行时节点 Provider、Auto / Select / Proxy 选择器和受管透明代理入站由 Native 组件生成，不应在主配置中重复定义。主配置可添加 mixed、HTTP 等其他入站，但不能额外定义受管 eBPF/TUN 或占用 `netproxy-in`；冲突会明确报错。主配置可以增加独立命名的自定义出站和[策略分组](./policy-groups)。
 
@@ -60,11 +60,11 @@ runtime/           # 启动时生成的运行时配置
 自定义配置应在规则中显式保留希望长期使用的模式。只作为 `default_mode` 存在、未被规则引用的名称，在改为其他默认模式后将不再出现在列表中。
 
 ```sh
-su -c '/data/adb/modules/netproxy/netproxyctl mode'
-su -c '/data/adb/modules/netproxy/netproxyctl mode Proxy'
+mode
+mode Proxy
 ```
 
-管理器和 WebUI 使用同一模式列表。切换模式会原子保存 `default_mode`；服务运行时，通过 API 应用当前网络策略并确认结果，不重载核心。同步失败会明确提示默认模式已经保存，运行中的核心未确认同步。
+管理器读取主配置中的模式列表。切换模式会原子保存 `default_mode`；服务运行时，通过 API 应用当前网络策略并确认结果，不重载核心。同步失败会明确提示默认模式已经保存，运行中的核心未确认同步。
 
 Wi-Fi 策略只临时使用 `Direct` 或保存的默认模式，不写回主配置。sing-box 缓存仍正常使用；启动或重载后，NetProxy 会在服务就绪前校准实际模式，避免缓存覆盖默认模式或残留上次网络的绕过状态。
 
@@ -74,9 +74,9 @@ Wi-Fi 策略只临时使用 `Direct` 或保存的默认模式，不写回主配�
 
 仅保留以下部署差异：
 
-- 核心日志输出到 `stderr`，由模块统一保存；缓存、Dashboard 与规则文件使用模块目录。
+- 核心日志输出到 `stderr`，由模块统一保存；缓存 与规则文件使用模块目录。
 - mixed 入站和两个 API 仅监听本机，端口保持 `7080`、`9999`（Clash）与 `9090`（Service）。
-- 不复制上游的示例 Provider、出站和 eBPF 入站，继续由 Catalog 与 `config/inbound/inbound.json` 生成。只输出选中的 eBPF 或 TUN，应用与接口策略按所选后端的原生语义生效。
+- 不复制上游的示例 Provider、出站和 eBPF 入站，继续由 Catalog 与 `config/singbox/inbound.json` 生成。只输出选中的 eBPF 或 TUN，应用与接口策略按所选后端的原生语义生效。
 - 路由末尾显式保留 `Rule` 的 Proxy 兜底，与原 `route.final` 行为一致，便于修改默认模式后继续切回规则模式。
 - 规则模式下，DNS 和路由均使用本地 `block`、AWAvenue 和 `geosite/category-ads-all` 拦截规则。
 
@@ -92,11 +92,7 @@ DNS 编辑器只显示 `{"dns": {...}}`。保存时 Go 只替换 `dns`，其他�
 
 ### 更换整份配置
 
-先备份 `config.json`，再通过“完整配置”或 CLI 提交候选文件。校验时会一起加载 Catalog 与当前选中入站运行时，失败不替换当前配置。
-
-```sh
-su -c '/data/adb/modules/netproxy/netproxyctl config apply --revision <读到的revision> singbox/config.json /sdcard/candidate.json'
-```
+先备份 `config.json`，再通过“完整配置”提交候选文件。校验时会一起加载 Catalog 与当前选中入站运行时，失败不替换当前配置。
 
 上游通用配置不能保证直接可用：需要保留 NetProxy 的控制 API，避免与自动生成的出站和入站重复，并确认规则路径相对于 `config/singbox/` 有效。`rules/` 不会内嵌到主配置中。
 
@@ -117,7 +113,7 @@ su -c '/data/adb/modules/netproxy/netproxyctl config apply --revision <读到的
 /data/adb/modules/netproxy/data/catalog/<group-id>/
 ```
 
-每个分组通常包含 `meta.json`、`provider.json` 和订阅组的 `history.jsonl`。服务停止时仍可通过 `netproxyctl` 读取 Catalog，不需要读取运行时文件。
+每个分组通常包含 `meta.json`、`provider.json` 和订阅组的 `history.jsonl`。服务停止时仍可通过 模块 API 读取 Catalog，不需要读取运行时文件。
 
 NetProxy 将主配置与 Catalog 投影、当前受管入站装配成一份 sing-box 生效配置。启动与重载只读取 `runtime/config.json`；配置检查在隔离目录装配并检查候选配置。
 
@@ -140,20 +136,14 @@ NetProxy 将主配置与 Catalog 投影、当前受管入站装配成一份 sing
 
 这些文件在重启后可重新建立，不属于 sing-box 配置，也不会显示在内核配置编辑器中。`service.json` 只表示当前启动周期；连接、流量和实际节点仍以运行中的 API 为准。
 
-## API 与 Dashboard
+## API
 
-- Service API：`127.0.0.1:9090`，Dashboard 为 `http://127.0.0.1:9090/dashboard/`。
+- Service API：`127.0.0.1:9090`。
 - Clash API：`127.0.0.1:9999`，供兼容的第三方 Clash 客户端连接。
 - 默认密钥：`singbox`。
 
-两个 API 均默认只监听 loopback。固定配置位于主配置的 `experimental.clash_api` 和 `services`，替换主配置时不要移除或随意更改它们，否则管理器和面板可能无法连接核心。
+两个 API 均默认只监听 loopback。固定配置位于主配置的 `experimental.clash_api` 和 `services`，替换主配置时不要移除或随意更改它们，否则管理器可能无法连接核心。
 
 ## 检查配置
 
-检查当前静态配置和 Catalog：
-
-```sh
-su -c '/data/adb/modules/netproxy/netproxyctl config check'
-```
-
-管理器配置编辑器会先写候选文件，再执行 sing-box 检查和原子替换。不要手动修改 `runtime/`；需要调整 sing-box 行为时，应使用管理器内核配置或 `netproxyctl config` 的事务入口。
+管理器配置编辑器会先写候选文件，再执行 sing-box 检查和原子替换。不要手动修改 `runtime/`；需要调整 sing-box 行为时，应使用管理器内核配置。

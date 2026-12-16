@@ -1,5 +1,5 @@
 ---
-description: 在 NetProxy 中创建地区与业务策略分组，配置规则集、路由并在面板中切换出口。
+description: 在 NetProxy 中创建地区与业务策略分组，配置规则集、路由并在管理器中切换出口。
 ---
 
 # 策略分组配置教程
@@ -200,11 +200,7 @@ su -c 'mkdir -p /sdcard/Download/NetProxy-backup && cp /data/adb/modules/netprox
 
 ## 第四步：加入策略分组
 
-主配置还没有自定义出站时，可以通过配置事务应用候选分区：
-
-```sh
-su -c '/data/adb/modules/netproxy/netproxyctl config apply singbox/outbounds /sdcard/Download/policy-groups.json'
-```
+主配置还没有自定义出站时，在管理器的内核配置中编辑出站分区。
 
 `config apply` 会把候选 `outbounds` 放入主配置，与 Catalog Provider 和运行时出站一起检查。通过后原子保存主配置；核心正在运行时会自动重新加载。其他顶层字段不受影响。
 
@@ -269,22 +265,9 @@ su -c '/data/adb/modules/netproxy/netproxyctl config apply singbox/outbounds /sd
 
 ## 第七步：检查并使用
 
-执行一次完整检查：
+在管理器中保存并检查校验结果。若核心未自动重新加载，可在仪表盘重启服务。
 
-```sh
-su -c '/data/adb/modules/netproxy/netproxyctl config check'
-```
-
-如果核心没有自动重新加载，可以手动重启：
-
-```sh
-su -c '/data/adb/modules/netproxy/netproxyctl service restart'
-```
-
-策略组可在以下面板中切换：
-
-- Service API Dashboard：`http://127.0.0.1:9090/dashboard/`
-- 默认密钥：`singbox`
+在管理器的「代理」页选择策略组和出口。
 
 例如将 Netflix 切换为 United States，只会改变命中 Netflix 规则的连接。`interrupt_exist_connections` 会在切换后关闭该组已有连接，使新选择尽快生效。
 
@@ -352,15 +335,9 @@ https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/{tag}.srs
 
 ## 恢复默认配置
 
-停止服务，通过一次事务恢复完整备份，避免先删出站造成路由引用失效：
+停止服务，在管理器中恢复完整配置备份，校验通过后重新启动服务。
 
-```sh
-su -c '/data/adb/modules/netproxy/netproxyctl service stop'
-su -c '/data/adb/modules/netproxy/netproxyctl config apply singbox/config.json /sdcard/Download/NetProxy-backup/config.json'
-su -c '/data/adb/modules/netproxy/netproxyctl service start'
-```
-
-没有备份时，可以从同版本模块安装包中取出默认 `config/singbox/config.json`，再通过 `config apply singbox/config.json` 恢复，但这会重置所有静态配置修改。Catalog 节点和本地规则不会因此被删除。
+没有备份时，可以从同版本模块安装包中取出默认 `config/singbox/config.json`，再在管理器中恢复，但这会重置所有静态配置修改。Catalog 节点和本地规则不会因此被删除。
 
 ## 常见问题
 
