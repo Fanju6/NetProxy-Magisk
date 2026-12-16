@@ -5,6 +5,8 @@ import com.fanjv.netproxy.core.api.ModuleApiException
 import com.fanjv.netproxy.core.api.ModuleHttpResponse
 import com.fanjv.netproxy.core.api.TestApiTransport
 import com.fanjv.netproxy.core.api.apiSuccess
+import com.fanjv.netproxy.feature.proxy.data.PolicyGroup
+import com.fanjv.netproxy.feature.proxy.data.PolicyMember
 import com.fanjv.netproxy.feature.proxy.data.PolicyGroupDocument
 import com.fanjv.netproxy.feature.proxy.data.PolicyRepository
 import com.fanjv.netproxy.core.config.parsePolicySection
@@ -25,6 +27,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PolicyGroupEditorTest {
+    @Test fun defaultOnlyAddsMembersOutsideTheCurrentSelector() {
+        val items = parsePolicySection(source, "outbounds")
+        val doc = PolicyGroupDocument(items, "r1", "Proxy", listOf("direct", "Proxy", "block"), emptyList())
+        val group = PolicyGroup("Proxy", "selector", true, listOf(
+            PolicyMember("direct", "direct"), PolicyMember("Local/HK", "vless")
+        ))
+        val current = doc.currentMembers(doc.initial, listOf(group))
+        val local = doc.initial.withDefault("Local/HK", current)
+        assertEquals(doc.initial.outbounds, local.outbounds)
+        assertEquals(JsonPrimitive("Local/HK"), parsePolicySection(doc.updated(local), "outbounds")[1]["default"])
+        val other = local.withDefault("Other/HK", current)
+        assertEquals(listOf("direct", "Other/HK"), other.outbounds)
+        assertEquals("Other/HK", other.defaultMember)
+        assertEquals("", other.withDefault("", current).defaultMember)
+        assertFalse("direct" in doc.currentMembers(local.copy(outbounds = emptyList()), listOf(group)))
+    }
+
     @Test fun groupReferencesRejectIndirectLoopsAndPreserveQualifiedMemberTags() {
         val items = parsePolicySection("""{"outbounds":[
             {"tag":"Work","type":"selector","outbounds":["direct"]},

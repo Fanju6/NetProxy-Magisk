@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import com.fanjv.netproxy.core.ui.UiText
 import com.fanjv.netproxy.core.ui.toUiText
 import com.fanjv.netproxy.feature.proxy.data.PolicyGroup
+import com.fanjv.netproxy.feature.proxy.data.PolicyGroupDraft
 import kotlinx.coroutines.CancellationException
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,6 +80,7 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 private enum class PolicyPicker(val title: Int) {
     Members(R.string.policy_group_members),
     Providers(R.string.policy_group_providers),
+    Default(R.string.policy_group_default),
 }
 
 @Composable
@@ -220,13 +222,14 @@ internal fun PolicyGroupEditorScreen(
 
                 if (draft.type == "selector") {
                     groupedCardSection("behavior", { stringResource(R.string.policy_group_behavior) }, listOf(CardItem("default") {
-                        val defaults = (listOf("") + draft.outbounds + draft.defaultMember).distinct()
-                        OverlayDropdownPreference(
+                        ArrowPreference(
                             title = stringResource(R.string.policy_group_default),
-                            items = defaults.map { it.ifEmpty { stringResource(R.string.policy_group_default_auto) } },
-                            selectedIndex = defaults.indexOf(draft.defaultMember).coerceAtLeast(0),
+                            summary = draft.defaultMember.ifEmpty { stringResource(R.string.policy_group_default_auto) },
                             enabled = enabled,
-                            onSelectedIndexChange = { index -> change { it.copy(defaultMember = defaults[index]) } },
+                            onClick = {
+                                focus.clearFocus()
+                                picker = PolicyPicker.Default
+                            },
                         )
                     }))
                 } else if (draft.type == "urltest") {
@@ -281,12 +284,25 @@ internal fun PolicyGroupEditorScreen(
     if (draft != null && document != null) picker?.let { kind ->
         val members = kind == PolicyPicker.Members
         val blocked = remember(document, draft.tag) { document.blockedMembers(tag ?: draft.tag.trim()) }
+        if (kind == PolicyPicker.Default) {
+            DefaultMemberDialog(
+                currentTag = tag ?: draft.tag.trim(),
+                draft = draft,
+                blocked = blocked,
+                loadGroups = viewModel::configuredGroups,
+                currentMembers = { document.currentMembers(draft, it) },
+                onDismiss = { picker = null },
+                onApply = { updated ->
+                    change { updated }
+                    picker = null
+                },
+            )
+            return@let
+        }
         PolicyChoicesDialog(
             kind = kind,
             selected = if (members) draft.outbounds else draft.providers,
-            choices = if (members) document.memberTags else document.providerChoices,
-            blocked = if (members) blocked else emptySet(),
-            loadGroups = if (members) viewModel::configuredGroups else null,
+            choices = if (members) document.memberTags.filterNot(blocked::contains) else document.providerChoices,
             onDismiss = { picker = null },
             onApply = { next ->
                 if (members) change { current ->
@@ -331,59 +347,26 @@ private fun PolicyChoicesDialog(
     kind: PolicyPicker,
     selected: List<String>,
     choices: List<String>,
-    blocked: Set<String>,
-    loadGroups: (suspend () -> List<PolicyGroup>)?,
     onDismiss: () -> Unit,
     onApply: (List<String>) -> Unit,
 ) {
     var checked by rememberSaveable(kind, selected) { mutableStateOf(ArrayList(selected)) }
-    var groups by remember { mutableStateOf(emptyList<PolicyGroup>()) }
-    var source by rememberSaveable { mutableStateOf<String?>(null) }
-    var error by remember { mutableStateOf<UiText>(UiText.Empty) }
-    LaunchedEffect(kind) {
-        if (loadGroups != null) try {
-            groups = loadGroups()
-        } catch (cancel: CancellationException) {
-            throw cancel
-        } catch (failure: Exception) {
-            error = failure.toUiText()
-        }
-    }
-    val group = groups.find { it.tag == source }
-    val entries = remember(group, choices, checked, blocked) {
-        // 选择组只切换浏览范围。引用组本身写组 tag，单选成员写完整出站 tag。
-        val tags = if (group == null) choices + checked else listOf(group.tag) + group.items.map { it.tag }
-        tags.distinct().filter { it !in blocked || it in checked }
-    }
+    val entries = (choices + selected).distinct()
     OverlayDialog(show = true, title = stringResource(kind.title), onDismissRequest = onDismiss) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (groups.isNotEmpty()) {
-                OverlayDropdownPreference(
-                    title = stringResource(R.string.routing_policy_group),
-                    items = listOf(stringResource(R.string.policy_all_outbounds)) + groups.map { it.tag },
-                    selectedIndex = groups.indexOf(group) + 1,
-                    insideMargin = PaddingValues(0.dp),
-                    onSelectedIndexChange = { source = groups.getOrNull(it - 1)?.tag },
-                )
-            }
-            if (error != UiText.Empty) Text(error.resolve(), color = colorScheme.error)
             if (entries.isEmpty()) {
                 Text(stringResource(R.string.policy_group_no_choices), color = colorScheme.onSurfaceVariantSummary)
             } else {
-                key(group?.tag) {
-                    LazyColumn(Modifier.heightIn(max = 360.dp).weight(1f, fill = false), overscrollEffect = null) {
-                        items(entries, key = { it }) { choice ->
-                            CheckboxPreference(
-                                title = if (choice == group?.tag) {
-                                    stringResource(R.string.routing_policy_group) + " · " + choice
-                                } else choice,
-                                checked = choice in checked,
-                                insideMargin = PaddingValues(vertical = 12.dp),
-                                onCheckedChange = { value ->
-                                    checked = ArrayList(if (value) checked + choice else checked - choice)
-                                },
-                            )
-                        }
+                LazyColumn(Modifier.heightIn(max = 360.dp).weight(1f, fill = false), overscrollEffect = null) {
+                    items(entries, key = { it }) { choice ->
+                        CheckboxPreference(
+                            title = choice,
+                            checked = choice in checked,
+                            insideMargin = PaddingValues(vertical = 12.dp),
+                            onCheckedChange = { value ->
+                                checked = ArrayList(if (value) checked + choice else checked - choice)
+                            },
+                        )
                     }
                 }
             }
@@ -393,6 +376,72 @@ private fun PolicyChoicesDialog(
                     stringResource(R.string.common_done), modifier = Modifier.weight(1f),
                     role = DialogActionRole.Primary, onClick = { onApply(checked) },
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DefaultMemberDialog(
+    currentTag: String,
+    draft: PolicyGroupDraft,
+    blocked: Set<String>,
+    loadGroups: suspend () -> List<PolicyGroup>,
+    currentMembers: (List<PolicyGroup>) -> Set<String>,
+    onDismiss: () -> Unit,
+    onApply: (PolicyGroupDraft) -> Unit,
+) {
+    var groups by remember { mutableStateOf(emptyList<PolicyGroup>()) }
+    var source by rememberSaveable { mutableStateOf<String?>(null) }
+    var choice by rememberSaveable(source) { mutableStateOf(draft.defaultMember) }
+    var error by remember { mutableStateOf<UiText>(UiText.Empty) }
+    LaunchedEffect(Unit) {
+        try {
+            groups = loadGroups()
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (failure: Exception) {
+            error = failure.toUiText()
+        }
+    }
+    val current = remember(groups) { currentMembers(groups) }
+    val others = remember(groups) { groups.filterNot { it.tag == currentTag } }
+    val group = others.find { it.tag == source }
+    val entries = remember(group, current) {
+        val members = group?.items?.map { it.tag } ?: current.toList()
+        (listOf("") + members).distinct().filterNot { it.isNotEmpty() && it in blocked }
+    }
+    val updated = draft.withDefault(choice, current)
+    OverlayDialog(show = true, title = stringResource(R.string.policy_group_default), onDismissRequest = onDismiss) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            OverlayDropdownPreference(
+                title = stringResource(R.string.routing_policy_group),
+                items = listOf(currentTag.ifEmpty { stringResource(R.string.policy_current_group) }) + others.map { it.tag },
+                selectedIndex = others.indexOf(group) + 1,
+                enabled = others.isNotEmpty(),
+                insideMargin = PaddingValues(0.dp),
+                onSelectedIndexChange = { source = others.getOrNull(it - 1)?.tag },
+            )
+            if (error != UiText.Empty) Text(error.resolve(), color = colorScheme.error)
+            key(group?.tag) {
+                LazyColumn(Modifier.heightIn(max = 360.dp).weight(1f, fill = false), overscrollEffect = null) {
+                    items(entries, key = { it }) { member ->
+                        BasicComponent(
+                            title = member.ifEmpty { stringResource(R.string.policy_group_default_auto) },
+                            insideMargin = PaddingValues(vertical = 12.dp),
+                            onClick = { choice = member },
+                            endActions = {
+                                if (choice == member) Icon(MiuixIcons.Symbol.Ok.toImageVector(), null, tint = colorScheme.primary)
+                            },
+                        )
+                    }
+                }
+            }
+            if (updated.outbounds != draft.outbounds) Text(stringResource(R.string.policy_default_add_member), color = colorScheme.onSurfaceVariantSummary)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                AppDialogButton(stringResource(R.string.common_cancel), modifier = Modifier.weight(1f), onClick = onDismiss)
+                AppDialogButton(stringResource(R.string.common_confirm), modifier = Modifier.weight(1f),
+                    role = DialogActionRole.Primary, onClick = { onApply(updated) })
             }
         }
     }

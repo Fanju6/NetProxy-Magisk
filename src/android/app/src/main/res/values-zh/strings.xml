@@ -256,7 +256,8 @@
     <string name="app_proxy_mode_blacklist">黑名单</string>
     <string name="app_proxy_mode_whitelist">白名单</string>
     <string name="proxy_mode_on">开启</string>
-    <string name="policy_all_outbounds">全部出站</string>
+    <string name="policy_current_group">当前组</string>
+    <string name="policy_default_add_member">确认后将同时把此成员加入当前组。</string>
     <string name="proxy_mode_off">关闭</string>
     <string name="apps_actions">操作</string>
     <string name="apps_smart">智能选择</string>

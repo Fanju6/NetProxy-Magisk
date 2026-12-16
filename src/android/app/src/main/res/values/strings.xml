@@ -242,7 +242,8 @@
     <string name="app_proxy_mode_blacklist">Blacklist</string>
     <string name="app_proxy_mode_whitelist">Whitelist</string>
     <string name="proxy_mode_on">On</string>
-    <string name="policy_all_outbounds">All outbounds</string>
+    <string name="policy_current_group">Current group</string>
+    <string name="policy_default_add_member">Confirm to also add this member to the current group.</string>
     <string name="proxy_mode_off">Off</string>
     <string name="apps_actions">Actions</string>
     <string name="apps_smart">Smart selection</string>

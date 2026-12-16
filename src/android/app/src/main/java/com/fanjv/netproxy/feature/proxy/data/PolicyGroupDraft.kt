@@ -24,6 +24,11 @@ internal data class PolicyGroupDraft(
 ) {
     val hasMembers: Boolean get() = outbounds.isNotEmpty() || providers.isNotEmpty() || useAll || addAuto
 
+    fun withDefault(member: String, current: Set<String>): PolicyGroupDraft {
+        val add = member.isNotEmpty() && member != defaultMember && member !in current
+        return copy(defaultMember = member, outbounds = if (add) outbounds + member else outbounds)
+    }
+
     companion object {
         fun from(group: JsonObject) = PolicyGroupDraft(
             tag = group.text("tag"),
@@ -81,6 +86,18 @@ internal data class PolicyGroupDocument(
         while (pending.isNotEmpty()) {
             val current = pending.removeFirst()
             if (add(current)) pending.addAll(dependents[current].orEmpty())
+        }
+    }
+
+    // 快照中只有动态成员可以补充草稿，不能把已移除的显式出站带回来。
+    fun currentMembers(draft: PolicyGroupDraft, groups: List<PolicyGroup>): Set<String> = buildSet {
+        addAll(draft.outbounds)
+        if (draft.addAuto) add(AUTO_POLICY_TAG)
+        if (draft.useAll == initial.useAll && (draft.useAll || draft.providers == initial.providers) &&
+            draft.include == initial.include && draft.exclude == initial.exclude) {
+            groups.find { it.tag == originalTag }?.items?.forEach {
+                if (it.tag !in initial.outbounds) add(it.tag)
+            }
         }
     }
 

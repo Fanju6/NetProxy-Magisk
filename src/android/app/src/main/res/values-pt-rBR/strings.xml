@@ -242,7 +242,8 @@
     <string name="app_proxy_mode_blacklist">Lista de bloqueio</string>
     <string name="app_proxy_mode_whitelist">Lista de permissão</string>
     <string name="proxy_mode_on">Ligado</string>
-    <string name="policy_all_outbounds">Todas as saídas</string>
+    <string name="policy_current_group">Grupo atual</string>
+    <string name="policy_default_add_member">Ao confirmar, este membro também será adicionado ao grupo atual.</string>
     <string name="proxy_mode_off">Desligado</string>
     <string name="apps_actions">Ações</string>
     <string name="apps_smart">Seleção inteligente</string>

@@ -242,7 +242,8 @@
     <string name="app_proxy_mode_blacklist">Чёрный список</string>
     <string name="app_proxy_mode_whitelist">Белый список</string>
     <string name="proxy_mode_on">Включено</string>
-    <string name="policy_all_outbounds">Все исходящие</string>
+    <string name="policy_current_group">Текущая группа</string>
+    <string name="policy_default_add_member">При подтверждении участник будет добавлен в текущую группу.</string>
     <string name="proxy_mode_off">Выключено</string>
     <string name="apps_actions">Действия</string>
     <string name="apps_smart">Умный выбор</string>
