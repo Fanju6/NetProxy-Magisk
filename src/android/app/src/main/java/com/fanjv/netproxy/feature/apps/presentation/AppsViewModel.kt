@@ -43,7 +43,6 @@ internal class AppsViewModel(
     private var loadRevision = 0L
     private var modelRevision = 0L
     private var confirmedConfig = AppProxyConfig()
-    private var policyConfirmed = false
     private var draftConfig: AppProxyConfig? = null
     private var requestedConfig: AppProxyConfig? = null
     private val policyMutationMutex = Mutex()
@@ -71,7 +70,6 @@ internal class AppsViewModel(
                             currentCoroutineContext().ensureActive()
                             if (revision == loadRevision && draftConfig == null && !_state.value.isSavingPolicy) {
                                 confirmedConfig = result
-                                policyConfirmed = true
                                 publishPolicy()
                             }
                             result
@@ -122,21 +120,26 @@ internal class AppsViewModel(
 
     fun toggle(appId: String) {
         if (!_state.value.appProxyEnabled) return
+        val items = _state.value.proxiedApps
+        replaceSelection(if (appId in items) items - appId else items + appId)
+    }
+
+    fun replaceSelection(selected: Set<String>) {
         editPolicy { config ->
-            val items = activeItems(config)
-            val updated = (if (appId in items) items - appId else items + appId).toList()
-            if (config.mode == "blacklist") config.copy(bypassApps = updated) else config.copy(proxyApps = updated)
+            if (!config.enabled) config
+            else if (config.mode == "blacklist") config.copy(bypassApps = selected.toList())
+            else config.copy(proxyApps = selected.toList())
         }
     }
 
     private fun editPolicy(transform: (AppProxyConfig) -> AppProxyConfig) {
-        if (!policyConfirmed) return
+        if (!_state.value.policyConfirmed) return
         draftConfig = transform(draftConfig ?: confirmedConfig).takeIf(::policyChanged)
         publishPolicy()
     }
 
     fun requestPolicyFlush() {
-        if (!policyConfirmed || (draftConfig == null && mutationJob?.isActive != true)) return
+        if (!_state.value.policyConfirmed || (draftConfig == null && mutationJob?.isActive != true)) return
         requestedConfig = draftConfig ?: confirmedConfig
         if (mutationJob?.isActive == true) return
         _state.update { it.copy(isSavingPolicy = true) }
@@ -162,8 +165,7 @@ internal class AppsViewModel(
             }
         }, onFailure = { error ->
             requestedConfig = null
-            policyConfirmed = false
-            _state.update { it.copy(requiresPolicyReload = true, error = error.userMessage()) }
+            _state.update { it.copy(policyConfirmed = false, requiresPolicyReload = true, error = error.userMessage()) }
         })
     }
 
@@ -222,9 +224,6 @@ internal class AppsViewModel(
         AppIconCache.loadMissing(_state.value.masterAppList.filter { it.id in ids }.map { it.iconKey }, packageCatalog)
     }
 
-    private fun activeItems(config: AppProxyConfig): Set<String> =
-        activeItems(config.mode, config.proxyApps.toSet(), config.bypassApps.toSet())
-
     private fun activeItems(
         mode: String,
         proxyApps: Set<String>,
@@ -237,6 +236,7 @@ internal class AppsViewModel(
         val bypassApps = config.bypassApps.toSet()
         _state.update {
             it.copy(
+                policyConfirmed = true,
                 appProxyEnabled = config.enabled,
                 appProxyMode = config.mode,
                 proxyApps = proxyApps,

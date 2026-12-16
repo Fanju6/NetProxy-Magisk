@@ -15,6 +15,7 @@ data class AppInfoModel(
 
 @Immutable
 data class AppsUiState(
+    val policyConfirmed: Boolean = false,
     val appProxyEnabled: Boolean = false,
     val appProxyMode: String = "blacklist",
     val proxyApps: Set<String> = emptySet(),
@@ -36,6 +37,26 @@ data class AppsUiState(
     val requiresPolicyReload: Boolean = false,
     val error: String = ""
 )
+
+// 只按包名估算，不读取 APK 或上传应用列表。
+private val domesticPackage = Regex(
+    """^(?:cn|com\.(?:tencent|taobao|alibaba|alipay|jingdong|sina|baidu|xiaomi|meituan|autonavi|netease|zhihu|xunmeng|bilibili|bytedance|xiaohongshu)|com\.ss\.android\.ugc\.aweme|tv\.danmaku\.bili|com\.eg\.android\.AlipayGphone)(?:\.|$)"""
+)
+
+internal fun AppsUiState.smartSelection(): Set<String> {
+    val selected = proxiedApps.toMutableSet()
+    for (app in allApps) {
+        val domestic = domesticPackage.containsMatchIn(app.packageName)
+        if (domestic == (appProxyMode == "blacklist")) selected.add(app.id) else selected.remove(app.id)
+    }
+    return selected
+}
+
+internal fun AppsUiState.clipboardSelection(text: String): Set<String> {
+    val installed = masterAppList.mapTo(hashSetOf()) { it.id }
+    return text.lineSequence().map { it.trim() }.map { if (':' in it) it else "0:$it" }
+        .filterTo(linkedSetOf()) { it in installed }
+}
 
 internal fun AppsUiState.orderedApps(items: List<AppInfoModel> = allApps): List<AppInfoModel> {
     if (!appProxyEnabled || !appSelectedFirst) return items

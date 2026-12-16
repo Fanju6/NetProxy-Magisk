@@ -258,6 +258,14 @@
     <string name="proxy_mode_on">开启</string>
     <string name="policy_all_outbounds">全部出站</string>
     <string name="proxy_mode_off">关闭</string>
+    <string name="apps_actions">操作</string>
+    <string name="apps_smart">智能选择</string>
+    <string name="apps_export">导出到剪贴板</string>
+    <string name="apps_import">从剪贴板导入</string>
+    <string name="apps_no_match">剪贴板中没有可匹配的已安装应用</string>
+    <string name="apps_smart_confirm">按包名估算，黑名单选常见国内应用，白名单选其余应用。当前名单将从 %1$d 个变为 %2$d 个，隐藏应用保持不变。</string>
+    <string name="apps_import_confirm">用匹配到的 %1$d 个应用替换当前名单？</string>
+    <string name="apps_copied">已复制</string>
     <string name="app_selected_first">选中优先</string>
     <string name="app_reverse_sort">逆向排序</string>
     <string name="app_show_package_name">显示包名</string>

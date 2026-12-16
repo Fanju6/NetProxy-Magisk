@@ -260,6 +260,24 @@ class AppsViewModelTest {
         assertFalse(transport.config.enabled)
     }
 
+    @Test fun clipboardKeepsUserIdsAndNeverExpandsBareNamesToClones() {
+        val apps = AppsUiState(masterAppList = listOf(
+            AppInfoModel("org.example", "Primary"), AppInfoModel("org.example", "Clone", "10")
+        ))
+        assertEquals(setOf("0:org.example"), apps.clipboardSelection("org.example\norg.example\nunknown"))
+        assertEquals(setOf("10:org.example"), apps.clipboardSelection("10:org.example\n20:org.example"))
+        assertTrue(apps.clipboardSelection("not installed").isEmpty())
+    }
+
+    @Test fun smartSelectionUsesVisibleAppsOnlyAndRespectsMode() {
+        val apps = AppsUiState(allApps = listOf(
+            AppInfoModel("com.tencent.mm", "A", "10"), AppInfoModel("com.google.android.youtube", "B")
+        ), proxiedApps = setOf("0:hidden"))
+        assertEquals(setOf("0:hidden", "10:com.tencent.mm"), apps.smartSelection())
+        assertEquals(setOf("0:hidden", "0:com.google.android.youtube"),
+            apps.copy(appProxyMode = "whitelist").smartSelection())
+    }
+
     @Test fun changingModeWhileOffDoesNotEnableOrModifyLists() = runBlocking {
         val transport = Transport()
         val original = transport.config.copy(enabled = false, proxyApps = listOf("0:alpha.example"),

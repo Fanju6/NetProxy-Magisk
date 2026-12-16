@@ -244,6 +244,14 @@
     <string name="proxy_mode_on">Ligado</string>
     <string name="policy_all_outbounds">Todas as saídas</string>
     <string name="proxy_mode_off">Desligado</string>
+    <string name="apps_actions">Ações</string>
+    <string name="apps_smart">Seleção inteligente</string>
+    <string name="apps_export">Copiar para a área de transferência</string>
+    <string name="apps_import">Importar da área de transferência</string>
+    <string name="apps_no_match">Nenhum app instalado encontrado na área de transferência</string>
+    <string name="apps_smart_confirm">Estimativa pelo nome do pacote. Alterar a lista de %1$d para %2$d apps? Apps ocultos serão mantidos.</string>
+    <string name="apps_import_confirm">Substituir a lista pelos %1$d apps encontrados?</string>
+    <string name="apps_copied">Copiado</string>
     <string name="app_selected_first">Selecionados primeiro</string>
     <string name="app_reverse_sort">Ordem inversa</string>
     <string name="app_show_package_name">Mostrar nomes de pacote</string>
