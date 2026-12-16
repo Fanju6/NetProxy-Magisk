@@ -166,14 +166,15 @@
       "currentSha256": "e0691de1344e2715ffc323412b820b7d877fd493cec929fb18cf1256cf9479b7"
     }
   ],
+  "androidGo": {
+    "ndkVersion": "30.0.16248370",
+    "androidApi": 30
+  },
   "singBox": {
     "path": "src/module/bin/sing-box",
     "repo": "reF1nd/sing-box",
     "tagPattern": "^v[0-9].*-reF1nd$",
     "currentVersion": "v1.15.0-beta.1-reF1nd",
-    "goVersion": "1.27.5",
-    "ndkVersion": "30.0.16248370",
-    "androidApi": 30,
     "buildTags": [
       "with_quic",
       "with_utls",

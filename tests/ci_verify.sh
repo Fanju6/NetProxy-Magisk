@@ -2,7 +2,7 @@
 # 文件: tests/ci_verify.sh
 # 功能: 构建原生组件并执行 Go、Shell 管理接口契约测试
 # 用法: sh tests/ci_verify.sh
-# 依赖: Go、Node.js、7z、POSIX sh、file、grep、sed
+# 依赖: Go、Android NDK、Node.js、7z、POSIX sh、file、grep、sed、awk
 
 set -eu
 
@@ -33,13 +33,18 @@ build_binaries() {
     go vet ./...
     CGO_ENABLED=0 go build -trimpath -buildvcs=false -pgo=auto \
       -o "$HOST_BIN" ./cmd/netproxyd
-    CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build \
+    cc="$(node "$ROOT/.github/scripts/android-cc.mjs")"
+    version="go$(awk '/^go / { sub(/\r$/, "", $2); print $2; exit }' go.mod)"
+    GOTOOLCHAIN="$version" CC="$cc" CGO_ENABLED=1 GOOS=android GOARCH=arm64 go build \
       -trimpath -buildvcs=false -pgo=auto \
       -ldflags="-s -w -buildid= -X github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/telemetry.ProjectToken=${POSTHOG_PROJECT_TOKEN:-} -X github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/telemetry.IngestionHost=${POSTHOG_HOST:-}" \
       -o "$BUILD_DIR/netproxyd-android" \
       ./cmd/netproxyd
-    go version -m "$BUILD_DIR/netproxyd-android" | grep -q -- '-pgo=default.pgo'
-    go version -m "$BUILD_DIR/netproxyd-android" | grep -q 'github.com/reF1nd/sing-box'
+    info="$(go version -m "$BUILD_DIR/netproxyd-android")"
+    printf '%s\n' "$info" | grep -Fq "$version"
+    printf '%s\n' "$info" | grep -Fq 'CGO_ENABLED=1'
+    printf '%s\n' "$info" | grep -Fq -- '-pgo=default.pgo'
+    printf '%s\n' "$info" | grep -Fq 'github.com/reF1nd/sing-box'
     file "$BUILD_DIR/netproxyd-android" | grep -q 'ARM aarch64'
   )
 }

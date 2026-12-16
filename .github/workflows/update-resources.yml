@@ -75,7 +75,6 @@ jobs:
           echo "current_version=$current" >> "$GITHUB_OUTPUT"
           echo "latest_version=$latest" >> "$GITHUB_OUTPUT"
           echo "target=$target" >> "$GITHUB_OUTPUT"
-          echo "go_version=$(jq -r '.singBox.goVersion' .github/resources.json)" >> "$GITHUB_OUTPUT"
           echo "build_tags=$build_tags" >> "$GITHUB_OUTPUT"
 
       - name: 拉取 sing-box 上游源码
@@ -93,7 +92,7 @@ jobs:
         if: steps.singbox_check.outputs.changed == 'true'
         uses: actions/setup-go@v7
         with:
-          go-version: ${{ steps.singbox_check.outputs.go_version }}
+          go-version-file: src/native/netproxy/go.mod
           cache-dependency-path: .sing-box-source/go.sum
 
       - name: 更新 sing-box 内核
@@ -118,20 +117,15 @@ jobs:
             old_size="$(stat -c '%s' "$SING_BOX_TARGET")"
           fi
 
-          ndk="$(jq -r '.singBox.ndkVersion' .github/resources.json)"
-          api="$(jq -r '.singBox.androidApi' .github/resources.json)"
-          toolchain="$ANDROID_HOME/ndk/$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          if [ ! -x "$toolchain/clang" ]; then
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk"
-          fi
-          CC="$toolchain/aarch64-linux-android$api-clang" make -C .sing-box-source build VERSION="${LATEST_VERSION#v}"
+          cc="$(node .github/scripts/android-cc.mjs)"
+          CC="$cc" make -C .sing-box-source build VERSION="${LATEST_VERSION#v}"
           test -s .sing-box-source/sing-box
           file .sing-box-source/sing-box | grep -q 'ARM aarch64'
           info="$(go version -m .sing-box-source/sing-box)"
           grep -Fq "${LATEST_VERSION#v}" <<< "$info"
           grep -Fxq $'\tbuild\t-tags='"$TAGS" <<< "$info"
           grep -Fxq $'\tbuild\tCGO_ENABLED=1' <<< "$info"
-          grep -Fq "go${{ steps.singbox_check.outputs.go_version }}" <<< "$info"
+          grep -Fq "$(go env GOVERSION)" <<< "$info"
 
           # 上游标签可能未提交重新生成后的 Schema，必须按同一源码与构建标签现场生成。
           (

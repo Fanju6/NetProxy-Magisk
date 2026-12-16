@@ -17,10 +17,14 @@
 
 ## 验证
 
+在本目录执行。Android 构建需要 Node.js 和 NDK r30（30.0.16248370），通过 `ANDROID_HOME` 定位 SDK 或用 `ANDROID_NDK_HOME` 指定 NDK 目录。
+
 ```sh
 go test ./...
 go vet ./...
-CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -pgo=auto ./cmd/netproxyd
+cc="$(node ../../../.github/scripts/android-cc.mjs)"
+GOTOOLCHAIN=go1.27.5 CC="$cc" CGO_ENABLED=1 GOOS=android GOARCH=arm64 \
+  go build -trimpath -buildvcs=false -pgo=auto -ldflags="-s -w -buildid=" ./cmd/netproxyd
 ```
 
 正式构建会自动读取 `cmd/netproxyd/default.pgo`。该 profile 由真实 Android
@@ -28,7 +32,8 @@ CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -pgo=auto ./cmd/netproxyd
 profile 时使用 `internal/pgoworkload`，不得把订阅、节点或设备数据写入仓库。
 
 ```sh
-CGO_ENABLED=0 GOOS=android GOARCH=arm64 go test -c -trimpath \
+cc="$(node ../../../.github/scripts/android-cc.mjs)"
+GOTOOLCHAIN=go1.27.5 CC="$cc" CGO_ENABLED=1 GOOS=android GOARCH=arm64 go test -c -trimpath \
   -o netproxy-pgo-bench ./internal/pgoworkload
 adb push netproxy-pgo-bench /data/local/tmp/
 adb shell su -c 'NETPROXY_PGO_MODULE_DIR=/data/adb/modules/netproxy \
