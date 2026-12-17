@@ -20,7 +20,7 @@ internal class ModuleApiException(
 }
 
 internal interface ModuleApiTransport {
-    suspend fun reconnect(address: String)
+    suspend fun reconnect(candidate: ModuleConnection)
     suspend fun <T> request(method: String, path: String, body: JsonObject?, query: Map<String, String>, mutation: Boolean,
         decode: (Int, InputStream) -> T): T
     suspend fun download(path: String, query: Map<String, String>, destination: File)
@@ -38,7 +38,8 @@ internal class ModuleApiClient(
     private val codec = ModuleApiCodec(json)
     private val interests = HashMap<String, Int>()
     private val topics = MutableStateFlow<Set<String>>(emptySet())
-    private val snapshots = topics.flatMapLatest { active ->
+    private val connectionGeneration = MutableStateFlow(0L)
+    private val snapshots = combine(topics, connectionGeneration) { active, _ -> active }.flatMapLatest { active ->
         if (active.isEmpty()) emptyFlow() else channelFlow {
             var wait = 1000L
             while (isActive) {
@@ -87,9 +88,9 @@ internal class ModuleApiClient(
     }
 
     suspend fun get(path: String, query: Map<String, String> = emptyMap()) = request("GET", path, query = query)
-    suspend fun reconnect(address: String) {
-        transport.reconnect(address)
-        get("/info")
+    suspend fun reconnect(candidate: ModuleConnection) {
+        transport.reconnect(candidate)
+        connectionGeneration.update { it + 1 }
     }
     suspend fun post(path: String, body: JsonObject = JsonObject(emptyMap()), mutation: Boolean = true,
         query: Map<String, String> = emptyMap()) = request("POST", path, body, query, mutation)

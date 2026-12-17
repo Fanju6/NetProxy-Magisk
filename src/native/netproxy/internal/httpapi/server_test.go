@@ -33,7 +33,7 @@ func TestBrowserAccess(t *testing.T) {
 		method, path string
 		code         int
 	}{
-		{"OPTIONS", "/api/v1/events", 204}, {"GET", "/api/v1/events", 401}, {"OPTIONS", "/api/v1/auth/provision", 403},
+		{"OPTIONS", "/api/v1/events", 204}, {"GET", "/api/v1/events", 401},
 	} {
 		req := httptest.NewRequest(tc.method, tc.path, nil)
 		req.Host = s.config.Listen
@@ -78,7 +78,6 @@ func TestLANAccess(t *testing.T) {
 	}{
 		{"192.168.1.3", "192.168.1.2", "info", 200},
 		{"127.0.0.1", "127.0.0.1", "info", 200},
-		{"192.168.1.3", "192.168.1.2", "auth/provision", 403},
 		{"203.0.113.1", "192.168.1.2", "info", 403},
 		{"192.168.1.3", "203.0.113.1", "info", 403},
 	} {
@@ -86,17 +85,21 @@ func TestLANAccess(t *testing.T) {
 		ctx := context.WithValue(t.Context(), http.LocalAddrContextKey, addr)
 		req := httptest.NewRequestWithContext(ctx, "GET", "/api/v1/"+tc.path, nil)
 		req.Host, req.RemoteAddr = addr.String(), tc.peer+":1234"
-		if tc.path == "auth/provision" {
-			req.Method = "POST"
-		} else {
-			req.Header.Set("Authorization", "Bearer "+s.config.Secret)
-			req.Header.Set("Origin", "https://example.org")
-		}
+		req.Header.Set("Authorization", "Bearer "+s.config.Secret)
+		req.Header.Set("Origin", "https://example.org")
 		w := httptest.NewRecorder()
 		s.ServeHTTP(w, req)
 		if w.Code != tc.code || (tc.code == 200 && w.Header().Get("Access-Control-Allow-Origin") != "https://example.org") {
 			t.Fatalf("%+v: %d", tc, w.Code)
 		}
+	}
+}
+
+func TestCredentialProvisioningRouteRemoved(t *testing.T) {
+	s := resourceFixture(t)
+	w := androidResourceRequest(s, http.MethodPost, "/api/v1/auth/provision", "{}")
+	if w.Code != http.StatusNotFound {
+		t.Fatal(w.Code, w.Body.String())
 	}
 }
 
@@ -205,7 +208,7 @@ func TestHeadNeverEntersResourcesOrEvents(t *testing.T) {
 	for _, test := range []struct{ path, allowed string }{
 		{"/api/v1/info", "GET"}, {"/api/v1/configs/module", "GET, PUT"}, {"/api/v1/events", "GET"},
 	} {
-		request, err := http.NewRequestWithContext(t.Context(), http.MethodHead, server.config.Connection().Address+test.path, nil)
+		request, err := http.NewRequestWithContext(t.Context(), http.MethodHead, server.config.LocalURL()+test.path, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -290,7 +293,7 @@ func TestServerStartsWithoutInvokingAndroidPlatform(t *testing.T) {
 	t.Cleanup(func() { cancel(); <-done })
 	client := &http.Client{Transport: &http.Transport{}}
 	defer client.CloseIdleConnections()
-	request, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, server.config.Connection().Address+"/api/v1/info", nil)
+	request, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, server.config.LocalURL()+"/api/v1/info", nil)
 	request.Header.Set("Authorization", "Bearer "+server.config.Secret)
 	response, err := client.Do(request)
 	if err != nil {
@@ -312,7 +315,7 @@ func TestAcceptedWriteSurvivesDisconnectAndShutdownDrains(t *testing.T) {
 		return contract.Success("test.saved", "已保存", nil), nil
 	})
 	requestContext, cancelRequest := context.WithCancel(t.Context())
-	request, err := http.NewRequestWithContext(requestContext, "POST", server.config.Connection().Address+"/api/v1/test-write", nil)
+	request, err := http.NewRequestWithContext(requestContext, "POST", server.config.LocalURL()+"/api/v1/test-write", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -421,7 +424,7 @@ func TestAndroidAppReadCanExceedFifteenSeconds(t *testing.T) {
 	})
 	ctx, stop := context.WithTimeout(t.Context(), 20*time.Second)
 	defer stop()
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, server.config.Connection().Address+"/api/v1/android/apps", nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, server.config.LocalURL()+"/api/v1/android/apps", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -455,7 +458,7 @@ func TestShutdownCancelsSubscriptionTransferButPreservesProvider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.config.Connection().Address+"/api/v1/catalog/groups/slow-subscription/update", nil)
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.config.LocalURL()+"/api/v1/catalog/groups/slow-subscription/update", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -587,7 +590,7 @@ func TestEventsRemainConnectedPastRequestReadDeadline(t *testing.T) {
 	})
 	ctx, stop := context.WithTimeout(t.Context(), 25*time.Second)
 	defer stop()
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, server.config.Connection().Address+"/api/v1/events?topics=groups", nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, server.config.LocalURL()+"/api/v1/events?topics=groups", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -617,7 +620,7 @@ func TestEventsSendSnapshotAndCloseWithServer(t *testing.T) {
 	server, cancel, done := serveFixture(t)
 	ctx, stop := context.WithTimeout(t.Context(), 3*time.Second)
 	defer stop()
-	request, err := http.NewRequestWithContext(ctx, "GET", server.config.Connection().Address+"/api/v1/events?topics=status,traffic,subscriptions", nil)
+	request, err := http.NewRequestWithContext(ctx, "GET", server.config.LocalURL()+"/api/v1/events?topics=status,traffic,subscriptions", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

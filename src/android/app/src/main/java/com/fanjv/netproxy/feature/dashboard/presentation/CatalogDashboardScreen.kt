@@ -63,7 +63,7 @@ internal fun CatalogDashboardScreen(
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
     val noModuleMessage =
-        if (availability?.state == ModuleConnectionState.UNTRUSTED) stringResource(R.string.module_identity_failed)
+        if (availability?.state == ModuleConnectionState.UNAUTHORIZED) stringResource(R.string.module_key_rejected)
         else "${stringResource(R.string.no_module_title)}\n${stringResource(R.string.no_module_summary)}"
 
     SnackbarNoticeEffect(

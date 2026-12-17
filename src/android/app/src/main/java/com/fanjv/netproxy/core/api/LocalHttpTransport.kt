@@ -1,11 +1,9 @@
 package com.fanjv.netproxy.core.api
 
 import android.content.Context
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collect
@@ -42,48 +40,28 @@ import kotlin.coroutines.resumeWithException
 
 internal class LocalHttpTransport internal constructor(
     private val connections: ConnectionStore,
-    private val defaultAddress: String = "http://127.0.0.1:9090",
+    private val defaultConnection: ModuleConnection = ModuleConnection.Default,
 ) : ModuleApiTransport {
     constructor(context: Context) : this(ConnectionStore(context.applicationContext))
 
     internal val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
-    private val pairing = Mutex()
+    private val reconnectLock = Mutex()
     private val requestDispatcher = okhttp3.Dispatcher().apply { maxRequestsPerHost = 8 }
     private val eventDispatcher = okhttp3.Dispatcher().apply { maxRequests = 1; maxRequestsPerHost = 1 }
-    @Volatile private var address = defaultAddress
     private val httpClient = client()
-    private val provisioningClient by lazy { httpClient.newBuilder().connectTimeout(3, TimeUnit.SECONDS).build() }
 
-    suspend fun connect(): ModuleConnection = withContext(Dispatchers.IO) {
-        connections.read()?.let { return@withContext it }
-        pairing.withLock { connections.read() ?: provisionConnection(address) }
-    }
+    private fun connection(): ModuleConnection = connections.read() ?: defaultConnection
 
-    override suspend fun reconnect(address: String): Unit = withContext(Dispatchers.IO) {
-        validateModuleAddress(address)
-        pairing.withLock {
-            provisionConnection(address)
-            this@LocalHttpTransport.address = address
+    override suspend fun reconnect(candidate: ModuleConnection): Unit = withContext(Dispatchers.IO) {
+        candidate.validate()
+        reconnectLock.withLock {
+            val request = requestBuilder(candidate, "/info", emptyMap()).build()
+            val result = execute(httpClient, request, 5_000) { response ->
+                ModuleApiCodec(json).decode(response.code, LimitedInputStream(response.body.byteStream(), 64 * 1024))
+            }
+            if (result.code != "api.info") throw ModuleApiException("api.invalid_response", "地址没有返回有效的 NetProxy API 响应")
+            connections.write(candidate)
         }
-    }
-
-    private suspend fun provisionConnection(address: String): ModuleConnection {
-        val previous = try { connections.read() } catch (error: Exception) {
-            if (error is CancellationException) throw error
-            null
-        }
-        // 未认证连接只触发私有 Provider 交付，不携带 Bearer。
-        val request = Request.Builder().url("$address/api/v1/auth/provision")
-            .post("{}".toRequestBody(JSON_MEDIA_TYPE)).build()
-        execute(provisioningClient, request, null, 20_000) { response ->
-            if (!response.isSuccessful) fail(response, "api.connection_unavailable", "无法自动连接模块后台")
-            LimitedInputStream(response.body.byteStream(), 64 * 1024).use { it.readBytes() }
-        }
-        repeat(20) {
-            connections.read()?.takeIf { it !== previous && it.address == address }?.let { return it }
-            delay(100)
-        }
-        throw ModuleApiException("api.connection_unavailable", "无法自动连接模块后台")
     }
 
     override suspend fun <T> request(
@@ -94,7 +72,7 @@ internal class LocalHttpTransport internal constructor(
         mutation: Boolean,
         decode: (Int, InputStream) -> T,
     ): T {
-        val credentials = connect()
+        val credentials = connection()
         val timeout = when {
             path == "/android/apps" -> 60_000L
             !mutation -> 30_000L
@@ -103,15 +81,15 @@ internal class LocalHttpTransport internal constructor(
         }
         val request = requestBuilder(credentials, path, query)
             .method(method, body?.toString()?.toRequestBody(JSON_MEDIA_TYPE)).build()
-        return execute(httpClient, request, credentials, timeout) { response ->
+        return execute(httpClient, request, timeout) { response ->
             decode(response.code, LimitedInputStream(response.body.byteStream(), RESPONSE_LIMIT))
         }
     }
 
     override suspend fun image(path: String): ByteArray {
-        val credentials = connect()
+        val credentials = connection()
         return execute(httpClient, requestBuilder(credentials, path, emptyMap()).build(),
-            credentials, 15_000) { response ->
+            15_000) { response ->
             if (response.code != 200) fail(response, "api.image_failed", "无法读取应用图标")
             require(response.body.contentType()?.toString() == "image/png")
             LimitedInputStream(response.body.byteStream(), 256 * 1024).readBytes()
@@ -120,9 +98,9 @@ internal class LocalHttpTransport internal constructor(
 
     override suspend fun download(path: String, query: Map<String, String>, destination: File) {
         try {
-            val credentials = connect()
+            val credentials = connection()
             execute(httpClient, requestBuilder(credentials, path, query).build(),
-                credentials, 150_000) { response ->
+                150_000) { response ->
                 if (!response.isSuccessful) fail(response, "api.download_failed", "诊断包下载失败")
                 require(response.body.contentType()?.toString() == "application/gzip")
                 try {
@@ -145,7 +123,7 @@ internal class LocalHttpTransport internal constructor(
     }
 
     override suspend fun watch(topics: Set<String>, consume: suspend (ModuleEvent) -> Unit) {
-        val credentials = connect()
+        val credentials = connection()
         val request = requestBuilder(credentials, "/events", mapOf("topics" to topics.sorted().joinToString(",")))
             .header("Connection", "close").build()
         val client = httpClient.newBuilder()
@@ -162,7 +140,6 @@ internal class LocalHttpTransport internal constructor(
                 override fun onResponse(call: Call, response: Response) {
                     try {
                         response.use {
-                            invalidateUnauthorized(response, credentials)
                             if (response.code != 200) fail(response, "api.events_failed", "无法订阅模块事件")
                             require(response.body.contentType()?.let { it.type == "text" && it.subtype == "event-stream" } == true)
                             val source = response.body.source()
@@ -213,7 +190,6 @@ internal class LocalHttpTransport internal constructor(
     private suspend fun <T> execute(
         client: OkHttpClient,
         request: Request,
-        credentials: ModuleConnection?,
         timeout: Long,
         decode: (Response) -> T,
     ): T = suspendCancellableCoroutine { continuation ->
@@ -229,22 +205,13 @@ internal class LocalHttpTransport internal constructor(
 
             override fun onResponse(call: Call, response: Response) {
                 try {
-                    val result = response.use {
-                        invalidateUnauthorized(response, credentials)
-                        decode(response)
-                    }
+                    val result = response.use(decode)
                     continuation.resume(result)
                 } catch (error: Exception) {
                     continuation.resumeWithException(transportError(error))
                 }
             }
         })
-    }
-
-    private fun invalidateUnauthorized(response: Response, credentials: ModuleConnection?) {
-        if (response.code == 401 && credentials != null) {
-            if (connections.invalidate(credentials)) address = credentials.address
-        }
     }
 
     private fun transportError(error: Exception): Exception = when {

@@ -87,7 +87,7 @@ func TestInvalidConfigIsNeverReplaced(t *testing.T) {
 
 func TestHTTPConfig(t *testing.T) {
 	c := Config{Listen: "0.0.0.0:9090", Secret: strings.Repeat("a", 64), AllowOrigins: []string{"https://example.org"}}
-	if c.Validate() != nil || c.Connection().Address != "http://127.0.0.1:9090" {
+	if c.Validate() != nil || c.LocalURL() != "http://127.0.0.1:9090" {
 		t.Fatal("invalid LAN configuration")
 	}
 	for _, origin := range []string{"null", "https://x/path", "https://*.*.test", "https://user@example.org"} {

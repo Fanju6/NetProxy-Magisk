@@ -15,13 +15,18 @@ internal data class ModuleConnection(
 ) {
     fun validate(): ModuleConnection {
         validateModuleAddress(address)
-        require(secret.isEmpty() || secret.matches(secretPattern))
+        if (!isValidSecret(secret)) throw ModuleApiException("api.secret_invalid", "API 密钥格式无效")
         return this
     }
 
-}
+    override fun toString() = "ModuleConnection(address=$address)"
 
-private val secretPattern = Regex("[A-Za-z0-9._~+/-]{8,256}")
+    companion object {
+        val Default = ModuleConnection("http://127.0.0.1:9090", "NETPROXY")
+        private val secretPattern = Regex("[A-Za-z0-9._~+/-]{8,256}")
+        fun isValidSecret(secret: String) = secret.isEmpty() || secret.matches(secretPattern)
+    }
+}
 
 internal fun validateModuleAddress(address: String) {
     val uri = URI(address)
@@ -31,71 +36,43 @@ internal fun validateModuleAddress(address: String) {
     require(host == "127.0.0.1" || host == "::1")
 }
 
-internal class ConnectionStore private constructor(private val state: State) {
-    constructor(context: Context) : this(sharedState(File(context.noBackupFilesDir, "module-http.json")))
+internal class ConnectionStore internal constructor(
+    readContent: () -> String?,
+    private val persistContent: (String) -> Unit,
+) {
+    constructor(context: Context) : this(AtomicFile(File(context.noBackupFilesDir, "module-http.json")))
 
-    internal constructor(readContent: () -> String?, persistContent: (String) -> Unit) :
-        this(State(readContent, persistContent))
-
-    fun read(): ModuleConnection? {
-        if (state.loaded) return state.current
-        return synchronized(state) {
-            if (!state.loaded) {
-                state.current = state.readContent()?.let(::decode)
-                state.loaded = true
+    private constructor(file: AtomicFile) : this(
+        readContent = {
+            val input = try { file.openRead() } catch (_: FileNotFoundException) { null }
+            input?.use { it.bufferedReader().readText() }
+        },
+        persistContent = { content ->
+            val output = file.startWrite()
+            try {
+                output.write(content.toByteArray(Charsets.UTF_8))
+                file.finishWrite(output)
+            } catch (error: Throwable) {
+                file.failWrite(output)
+                throw error
             }
-            state.current
-        }
-    }
+        },
+    )
 
-    fun invalidate(expected: ModuleConnection? = null): Boolean = synchronized(state) {
-        // 失败请求只能清除自己使用的交付版本，不能清掉并发 Provider 写入的新凭据。
-        if (expected != null && state.current !== expected) return@synchronized false
-        state.current = null
-        state.loaded = true
-        true
-    }
-
-    fun write(content: String) = synchronized(state) {
-        val connection = decode(content)
-        state.persistContent(content)
-        state.current = connection
-        state.loaded = true
-    }
-
-    private class State(val readContent: () -> String?, val persistContent: (String) -> Unit) {
-        @Volatile var current: ModuleConnection? = null
-        @Volatile var loaded = false
-    }
-
-    private companion object {
-        val states = HashMap<String, State>()
-
-        fun decode(content: String): ModuleConnection {
-            require(content.length <= 4096)
-            return Json.decodeFromString<ModuleConnection>(content).validate()
-        }
-
-        fun sharedState(path: File): State = synchronized(states) {
-            states.getOrPut(path.absolutePath) {
-                val file = AtomicFile(path)
-                State(
-                    readContent = {
-                        val input = try { file.openRead() } catch (_: FileNotFoundException) { null }
-                        input?.use { it.bufferedReader().readText() }
-                    },
-                    persistContent = { content ->
-                        val output = file.startWrite()
-                        try {
-                            output.write(content.toByteArray(Charsets.UTF_8))
-                            file.finishWrite(output)
-                        } catch (error: Throwable) {
-                            file.failWrite(output)
-                            throw error
-                        }
-                    },
-                )
+    private val saved by lazy {
+        runCatching {
+            readContent()?.let {
+                require(it.length <= 4096)
+                Json.decodeFromString<ModuleConnection>(it).validate()
             }
-        }
+        }.getOrNull()
+    }
+    @Volatile private var current: ModuleConnection? = null
+
+    fun read(): ModuleConnection? = current ?: saved
+
+    @Synchronized fun write(connection: ModuleConnection) {
+        persistContent(Json.encodeToString(connection.validate()))
+        current = connection
     }
 }

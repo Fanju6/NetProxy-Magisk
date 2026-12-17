@@ -266,7 +266,9 @@
     <string name="auto_start">Запуск при загрузке</string>
     <string name="auto_start_summary">Запускать службу при загрузке системы</string>
     <string name="no_module_title">Нет соединения с модулем</string>
-    <string name="module_identity_failed">Не удалось подтвердить подлинность модуля. Нажмите для подключения.</string>
+    <string name="module_key_rejected">Ключ API отклонён. Нажмите для подключения.</string>
+    <string name="module_secret">Ключ API</string>
+    <string name="module_secret_invalid">Введите 8–256 букв, цифр или символов ._~+/-, либо оставьте поле пустым, если авторизация отключена.</string>
     <string name="module_reconnect">Подключить</string>
     <string name="module_connecting">Подключение…</string>
     <string name="module_address">Локальный HTTP-адрес</string>

@@ -39,27 +39,24 @@ const (
 )
 
 type Server struct {
-	onRoute          func(string)
-	options          moduleapp.Options
-	config           apiconfig.Config
-	mux              *http.ServeMux
-	instance         string
-	version          string
-	versionCode      string
-	expensive        chan struct{}
-	writeSlots       chan struct{}
-	stopping         atomic.Bool
-	eventMu          sync.Mutex
-	events           *eventHub
-	admissionMu      sync.Mutex
-	inFlight         sync.WaitGroup
-	lifetime         context.Context
-	stopEvents       context.CancelFunc
-	platform         platformQuerier
-	appSlots         chan struct{}
-	provisionMu      sync.Mutex
-	provisionAfter   time.Time
-	provisionBackoff time.Duration
+	onRoute     func(string)
+	options     moduleapp.Options
+	config      apiconfig.Config
+	mux         *http.ServeMux
+	instance    string
+	version     string
+	versionCode string
+	expensive   chan struct{}
+	writeSlots  chan struct{}
+	stopping    atomic.Bool
+	eventMu     sync.Mutex
+	events      *eventHub
+	admissionMu sync.Mutex
+	inFlight    sync.WaitGroup
+	lifetime    context.Context
+	stopEvents  context.CancelFunc
+	platform    platformQuerier
+	appSlots    chan struct{}
 }
 
 func (s *Server) handle(pattern string, handler http.HandlerFunc) {
@@ -178,7 +175,7 @@ func (s *Server) allowBrowser(w http.ResponseWriter, r *http.Request) bool {
 		return true
 	}
 	allowed := s.config.AllowedOrigin(origins[0])
-	if len(origins) != 1 || allowed == "" || r.URL.Path == "/api/v1/auth/provision" {
+	if len(origins) != 1 || allowed == "" {
 		writeResult(w, http.StatusForbidden, contract.Result{Schema: 1, Code: "api.origin_invalid", Message: "此网页不能访问管理接口"})
 		return false
 	}
@@ -224,7 +221,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		local := remote.Addr().IsLoopback()
 		if !ok || addr.String() != host ||
 			(local && !addr.IP.IsLoopback()) ||
-			(!local && (!remote.Addr().IsPrivate() || !addr.IP.IsPrivate() || r.URL.Path == "/api/v1/auth/provision")) {
+			(!local && (!remote.Addr().IsPrivate() || !addr.IP.IsPrivate())) {
 			writeResult(w, http.StatusForbidden, contract.Result{Schema: 1, Code: "api.forbidden", Message: "访问被拒绝"})
 			return
 		}
@@ -247,12 +244,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	authorization := r.Header.Values("Authorization")
-	provision := r.Method == http.MethodPost && r.URL.Path == "/api/v1/auth/provision"
-	if provision && (r.Header.Get("Origin") != "" || len(query) != 0 || len(authorization) != 0) {
-		writeResult(w, http.StatusForbidden, contract.Result{Schema: 1, Code: "api.provision_invalid", Message: "自动连接请求无效"})
-		return
-	}
-	if !provision && s.config.Secret != "" && (len(authorization) != 1 || subtle.ConstantTimeCompare([]byte(authorization[0]), []byte("Bearer "+s.config.Secret)) != 1) {
+	if s.config.Secret != "" && (len(authorization) != 1 || subtle.ConstantTimeCompare([]byte(authorization[0]), []byte("Bearer "+s.config.Secret)) != 1) {
 		w.Header().Set("WWW-Authenticate", "Bearer")
 		writeResult(w, http.StatusUnauthorized, contract.Result{Schema: 1, Code: "api.unauthorized", Message: "需要有效的管理接口凭据"})
 		return
@@ -275,10 +267,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) route(pattern string, budget time.Duration, expensive bool, handler func(context.Context, *http.Request) (contract.Result, error)) {
-	s.registerRoute(pattern, budget, expensive, !strings.HasPrefix(pattern, "GET "), handler)
-}
-
-func (s *Server) registerRoute(pattern string, budget time.Duration, expensive, mutation bool, handler func(context.Context, *http.Request) (contract.Result, error)) {
+	mutation := !strings.HasPrefix(pattern, "GET ")
 	s.handle(pattern, func(w http.ResponseWriter, r *http.Request) {
 		if mutation {
 			select {
@@ -313,7 +302,7 @@ func (s *Server) registerRoute(pattern string, budget time.Duration, expensive, 
 			s.fail(w, ctx, err)
 			return
 		}
-		if pattern != "GET /api/v1/info" && pattern != "POST /api/v1/auth/provision" && !strings.Contains(pattern, "/android/") {
+		if pattern != "GET /api/v1/info" && !strings.Contains(pattern, "/android/") {
 			moduleapp.RecordActivity(ctx, s.options)
 		}
 		status := http.StatusOK

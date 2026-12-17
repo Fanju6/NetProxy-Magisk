@@ -20,45 +20,34 @@ class ModuleConnectionTest {
         assertEquals(1, reads.get())
     }
 
-    @Test fun cachesMissingCredentialsAndDoesNotReloadInvalidatedDisk() {
+    @Test fun cachesMissingCredentials() {
         val reads = AtomicInteger()
-        val store = ConnectionStore({ reads.incrementAndGet(); Json.encodeToString(connection) }, {})
-        val first = requireNotNull(store.read())
-        assertTrue(store.invalidate(first))
+        val store = ConnectionStore({ reads.incrementAndGet(); null }, {})
         repeat(10) { assertNull(store.read()) }
         assertEquals(1, reads.get())
-        val missing = ConnectionStore({ reads.incrementAndGet(); null }, {})
-        repeat(10) { assertNull(missing.read()) }
-        assertEquals(2, reads.get())
     }
 
-    @Test fun providerWriteImmediatelyPublishesNewCredentials() {
+    @Test fun writeImmediatelyPublishesNewCredentials() {
         var persisted = ""
         var reads = 0
         val store = ConnectionStore({ reads++; null }, { persisted = it })
-        store.write(Json.encodeToString(connection))
+        store.write(connection)
         assertEquals(connection, store.read())
         assertEquals(connection, Json.decodeFromString<ModuleConnection>(persisted))
         assertEquals(0, reads)
     }
 
-    @Test fun staleFailureCannotInvalidateNewOrRedeliveredCredentials() {
-        val store = ConnectionStore({ Json.encodeToString(connection) }, {})
-        val old = requireNotNull(store.read())
-        store.write(Json.encodeToString(connection))
-        val delivered = requireNotNull(store.read())
-        assertNotSame(old, delivered)
-        assertFalse(store.invalidate(old))
-        assertSame(delivered, store.read())
-        store.write(Json.encodeToString(connection.copy(secret = "c".repeat(64))))
-        assertFalse(store.invalidate(delivered))
-        assertEquals("c".repeat(64), store.read()?.secret)
+    @Test fun corruptSavedCredentialsDoNotBlockSavingAConfirmedConnection() {
+        val store = ConnectionStore({ "{broken" }, {})
+        assertNull(store.read())
+        store.write(connection)
+        assertEquals(connection, store.read())
     }
 
     @Test fun failedPersistenceKeepsLastConfirmedCache() {
         val store = ConnectionStore({ Json.encodeToString(connection) }, { throw IOException("test failure") })
         val old = store.read()
-        assertThrows(IOException::class.java) { store.write(Json.encodeToString(connection.copy(secret = "c".repeat(64)))) }
+        assertThrows(IOException::class.java) { store.write(connection.copy(secret = "c".repeat(64))) }
         assertSame(old, store.read())
     }
 
@@ -82,8 +71,8 @@ class ModuleConnectionTest {
             assertThrows(IllegalArgumentException::class.java) { connection.copy(address = it).validate() }
         }
         connection.copy(secret = "").validate()
-        assertThrows(IllegalArgumentException::class.java) { connection.copy(secret = "bad").validate() }
-        assertThrows(IllegalArgumentException::class.java) { connection.copy(secret = "invalid").validate() }
+        assertThrows(ModuleApiException::class.java) { connection.copy(secret = "bad").validate() }
+        assertThrows(ModuleApiException::class.java) { connection.copy(secret = "invalid").validate() }
         assertEquals(connection.copy(address = "http://[::1]:9090"), connection.copy(address = "http://[::1]:9090").validate())
     }
 }

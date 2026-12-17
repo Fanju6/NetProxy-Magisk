@@ -30,170 +30,10 @@ func androidResourceRequest(s *Server, method, path, body string) *httptest.Resp
 	r := httptest.NewRequest(method, path, strings.NewReader(body))
 	r.Host = s.config.Listen
 	r.Header.Set("Content-Type", "application/json")
-	if path != "/api/v1/auth/provision" {
-		r.Header.Set("Authorization", "Bearer "+s.config.Secret)
-	}
+	r.Header.Set("Authorization", "Bearer "+s.config.Secret)
 	w := httptest.NewRecorder()
 	s.ServeHTTP(w, r)
 	return w
-}
-
-func TestProvisionOnlyDeliversPrivatelyAndIsLimited(t *testing.T) {
-	s := resourceFixture(t)
-	calls := 0
-	s.platform = platformFunc(func(ctx context.Context, request androidplatform.Request) (jsontext.Value, error) {
-		calls++
-		if request.Operation != "provision" || request.Connection == nil || *request.Connection != s.config.Connection() {
-			t.Fatal("交付未使用服务端固定凭据", request.Operation)
-		}
-		return jsontext.Value(`{"delivered":true}`), nil
-	})
-	for _, tc := range []struct {
-		host, origin, path, body string
-		status                   int
-	}{
-		{"evil.test", "", "/api/v1/auth/provision", `{}`, 403},
-		{s.config.Listen, "https://" + s.config.Listen, "/api/v1/auth/provision", `{}`, 403},
-		{s.config.Listen, "", "/api/v1/auth/provision?user_id=0", `{}`, 403},
-		{s.config.Listen, "", "/api/v1/auth/provision", `{"package":"evil"}`, 400},
-		{s.config.Listen, "", "/api/v1/auth/provision", `{}`, 200},
-		{s.config.Listen, "", "/api/v1/auth/provision", `{}`, 409},
-	} {
-		r := httptest.NewRequest("POST", tc.path, strings.NewReader(tc.body))
-		r.Host = tc.host
-		r.Header.Set("Content-Type", "application/json")
-		if tc.origin != "" {
-			r.Header.Set("Origin", tc.origin)
-		}
-		w := httptest.NewRecorder()
-		s.ServeHTTP(w, r)
-		if w.Code != tc.status {
-			t.Fatalf("%s: %d %s", tc.path, w.Code, w.Body.String())
-		}
-		if strings.Contains(w.Body.String(), s.config.Secret) || strings.Contains(w.Body.String(), "PRIVATE KEY") {
-			t.Fatal("交付响应泄漏秘密")
-		}
-	}
-	if calls != 1 {
-		t.Fatal("无效请求进入平台查询", calls)
-	}
-}
-
-func TestProvisionCooldownBackoffAndRecovery(t *testing.T) {
-	s := resourceFixture(t)
-	calls := 0
-	failing := true
-	s.platform = platformFunc(func(ctx context.Context, request androidplatform.Request) (jsontext.Value, error) {
-		calls++
-		deadline, ok := ctx.Deadline()
-		if !ok || time.Until(deadline) > 15*time.Second {
-			t.Fatal("主动交付没有有界时限")
-		}
-		if failing {
-			return nil, errors.New("平台查询失败 fixture")
-		}
-		return jsontext.Value(`{"delivered":true}`), nil
-	})
-	for _, delay := range []time.Duration{3, 6, 12, 24, 30, 30} {
-		// 无正文的客户端交付请求与后续请求共享退避状态。
-		r := httptest.NewRequest(http.MethodPost, "/api/v1/auth/provision", nil)
-		if _, err := s.provisionClient(t.Context(), r); err == nil {
-			t.Fatal("交付失败被当作成功")
-		}
-		want := delay * time.Second
-		if s.provisionBackoff != want || time.Until(s.provisionAfter) < want-time.Second || time.Until(s.provisionAfter) > want {
-			t.Fatalf("退避: %v, 剩余: %v, 期望: %v", s.provisionBackoff, time.Until(s.provisionAfter), want)
-		}
-		after := s.provisionAfter
-		before := calls
-		w := androidResourceRequest(s, http.MethodPost, "/api/v1/auth/provision", `{}`)
-		if w.Code != 409 || calls != before || !s.provisionAfter.Equal(after) {
-			t.Fatal("冷却请求启动进程或延长窗口", w.Code, calls)
-		}
-		s.provisionAfter = time.Now().Add(-time.Second)
-	}
-	failing = false
-	w := androidResourceRequest(s, http.MethodPost, "/api/v1/auth/provision", `{}`)
-	if w.Code != 200 || s.provisionBackoff != 0 || time.Until(s.provisionAfter) < 29*time.Second || time.Until(s.provisionAfter) > 30*time.Second {
-		t.Fatal("成功没有重置退避并进入 30 秒冷却", w.Code, s.provisionBackoff)
-	}
-	before := calls
-	if w := androidResourceRequest(s, http.MethodPost, "/api/v1/auth/provision", `{}`); w.Code != 409 || calls != before {
-		t.Fatal("成功后的冷却失效", w.Code, calls)
-	}
-	s.provisionAfter = time.Now().Add(-time.Second)
-	if w := androidResourceRequest(s, http.MethodPost, "/api/v1/auth/provision", `{}`); w.Code != 200 || calls != before+1 {
-		t.Fatal("冷却后不能重新交付", w.Code, calls)
-	}
-	s.provisionAfter = time.Now().Add(-time.Second)
-	failing = true
-	androidResourceRequest(s, http.MethodPost, "/api/v1/auth/provision", `{}`)
-	if s.provisionBackoff != 3*time.Second {
-		t.Fatal("成功后的首次失败沿用了旧退避", s.provisionBackoff)
-	}
-}
-
-func TestProvisionConcurrentRequestsDoNotStartDuplicateProcesses(t *testing.T) {
-	s := resourceFixture(t)
-	var calls atomic.Int32
-	entered, release := make(chan struct{}), make(chan struct{})
-	var once sync.Once
-	defer once.Do(func() { close(release) })
-	s.platform = platformFunc(func(ctx context.Context, request androidplatform.Request) (jsontext.Value, error) {
-		if calls.Add(1) == 1 {
-			close(entered)
-		}
-		select {
-		case <-release:
-			return jsontext.Value(`{"delivered":true}`), nil
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
-	})
-	done := make(chan *httptest.ResponseRecorder, 1)
-	go func() { done <- androidResourceRequest(s, http.MethodPost, "/api/v1/auth/provision", `{}`) }()
-	select {
-	case <-entered:
-	case <-time.After(5 * time.Second):
-		t.Fatal("首次交付未启动")
-	}
-	var concurrent sync.WaitGroup
-	for range 32 {
-		concurrent.Go(func() {
-			if w := androidResourceRequest(s, http.MethodPost, "/api/v1/auth/provision", `{}`); w.Code != 409 {
-				t.Error("并发交付未拒绝", w.Code)
-			}
-		})
-	}
-	concurrent.Wait()
-	once.Do(func() { close(release) })
-	if w := <-done; w.Code != 200 || calls.Load() != 1 {
-		t.Fatal("并发重复启动或首次交付失败", w.Code, calls.Load())
-	}
-}
-
-func TestProvisionInvalidAndCancelledRequestsDoNotConsumeCooldown(t *testing.T) {
-	s := resourceFixture(t)
-	s.platform = platformFunc(func(context.Context, androidplatform.Request) (jsontext.Value, error) {
-		t.Fatal("无效请求启动平台进程")
-		return nil, nil
-	})
-	for _, body := range []string{`{"connection":{}}`, `{"user_id":0}`, `{"package":"example"}`, `[]`, `null`, `{"x":1,"x":2}`} {
-		if w := androidResourceRequest(s, http.MethodPost, "/api/v1/auth/provision", body); w.Code != 400 {
-			t.Fatal("无效正文未拒绝", w.Code)
-		}
-	}
-	if w := androidResourceRequest(s, http.MethodPost, "/api/v1/auth/provision", strings.Repeat(" ", 1025)); w.Code != 413 {
-		t.Fatal("超长正文未拒绝", w.Code)
-	}
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	if _, err := s.provisionClient(ctx, httptest.NewRequest(http.MethodPost, "/api/v1/auth/provision", nil)); !errors.Is(err, context.Canceled) {
-		t.Fatal("交付吞掉取消", err)
-	}
-	if !s.provisionAfter.IsZero() || s.provisionBackoff != 0 {
-		t.Fatal("无效或取消请求消耗冷却")
-	}
 }
 
 func TestAndroidAppsPreparePrivateCacheAndRemainCancellable(t *testing.T) {
@@ -235,10 +75,6 @@ func TestAndroidAppsPreparePrivateCacheAndRemainCancellable(t *testing.T) {
 	cancel()
 	if _, err := s.queryApps(cancelled, "", false); !errors.Is(err, context.Canceled) {
 		t.Fatal("平台查询吞掉取消", err)
-	}
-	connection, err := json.Marshal(s.config.Connection())
-	if err != nil || strings.Contains(string(connection), "private_key") || strings.Contains(string(connection), "PRIVATE KEY") {
-		t.Fatal("客户端连接资料包含私钥")
 	}
 }
 
@@ -298,32 +134,6 @@ func TestAndroidAppsQueriesShareOneWriter(t *testing.T) {
 	parallel.Wait()
 	if calls.Load() != 8 {
 		t.Fatal("平台查询丢失", calls.Load())
-	}
-}
-
-func TestProvisionDoesNotWaitForAppsButKeepsOwnCooldown(t *testing.T) {
-	s := resourceFixture(t)
-	s.appSlots <- struct{}{}
-	defer func() { <-s.appSlots }()
-	var calls atomic.Int32
-	s.platform = platformFunc(func(ctx context.Context, request androidplatform.Request) (jsontext.Value, error) {
-		if request.Operation != "provision" {
-			t.Error("交付错误进入应用查询", request.Operation)
-		}
-		calls.Add(1)
-		return jsontext.Value(`{"delivered":true}`), nil
-	})
-	ctx, cancel := context.WithTimeout(t.Context(), 250*time.Millisecond)
-	defer cancel()
-	r := httptest.NewRequest(http.MethodPost, "/api/v1/auth/provision", nil).WithContext(ctx)
-	r.Host = s.config.Listen
-	w := httptest.NewRecorder()
-	s.ServeHTTP(w, r)
-	if w.Code != 200 || calls.Load() != 1 || len(s.appSlots) != 1 {
-		t.Fatal("交付等待或消耗了应用查询槽位", w.Code, calls.Load(), len(s.appSlots))
-	}
-	if w := androidResourceRequest(s, http.MethodPost, "/api/v1/auth/provision", ""); w.Code != 409 || calls.Load() != 1 {
-		t.Fatal("独立交付绕过了冷却", w.Code, calls.Load())
 	}
 }
 

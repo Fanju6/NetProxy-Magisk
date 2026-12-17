@@ -8,9 +8,9 @@ sing-box Service API 默认位于 9091，负责核心运行时；模块 HTTP API
 
 ## 连接与升级
 
-默认地址 `http://127.0.0.1:9090`。官方 Android 管理器通过固定签名的私有 Provider 自动接收地址和密钥，不申请 Root。自定义端口后，可点击仪表盘连接失败卡片填写新的回环 HTTP 地址。
+默认地址 `http://127.0.0.1:9090`，默认密钥 `NETPROXY`。Android 管理器直接使用管理 API，不申请 Root。自定义端口或密钥后，点击仪表盘的「重新连接」填写回环 HTTP 地址和密钥；验证成功后保存到应用，下次直接使用。模块与第三方客户端也可独立使用。
 
-模块与管理器须同步升级并重启。没有 HTTPS 回退，不读取或迁移旧身份目录。首次启动生成 `config/api.json`（0600），以后保留已有配置；格式或权限错误时不会自动覆盖。用 Root 编辑并重启设备生效。示意如下，已有自定义密钥请保留：
+首次启动生成 `config/api.json`（0600），以后保留已有配置；格式或权限错误时不会自动覆盖。用 Root 编辑并重启设备生效。升级时建议同步更新模块及管理器：旧管理器无法在已移除凭据交付的模块上重新取得凭据。示意如下，已有自定义密钥请保留：
 
 ```json
 {
@@ -29,7 +29,7 @@ sing-box Service API 默认位于 9091，负责核心运行时；模块 HTTP API
 
 ## REST 与事件流
 
-密钥非空时，业务请求使用 `Authorization: Bearer <secret>`，不用 Cookie，不在 URL、日志或公开脚本保存密钥。仅本机无 Origin 的 `POST /api/v1/auth/provision` 可触发 Android 私有交付，响应不返回凭据。
+密钥非空时，业务请求使用 `Authorization: Bearer <secret>`，不用 Cookie，不在 URL、日志或公开脚本保存密钥。模块不会向客户端返回连接密钥。
 
 ```js
 const headers = secret ? { Authorization: 'Bearer ' + secret } : {}

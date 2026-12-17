@@ -33,7 +33,7 @@ func LocalRequest(ctx context.Context, config apiconfig.Config, method, path, co
 	if err := config.Validate(); err != nil {
 		return nil, err
 	}
-	request, err := http.NewRequestWithContext(ctx, method, config.Connection().Address+path, nil)
+	request, err := http.NewRequestWithContext(ctx, method, config.LocalURL()+path, nil)
 	if err != nil {
 		return nil, err
 	}

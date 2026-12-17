@@ -48,7 +48,7 @@ class LocalHttpTransportTest {
         }
         credentials = ModuleConnection("http://127.0.0.1:${server.port}", "a".repeat(64))
         store = ConnectionStore({ diskReads.incrementAndGet(); Json.encodeToString(credentials) }, {})
-        transport = LocalHttpTransport(store, credentials.address)
+        transport = LocalHttpTransport(store, credentials)
     }
 
     @After fun tearDown() { server.close() }
@@ -117,125 +117,98 @@ class LocalHttpTransportTest {
         assertNotNull(store.read())
     }
 
-    @Test fun staleUnauthorizedResponseDoesNotClearProviderReplacement() = runBlocking {
+    @Test fun staleUnauthorizedResponseDoesNotClearNewCredentials() = runBlocking {
         server.enqueue(MockResponse.Builder().code(401).body("denied").headersDelay(300, TimeUnit.MILLISECONDS).build())
         server.enqueue(MockResponse(body = "new credentials"))
         val old = async(Dispatchers.IO) { readStatus() }
         recorded()
         val replacement = credentials.copy(secret = "c".repeat(64))
-        store.write(Json.encodeToString(replacement))
+        store.write(replacement)
         assertEquals(401, old.await())
         assertEquals(replacement, store.read())
         assertEquals("new credentials", read())
         assertEquals("Bearer ${replacement.secret}", recorded().headers["Authorization"])
     }
 
-    @Test fun unauthorizedMutationInvalidatesWithoutResending() = runBlocking {
+    @Test fun unauthorizedMutationKeepsCredentialsWithoutResending() = runBlocking {
         server.enqueue(MockResponse(code = 401, body = "denied"))
         val status = transport.request("POST", "/service/start", JsonObject(emptyMap()), emptyMap(), true) { code, input ->
             input.readBytes()
             code
         }
         assertEquals(401, status)
-        assertNull(store.read())
+        assertEquals(credentials, store.read())
         assertEquals(1, server.requestCount)
         recorded()
         assertNull(server.takeRequest(100, TimeUnit.MILLISECONDS))
     }
 
-    @Test fun reconnectPreservesOldCredentialsUntilFreshDeliveryAndNeverSendsBearer() = runBlocking {
-        val old = requireNotNull(store.read())
-        val delivered = credentials.copy(secret = "c".repeat(64))
-        server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse {
-                assertEquals("/api/v1/auth/provision", request.target)
-                assertEquals("POST", request.method)
-                assertNull(request.headers["Authorization"])
-                assertSame(old, store.read())
-                store.write(Json.encodeToString(delivered))
-                return MockResponse(body = "{}")
-            }
-        }
-        transport.reconnect(credentials.address)
-        assertEquals(delivered, transport.connect())
-        assertFalse(store.invalidate(old))
+    private fun info() = MockResponse(body = """{"schema":1,"ok":true,"code":"api.info","message":"ok","data":{}}""")
+
+    @Test fun firstUseSendsDefaultBearerDirectlyToApi() = runBlocking {
+        val missing = ConnectionStore({ null }, {})
+        val defaults = ModuleConnection.Default.copy(address = credentials.address)
+        server.enqueue(info())
+        val client = ModuleApiClient(LocalHttpTransport(missing, defaults))
+        assertEquals("api.info", client.get("/info").code)
+        val request = recorded()
+        assertEquals("/api/v1/info", request.target)
+        assertEquals("GET", request.method)
+        assertEquals("Bearer NETPROXY", request.headers["Authorization"])
         assertEquals(1, server.requestCount)
-        assertEquals(1, diskReads.get())
     }
 
-    @Test fun failedReconnectKeepsCredentialsAndAutomaticConnectionAddress() = runBlocking {
+    @Test fun reconnectVerifiesCandidateBeforeSavingAndUsesItAfterRestart() = runBlocking {
         val old = requireNotNull(store.read())
-        MockWebServer().use { unavailable ->
-            unavailable.start(InetAddress.getByName("127.0.0.1"), 0)
-            unavailable.enqueue(MockResponse(code = 503,
-                body = """{"schema":1,"ok":false,"code":"api.busy","message":"busy","data":{}}"""))
-            val error = runCatching { transport.reconnect("http://127.0.0.1:${unavailable.port}") }.exceptionOrNull() as ModuleApiException
-            assertEquals("api.busy", error.resultCode)
-            assertSame(old, store.read())
-        }
+        val candidate = old.copy(secret = "c".repeat(64))
+        var saved: String? = null
+        val pending = ConnectionStore({ Json.encodeToString(old) }, { saved = it })
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
-                if (request.target == "/api/v1/auth/provision") {
-                    store.write(Json.encodeToString(credentials))
-                    return MockResponse(body = "{}")
-                }
-                return MockResponse(body = "retained")
+                assertEquals("/api/v1/info", request.target)
+                assertEquals("GET", request.method)
+                assertEquals("Bearer ${candidate.secret}", request.headers["Authorization"])
+                assertEquals(old, pending.read())
+                return info()
             }
         }
-        assertEquals("retained", read())
-        assertTrue(store.invalidate(old))
-        assertEquals(credentials, transport.connect())
-        assertNotSame(old, store.read())
+        LocalHttpTransport(pending).reconnect(candidate)
+        assertEquals(candidate, pending.read())
+        assertEquals(candidate, ConnectionStore({ saved }, {}).read())
+        assertEquals(1, server.requestCount)
     }
 
-    @Test fun reconnectDoesNotMistakeOldSameAddressCredentialsForNewDelivery() = runBlocking {
+    @Test fun wrongSecretAndNonApiResponsesDoNotReplaceSavedCredentials() = runBlocking {
         val old = requireNotNull(store.read())
-        server.enqueue(MockResponse(body = "{}"))
-        val error = runCatching { transport.reconnect(credentials.address) }.exceptionOrNull() as ModuleApiException
-        assertEquals("api.connection_unavailable", error.resultCode)
+        val candidate = old.copy(secret = "test-wrong")
+        server.enqueue(MockResponse(code = 401,
+            body = """{"schema":1,"ok":false,"code":"api.unauthorized","message":"denied","data":{}}"""))
+        server.enqueue(MockResponse(body = """{"schema":1,"ok":true,"code":"other","message":"ok","data":{}}"""))
+        val denied = runCatching { transport.reconnect(candidate) }.exceptionOrNull() as ModuleApiException
+        assertEquals("api.unauthorized", denied.resultCode)
         assertSame(old, store.read())
-        assertEquals(1, server.requestCount)
+        val unexpected = runCatching { transport.reconnect(candidate) }.exceptionOrNull() as ModuleApiException
+        assertEquals("api.invalid_response", unexpected.resultCode)
+        assertSame(old, store.read())
     }
 
-    @Test fun explicitReconnectRepairsUnreadableLocalReceiptOnlyThroughProvider() = runBlocking {
-        val broken = ConnectionStore({ "{broken" }, {})
-        val reconnecting = LocalHttpTransport(broken, credentials.address)
-        assertTrue(runCatching { broken.read() }.isFailure)
-        server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse {
-                broken.write(Json.encodeToString(credentials))
-                return MockResponse(body = "{}")
-            }
-        }
-        reconnecting.reconnect(credentials.address)
-        assertEquals(credentials, broken.read())
-        assertEquals(1, server.requestCount)
+    @Test fun emptySecretCanConnectWithoutAnAuthorizationHeader() = runBlocking {
+        val candidate = credentials.copy(secret = "")
+        server.enqueue(info())
+        transport.reconnect(candidate)
+        assertNull(recorded().headers["Authorization"])
+        assertEquals(candidate, store.read())
     }
 
     @Test fun cancelledReconnectDoesNotDiscardWorkingCredentials() = runBlocking {
         val old = requireNotNull(store.read())
         server.enqueue(MockResponse.Builder().body("{}").headersDelay(1, TimeUnit.SECONDS).build())
-        val pairing = launch(Dispatchers.IO) { transport.reconnect(credentials.address) }
+        val pairing = launch(Dispatchers.IO) { transport.reconnect(credentials.copy(secret = "test-other")) }
         recorded()
         pairing.cancelAndJoin()
         assertSame(old, store.read())
         server.enqueue(MockResponse(body = "still connected"))
         assertEquals("still connected", read())
-    }
-
-    @Test fun failedReconnectDoesNotRestoreOldCredentialsOverConcurrentDelivery() = runBlocking {
-        val old = requireNotNull(store.read())
-        val replacement = credentials.copy(secret = "c".repeat(64))
-        server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse {
-                store.write(Json.encodeToString(replacement))
-                return MockResponse(code = 503,
-                    body = """{"schema":1,"ok":false,"code":"api.busy","message":"busy","data":{}}""")
-            }
-        }
-        assertTrue(runCatching { transport.reconnect(credentials.address) }.isFailure)
-        assertEquals(replacement, store.read())
-        assertFalse(store.invalidate(old))
     }
 
     @Test fun cancellationBeforeResponseHeadersDoesNotRetryRead() = runBlocking {
@@ -294,7 +267,7 @@ class LocalHttpTransportTest {
     @Test fun protocolFailuresRetainCredentialsWithoutRetry() = runBlocking {
         val old = requireNotNull(store.read())
         for (failure in listOf(java.net.ProtocolException("invalid"))) {
-            transport = LocalHttpTransport(store, credentials.address)
+            transport = LocalHttpTransport(store, credentials)
             val attempts = AtomicInteger()
             failBeforeResponse { attempts.incrementAndGet(); failure }
             val error = runCatching { read() }.exceptionOrNull() as ModuleApiException
@@ -395,26 +368,26 @@ class LocalHttpTransportTest {
         }
     }
 
-    @Test fun cachedRequestsDoNotWaitForPairingLock() = runBlocking {
-        val delivered = CountDownLatch(1)
-        val finishProvision = CountDownLatch(1)
+    @Test fun savedConnectionRemainsUsableWhileCandidateIsBeingVerified() = runBlocking {
+        val entered = CountDownLatch(1)
+        val finish = CountDownLatch(1)
+        val candidate = credentials.copy(secret = "test-other")
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
-                if (request.target == "/api/v1/auth/provision") {
-                    store.write(Json.encodeToString(credentials))
-                    delivered.countDown()
-                    check(finishProvision.await(3, TimeUnit.SECONDS))
-                    return MockResponse(body = "{}")
+                if (request.headers["Authorization"] == "Bearer ${candidate.secret}") {
+                    entered.countDown()
+                    check(finish.await(3, TimeUnit.SECONDS))
+                    return info()
                 }
                 return MockResponse(body = "cached")
             }
         }
-        val reconnect = async(Dispatchers.IO) { transport.reconnect(credentials.address) }
+        val reconnect = async(Dispatchers.IO) { transport.reconnect(candidate) }
         try {
-            assertTrue(delivered.await(3, TimeUnit.SECONDS))
+            assertTrue(entered.await(3, TimeUnit.SECONDS))
             assertEquals("cached", withTimeout(1_000) { read() })
         } finally {
-            finishProvision.countDown()
+            finish.countDown()
             reconnect.await()
         }
     }

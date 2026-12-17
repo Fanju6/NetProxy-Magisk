@@ -266,7 +266,9 @@
     <string name="auto_start">Iniciar ao ligar</string>
     <string name="auto_start_summary">Inicia o serviço quando o sistema é ligado</string>
     <string name="no_module_title">Não é possível conectar ao módulo</string>
-    <string name="module_identity_failed">Falha na verificação de identidade do módulo. Toque para reconectar.</string>
+    <string name="module_key_rejected">Chave da API rejeitada. Toque para reconectar.</string>
+    <string name="module_secret">Chave da API</string>
+    <string name="module_secret_invalid">Use de 8 a 256 letras, dígitos ou símbolos ._~+/-, ou deixe em branco se a autenticação estiver desativada.</string>
     <string name="module_reconnect">Reconectar</string>
     <string name="module_connecting">Conectando…</string>
     <string name="module_address">Endereço HTTP local</string>

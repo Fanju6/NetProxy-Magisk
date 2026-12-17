@@ -10,15 +10,13 @@ import (
 	"os/exec"
 	"time"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/apiconfig"
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/contract"
 )
 
 type Request struct {
-	Operation  string                `json:"operation"`
-	IconCache  string                `json:"icon_cache,omitempty"`
-	Smart      bool                  `json:"smart,omitempty"`
-	Connection *apiconfig.Connection `json:"connection,omitempty"`
+	Operation string `json:"operation"`
+	IconCache string `json:"icon_cache,omitempty"`
+	Smart     bool   `json:"smart,omitempty"`
 }
 
 type Client struct{ DEX string }

@@ -1,21 +1,14 @@
 package com.fanjv.netproxy.platform;
 
-import android.content.ContentProviderClient;
-import android.content.ContentResolver;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
-import android.content.pm.ProviderInfo;
-import android.content.pm.Signature;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
-import android.os.Binder;
-import android.os.IBinder;
 import android.os.Build;
-import android.os.Bundle;
 import android.os.Looper;
 import android.os.Process;
 import android.os.UserHandle;
@@ -42,9 +35,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 public final class Main {
-    public static final String MANAGER_PACKAGE = "com.fanjv.netproxy";
-    public static final String MANAGER_CERTIFICATE_SHA256 = "723e324ffc0564c20f51557fde05287d3b8695fa84a53da60b69154fa8458813";
-    private static final String AUTHORITY = MANAGER_PACKAGE + ".connection";
     private static final int INPUT_LIMIT = 64 * 1024;
     private static final int ICON_SIZE = 128;
 
@@ -67,8 +57,6 @@ public final class Main {
             if ("apps".equals(operation)) {
                 if (request.has("user_id") || request.has("size")) throw new IllegalArgumentException();
                 result = apps(context, new File(request.getString("icon_cache")), request.optBoolean("smart"));
-            } else if ("provision".equals(operation)) {
-                result = provision(context, request.getJSONObject("connection"));
             } else {
                 throw new IllegalArgumentException();
             }
@@ -204,63 +192,6 @@ public final class Main {
             temporary.delete();
             if (image != null) image.recycle();
         }
-    }
-
-    private static ProviderInfo verifyManager(PackageManager manager) throws Exception {
-        int flags = Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
-        PackageInfo installed = manager.getPackageInfo(MANAGER_PACKAGE, flags);
-        if (installed.applicationInfo == null || installed.applicationInfo.uid / 100000 != 0) throw new SecurityException();
-        String[] packages = manager.getPackagesForUid(installed.applicationInfo.uid);
-        if (packages == null || packages.length != 1 || !MANAGER_PACKAGE.equals(packages[0])) throw new SecurityException();
-        Signature[] signers = Build.VERSION.SDK_INT >= 28 ? installed.signingInfo.getApkContentsSigners() : installed.signatures;
-        if (signers == null || signers.length != 1 || !MANAGER_CERTIFICATE_SHA256.equals(digest(signers[0].toByteArray()))) throw new SecurityException();
-        ProviderInfo provider = manager.resolveContentProvider(AUTHORITY, 0);
-        if (provider == null || !MANAGER_PACKAGE.equals(provider.packageName)
-            || provider.applicationInfo.uid != installed.applicationInfo.uid || provider.exported) throw new SecurityException();
-        return provider;
-    }
-
-    private static JSONObject provision(Context context, JSONObject connection) throws Exception {
-        PackageManager manager = context.getPackageManager();
-        verifyManager(manager);
-        Class<?> activityType = Class.forName("android.app.IActivityManager");
-        Object activity = Class.forName("android.app.ActivityManager").getMethod("getService").invoke(null);
-        IBinder token = new Binder();
-        // app_process 不在应用进程表中，必须使用系统外部 Provider 入口，并显式归还引用。
-        Object holder = Build.VERSION.SDK_INT >= 29
-            ? activityType.getMethod("getContentProviderExternal", String.class, int.class, IBinder.class, String.class)
-                .invoke(activity, AUTHORITY, 0, token, "NetProxy")
-            : activityType.getMethod("getContentProviderExternal", String.class, int.class, IBinder.class)
-                .invoke(activity, AUTHORITY, 0, token);
-        if (holder == null) throw new IllegalStateException();
-        try {
-            ProviderInfo expected = verifyManager(manager);
-            ProviderInfo bound = (ProviderInfo) holder.getClass().getField("info").get(holder);
-            if (!MANAGER_PACKAGE.equals(bound.packageName) || bound.exported
-                || bound.applicationInfo.uid != expected.applicationInfo.uid) throw new SecurityException();
-            Object remote = holder.getClass().getField("provider").get(holder);
-            Class<?> providerType = Class.forName("android.content.IContentProvider");
-            ContentProviderClient client = Build.VERSION.SDK_INT >= 29
-                ? (ContentProviderClient) ContentProviderClient.class.getConstructor(ContentResolver.class, providerType, String.class, boolean.class)
-                    .newInstance(context.getContentResolver(), remote, AUTHORITY, true)
-                : (ContentProviderClient) ContentProviderClient.class.getDeclaredConstructor(ContentResolver.class, providerType, boolean.class)
-                    .newInstance(context.getContentResolver(), remote, true);
-            try (ContentProviderClient provider = client) {
-                Bundle extras = new Bundle();
-                extras.putString("connection", connection.toString());
-                Bundle reply = provider.call("provision", null, extras);
-                if (reply == null || !reply.getBoolean("accepted")) throw new IllegalStateException();
-            }
-        } finally {
-            if (Build.VERSION.SDK_INT >= 29) {
-                activityType.getMethod("removeContentProviderExternalAsUser", String.class, IBinder.class, int.class)
-                    .invoke(activity, AUTHORITY, token, 0);
-            } else {
-                activityType.getMethod("removeContentProviderExternal", String.class, IBinder.class)
-                    .invoke(activity, AUTHORITY, token);
-            }
-        }
-        return new JSONObject().put("delivered", true);
     }
 
     private static String digest(byte[] bytes) throws Exception {

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -28,7 +29,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.DpSize
@@ -40,11 +44,15 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.fanjv.netproxy.core.di.netProxyViewModel
+import com.fanjv.netproxy.core.api.ConnectionStore
+import com.fanjv.netproxy.core.api.ModuleConnection
 import com.fanjv.netproxy.core.module.ModuleAccessViewModel
 import com.fanjv.netproxy.core.ui.userMessage
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.fanjv.netproxy.core.ui.component.AppDialogButton
 import com.fanjv.netproxy.core.ui.component.DialogActionRole
 import com.fanjv.netproxy.core.ui.component.dialogTextFieldColors
@@ -273,31 +281,56 @@ internal fun NetProxyApp(themeViewModel: ThemeViewModel) {
 }
 
 @Composable
-private fun ModuleConnectionDialog(show: Boolean, connect: suspend (String) -> Unit, onDismiss: () -> Unit) {
-    var address by rememberSaveable { mutableStateOf("http://127.0.0.1:9090") }
+private fun ModuleConnectionDialog(show: Boolean, connect: suspend (ModuleConnection) -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    var address by remember { mutableStateOf("") }
+    var secret by remember { mutableStateOf("") }
+    var loaded by remember { mutableStateOf(false) }
     var connecting by remember { mutableStateOf(false) }
     var request by remember { mutableStateOf<Job?>(null) }
     var error by remember { mutableStateOf("") }
     val invalidAddress = stringResource(R.string.module_address_invalid)
+    val invalidSecret = stringResource(R.string.module_secret_invalid)
     val scope = rememberCoroutineScope()
     val dismiss = { request?.cancel(); onDismiss() }
+    LaunchedEffect(show) {
+        loaded = false
+        error = ""
+        if (show) {
+            val saved = withContext(Dispatchers.IO) { ConnectionStore(context).read() } ?: ModuleConnection.Default
+            address = saved.address
+            secret = saved.secret
+            loaded = true
+        } else {
+            secret = ""
+        }
+    }
     OverlayDialog(show = show, title = stringResource(R.string.module_reconnect),
         onDismissRequest = dismiss, insideMargin = DpSize(0.dp, 24.dp)) {
         Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             TextField(colors = dialogTextFieldColors(error.isNotBlank()), value = address, onValueChange = { address = it; error = "" },
-                label = stringResource(R.string.module_address), maxLines = 1, enabled = !connecting,
+                label = stringResource(R.string.module_address), maxLines = 1, enabled = loaded && !connecting,
+                modifier = Modifier.fillMaxWidth())
+            TextField(colors = dialogTextFieldColors(error.isNotBlank()), value = secret, onValueChange = { secret = it; error = "" },
+                label = stringResource(R.string.module_secret), maxLines = 1, enabled = loaded && !connecting,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth())
             if (error.isNotEmpty()) Text(error, style = top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles.footnote1,
                 color = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.error)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 AppDialogButton(stringResource(android.R.string.cancel), modifier = Modifier.weight(1f), onClick = dismiss)
                 AppDialogButton(stringResource(if (connecting) R.string.module_connecting else R.string.module_reconnect),
-                    modifier = Modifier.weight(1f), enabled = !connecting && address.isNotBlank(),
+                    modifier = Modifier.weight(1f), enabled = loaded && !connecting && address.isNotBlank(),
                     role = DialogActionRole.Primary, onClick = {
+                        if (!ModuleConnection.isValidSecret(secret)) {
+                            error = invalidSecret
+                            return@AppDialogButton
+                        }
                         connecting = true
                         error = ""
                         request = scope.launch {
-                            try { connect(address.trim()); onDismiss() }
+                            try { connect(ModuleConnection(address.trim(), secret)); onDismiss() }
                             catch (cancelled: CancellationException) { throw cancelled }
                             catch (failure: Exception) {
                                 error = if (failure is IllegalArgumentException || failure is java.net.URISyntaxException) invalidAddress

@@ -9,18 +9,31 @@ import java.util.concurrent.atomic.AtomicInteger
 import com.fanjv.netproxy.feature.catalog.data.SubscriptionRepository
 
 class ModuleApiClientTest {
-    @Test fun explicitReconnectConfirmsThePinnedServiceBeforeSuccess() = runBlocking {
-        val steps = mutableListOf<String>()
+    @Test fun successfulReconnectRestartsActiveEventsWithTheNewConnection() = runBlocking {
+        val first = CompletableDeferred<Unit>()
+        val next = CompletableDeferred<Unit>()
+        val candidate = ModuleConnection("http://127.0.0.1:9092", "test-reconnect")
+        var current = ModuleConnection.Default
+        val scope = CoroutineScope(coroutineContext + SupervisorJob())
         val client = ModuleApiClient(object : TestApiTransport() {
-            override suspend fun reconnect(address: String) { steps += address }
-            override suspend fun respond(request: ApiTestRequest): ModuleHttpResponse {
-                steps += request.method + request.path
-                assertFalse(request.mutation)
-                return apiSuccess("{}", "api.info")
+            override suspend fun reconnect(candidate: ModuleConnection) { current = candidate }
+            override suspend fun respond(request: ApiTestRequest): ModuleHttpResponse = error("Unexpected API call")
+            override suspend fun watch(topics: Set<String>, consume: suspend (ModuleEvent) -> Unit) {
+                if (current == candidate) next.complete(Unit) else first.complete(Unit)
+                awaitCancellation()
             }
-        })
-        client.reconnect("http://127.0.0.1:9092")
-        assertEquals(listOf("http://127.0.0.1:9092", "GET/info"), steps)
+        }, scope)
+        val listening = scope.launch { client.observe(setOf("status")).first() }
+        try {
+            withTimeout(3_000) {
+                first.await()
+                client.reconnect(candidate)
+                next.await()
+            }
+        } finally {
+            listening.cancelAndJoin()
+            scope.cancel()
+        }
     }
 
     @Test fun subscriptionListAndStreamUseTheSameSummaryContract() = runBlocking {

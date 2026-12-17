@@ -66,13 +66,8 @@ func (c Config) Equal(other Config) bool {
 	return c.Listen == other.Listen && c.Secret == other.Secret && slices.Equal(c.AllowOrigins, other.AllowOrigins)
 }
 
-type Connection struct {
-	Address string `json:"address"`
-	Secret  string `json:"secret"`
-}
-
-func (c Config) Connection() Connection {
-	return Connection{"http://" + strings.Replace(c.Listen, "0.0.0.0:", "127.0.0.1:", 1), c.Secret}
+func (c Config) LocalURL() string {
+	return "http://" + strings.Replace(c.Listen, "0.0.0.0:", "127.0.0.1:", 1)
 }
 
 func Load(path string) (Config, error) {

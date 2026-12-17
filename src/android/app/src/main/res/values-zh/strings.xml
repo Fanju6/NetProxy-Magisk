@@ -284,7 +284,9 @@
 
     <!-- Module prerequisites -->
     <string name="no_module_title">无法连接模块后台</string>
-    <string name="module_identity_failed">模块身份验证失败，点击重新连接</string>
+    <string name="module_key_rejected">API 密钥不正确，点击重新连接</string>
+    <string name="module_secret">API 密钥</string>
+    <string name="module_secret_invalid">请输入 8–256 位字母、数字或 ._~+/-；未启用鉴权时可留空。</string>
     <string name="module_reconnect">重新连接</string>
     <string name="module_connecting">连接中…</string>
     <string name="module_address">本机 HTTP 地址</string>

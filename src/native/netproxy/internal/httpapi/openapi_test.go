@@ -29,9 +29,6 @@ func TestPublicContract(t *testing.T) {
 	}
 	f := resourceFixture(t)
 	_, err = newServer(f.options, f.config, func(pattern string) {
-		if pattern == "POST /api/v1/auth/provision" {
-			return
-		}
 		method, path, found := strings.Cut(pattern, " /api/v1")
 		if !found || spec.Paths[path][strings.ToLower(method)] == nil {
 			t.Errorf("missing operation %s", pattern)
@@ -73,7 +70,7 @@ func TestPublicSSE(t *testing.T) {
 		t.Run(topics, func(t *testing.T) {
 			ctx, stop := context.WithTimeout(t.Context(), 5*time.Second)
 			defer stop()
-			req, err := http.NewRequestWithContext(ctx, "GET", s.config.Connection().Address+"/api/v1/events?topics="+topics, nil)
+			req, err := http.NewRequestWithContext(ctx, "GET", s.config.LocalURL()+"/api/v1/events?topics="+topics, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

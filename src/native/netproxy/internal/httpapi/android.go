@@ -20,11 +20,8 @@ type platformQuerier interface {
 
 var androidIconKey = regexp.MustCompile(`^[a-f0-9]{64}$`)
 
-const provisionCooldown = 30 * time.Second
-
 func (s *Server) registerAndroid() {
-	s.registerRoute("POST /api/v1/auth/provision", 15*time.Second, false, false, s.provisionClient)
-	s.registerRoute("GET /api/v1/android/apps", 45*time.Second, false, false, func(ctx context.Context, r *http.Request) (contract.Result, error) {
+	s.route("GET /api/v1/android/apps", 45*time.Second, false, func(ctx context.Context, r *http.Request) (contract.Result, error) {
 		query, err := resourceQuery(r, "smart")
 		if err != nil {
 			return contract.Result{}, err
@@ -80,41 +77,4 @@ func (s *Server) queryApps(ctx context.Context, cache string, smart bool) (jsont
 		return nil, ctx.Err()
 	}
 	return s.platform.Query(ctx, androidplatform.Request{Operation: "apps", IconCache: cache, Smart: smart})
-}
-
-func (s *Server) provisionClient(ctx context.Context, r *http.Request) (contract.Result, error) {
-	if !s.provisionMu.TryLock() {
-		return contract.Result{}, busy()
-	}
-	defer s.provisionMu.Unlock()
-	if time.Now().Before(s.provisionAfter) {
-		return contract.Result{}, busy()
-	}
-	if _, err := resourceQuery(r); err != nil {
-		return contract.Result{}, err
-	}
-	if r.Body != nil && r.ContentLength != 0 {
-		var body struct{}
-		if err := decodeRequestLimit(r, &body, 1024); err != nil {
-			return contract.Result{}, err
-		}
-	}
-	if err := ctx.Err(); err != nil {
-		return contract.Result{}, err
-	}
-	// 私有 Provider 交付有界执行，失败不能立即占用下一次进程启动。
-	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-	defer cancel()
-	connection := s.config.Connection()
-	_, err := s.platform.Query(ctx, androidplatform.Request{Operation: "provision", Connection: &connection})
-	delay := provisionCooldown
-	if err != nil {
-		// 首次失败保留安装后的短重试窗口，连续失败最多退避到 30 秒。
-		s.provisionBackoff = min(provisionCooldown, max(3*time.Second, 2*s.provisionBackoff))
-		delay = s.provisionBackoff
-	} else {
-		s.provisionBackoff = 0
-	}
-	s.provisionAfter = time.Now().Add(delay)
-	return contract.Success("api.provisioned", "连接资料已交付到官方管理器", map[string]bool{"delivered": true}), err
 }

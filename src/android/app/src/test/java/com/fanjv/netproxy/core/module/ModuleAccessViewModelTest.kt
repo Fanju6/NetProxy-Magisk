@@ -1,5 +1,7 @@
 package com.fanjv.netproxy.core.module
 
+import com.fanjv.netproxy.core.api.ModuleConnection
+
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.*
@@ -16,14 +18,14 @@ class ModuleAccessViewModelTest {
                 entered.complete(Unit)
                 try { awaitCancellation() } finally { cancelled.complete(Unit) }
             }
-            override suspend fun reconnect(address: String) {
-                assertEquals("http://127.0.0.1:9092", address)
+            override suspend fun reconnect(candidate: ModuleConnection) {
+                assertEquals("http://127.0.0.1:9092", candidate.address)
                 assertTrue(cancelled.isCompleted)
                 connected.complete(Unit)
             }
         }, this)
         vm.refresh()
-        withTimeout(5_000) { entered.await(); vm.reconnect("http://127.0.0.1:9092"); connected.await() }
+        withTimeout(5_000) { entered.await(); vm.reconnect(ModuleConnection("http://127.0.0.1:9092", "NETPROXY")); connected.await() }
         assertTrue(vm.state.value!!.available)
     }
 
@@ -31,7 +33,7 @@ class ModuleAccessViewModelTest {
         ModuleAccessViewModel(object : ModuleEnvironment {
             override val totalMemoryBytes = 0L
             override suspend fun availability() = query()
-            override suspend fun reconnect(address: String) { query() }
+            override suspend fun reconnect(candidate: ModuleConnection) { query() }
         }, scope)
 
     @Test fun refreshIsSingleFlightAndKeepsPreviousStateWhileChecking() = runBlocking {

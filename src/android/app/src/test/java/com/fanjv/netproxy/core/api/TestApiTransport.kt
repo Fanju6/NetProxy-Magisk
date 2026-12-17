@@ -20,7 +20,7 @@ internal data class ApiTestRequest(val method: String, val path: String, val bod
 }
 
 internal abstract class TestApiTransport : ModuleApiTransport {
-    override suspend fun reconnect(address: String): Unit = error("Unexpected reconnect")
+    override suspend fun reconnect(candidate: ModuleConnection): Unit = error("Unexpected reconnect")
     final override suspend fun <T> request(method: String, path: String, body: JsonObject?, query: Map<String, String>, mutation: Boolean,
         decode: (Int, InputStream) -> T): T {
         val response = respond(ApiTestRequest(method, path, body ?: JsonObject(emptyMap()), query, mutation))

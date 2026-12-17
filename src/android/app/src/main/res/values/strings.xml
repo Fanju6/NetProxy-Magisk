@@ -266,7 +266,9 @@
     <string name="auto_start">Start on boot</string>
     <string name="auto_start_summary">Start the service when the system boots</string>
     <string name="no_module_title">Cannot connect to the module</string>
-    <string name="module_identity_failed">Module identity verification failed. Tap to reconnect.</string>
+    <string name="module_key_rejected">API key rejected. Tap to reconnect.</string>
+    <string name="module_secret">API key</string>
+    <string name="module_secret_invalid">Use 8–256 letters, digits or ._~+/-, or leave blank if authentication is disabled.</string>
     <string name="module_reconnect">Reconnect</string>
     <string name="module_connecting">Connecting…</string>
     <string name="module_address">Local HTTP address</string>

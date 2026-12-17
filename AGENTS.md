@@ -43,7 +43,7 @@
 
 - `netproxyd` 是模块唯一 Go 宿主，仅提供启动、`stop` 和 `check`；业务通过 HTTP API 调用。布局由 `internal/paths.Layout` 推导，临时工作区使用模块 `tmp/`，原子写入使用目标同目录，不能将事务或锁作为缓存清理。
 - 机器接口固定使用 `schema=1` JSON。stdout 只能包含结果 JSON，日志与诊断写 stderr；字段、错误码或状态语义变化必须同步检查 Shell、Go、Android、WebUI 和测试。
-- Android 通过固定签名私有 Provider 获取连接资料，校验证书钉扎和主机名。模块只监听 loopback，校验 Host、Origin 和 Bearer，不以 CLI、明文或通配 CORS 兜底。LAN、CORS、Private Network Access 和远程鉴权变化须单独评审。
+- Android 与第三方客户端均通过 HTTP API 使用 Bearer，模块不交付凭据。默认监听回环，并按配置校验 Host、Origin 和 Bearer；LAN、CORS、Private Network Access 和远程鉴权变化须单独评审。
 - 客户端区分持久配置和实时状态。SSE 按核心实例隔离，重连等完整快照。结果未知时核对，不自动重发写入。
 - Go 负责候选校验、revision、原子写入、运行时确认与回滚。遵循既有锁顺序；恢复未完成保留 journal 和备份。服务停止时保存配置不启动核心。
 - Android 沿用 Compose、miuix 与 Miuix Nav，复用现有组件；中英俄文案使用原生资源。终端 WebUI 的 Root 命令集中于 `src/webui/src/exec.ts`。
