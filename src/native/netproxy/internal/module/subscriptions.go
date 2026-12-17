@@ -52,6 +52,9 @@ func AddSubscription(ctx context.Context, options SubscriptionOptions) (result s
 	workerOptions := WorkerOptions(options.Options)
 	// 分组初始化已经提交；首次下载失败时也必须向客户端报告设置已持久化。
 	workerOptions.PersistedBeforeUpdate = true
+	if strings.TrimSpace(options.Name) == "" {
+		workerOptions.GuardProviderCommit = ProviderCommitGuard(options.Options, true)
+	}
 	return worker.UpdateGroup(ctx, workerOptions, groupID, time.Now(), nil)
 }
 
@@ -290,7 +293,7 @@ func WorkerOptions(options Options) worker.Options {
 		ServiceAddress:      options.ServiceAddress,
 		ServiceSecret:       options.ServiceSecret,
 		NetworkWatchEnabled: true,
-		GuardProviderCommit: ProviderCommitGuard(options),
+		GuardProviderCommit: ProviderCommitGuard(options, false),
 		SyncCatalog: func(ctx context.Context, groupID string, structureChanged bool) (string, bool, error) {
 			return SyncCatalog(ctx, options, groupID, structureChanged)
 		},

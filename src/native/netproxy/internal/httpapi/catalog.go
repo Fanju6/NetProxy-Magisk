@@ -3,7 +3,6 @@ package httpapi
 import (
 	"context"
 	"net/http"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -239,18 +238,6 @@ func (s *Server) updateAllSubscriptions(ctx context.Context, r *http.Request) (c
 	}
 	data, err := module.UpdateAllSubscriptions(ctx, s.options)
 	return contract.Success("subscription.updated_all", "全部订阅更新完成", data), err
-}
-
-func (s *Server) subscriptionHistory(ctx context.Context, r *http.Request) (contract.Result, error) {
-	if _, err := resourceQuery(r); err != nil {
-		return contract.Result{}, err
-	}
-	metadata, err := s.subscriptionMetadata(ctx, r)
-	if err != nil {
-		return contract.Result{}, err
-	}
-	data, err := subscription.LoadHistory(filepath.Join(s.options.CatalogRoot, metadata.ID, "history.jsonl"))
-	return contract.Success("subscription.history", "订阅更新历史", data), err
 }
 
 func (s *Server) subscriptionProgress(ctx context.Context, r *http.Request) (contract.Result, error) {

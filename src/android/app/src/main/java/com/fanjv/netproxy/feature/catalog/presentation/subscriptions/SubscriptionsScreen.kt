@@ -33,7 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import com.fanjv.netproxy.core.ui.component.AppDropdown
+import androidx.compose.foundation.layout.heightIn
 import com.fanjv.netproxy.core.ui.component.ManagerMenu
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
@@ -112,10 +112,24 @@ internal fun SubscriptionsScreen(
     var addNode by remember { mutableStateOf(false) }
     var targetId by rememberSaveable { mutableStateOf("") }
     val locals = state.groups.filter { it.type == "local" }
-    val target = locals.firstOrNull { it.id == targetId } ?: locals.firstOrNull()
+    var pendingImport by remember { mutableStateOf<Int?>(null) }
     var link by remember { mutableStateOf("") }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && targetId.isNotEmpty()) nodes.importFile(targetId, uri)
+    }
+
+    fun startImport(action: Int, group: CatalogGroupSummary? = locals.singleOrNull()) {
+        showAddActions = false
+        pendingImport = null
+        when {
+            locals.isEmpty() -> createGroup = true
+            group == null -> pendingImport = action
+            else -> {
+                targetId = group.id
+                if (action == R.string.node_single_link) addNode = true
+                else filePicker.launch(arrayOf("*/*"))
+            }
+        }
     }
 
     LifecycleResumeEffect(isActive) {
@@ -236,27 +250,12 @@ internal fun SubscriptionsScreen(
                 },
             )
             AppOverlayListDivider()
-            if (locals.size > 1) {
-                AppDropdown(
-                    title = stringResource(R.string.local_group_target),
-                    items = locals.map { it.displayName() },
-                    selectedIndex = locals.indexOf(target),
-                    onSelectedIndexChange = { targetId = locals[it].id },
-                )
-                AppOverlayListDivider()
-            }
             BasicComponent(
                 title = stringResource(R.string.node_single_link),
                 summary = stringResource(R.string.node_single_link_summary),
                 startAction = { OverlayActionIcon(Icons.Rounded.Link) },
                 enabled = nodeState.operation.isEmpty(),
-                onClick = {
-                    showAddActions = false
-                    if (target == null) createGroup = true else {
-                        targetId = target.id
-                        addNode = true
-                    }
-                },
+                onClick = { startImport(R.string.node_single_link) },
             )
             AppOverlayListDivider()
             BasicComponent(
@@ -264,14 +263,18 @@ internal fun SubscriptionsScreen(
                 summary = stringResource(R.string.node_local_file_summary),
                 startAction = { OverlayActionIcon(Icons.Rounded.FileOpen) },
                 enabled = nodeState.operation.isEmpty(),
-                onClick = {
-                    showAddActions = false
-                    if (target == null) createGroup = true else {
-                        targetId = target.id
-                        filePicker.launch(arrayOf("*/*"))
-                    }
-                },
+                onClick = { startImport(R.string.node_local_file) },
             )
+        }
+    }
+    pendingImport?.let { action ->
+        OverlayDialog(show = true, title = stringResource(R.string.local_group_target),
+            onDismissRequest = { pendingImport = null }) {
+            LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                items(locals, key = CatalogGroupSummary::id) { group ->
+                    BasicComponent(title = group.displayName(), onClick = { startImport(action, group) })
+                }
+            }
         }
     }
     if (createGroup) {

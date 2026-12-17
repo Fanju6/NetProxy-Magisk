@@ -37,13 +37,3 @@ internal data class SubscriptionDraft(
     val timeoutSeconds: Int = 60
 )
 
-@Serializable
-internal data class SubscriptionHistoryEntry(
-    @SerialName("at") val time: String = "",
-    val ok: Boolean = true,
-    val code: String = "",
-    val message: String = "",
-    @SerialName("node_count") val nodeCount: Int? = null,
-    val revision: Long? = null
-)
-

@@ -1378,62 +1378,6 @@
         }
       }
     },
-    "/catalog/groups/{id}/history": {
-      "get": {
-        "tags": [
-          "资源"
-        ],
-        "operationId": "getHistory",
-        "summary": "查询更新历史",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "description": "资源 ID",
-            "schema": { "type": "string" },
-            "example": "default"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "查询更新历史",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "schema": { "const": 1 },
-                    "ok": { "const": true },
-                    "code": { "const": "subscription.history" },
-                    "message": { "type": "string" },
-                    "data": {
-                      "type": "array",
-                      "items": { "$ref": "#/components/schemas/History" }
-                    }
-                  },
-                  "required": [
-                    "schema",
-                    "ok",
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                },
-                "example": {
-                  "schema": 1,
-                  "ok": true,
-                  "code": "subscription.history",
-                  "message": "查询更新历史",
-                  "data": []
-                }
-              }
-            }
-          },
-          "default": { "$ref": "#/components/responses/Error" }
-        }
-      }
-    },
     "/catalog/groups/{id}/progress": {
       "get": {
         "tags": [
@@ -3864,26 +3808,6 @@
           "progress"
         ]
       },
-      "History": {
-        "type": "object",
-        "properties": {
-          "at": { "type": "string" },
-          "ok": { "type": "boolean" },
-          "code": { "type": "string" },
-          "node_count": { "type": "integer" },
-          "revision": {
-            "type": "integer",
-            "description": "修订标识；配置写入须原样传回"
-          },
-          "duration_seconds": { "type": "integer" },
-          "diagnostics": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/Diagnostic" }
-          },
-          "message": { "type": "string" }
-        },
-        "required": []
-      },
       "Traffic": {
         "type": "object",
         "properties": {
@@ -4236,7 +4160,6 @@
       "subscription.commit_failed",
       "subscription.convert_failed",
       "subscription.edit_failed",
-      "subscription.history_write_failed",
       "subscription.metadata_read_failed",
       "subscription.persisted_effect_failed",
       "subscription.progress_write_failed",

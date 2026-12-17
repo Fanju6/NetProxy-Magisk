@@ -255,9 +255,6 @@ func Edit(ctx context.Context, options EditOptions) (EditResult, error) {
 		FallbackDirect: options.FallbackDirect, Now: options.Now,
 	})
 	if err != nil {
-		if updated.Persisted {
-			return mergeEditResult(EditResult{GroupID: options.GroupID, NameChanged: nameChanged, RequiresUpdate: requiresUpdate}, updated), err
-		}
 		editBeforeRestoreHook()
 		restoreErr := restoreMetadataIfUnchanged(ctx, options.Root, options.GroupID, metaPath, oldMetadata, metadata)
 		return EditResult{}, errors.Join(err, restoreErr)

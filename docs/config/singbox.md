@@ -113,7 +113,7 @@ DNS 编辑器只显示 `{"dns": {...}}`。保存时 Go 只替换 `dns`，其他�
 /data/adb/modules/netproxy/data/catalog/<group-id>/
 ```
 
-每个分组通常包含 `meta.json`、`provider.json` 和订阅组的 `history.jsonl`。服务停止时仍可通过 模块 API 读取 Catalog，不需要读取运行时文件。
+每个分组通常包含 `meta.json` 和 `provider.json`。服务停止时仍可通过模块 API 读取 Catalog，不需要读取运行时文件。
 
 NetProxy 将主配置与 Catalog 投影、当前受管入站装配成一份 sing-box 生效配置。启动与重载只读取 `runtime/config.json`；配置检查在隔离目录装配并检查候选配置。
 

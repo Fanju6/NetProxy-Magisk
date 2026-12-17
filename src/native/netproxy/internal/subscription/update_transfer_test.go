@@ -128,10 +128,6 @@ func TestTransferCancellationInterruptsDownloadKeepsProvider(t *testing.T) {
 			if phase == "pending-runtime" && (!metadata.RuntimeSyncPending || metadata.RuntimeSyncState != RuntimeSyncFailed) {
 				t.Fatalf("下载取消覆盖了未完成的运行时同步状态: %+v", metadata)
 			}
-			history, err := os.ReadFile(filepath.Join(groupDir, "history.jsonl"))
-			if err != nil || !strings.Contains(string(history), "subscription.canceled") || strings.Contains(string(history), "subscription.convert_failed") {
-				t.Fatalf("下载失败历史未落盘: %s %v", history, err)
-			}
 			if _, err := os.Stat(filepath.Join(options.ProgressDir, options.GroupID+".progress.json")); !os.IsNotExist(err) {
 				t.Fatalf("下载取消后残留进度: %v", err)
 			}
@@ -178,7 +174,7 @@ func TestTransferCancellationAfterDownloadDoesNotCancelCommit(t *testing.T) {
 			options, oldProvider := transferFixture(t, server.URL)
 			options.TransferContext = transferContext
 			ready, resume := make(chan struct{}), make(chan struct{})
-			options.GuardProviderCommit = func(string, provider.Document) (func(), error) {
+			options.GuardProviderCommit = func(string, provider.Document, *catalog.Metadata) (func(), error) {
 				close(ready)
 				select {
 				case <-resume:
@@ -247,10 +243,6 @@ func TestTransferCancellationAfterDownloadDoesNotCancelCommit(t *testing.T) {
 				metadata, err := catalog.LoadMetadata(t.Context(), filepath.Join(groupDir, "meta.json"), options.GroupID)
 				if err != nil || metadata.LastSuccessAt == "" {
 					t.Fatalf("成功元数据未落盘: %+v %v", metadata, err)
-				}
-				history, err := os.ReadFile(filepath.Join(groupDir, "history.jsonl"))
-				if err != nil || !strings.Contains(string(history), `"ok":true`) {
-					t.Fatalf("提交历史未落盘: %s %v", history, err)
 				}
 			}
 		})

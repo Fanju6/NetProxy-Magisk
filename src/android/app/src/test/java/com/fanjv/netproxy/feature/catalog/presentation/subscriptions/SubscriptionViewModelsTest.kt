@@ -203,11 +203,10 @@ class SubscriptionViewModelsTest {
         assertFalse(vm.state.value.saved)
     }
 
-    @Test fun historyFailureDoesNotDiscardFreshSubscriptionDetails() = runBlocking {
+    @Test fun detailsUseOneRequest() = runBlocking {
         val cat = catalog { request ->
             when (request.path) {
                 "/catalog/groups/sample" -> output("""{"group":{"id":"sample","name":"Sample","type":"subscription"}}""")
-                "/catalog/groups/sample/history" -> error("history unavailable")
                 else -> error("Unexpected request")
             }
         }
@@ -215,8 +214,8 @@ class SubscriptionViewModelsTest {
         vm.load("sample")
         val state = withTimeout(5_000) { vm.state.first { !it.loading } }
         assertEquals("sample", state.details?.group?.id)
-        assertNull(state.history)
-        assertNotEquals(UiText.Empty, state.error)
+        assertEquals(1, calls.size)
+        assertEquals(UiText.Empty, state.error)
     }
 
     @Test fun persistedDetailsUpdateRefreshesDataWithoutClearingError() = runBlocking {
@@ -224,7 +223,6 @@ class SubscriptionViewModelsTest {
         val cat = catalog { args ->
             when (args.method + " " + args.path) {
                 "GET /catalog/groups/sample" -> output("""{"group":{"id":"sample","name":"$name","type":"subscription"}}""")
-                "GET /catalog/groups/sample/history" -> output("[]")
                 "POST /catalog/groups/sample/update" -> { name = "After"; persisted("sample") }
                 else -> error("Unexpected command")
             }
@@ -263,25 +261,12 @@ class SubscriptionViewModelsTest {
         assertEquals(UiText.Empty, vm.state.value.error)
     }
 
-    @Test fun persistedRemoveClearsDeletedDetailsAndKeepsErrorWithoutSuccessNavigation() = runBlocking {
-        var navigated = false
-        val cat = catalog { args ->
-            when (args.method + " " + args.path) {
-                "GET /catalog/groups/sample" -> output("""{"group":{"id":"sample","name":"Sample","type":"subscription"}}""")
-                "GET /catalog/groups/sample/history" -> output("[]")
-                "DELETE /catalog/groups/sample" -> persisted("sample")
-                else -> error("Unexpected command")
-            }
-        }
-        val vm = SubscriptionDetailsViewModel(SubscriptionRepository(cat), NodeRepository(cat), this)
-        vm.load("sample")
-        withTimeout(5_000) { vm.state.first { it.details != null && !it.loading } }
-        vm.remove("sample") { navigated = true }
+    @Test fun resourceListReportsDeletionFailureWithoutRetry() = runBlocking {
+        val vm = SubscriptionsViewModel(SubscriptionRepository(catalog { persisted("sample") }), this)
+        vm.remove("sample")
         withTimeout(5_000) { vm.state.first { it.operation.isEmpty() && it.error != UiText.Empty } }
-        assertNull(vm.state.value.details)
-        assertTrue(vm.state.value.history?.isEmpty() == true)
         assertEquals(UiText.Plain("persisted failure"), vm.state.value.error)
-        assertFalse(navigated)
+        assertEquals("DELETE", calls.single().method)
     }
 
     @Test fun olderDetailsLoadCannotReplaceNewGroup() = runBlocking {

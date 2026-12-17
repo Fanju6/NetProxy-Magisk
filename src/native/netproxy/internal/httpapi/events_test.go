@@ -669,7 +669,6 @@ func TestFileEventsOnlyRefreshAffectedTopics(t *testing.T) {
 		{filepath.Join(options.CatalogRoot, "default"), fsnotify.Remove, topicGroups | topicSubscriptions},
 		{filepath.Join(options.CatalogRoot, "default", "provider.json"), fsnotify.Write, topicGroups | topicSubscriptions},
 		{filepath.Join(options.CatalogRoot, "default", "meta.json"), fsnotify.Write, topicGroups | topicSubscriptions},
-		{filepath.Join(options.CatalogRoot, "default", "history.jsonl"), fsnotify.Write, 0},
 		{filepath.Join(options.CatalogRoot, "staging", "provider.json"), fsnotify.Write, 0},
 		{filepath.Join(options.ProgressDir, "subscription-test.progress.json"), fsnotify.Write, topicSubscriptions},
 		{options.ModuleConfig + ".lock", fsnotify.Create, 0},

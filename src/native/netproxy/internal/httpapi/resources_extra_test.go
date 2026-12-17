@@ -29,6 +29,35 @@ func resourceSubscriptionFixture(t *testing.T, server *Server, id, source string
 	}
 }
 
+func TestResourcesSubscriptionAutoName(t *testing.T) {
+	server := resourceFixture(t)
+	for _, tc := range []struct{ manual, title, want string }{
+		{"", "Airport", "Airport"}, {"", "Airport", "Airport (2)"},
+		{"", "bad/title", "Office"}, {"Custom", "Airport", "Custom"},
+	} {
+		var calls atomic.Int32
+		source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			title := tc.title
+			if calls.Add(1) > 1 {
+				title = "Changed"
+			}
+			w.Header().Set("Profile-Title", title)
+			w.Header().Set("Content-Disposition", "attachment; filename=Office")
+			_, _ = w.Write([]byte("socks://127.0.0.1:1084#TEST\n"))
+		}))
+		defer source.Close()
+		var added subscription.Result
+		resourceAssertSuccess(t, server, "POST", "/api/v1/catalog/groups", resourceJSON(t, map[string]any{
+			"name": tc.manual, "url": source.URL, "update_via_proxy": "never",
+		}), "subscription.added", &added)
+		resourceAssertSuccess(t, server, "POST", "/api/v1/catalog/groups/"+added.GroupID+"/update", "", "subscription.updated", nil)
+		group, err := catalog.ReadGroupSummary(t.Context(), server.options.CatalogRoot, added.GroupID, "")
+		if err != nil || group.Name != tc.want || group.RuntimeTag != tc.want || calls.Load() != 2 {
+			t.Fatalf("got name %q tag %q, want %q; calls=%d err=%v", group.Name, group.RuntimeTag, tc.want, calls.Load(), err)
+		}
+	}
+}
+
 func TestResourcesSubscriptionNodeSupportsStructuredEdit(t *testing.T) {
 	server := resourceFixture(t)
 	const group, tag = "subscription-test", "Node / 01"
@@ -110,7 +139,6 @@ func TestResourcesSubscriptionSummariesPrivateSettingsAndProgress(t *testing.T) 
 	if string(progress.Progress) != "null" {
 		t.Fatalf("完成后仍展示旧进度: %+v", progress)
 	}
-	resourceAssertSuccess(t, server, "GET", "/api/v1/catalog/groups/subscription-test/history", "", "subscription.history", nil)
 	resourceAssertSuccess(t, server, "POST", "/api/v1/catalog/groups/subscription-test/cancel", "", "subscription.cancel_requested", nil)
 	resourceAssertSuccess(t, server, "DELETE", "/api/v1/catalog/groups/subscription-test", "", "subscription.removed", nil)
 	response, _ = resourceRequest(t, server, "GET", "/api/v1/catalog/groups/subscription-test/settings", "")
@@ -146,11 +174,6 @@ func TestResourcesSubscriptionAddAndUpdatesPreserveDomainResult(t *testing.T) {
 	resourceAssertSuccess(t, server, "POST", "/api/v1/catalog/update", "", "subscription.updated_all", nil)
 	if calls.Load() != 3 {
 		t.Fatalf("更新重复或遗漏: %d", calls.Load())
-	}
-	var history []jsontext.Value
-	resourceAssertSuccess(t, server, "GET", "/api/v1/catalog/groups/"+added.GroupID+"/history", "", "subscription.history", &history)
-	if len(history) < 3 {
-		t.Fatalf("更新历史未复用: %s", history)
 	}
 	for _, path := range []string{server.options.StateFile, server.options.WorkerPIDFile, server.options.RuntimeDir} {
 		if _, err := os.Stat(path); !os.IsNotExist(err) {
@@ -282,7 +305,7 @@ func TestResourcesSubscriptionRejectsPathTargetsAndClientRuntimeOptions(t *testi
 		"/api/v1/catalog/groups/subscription-test?private=1",
 		"/api/v1/catalog/groups/%2e%2e/settings",
 		"/api/v1/catalog/groups/a%2fb/settings",
-		"/api/v1/catalog/groups/a%5cb/history",
+		"/api/v1/catalog/groups/a%5cb/settings",
 	} {
 		response, result := resourceRequest(t, server, "GET", path, "")
 		if response.Code != http.StatusBadRequest || result.Code != "api.invalid_request" {

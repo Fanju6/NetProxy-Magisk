@@ -43,15 +43,12 @@ import com.fanjv.netproxy.core.ui.UiText
 import com.fanjv.netproxy.core.ui.component.AppBarButton
 import com.fanjv.netproxy.core.ui.component.AppBottomSheet as OverlayBottomSheet
 import com.fanjv.netproxy.core.ui.component.AppContentCard
-import com.fanjv.netproxy.core.ui.component.AppDialog as OverlayDialog
-import com.fanjv.netproxy.core.ui.component.AppDialogButton
 import com.fanjv.netproxy.core.ui.component.AppOverlayList
 import com.fanjv.netproxy.core.ui.component.AppOverlayListDivider
 import com.fanjv.netproxy.core.ui.component.AppSnackbarHost
 import com.fanjv.netproxy.core.ui.component.AppTopAppBar as TopAppBar
 import com.fanjv.netproxy.core.ui.component.BackIconButton
 import com.fanjv.netproxy.core.ui.component.BlurredBar
-import com.fanjv.netproxy.core.ui.component.DialogActionRole
 import com.fanjv.netproxy.core.ui.component.SnackbarNoticeEffect
 import com.fanjv.netproxy.core.ui.component.StatusTag
 import com.fanjv.netproxy.core.ui.component.chromeIcon
@@ -60,7 +57,6 @@ import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
 import com.fanjv.netproxy.core.ui.resolve
 import com.fanjv.netproxy.feature.catalog.model.CatalogGroupSummary
 import com.fanjv.netproxy.feature.catalog.model.CatalogNode
-import com.fanjv.netproxy.feature.catalog.model.SubscriptionHistoryEntry
 import com.fanjv.netproxy.navigation.LocalNavigator
 import com.fanjv.netproxy.navigation.Route
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -69,7 +65,6 @@ import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Delete
@@ -79,7 +74,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
-/** 订阅详情：展示节点摘要和最近更新历史。 */
+/** 订阅详情：展示节点摘要和订阅状态。 */
 @Composable
 internal fun SubscriptionDetailsScreen(
     id: String,
@@ -92,7 +87,6 @@ internal fun SubscriptionDetailsScreen(
     val snackbarHostState = rememberAppSnackbarHostState()
     val backdrop = rememberBlurBackdrop()
     val scrollBehavior = MiuixScrollBehavior()
-    var showDelete by remember { mutableStateOf(false) }
     var actionNode by remember { mutableStateOf<CatalogNode?>(null) }
 
     LifecycleResumeEffect(id) {
@@ -197,57 +191,6 @@ internal fun SubscriptionDetailsScreen(
                         )
                     }
                 }
-                if (details.group.type == "subscription") {
-                    state.history?.let { history ->
-                        item { SectionLabel(stringResource(R.string.subscription_history_section)) }
-                        if (history.isEmpty()) {
-                            item {
-                                Text(
-                                    text = stringResource(R.string.subscription_history_empty),
-                                    color = colorScheme.onSurfaceVariantSummary,
-                                    modifier = Modifier.padding(12.dp)
-                                )
-                            }
-                        } else {
-                            items(history.takeLast(20).asReversed()) { HistoryRow(it) }
-                        }
-                    }
-                }
-                item {
-                    TextButton(
-                        text = stringResource(R.string.common_delete),
-                        onClick = { showDelete = true },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-        }
-    }
-
-    OverlayDialog(
-        show = showDelete,
-        title = stringResource(R.string.resource_delete_title),
-        onDismissRequest = { showDelete = false }
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            val group = state.details?.group
-            Text(if (group != null && group.type == "local") stringResource(R.string.local_group_delete_message, group.displayName())
-                else stringResource(R.string.subscription_delete_details_message))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AppDialogButton(
-                    text = stringResource(R.string.common_cancel),
-                    onClick = { showDelete = false },
-                    modifier = Modifier.weight(1f)
-                )
-                AppDialogButton(
-                    text = stringResource(R.string.common_delete),
-                    role = DialogActionRole.Destructive,
-                    onClick = {
-                        showDelete = false
-                        viewModel.remove(id, onBack)
-                    },
-                    modifier = Modifier.weight(1f)
-                )
             }
         }
     }
@@ -342,36 +285,6 @@ private fun SubscriptionSummaryCard(subscription: CatalogGroupSummary) {
                 Text(it, color = colorScheme.onSurfaceVariantSummary, fontSize = 13.sp)
             }
         }
-    }
-}
-
-@Composable
-private fun HistoryRow(entry: SubscriptionHistoryEntry) {
-    val nodeCount = entry.nodeCount?.let {
-        stringResource(R.string.subscription_node_count, it)
-    }
-    val revision = entry.revision?.let {
-        stringResource(R.string.subscription_revision, it)
-    }
-    AppContentCard(modifier = Modifier.fillMaxWidth()) {
-        BasicComponent(
-            title = when {
-                !entry.ok -> stringResource(R.string.subscription_update_failed)
-                entry.code == "subscription.not_modified" ->
-                    stringResource(R.string.subscription_not_modified)
-                else -> stringResource(R.string.subscription_update_success)
-            },
-            summary = buildString {
-                append(formatDate(entry.time))
-                nodeCount?.let { append(" · ").append(it) }
-                revision?.let { append(" · ").append(it) }
-                if (!entry.ok) {
-                    entry.message.takeIf(String::isNotBlank)?.let {
-                        append(" · ").append(it)
-                    }
-                }
-            }
-        )
     }
 }
 

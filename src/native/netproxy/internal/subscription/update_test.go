@@ -92,13 +92,6 @@ func TestUpdateAndNotModified(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "progress", groupID+".progress.json")); !os.IsNotExist(err) {
 		t.Fatalf("更新完成后仍残留进度文件: %v", err)
 	}
-	history, err := os.ReadFile(filepath.Join(groupDir, "history.jsonl"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if lines := strings.Count(strings.TrimSpace(string(history)), "\n") + 1; lines != 1 {
-		t.Fatalf("更新历史条数异常: %d", lines)
-	}
 
 	result, err = Update(context.Background(), UpdateOptions{Root: root, GroupID: groupID, Now: now.Add(time.Hour)})
 	if err != nil {
@@ -593,65 +586,6 @@ func TestUpdateRejectsUnreadableProgressStateDirectory(t *testing.T) {
 	}
 }
 
-func TestUpdateReportsHistoryWriteFailureAfterPersistence(t *testing.T) {
-	root := t.TempDir()
-	groupID := "history-failure"
-	groupDir := filepath.Join(root, groupID)
-	progressDir := filepath.Join(root, "progress")
-	if err := os.MkdirAll(groupDir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
-		_, _ = writer.Write([]byte(`{"outbounds":[{"type":"socks","tag":"persisted-node","server":"127.0.0.1","server_port":1080}]}`))
-	}))
-	defer server.Close()
-	if err := catalog.SaveMetadataAtomic(context.Background(), filepath.Join(groupDir, "meta.json"), catalog.Metadata{
-		Schema: 1, ID: groupID, Name: groupID, Type: "subscription", URL: server.URL, Timeout: 5,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if err := provider.WriteAtomic(filepath.Join(groupDir, "provider.json"), []byte(`{"outbounds":[]}`+"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Mkdir(filepath.Join(groupDir, "history.jsonl"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-
-	result, err := Update(context.Background(), UpdateOptions{Root: root, GroupID: groupID, ProgressDir: progressDir, Now: time.Unix(1700000000, 0)})
-	if err == nil {
-		t.Fatal("history write failure was reported as success")
-	}
-	var subscriptionErr *Error
-	if !errors.As(err, &subscriptionErr) || subscriptionErr.Code != "subscription.history_write_failed" {
-		t.Fatalf("unexpected history write error: %v", err)
-	}
-	if subscriptionErr.Message != "订阅历史写入失败" {
-		t.Fatalf("history write error message is not UTF-8 Chinese: %q", subscriptionErr.Message)
-	}
-	if !result.Persisted {
-		t.Fatalf("persisted result was lost: %+v", result)
-	}
-	metadata, err := catalog.LoadMetadata(context.Background(), filepath.Join(groupDir, "meta.json"), groupID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if metadata.NodeCount != 1 {
-		t.Fatalf("metadata was not committed before history failure: %+v", metadata)
-	}
-	content, err := os.ReadFile(filepath.Join(groupDir, "provider.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(content), "persisted-node") {
-		t.Fatalf("Provider was not committed before history failure: %s", content)
-	}
-	for _, name := range []string{groupID + ".progress.json", groupID + ".cancel"} {
-		if _, err := os.Stat(filepath.Join(progressDir, name)); !os.IsNotExist(err) {
-			t.Fatalf("history failure left progress artifact %s: %v", name, err)
-		}
-	}
-}
-
 func TestUpdateRecoversStaleSubscriptionStateBeforeStarting(t *testing.T) {
 	root := t.TempDir()
 	groupID := "recover-state"
@@ -814,91 +748,6 @@ func TestUpdatePreservesPendingRuntimeErrorAcrossFailureAnd304(t *testing.T) {
 	}
 	if !metadata.RuntimeSyncPending || metadata.RuntimeSyncState != RuntimeSyncNotRunning || metadata.LastError != "" {
 		t.Fatalf("304 retained a stale cancellation error: %+v", metadata)
-	}
-}
-
-func TestUpdateFailureReportsHistoryRecoveryErrorCode(t *testing.T) {
-	root := t.TempDir()
-	groupID := "history-recovery"
-	groupDir := filepath.Join(root, groupID)
-	if err := os.MkdirAll(groupDir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
-		writer.WriteHeader(http.StatusBadGateway)
-	}))
-	defer server.Close()
-	metadata := catalog.Metadata{
-		Schema: 1, ID: groupID, Name: groupID, Type: "subscription", URL: server.URL,
-		AutoUpdate: true, UpdateInterval: 900, LastSuccessAt: "2023-11-14T22:13:20Z", Timeout: 5,
-	}
-	if err := catalog.SaveMetadataAtomic(context.Background(), filepath.Join(groupDir, "meta.json"), metadata); err != nil {
-		t.Fatal(err)
-	}
-	oldProvider := []byte(`{"outbounds":[{"type":"socks","tag":"old-node","server":"127.0.0.1","server_port":1080}]}` + "\n")
-	if err := provider.WriteAtomic(filepath.Join(groupDir, "provider.json"), oldProvider, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Mkdir(filepath.Join(groupDir, "history.jsonl"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-
-	_, err := Update(context.Background(), UpdateOptions{Root: root, GroupID: groupID, Now: time.Unix(1_700_620_000, 0)})
-	if err == nil {
-		t.Fatal("history recovery failure was reported as success")
-	}
-	var subscriptionErr *Error
-	if !errors.As(err, &subscriptionErr) || subscriptionErr.Code != "subscription.history_write_failed" {
-		t.Fatalf("history recovery failure returned the wrong code: %v", err)
-	}
-	data, ok := subscriptionErr.Data.(map[string]any)
-	if !ok || data["original_code"] != "subscription.convert_failed" {
-		t.Fatalf("original failure code was not retained: %#v", subscriptionErr.Data)
-	}
-	metadata, err = catalog.LoadMetadata(context.Background(), filepath.Join(groupDir, "meta.json"), groupID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if metadata.LastSuccessAt != "2023-11-14T22:13:20Z" || metadata.NextUpdateEpoch != 1_700_620_900 {
-		t.Fatalf("history failure changed recovery metadata: %+v", metadata)
-	}
-	content, err := os.ReadFile(filepath.Join(groupDir, "provider.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(content) != string(oldProvider) {
-		t.Fatalf("history failure replaced the previous Provider: %s", content)
-	}
-}
-
-func TestRuntimeSyncSuccessHistoryFailureRestoresPendingMetadata(t *testing.T) {
-	root := t.TempDir()
-	groupID := "runtime-history-recovery"
-	groupDir := filepath.Join(root, groupID)
-	if err := os.MkdirAll(groupDir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	previousError := RuntimeSyncFailureMessage + ": reload failed"
-	if err := catalog.SaveMetadataAtomic(context.Background(), filepath.Join(groupDir, "meta.json"), catalog.Metadata{
-		Schema: 1, ID: groupID, Name: groupID, Type: "subscription",
-		RuntimeSyncPending: true, RuntimeSyncState: RuntimeSyncFailed, LastError: previousError,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Mkdir(filepath.Join(groupDir, "history.jsonl"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-
-	err := RecordRuntimeSyncSuccess(context.Background(), root, groupID, time.Unix(1_700_630_000, 0))
-	if err == nil {
-		t.Fatal("runtime success unexpectedly ignored history failure")
-	}
-	metadata, loadErr := catalog.LoadMetadata(context.Background(), filepath.Join(groupDir, "meta.json"), groupID)
-	if loadErr != nil {
-		t.Fatal(loadErr)
-	}
-	if !metadata.RuntimeSyncPending || metadata.RuntimeSyncState != RuntimeSyncFailed || metadata.LastError != previousError {
-		t.Fatalf("history failure did not restore pending runtime metadata: %+v", metadata)
 	}
 }
 

@@ -281,7 +281,7 @@ copy_catalog_state() {
     [ "${group##*/}" != staging ] || continue
     [ -f "$group/meta.json" ] && [ -f "$group/provider.json" ] || return 1
     mkdir -p "$target/${group##*/}" || return 1
-    for file in meta.json provider.json history.jsonl; do
+    for file in meta.json provider.json; do
       [ ! -f "$group/$file" ] || cp -p "$group/$file" "$target/${group##*/}/" || return 1
     done
   done

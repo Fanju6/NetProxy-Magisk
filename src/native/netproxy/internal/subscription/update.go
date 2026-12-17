@@ -24,7 +24,6 @@ import (
 const (
 	defaultInterval = 24 * time.Hour
 	minimumInterval = 15 * time.Minute
-	maxHistory      = 20
 	cancelPoll      = 100 * time.Millisecond
 )
 
@@ -45,7 +44,7 @@ type UpdateOptions struct {
 	UseConfiguredProxy  bool
 	FallbackDirect      bool
 	RuntimeSyncPending  bool
-	GuardProviderCommit func(string, provider.Document) (func(), error)
+	GuardProviderCommit func(string, provider.Document, *catalog.Metadata) (func(), error)
 	// TransferContext 仅取消网络下载；转换、提交和持久化收尾仍使用调用方上下文。
 	TransferContext context.Context
 	// PersistedBeforeUpdate 表示调用方已先保存编辑设置；更新失败时仍须在错误数据中报告已保存。
@@ -105,10 +104,7 @@ func RecordRuntimeSyncFailure(ctx context.Context, root, groupID string, cause e
 	if cause != nil {
 		message += ": " + cause.Error()
 	}
-	return updateRuntimeMetadata(ctx, root, groupID, true, message, RuntimeSyncFailed, map[string]any{
-		"at": formatTime(now), "ok": false, "code": "subscription.runtime_sync_failed",
-		"message": RuntimeSyncFailureMessage, "cause": errorString(cause),
-	}, now)
+	return updateRuntimeMetadata(ctx, root, groupID, true, message, RuntimeSyncFailed, now)
 }
 
 // RecordPersistedEffectFailure 记录本地状态副作用失败，并保留 HTTP 更新成功时间。
@@ -121,15 +117,12 @@ func RecordPersistedEffectFailure(ctx context.Context, root, groupID string, pen
 	if pending {
 		state = RuntimeSyncFailed
 	}
-	return updateRuntimeMetadata(ctx, root, groupID, pending, message, state, map[string]any{
-		"at": formatTime(now), "ok": false, "code": "subscription.persisted_effect_failed",
-		"message": PersistedEffectFailureMessage, "cause": errorString(cause),
-	}, now)
+	return updateRuntimeMetadata(ctx, root, groupID, pending, message, state, now)
 }
 
-// RecordRuntimeSyncSuccess 清理运行时失败状态；仅在此前确有运行时失败时追加成功历史。
+// RecordRuntimeSyncSuccess 清理运行时失败状态。
 func RecordRuntimeSyncSuccess(ctx context.Context, root, groupID string, now time.Time) error {
-	return updateRuntimeMetadata(ctx, root, groupID, false, "", RuntimeSyncApplied, nil, now)
+	return updateRuntimeMetadata(ctx, root, groupID, false, "", RuntimeSyncApplied, now)
 }
 
 // RecordRuntimeSyncNotRunning 记录服务未运行时已确认的持久化状态，并保留未完成的运行时同步错误。
@@ -165,7 +158,7 @@ func RecordRuntimeSyncNotRunning(ctx context.Context, root, groupID string, now 
 	return catalog.SaveMetadataAtomicLocked(metaPath, metadata)
 }
 
-func updateRuntimeMetadata(ctx context.Context, root, groupID string, pending bool, lastError, state string, history map[string]any, now time.Time) error {
+func updateRuntimeMetadata(ctx context.Context, root, groupID string, pending bool, lastError, state string, now time.Time) error {
 	if strings.TrimSpace(root) == "" || !validGroupID(groupID) {
 		return errors.New("订阅目录或分组无效")
 	}
@@ -187,10 +180,6 @@ func updateRuntimeMetadata(ctx context.Context, root, groupID string, pending bo
 	if err != nil {
 		return err
 	}
-	previousMetadata := metadata
-	previousPending := metadata.RuntimeSyncPending
-	previousError := metadata.LastError
-	appendSuccess := history == nil && previousPending && strings.HasPrefix(previousError, RuntimeSyncFailureMessage)
 	if metadata.RuntimeSyncPending != pending || metadata.LastError != lastError || metadata.RuntimeSyncState != state {
 		metadata.RuntimeSyncPending = pending
 		metadata.LastError = lastError
@@ -199,22 +188,6 @@ func updateRuntimeMetadata(ctx context.Context, root, groupID string, pending bo
 			metadata.UpdatedAt = formatTime(now)
 		}
 		if err := catalog.SaveMetadataAtomicLocked(metaPath, metadata); err != nil {
-			return err
-		}
-	}
-	if appendSuccess {
-		history = map[string]any{
-			"at": formatTime(now), "ok": true, "code": "subscription.runtime_sync_applied",
-			"message": "订阅运行时应用成功",
-		}
-	}
-	if history != nil {
-		if err := appendHistoryChecked(filepath.Join(root, groupID), history); err != nil {
-			if appendSuccess {
-				if restoreErr := catalog.SaveMetadataAtomicLocked(metaPath, previousMetadata); restoreErr != nil {
-					return errors.Join(err, restoreErr)
-				}
-			}
 			return err
 		}
 	}
@@ -359,23 +332,22 @@ func Update(ctx context.Context, options UpdateOptions) (Result, error) {
 		return Result{}, &Error{Code: "subscription.canceled", Message: "订阅更新已取消"}
 	}
 
-	started := options.Now
 	options.stage = "download"
 	if err := writeProgress(options.ProgressDir, options.GroupID, "download", "正在下载订阅"); err != nil {
-		return updateFailure(ctx, options, metadata, groupDir, started, fetch.Response{}, "subscription.progress_write_failed", "订阅状态写入失败", err)
+		return updateFailure(ctx, options, metadata, groupDir, fetch.Response{}, "subscription.progress_write_failed", "订阅状态写入失败", err)
 	}
 	response, usedProxy, fetchErr := fetchSubscription(ctx, metadata, options)
 	if fetchErr != nil {
 		if errors.Is(fetchErr, context.Canceled) || cancelled(ctx, options.ProgressDir, options.GroupID) {
-			return updateFailure(ctx, options, metadata, groupDir, started, response, "subscription.canceled", "订阅更新已取消", fetchErr)
+			return updateFailure(ctx, options, metadata, groupDir, response, "subscription.canceled", "订阅更新已取消", fetchErr)
 		}
 		if _, ok := errors.AsType[*fetch.RedirectError](fetchErr); ok {
-			return updateFailure(ctx, options, metadata, groupDir, started, response, "subscription.redirect_rejected", "订阅重定向被拒绝", fetchErr)
+			return updateFailure(ctx, options, metadata, groupDir, response, "subscription.redirect_rejected", "订阅重定向被拒绝", fetchErr)
 		}
 		if progressErr, ok := errors.AsType[*progressWriteError](fetchErr); ok {
-			return updateFailure(ctx, options, metadata, groupDir, started, response, "subscription.progress_write_failed", "订阅状态写入失败", progressErr)
+			return updateFailure(ctx, options, metadata, groupDir, response, "subscription.progress_write_failed", "订阅状态写入失败", progressErr)
 		}
-		return updateFailure(ctx, options, metadata, groupDir, started, response, "subscription.convert_failed", "订阅下载失败", fetchErr)
+		return updateFailure(ctx, options, metadata, groupDir, response, "subscription.convert_failed", "订阅下载失败", fetchErr)
 	}
 	metadata = applyResponseMetadata(metadata, response.Metadata)
 
@@ -385,38 +357,38 @@ func Update(ctx context.Context, options UpdateOptions) (Result, error) {
 
 	options.stage = "convert"
 	if err := writeProgress(options.ProgressDir, options.GroupID, "convert", "正在转换订阅节点"); err != nil {
-		return updateFailure(ctx, options, metadata, groupDir, started, response, "subscription.progress_write_failed", "订阅状态写入失败", err)
+		return updateFailure(ctx, options, metadata, groupDir, response, "subscription.progress_write_failed", "订阅状态写入失败", err)
 	}
 	parsed, parseErr := convert.Content(ctx, string(response.Body), metadata.AllowInsecure)
 	metadata.LastDiagnostics = append(response.Metadata.Diagnostics, parsed.Diagnostics...)
 	if parseErr != nil {
 		if cancelled(ctx, options.ProgressDir, options.GroupID) {
-			return updateFailure(ctx, options, metadata, groupDir, started, response, "subscription.canceled", "订阅更新已取消", parseErr)
+			return updateFailure(ctx, options, metadata, groupDir, response, "subscription.canceled", "订阅更新已取消", parseErr)
 		}
-		return updateFailure(ctx, options, metadata, groupDir, started, response, "subscription.convert_failed", "订阅节点转换失败", parseErr)
+		return updateFailure(ctx, options, metadata, groupDir, response, "subscription.convert_failed", "订阅节点转换失败", parseErr)
 	}
 	filtered, filterErr := provider.Filter(parsed.Document, metadata.Include, metadata.Exclude)
 	if filterErr != nil || len(filtered.Outbounds)+len(filtered.Endpoints) == 0 {
 		if filterErr == nil {
 			filterErr = errors.New("订阅中没有可用节点")
 		}
-		return updateFailure(ctx, options, metadata, groupDir, started, response, "provider.empty", "订阅中没有可用节点", filterErr)
+		return updateFailure(ctx, options, metadata, groupDir, response, "provider.empty", "订阅中没有可用节点", filterErr)
 	}
 
 	options.stage = "validate"
 	if err := writeProgress(options.ProgressDir, options.GroupID, "validate", "正在校验节点配置"); err != nil {
-		return updateFailure(ctx, options, metadata, groupDir, started, response, "subscription.progress_write_failed", "订阅状态写入失败", err)
+		return updateFailure(ctx, options, metadata, groupDir, response, "subscription.progress_write_failed", "订阅状态写入失败", err)
 	}
 	providerContent, err := provider.Marshal(ctx, filtered)
 	if err != nil {
-		return updateFailure(ctx, options, metadata, groupDir, started, response, "provider.invalid", "节点配置校验失败", err)
+		return updateFailure(ctx, options, metadata, groupDir, response, "provider.invalid", "节点配置校验失败", err)
 	}
 	if cancelled(ctx, options.ProgressDir, options.GroupID) {
-		return updateFailure(ctx, options, metadata, groupDir, started, response, "subscription.canceled", "订阅更新已取消", errors.New("subscription update cancelled"))
+		return updateFailure(ctx, options, metadata, groupDir, response, "subscription.canceled", "订阅更新已取消", errors.New("subscription update cancelled"))
 	}
 	oldDocument, oldErr := provider.LoadAllowEmpty(ctx, providerPath)
 	if oldErr != nil && !os.IsNotExist(oldErr) {
-		return updateFailure(ctx, options, metadata, groupDir, started, response, "provider.read_failed", "读取旧节点配置失败", oldErr)
+		return updateFailure(ctx, options, metadata, groupDir, response, "provider.read_failed", "读取旧节点配置失败", oldErr)
 	}
 	oldHasNodes := len(oldDocument.Outbounds)+len(oldDocument.Endpoints) > 0
 	newNodeCount := len(filtered.Outbounds) + len(filtered.Endpoints)
@@ -437,7 +409,7 @@ func Update(ctx context.Context, options UpdateOptions) (Result, error) {
 	metadata.UpdatedAt = metadata.LastAttemptAt
 	options.stage = "commit"
 	if err := writeProgress(options.ProgressDir, options.GroupID, "apply", "正在应用订阅更新"); err != nil {
-		return updateFailure(ctx, options, metadata, groupDir, started, response, "subscription.progress_write_failed", "订阅状态写入失败", err)
+		return updateFailure(ctx, options, metadata, groupDir, response, "subscription.progress_write_failed", "订阅状态写入失败", err)
 	}
 	var commitReleaseRoot func()
 	commitReleaseRoot, err = catalog.AcquireRoot(ctx, options.Root)
@@ -468,17 +440,12 @@ func Update(ctx context.Context, options UpdateOptions) (Result, error) {
 		metadata.LastError = current.LastError
 	}
 	metadata.RuntimeSyncPending = metadata.RuntimeSyncPending || current.RuntimeSyncPending || options.RuntimeSyncPending
-	metadataContent, err := catalog.MarshalMetadata(metadata)
-	if err != nil {
-		commitReleaseRoot()
-		return updateFailure(ctx, options, metadata, groupDir, started, response, "metadata.write_failed", "订阅元数据编码失败", err)
-	}
 	releaseGuard := func() {}
 	if options.GuardProviderCommit != nil {
-		releaseGuard, err = options.GuardProviderCommit(options.GroupID, filtered)
+		releaseGuard, err = options.GuardProviderCommit(options.GroupID, filtered, &metadata)
 		if err != nil {
 			if problem, ok := errors.AsType[*Error](err); ok && problem.Code != "subscription.busy" {
-				result, failure := updateFailureLocked(options, current, groupDir, started, response, problem.Code, problem.Message, err)
+				result, failure := updateFailureLocked(options, current, groupDir, response, problem.Code, problem.Message, err)
 				commitReleaseRoot()
 				return result, failure
 			}
@@ -493,28 +460,20 @@ func Update(ctx context.Context, options UpdateOptions) (Result, error) {
 		clearProgress(options.ProgressDir, options.GroupID)
 		return Result{}, &Error{Code: "subscription.canceled", Message: "订阅更新已取消"}
 	}
+	metadataContent, err := catalog.MarshalMetadata(metadata)
+	if err != nil {
+		releaseGuard()
+		commitReleaseRoot()
+		return updateFailure(ctx, options, current, groupDir, response, "metadata.write_failed", "订阅元数据编码失败", err)
+	}
 	err = catalog.CommitPairLocked(options.Root, groupDir, providerContent, metadataContent)
 	releaseGuard()
 	if err != nil {
 		commitReleaseRoot()
-		return updateFailure(ctx, options, metadata, groupDir, started, response, "subscription.commit_failed", "订阅 Provider 与元数据提交失败", err)
+		return updateFailure(ctx, options, current, groupDir, response, "subscription.commit_failed", "订阅 Provider 与元数据提交失败", err)
 	}
 	commitReleaseRoot()
 
-	if err := appendHistoryChecked(groupDir, map[string]any{
-		"at": formatTime(options.Now), "ok": true, "code": "subscription.updated",
-		"node_count": metadata.NodeCount, "revision": metadata.Revision,
-		"duration_seconds": int64(time.Since(started).Seconds()),
-		"diagnostics":      metadata.LastDiagnostics,
-	}); err != nil {
-		clearProgress(options.ProgressDir, options.GroupID)
-		return Result{GroupID: options.GroupID, NodeCount: metadata.NodeCount, Revision: metadata.Revision,
-				StructureChanged: oldHasNodes != (metadata.NodeCount > 0), UsedProxy: usedProxy,
-				Persisted: true, RuntimeSyncState: RuntimeSyncNotRunning, RuntimeSyncPending: metadata.RuntimeSyncPending},
-			&Error{Code: "subscription.history_write_failed", Message: "订阅历史写入失败", Data: map[string]any{
-				"persisted": true, "cause": err.Error(),
-			}}
-	}
 	clearProgress(options.ProgressDir, options.GroupID)
 	return Result{
 		GroupID: options.GroupID, NodeCount: metadata.NodeCount, Revision: metadata.Revision,
@@ -572,18 +531,6 @@ func commitNotModified(ctx context.Context, options UpdateOptions, groupDir, met
 	}
 	releaseRoot()
 	rootHeld = false
-	if err := appendHistoryChecked(groupDir, map[string]any{
-		"at": formatTime(options.Now), "ok": true, "code": "subscription.not_modified",
-		"node_count": metadata.NodeCount, "revision": metadata.Revision,
-	}); err != nil {
-		clearProgress(options.ProgressDir, options.GroupID)
-		return Result{GroupID: options.GroupID, NodeCount: metadata.NodeCount, Revision: metadata.Revision,
-				NotModified: true, UsedProxy: usedProxy, Persisted: true,
-				RuntimeSyncState: RuntimeSyncNotRunning, RuntimeSyncPending: metadata.RuntimeSyncPending},
-			&Error{Code: "subscription.history_write_failed", Message: "订阅历史写入失败", Data: map[string]any{
-				"persisted": true, "cause": err.Error(),
-			}}
-	}
 	clearProgress(options.ProgressDir, options.GroupID)
 	return Result{
 		GroupID: options.GroupID, NodeCount: metadata.NodeCount, Revision: metadata.Revision,
@@ -640,7 +587,7 @@ func (err *progressWriteError) Unwrap() error {
 	return err.cause
 }
 
-func updateFailure(ctx context.Context, options UpdateOptions, metadata catalog.Metadata, groupDir string, started time.Time, response fetch.Response, code, message string, cause error) (Result, error) {
+func updateFailure(ctx context.Context, options UpdateOptions, metadata catalog.Metadata, groupDir string, response fetch.Response, code, message string, cause error) (Result, error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	releaseRoot, err := catalog.AcquireRoot(ctx, options.Root)
@@ -666,10 +613,10 @@ func updateFailure(ctx context.Context, options UpdateOptions, metadata catalog.
 		clearProgress(options.ProgressDir, options.GroupID)
 		return Result{}, updateConflict(options.GroupID, expected, current)
 	}
-	return updateFailureLocked(options, current, groupDir, started, response, code, message, cause)
+	return updateFailureLocked(options, current, groupDir, response, code, message, cause)
 }
 
-func updateFailureLocked(options UpdateOptions, metadata catalog.Metadata, groupDir string, started time.Time, response fetch.Response, code, message string, cause error) (Result, error) {
+func updateFailureLocked(options UpdateOptions, metadata catalog.Metadata, groupDir string, response fetch.Response, code, message string, cause error) (Result, error) {
 	now := options.Now
 	metadata = applyResponseMetadata(metadata, response.Metadata)
 	metadata.LastAttemptAt = formatTime(now)
@@ -679,17 +626,11 @@ func updateFailureLocked(options UpdateOptions, metadata catalog.Metadata, group
 	scheduleMetadata(&metadata, now)
 	metadata.UpdatedAt = formatTime(now)
 	metadataErr := catalog.SaveMetadataAtomicLocked(filepath.Join(groupDir, "meta.json"), metadata)
-	historyErr := appendHistoryChecked(groupDir, map[string]any{
-		"stage": options.stage, "at": formatTime(now), "ok": false, "code": code, "message": message,
-		"duration_seconds": int64(time.Since(started).Seconds()),
-	})
-	combined := errors.Join(cause, metadataErr, historyErr)
+	combined := errors.Join(cause, metadataErr)
 	clearProgress(options.ProgressDir, options.GroupID)
 	failureCode, failureMessage := code, message
 	if metadataErr != nil {
 		failureCode, failureMessage = "metadata.write_failed", "订阅元数据写入失败"
-	} else if historyErr != nil {
-		failureCode, failureMessage = "subscription.history_write_failed", "订阅历史写入失败"
 	}
 	return Result{}, &Error{Code: failureCode, Message: failureMessage, Data: map[string]any{
 		"stage": options.stage, "cause": errorString(combined), "status_code": response.Metadata.StatusCode, "original_code": code,
@@ -769,27 +710,6 @@ func scheduleMetadata(metadata *catalog.Metadata, now time.Time) {
 	}
 	metadata.NextUpdateEpoch = 0
 	metadata.NextUpdateAt = ""
-}
-
-func appendHistoryChecked(groupDir string, value map[string]any) error {
-	historyPath := filepath.Join(groupDir, "history.jsonl")
-	content, err := os.ReadFile(historyPath)
-	if err != nil && !os.IsNotExist(err) {
-		return err
-	}
-	lines := strings.Split(strings.TrimRight(string(content), "\r\n"), "\n")
-	if len(lines) == 1 && lines[0] == "" {
-		lines = nil
-	}
-	encoded, err := json.Marshal(value, json.Deterministic(true))
-	if err != nil {
-		return err
-	}
-	lines = append(lines, string(encoded))
-	if len(lines) > maxHistory {
-		lines = lines[len(lines)-maxHistory:]
-	}
-	return provider.WriteAtomic(historyPath, []byte(strings.Join(lines, "\n")+"\n"), 0o600)
 }
 
 func writeProgress(dir, groupID, stage, message string) error {

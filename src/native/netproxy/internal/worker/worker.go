@@ -77,7 +77,7 @@ type Options struct {
 	PersistedBeforeUpdate   bool
 	NetworkWatchEnabled     bool
 	SyncCatalog             func(context.Context, string, bool) (string, bool, error)
-	GuardProviderCommit     func(string, provider.Document) (func(), error)
+	GuardProviderCommit     func(string, provider.Document, *catalog.Metadata) (func(), error)
 	NetworkEvaluate         func(context.Context, string, string) error
 	NetworkEventSource      NetworkEventSource
 	NetworkStateReader      NetworkStateReader
@@ -422,20 +422,10 @@ func UpdateGroup(ctx context.Context, options Options, groupID string, now time.
 		PersistedBeforeUpdate: options.PersistedBeforeUpdate, Now: now,
 	})
 	if err != nil {
-		providerPersisted := result.Persisted
-		if options.PersistedBeforeUpdate && !providerPersisted {
+		if options.PersistedBeforeUpdate {
 			result.GroupID = groupID
 			result.Persisted = true
 			return result, subscription.MarkPersistedError(err)
-		}
-		if result.Persisted {
-			// Provider 与 metadata 已提交时，历史写入失败不能阻止运行中的核心应用新 Provider。
-			// 原始历史错误仍作为主错误返回，避免客户端把持久化副作用误报为未保存。
-			synced, syncErr := applyRuntimeSync(ctx, options, result, groupID, logger, now)
-			if syncErr != nil {
-				return synced, errors.Join(err, syncErr)
-			}
-			return synced, err
 		}
 		return result, err
 	}

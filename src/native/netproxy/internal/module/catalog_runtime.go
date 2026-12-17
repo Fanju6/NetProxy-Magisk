@@ -167,8 +167,8 @@ func runtimeHasProvider(ctx context.Context, options Options, groupID string) bo
 
 // ProviderCommitGuard serializes the short subscription commit with configuration
 // writes. The Catalog locks are already held here, so never wait for lifecycle.
-func ProviderCommitGuard(options Options) func(string, provider.Document) (func(), error) {
-	return func(id string, document provider.Document) (func(), error) {
+func ProviderCommitGuard(options Options, autoName bool) func(string, provider.Document, *catalog.Metadata) (func(), error) {
+	return func(id string, document provider.Document, candidate *catalog.Metadata) (func(), error) {
 		lock, err := acquireLifecycleLock(options.StateFile)
 		if err != nil {
 			return nil, &subscription.Error{Code: "subscription.busy", Message: "服务配置正在变更，请稍后更新订阅"}
@@ -177,7 +177,7 @@ func ProviderCommitGuard(options Options) func(string, provider.Document) (func(
 			lock.release()
 			return nil, &subscription.Error{Code: "subscription.busy", Message: "有未完成的配置事务，请先恢复服务配置"}
 		}
-		if err := validateResourceCandidate(options, id, document); err != nil {
+		if err := validateCandidate(options, id, document, candidate, autoName); err != nil {
 			lock.release()
 			if value, ok := errors.AsType[*service.Error](err); ok {
 				return nil, &subscription.Error{Code: value.Code, Message: value.Message}
@@ -193,11 +193,15 @@ func ProviderCommitGuard(options Options) func(string, provider.Document) (func(
 
 // Candidate validation is called while the Catalog mutation lock is held.
 func validateResourceCandidate(options Options, id string, document provider.Document) error {
-	config, err := readCatalogConfig(options)
+	metadata, err := catalog.LoadMetadataLocked(filepath.Join(options.CatalogRoot, id, "meta.json"), id)
 	if err != nil {
 		return err
 	}
-	metadata, err := catalog.LoadMetadataLocked(filepath.Join(options.CatalogRoot, id, "meta.json"), id)
+	return validateCandidate(options, id, document, &metadata, false)
+}
+
+func validateCandidate(options Options, id string, document provider.Document, metadata *catalog.Metadata, autoName bool) error {
+	config, err := readCatalogConfig(options)
 	if err != nil {
 		return err
 	}
@@ -219,11 +223,25 @@ func validateResourceCandidate(options Options, id string, document provider.Doc
 				return conflict
 			}
 		}
-		if err := validateProviderNamespace(metadata.Name, tags); err != nil {
+		// Only the initial download may replace the provisional hostname.
+		// Allocate under the same locks as the Provider commit.
+		proposed := metadata.Name
+		if autoName && metadata.Revision == 1 {
+			for _, value := range []string{metadata.ProfileTitle, metadata.FileName} {
+				if value = strings.TrimSpace(value); catalog.ValidProviderName(value) {
+					proposed = value
+					break
+				}
+			}
+		}
+		name, err := catalog.AllocateNameLocked(options.CatalogRoot, id, proposed, tags)
+		if err != nil {
 			return err
 		}
-		name, err := catalog.AllocateNameLocked(options.CatalogRoot, id, metadata.Name, tags)
-		if err != nil {
+		if autoName && metadata.Revision == 1 {
+			metadata.Name = name
+		}
+		if err := validateProviderNamespace(metadata.Name, tags); err != nil {
 			return err
 		}
 		if name != metadata.Name {
@@ -323,7 +341,7 @@ func (c *resourceChange) begin() error {
 	if err != nil {
 		return err
 	}
-	for _, name := range []string{"meta.json", "provider.json", "history.jsonl"} {
+	for _, name := range []string{"meta.json", "provider.json"} {
 		path := filepath.Join(c.options.CatalogRoot, c.id, name)
 		snapshot, err := createConfigSnapshot(transaction.directory, "catalog-"+name, path)
 		if err != nil {

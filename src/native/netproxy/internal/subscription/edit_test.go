@@ -108,41 +108,6 @@ func TestEditUpdatesSchedulingWithoutDownloading(t *testing.T) {
 	}
 }
 
-func TestEditKeepsMetadataAfterPersistedUpdateHistoryFailure(t *testing.T) {
-	root, groupID, groupDir, server := newEditableSubscription(t)
-	if err := os.Mkdir(filepath.Join(groupDir, "history.jsonl"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-
-	name := "Edited"
-	url := server.URL + "?edited=1"
-	_, err := Edit(context.Background(), EditOptions{
-		Root: root, GroupID: groupID, Name: &name, URL: &url, Now: time.Unix(1_700_000_000, 0),
-	})
-	if err == nil {
-		t.Fatal("history write failure was reported as success")
-	}
-	var subscriptionErr *Error
-	if !errors.As(err, &subscriptionErr) || subscriptionErr.Code != "subscription.history_write_failed" {
-		t.Fatalf("unexpected history failure: %v", err)
-	}
-
-	metadata, err := catalog.LoadMetadata(context.Background(), filepath.Join(groupDir, "meta.json"), groupID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if metadata.Name != name || metadata.NodeCount != 1 || metadata.Revision != 1 {
-		t.Fatalf("persisted edit metadata was restored unexpectedly: %+v", metadata)
-	}
-	content, err := os.ReadFile(filepath.Join(groupDir, "provider.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(content), "new-node") {
-		t.Fatalf("persisted edit Provider was restored unexpectedly: %s", content)
-	}
-}
-
 func TestEditFilterChangeInvalidatesConditionalValidators(t *testing.T) {
 	root := t.TempDir()
 	groupID := "filter-edit"

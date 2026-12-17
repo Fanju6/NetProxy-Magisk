@@ -8,7 +8,6 @@ import com.fanjv.netproxy.core.ui.toUiText
 import com.fanjv.netproxy.feature.catalog.data.NodeRepository
 import com.fanjv.netproxy.feature.catalog.data.SubscriptionRepository
 import com.fanjv.netproxy.feature.catalog.model.CatalogNodeGroup
-import com.fanjv.netproxy.feature.catalog.model.SubscriptionHistoryEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,7 +23,6 @@ import kotlinx.coroutines.launch
 
 internal data class SubscriptionDetailsUiState(
     val details: CatalogNodeGroup? = null,
-    val history: List<SubscriptionHistoryEntry>? = null,
     val loading: Boolean = false,
     val operation: String = "",
     val error: UiText = UiText.Empty,
@@ -55,13 +53,11 @@ internal class SubscriptionDetailsViewModel(
         currentId = id
         _state.update { it.copy(loading = true) }
         loadJob = viewModelScope.launch {
-            var details: CatalogNodeGroup? = null
             try {
-                details = repository.details(id)
-                val history = if (details.group.type == "subscription") repository.history(id) else emptyList()
+                val details = repository.details(id)
                 currentCoroutineContext().ensureActive()
                 if (request == generation) _state.update {
-                    it.copy(details = details, history = history, loading = false)
+                    it.copy(details = details, loading = false)
                 }
             } catch (error: CancellationException) {
                 throw error
@@ -69,9 +65,6 @@ internal class SubscriptionDetailsViewModel(
                 currentCoroutineContext().ensureActive()
                 if (request == generation) _state.update {
                     it.copy(
-                        // 历史不可用时保留本次详情，不把旧记录或空列表当作本次结果。
-                        details = details ?: it.details,
-                        history = if (details == null) it.history else null,
                         loading = false,
                         error = if (it.error == UiText.Empty) error.toUiText() else it.error,
                         noticeId = it.noticeId + 1
@@ -86,13 +79,6 @@ internal class SubscriptionDetailsViewModel(
     fun update(id: String) = runOperation("update", id) {
         repository.update(id)
         UiText.Resource(R.string.subscription_updated)
-    }
-
-    fun remove(id: String, onRemoved: () -> Unit) = runOperation("remove", id) {
-        repository.remove(id)
-        currentCoroutineContext().ensureActive()
-        onRemoved()
-        UiText.Resource(R.string.resource_deleted)
     }
 
     fun exportNode(groupId: String, tag: String) = runOperation("export", groupId, refresh = false) {
@@ -139,8 +125,7 @@ internal class SubscriptionDetailsViewModel(
                 currentCoroutineContext().ensureActive()
                 if (request == generation) {
                     _state.update { it.copy(notice = message, noticeId = it.noticeId + if (message != UiText.Empty) 1 else 0) }
-                    shouldRefresh = refresh && operation != "remove"
-                    if (operation == "remove") _state.update { it.copy(details = null, history = emptyList()) }
+                    shouldRefresh = refresh
                 }
             } catch (error: CancellationException) {
                 throw error
@@ -149,10 +134,6 @@ internal class SubscriptionDetailsViewModel(
                 if (request == generation) {
                     publishError(error.toUiText())
                     shouldRefresh = error.subscriptionPersisted()
-                    if (shouldRefresh && operation == "remove") {
-                        _state.update { it.copy(details = null, history = emptyList()) }
-                        shouldRefresh = false
-                    }
                 }
             } finally {
                 if (request == generation) _state.update { it.copy(operation = "") }

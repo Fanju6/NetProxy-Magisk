@@ -2,7 +2,6 @@ package worker
 
 import (
 	"context"
-	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
@@ -239,15 +238,6 @@ func installPersistenceHooks(t *testing.T, options *Options, cause error) {
 	}
 }
 
-func historyContains(entries []jsontext.Value, code string) bool {
-	for _, entry := range entries {
-		if strings.Contains(string(entry), code) {
-			return true
-		}
-	}
-	return false
-}
-
 func TestUpdateGroupWhenServiceStoppedReportsPersistedNotRunning(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		_, _ = writer.Write([]byte(`{"outbounds":[{"type":"socks","tag":"stopped-node","server":"127.0.0.1","server_port":1080}]}`))
@@ -374,13 +364,6 @@ func TestUpdateGroupWhenServiceStoppedEffectFailureStoresMetadata(t *testing.T) 
 	if !strings.Contains(metadata.LastError, subscription.PersistedEffectFailureMessage) {
 		t.Fatalf("本地副作用失败未保存 last_error: %+v", metadata)
 	}
-	history, err := subscription.LoadHistory(filepath.Join(root, "fixture", "history.jsonl"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !historyContains(history, "subscription.persisted_effect_failed") {
-		t.Fatalf("本地副作用失败未追加历史: %v", history)
-	}
 }
 
 func TestUpdateGroupWhenServiceStoppedReturnsCatalogReadErrorWithMetadata(t *testing.T) {
@@ -414,13 +397,6 @@ func TestUpdateGroupWhenServiceStoppedReturnsCatalogReadErrorWithMetadata(t *tes
 	}
 	if !strings.Contains(metadata.LastError, subscription.PersistedEffectFailureMessage) {
 		t.Fatalf("Catalog 读取失败未保存 last_error: %+v", metadata)
-	}
-	history, err := subscription.LoadHistory(filepath.Join(root, "fixture", "history.jsonl"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !historyContains(history, "subscription.persisted_effect_failed") {
-		t.Fatalf("Catalog 读取失败未追加历史: %v", history)
 	}
 }
 
@@ -548,13 +524,6 @@ func TestUpdateGroupRuntimeSyncFailureReturnsStructuredErrorAndKeepsProvider(t *
 	if metadata.LastSuccessAt != now.UTC().Format(time.RFC3339) {
 		t.Fatalf("运行时失败覆盖了 HTTP 更新成功时间: %q", metadata.LastSuccessAt)
 	}
-	history, err := subscription.LoadHistory(filepath.Join(root, "fixture", "history.jsonl"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !historyContains(history, "subscription.runtime_sync_failed") {
-		t.Fatalf("运行时失败未追加历史: %v", history)
-	}
 	data, ok := syncErr.Data.(map[string]any)
 	if !ok || data["persisted"] != true || data["runtime_synced"] != false || data["runtime_sync_state"] != subscription.RuntimeSyncFailed {
 		t.Fatalf("运行时失败错误数据不完整: %#v", syncErr.Data)
@@ -607,10 +576,6 @@ func TestUpdateGroupCancellationAfterCommitRecordsFailure(t *testing.T) {
 			metadata, err := catalog.PrivateMetadata(t.Context(), root, "fixture")
 			if err != nil || metadata.RuntimeSyncPending != runtimeAttempted || !strings.Contains(metadata.LastError, wantMessage) || metadata.LastSuccessAt != now.UTC().Format(time.RFC3339) {
 				t.Fatalf("取消后未落盘失败状态或覆盖了下载成功时间: %+v %v", metadata, err)
-			}
-			history, err := subscription.LoadHistory(filepath.Join(root, "fixture", "history.jsonl"))
-			if err != nil || !historyContains(history, wantCode) {
-				t.Fatalf("取消后未落盘失败历史: %v %v", history, err)
 			}
 			document, err := provider.Load(t.Context(), filepath.Join(root, "fixture", "provider.json"))
 			if err != nil || len(document.Outbounds) != 1 || document.Outbounds[0].Tag != "NEW" {
@@ -778,13 +743,6 @@ func TestUpdateGroup304StoppedAndRunningStates(t *testing.T) {
 		}
 		if metadata.LastError != "" {
 			t.Fatalf("304 重试成功后未清除运行时错误: %q", metadata.LastError)
-		}
-		history, err := subscription.LoadHistory(filepath.Join(root, "fixture", "history.jsonl"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !historyContains(history, "subscription.runtime_sync_failed") || !historyContains(history, "subscription.runtime_sync_applied") {
-			t.Fatalf("304 重试历史不完整: %v", history)
 		}
 	})
 }

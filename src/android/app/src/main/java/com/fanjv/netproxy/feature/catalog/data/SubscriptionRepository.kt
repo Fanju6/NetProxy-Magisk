@@ -26,7 +26,6 @@ internal class SubscriptionRepository(private val client: ModuleApiClient) {
     suspend fun remove(id: String) {
         client.delete("/catalog/groups/$id")
     }
-    suspend fun history(id: String): List<SubscriptionHistoryEntry> = client.read("/catalog/groups/$id/history")
 
     suspend fun createLocal(name: String) {
         client.post("/catalog/local-groups", buildJsonObject { put("name", name.trim()) })

@@ -53,7 +53,6 @@ func (s *Server) registerResources() {
 	s.route("DELETE /api/v1/catalog/groups/{id}", resourceWriteTimeout, true, s.removeGroup)
 	s.route("POST /api/v1/catalog/groups/{id}/update", resourceSubscriptionTimeout, true, s.updateSubscription)
 	s.route("POST /api/v1/catalog/update", resourceSubscriptionTimeout, true, s.updateAllSubscriptions)
-	s.route("GET /api/v1/catalog/groups/{id}/history", resourceReadTimeout, false, s.subscriptionHistory)
 	s.route("GET /api/v1/catalog/groups/{id}/progress", resourceReadTimeout, false, s.subscriptionProgress)
 	s.route("POST /api/v1/catalog/groups/{id}/cancel", resourceReadTimeout, false, s.cancelSubscription)
 	s.route("GET /api/v1/configs", resourceReadTimeout, false, s.listConfigs)

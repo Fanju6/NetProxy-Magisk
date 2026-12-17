@@ -24,7 +24,7 @@ features:
   - title: 透明代理
     details: 支持 eBPF 与 TUN 入站，接管本机及共享网络流量。
   - title: 节点与订阅
-    details: 管理本地节点和订阅，支持导入、筛选、自动更新、测速、编辑、导出与更新历史。
+    details: 管理本地节点和订阅，支持导入、筛选、自动更新、测速、编辑与导出。
   - title: 分应用代理
     details: 按 Android 用户分别配置应用黑白名单，兼容多用户、应用分身和工作资料。
   - title: Wi-Fi 自动策略

@@ -433,7 +433,7 @@ func validateConfigJournal(options Options, journal configApplyJournal) error {
 			return fmt.Errorf("配置事务 Catalog 目标不匹配: %s", snapshot.Path)
 		}
 		switch filepath.Base(path) {
-		case "meta.json", "provider.json", "history.jsonl":
+		case "meta.json", "provider.json":
 		default:
 			return fmt.Errorf("配置事务 Catalog 文件不匹配: %s", snapshot.Path)
 		}

@@ -192,7 +192,7 @@ func TestSubscriptionCommitGuardRejectsBusyLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer lock.release()
-	release, err := ProviderCommitGuard(options)("default", provider.Document{})
+	release, err := ProviderCommitGuard(options, false)("default", provider.Document{}, &catalog.Metadata{})
 	var problem *subscription.Error
 	if release != nil || !errors.As(err, &problem) || problem.Code != "subscription.busy" {
 		t.Fatalf("conflicting lifecycle operation not rejected: %v", err)

@@ -105,8 +105,7 @@ data/catalog/
 │   └── provider.json
 ├── <group-id>/
 │   ├── meta.json
-│   ├── provider.json
-│   └── history.jsonl
+│   └── provider.json
 └── staging/
 ```
 
@@ -150,7 +149,6 @@ Go 订阅服务按以下事务执行：
  -> staging
  -> Provider/meta 原子提交
  -> 运行时同步
- -> 脱敏历史
 ```
 
 支持的 HTTP/订阅信息包括：
@@ -289,7 +287,7 @@ Compose -> ViewModel -> Repository -> NetProxyCtlClient -> netproxyctl
 
 - 仪表盘服务、流量、CPU/内存和实际节点状态；
 - 节点分组、Auto/手动选择、测速、编辑、导出和删除；
-- URL 订阅管理、流量和更新历史；单节点和本地文件导入会追加到本地配置；
+- URL 订阅管理、流量和最近更新时间；单节点和本地文件导入会追加到指定本地分组；
 - eBPF 代理设置、分应用策略和多用户/应用分身；
 - sing-box JSON 编辑器、内置 schema、补全和校验；
 - 日志、诊断包、Quick Settings Tile 和文件导入。

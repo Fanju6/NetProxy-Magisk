@@ -76,8 +76,7 @@ data/catalog/
 │   └── provider.json
 ├── <group-id>/
 │   ├── meta.json
-│   ├── provider.json
-│   └── history.jsonl
+│   └── provider.json
 └── staging/
 ```
 
@@ -85,7 +84,6 @@ data/catalog/
 - URL 订阅使用稳定的随机分组 ID；显示名称保存在 `meta.json`。
 - `provider.json` 是标准 sing-box Provider 文档，也是节点内容事实源。
 - 本地与订阅节点都可直接编辑、导出和删除；订阅再次更新时会按远端内容重新生成该组 Provider。
-- `history.jsonl` 只记录脱敏后的更新结果，默认保留最近 20 条。
 - `staging/` 用于锁、下载、转换和校验的临时事务。进程崩溃后可清理，业务代码不得依赖其中内容恢复节点状态。
 
 订阅名称留空时创建前使用 URL 主机名，没有主机名时使用「订阅」。响应头中的标题和文件名只作为元数据保存，不改资源名称。
@@ -125,7 +123,6 @@ data/catalog/
 -> Provider 校验
 -> 原子替换 Provider 与元数据
 -> 通知运行中的 Local Provider
--> 写入脱敏历史
 ```
 
 下载、转换和校验阶段可以取消，原子提交阶段不可取消。任何失败都保留上一版有效 Provider 和当前选择。核心 ready 时可按设置经本地代理下载；核心停止或代理下载失败时，`auto` 策略允许直连重试。

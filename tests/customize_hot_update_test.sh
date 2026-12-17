@@ -65,7 +65,6 @@ write_module() {
   printf '%s\n' "$label-state" > "$target/config/singbox/custom-state/state.json"
   printf '%s\n' "$label-meta" > "$target/data/catalog/default/meta.json"
   printf '%s\n' "$label-provider" > "$target/data/catalog/default/provider.json"
-  printf '%s\n' "$label-history" > "$target/data/catalog/default/history.jsonl"
   printf '%s\n' "$label-log" > "$target/logs/service.log"
   printf '%s\n' "$label-runtime" > "$target/runtime/config.json"
   printf '%s\n' '#!/bin/sh' \
@@ -228,7 +227,6 @@ test_snapshot_modes() (
     else
       assert_value "$STAGE/data/catalog/default/provider.json" current-provider
       assert_value "$STAGE/data/catalog/subscription/provider.json" subscription-provider
-      assert_value "$STAGE/data/catalog/default/history.jsonl" current-history
       assert_value "$STAGE/logs/service.log" current-log
     fi
     if [ "$mode" = preserve ]; then
