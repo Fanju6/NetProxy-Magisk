@@ -39,7 +39,7 @@
     <string name="policy_providers_unavailable">Providers unavailable offline: %1$s</string>
     <string name="inbound_read_failed">Cannot read inbound configuration</string>
     <string name="network_read_failed">Cannot read network matching configuration</string>
-    <string name="routing_read_failed">Cannot read routing rules</string>
+    <string name="routing_read_failed">Cannot read proxy rules</string>
     <string name="logs_read_failed">Cannot read logs</string>
     <string name="nodes_read_failed">Cannot read nodes</string>
     <string name="subscriptions_read_failed">Cannot read subscriptions</string>
@@ -624,8 +624,8 @@
     <string name="tun_udp_timeout_hint">Duration such as 5m, or a number of seconds</string>
     <string name="inbound_apply_backend">Apply selected backend</string>
     <string name="inbound_restart_required">The saved backend differs from the running service. Apply it in Inbound settings or restart the service; reloading cannot switch backends.</string>
-    <string name="routing_rules">Routing rules</string>
-    <string name="routing_rules_summary">Choose which destinations use proxy, direct or block</string>
+    <string name="routing_rules">Proxy rules</string>
+    <string name="routing_rules_summary">Set routing and DNS behavior by match condition</string>
     <string name="routing_proxy">Proxy</string>
     <string name="routing_direct">Direct</string>
     <string name="routing_block">Block</string>

@@ -132,11 +132,11 @@ internal class RoutingRulesViewModel(
     }
 
     fun selectTarget(target: RuleTarget) {
-        val current = state.value
-        val draft = current.draft ?: return
-        if (draft.index != null || current.isLoading || current.isSaving) return
-        mutableState.update {
-            it.copy(draft = draft.copy(target = target, policyTag = null, insertion = null, reviewInsertion = false))
+        mutableState.update { current ->
+            val draft = current.draft
+            if (current.editable && current.deleting == null && draft?.field != null && draft.target != target) {
+                current.copy(draft = draft.copy(target = target, policyTag = null))
+            } else current
         }
     }
 
@@ -279,7 +279,7 @@ internal class RoutingRulesViewModel(
         val current = state.value
         if (!current.editable || identity !in current.rules) return
         mutableState.update { it.copy(
-            draft = it.draft?.takeIf { draft -> draft.target == identity.target && draft.index == identity.index },
+            draft = it.draft?.takeIf { draft -> draft.index == identity.index },
             deleting = identity, inputError = null,
             file = it.file.copy(error = "")) }
     }

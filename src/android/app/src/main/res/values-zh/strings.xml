@@ -39,7 +39,7 @@
     <string name="policy_providers_unavailable">离线不可用的 Provider：%1$s</string>
     <string name="inbound_read_failed">无法读取入站配置</string>
     <string name="network_read_failed">无法读取网络匹配配置</string>
-    <string name="routing_read_failed">无法读取路由规则</string>
+    <string name="routing_read_failed">无法读取代理规则</string>
     <string name="logs_read_failed">无法读取日志</string>
     <string name="nodes_read_failed">无法读取节点</string>
     <string name="subscriptions_read_failed">无法读取订阅</string>
@@ -654,8 +654,8 @@
     <string name="tun_udp_timeout_hint">时长（如 5m）或秒数</string>
     <string name="inbound_apply_backend">应用已选后端</string>
     <string name="inbound_restart_required">保存的后端与运行实例不同。请在入站设置中应用或重启服务，重新加载不能切换后端。</string>
-    <string name="routing_rules">路由规则</string>
-    <string name="routing_rules_summary">设置代理、直连或拦截的匹配目标</string>
+    <string name="routing_rules">代理规则</string>
+    <string name="routing_rules_summary">按匹配条件设置路由目标与 DNS 处理</string>
     <string name="routing_proxy">代理</string>
     <string name="routing_direct">直连</string>
     <string name="routing_block">拦截</string>

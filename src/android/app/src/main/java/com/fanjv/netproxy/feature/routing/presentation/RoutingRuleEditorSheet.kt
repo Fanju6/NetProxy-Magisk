@@ -71,7 +71,7 @@ internal fun RoutingRuleEditorSheet(
     val editor = state.editor ?: return
     val requested = editor.identity
     val draft = state.draft
-    val identity = draft?.index?.let { RuleIdentity(draft.target, it) }
+    val identity = requested?.takeIf { draft?.index == it.index }
     val field = draft?.field
     val values = if (draft != null && field != null) rememberTextFieldState(draft.text) else null
     LaunchedEffect(values, field, editor.visible) {
@@ -201,13 +201,13 @@ internal fun RoutingRuleEditorSheet(
                     }, titleTopPadding = 8.dp)
                     groupedCardSection("action", { stringResource(R.string.routing_section_action) }, buildList {
                         add(CardItem("target") {
-                            if (identity == null) AppDropdown(
+                            AppDropdown(
                                 title = stringResource(R.string.routing_type),
                                 items = RuleTarget.entries.map { stringResource(it.title()) },
                                 selectedIndex = draft.target.ordinal,
-                                enabled = !state.isSaving,
+                                enabled = enabled,
                                 onSelectedIndexChange = { viewModel.selectTarget(RuleTarget.entries[it]) },
-                            ) else BasicComponent(title = stringResource(R.string.routing_type), summary = stringResource(draft.target.title()))
+                            )
                         })
                         if (draft.target == RuleTarget.Policy) add(CardItem("group") {
                             when {

@@ -39,7 +39,7 @@
     <string name="policy_providers_unavailable">Провайдеры недоступны офлайн: %1$s</string>
     <string name="inbound_read_failed">Не удалось прочитать настройки входящего подключения</string>
     <string name="network_read_failed">Не удалось прочитать настройки сопоставления сети</string>
-    <string name="routing_read_failed">Не удалось прочитать правила маршрутизации</string>
+    <string name="routing_read_failed">Не удалось прочитать правила прокси</string>
     <string name="logs_read_failed">Не удалось прочитать журналы</string>
     <string name="nodes_read_failed">Не удалось прочитать узлы</string>
     <string name="subscriptions_read_failed">Не удалось прочитать подписки</string>
@@ -624,8 +624,8 @@
     <string name="tun_udp_timeout_hint">Длительность, например 5m, или число секунд</string>
     <string name="inbound_apply_backend">Применить выбранный тип</string>
     <string name="inbound_restart_required">Сохранённый тип отличается от работающей службы. Примените его в настройках входящих подключений или перезапустите службу; перезагрузка конфигурации не переключает тип.</string>
-    <string name="routing_rules">Правила маршрутизации</string>
-    <string name="routing_rules_summary">Выбор целей для прокси, прямого подключения или блокировки</string>
+    <string name="routing_rules">Правила прокси</string>
+    <string name="routing_rules_summary">Маршрутизация и обработка DNS по условиям</string>
     <string name="routing_proxy">Прокси</string>
     <string name="routing_direct">Напрямую</string>
     <string name="routing_block">Блокировка</string>

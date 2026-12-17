@@ -39,7 +39,7 @@
     <string name="policy_providers_unavailable">Provedores indisponíveis offline: %1$s</string>
     <string name="inbound_read_failed">Não é possível ler a configuração de entrada</string>
     <string name="network_read_failed">Não é possível ler a configuração de correspondência de rede</string>
-    <string name="routing_read_failed">Não é possível ler as regras de roteamento</string>
+    <string name="routing_read_failed">Não é possível ler as regras de proxy</string>
     <string name="logs_read_failed">Não é possível ler os registros</string>
     <string name="nodes_read_failed">Não é possível ler os nós</string>
     <string name="subscriptions_read_failed">Não é possível ler as assinaturas</string>
@@ -624,8 +624,8 @@
     <string name="tun_udp_timeout_hint">Duração como 5m, ou um número de segundos</string>
     <string name="inbound_apply_backend">Aplicar backend selecionado</string>
     <string name="inbound_restart_required">O backend salvo difere do serviço em execução. Aplique-o nas Configurações de entrada ou reinicie o serviço; recarregar não troca de backend.</string>
-    <string name="routing_rules">Regras de roteamento</string>
-    <string name="routing_rules_summary">Escolha quais destinos usam proxy, direto ou bloqueio</string>
+    <string name="routing_rules">Regras de proxy</string>
+    <string name="routing_rules_summary">Defina o roteamento e o DNS por condição</string>
     <string name="routing_proxy">Proxy</string>
     <string name="routing_direct">Direto</string>
     <string name="routing_block">Bloquear</string>
