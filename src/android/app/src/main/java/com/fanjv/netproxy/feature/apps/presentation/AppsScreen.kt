@@ -301,17 +301,24 @@ internal fun AppsScreen(
                             InfiniteProgressIndicator()
                         }
                     } else {
+                        val topGap = 20.dp
+                        val barHeight = padding.calculateTopPadding()
                         PullToRefresh(
                             isRefreshing = apps.isLoadingApps,
                             onRefresh = { viewModel.load(force = true) },
                             pullToRefreshState = rememberPullToRefreshState(),
                             refreshTexts = listOf(stringResource(R.string.refresh_pulling), stringResource(R.string.refresh_release),
                                 stringResource(R.string.refresh_refresh), stringResource(R.string.refresh_complete)),
-                            contentPadding = padding,
+                            contentPadding = PaddingValues(
+                                top = barHeight + topGap / 2,
+                                start = padding.calculateStartPadding(direction),
+                                end = padding.calculateEndPadding(direction),
+                                bottom = padding.calculateBottomPadding(),
+                            ),
                         ) {
                             LazyColumn(state = listState, modifier = Modifier.fillMaxSize().scrollEndHaptic()
                                 .appBarOverscroll(scroll).nestedScroll(scroll.nestedScrollConnection),
-                                contentPadding = PaddingValues(top = padding.calculateTopPadding() + 20.dp,
+                                contentPadding = PaddingValues(top = barHeight + topGap,
                                     start = padding.calculateStartPadding(direction), end = padding.calculateEndPadding(direction),
                                     bottom = bottomPadding + 80.dp), overscrollEffect = null) {
                                 if (apps.error.isNotBlank()) item("error") {
