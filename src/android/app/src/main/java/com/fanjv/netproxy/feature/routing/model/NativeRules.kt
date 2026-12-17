@@ -200,7 +200,8 @@ internal data class NativeRules(val root: JsonObject) {
         }
 
         private fun JsonElement.isSetRule() = this is JsonObject && "rule_set" in this &&
-            keys.all { it in setOf("type", "action", "outbound", "server", "rule_set") }
+            keys.all { it in setOf("type", "action", "outbound", "server", "rule_set") ||
+                (it == "no_drop" && this["action"] == JsonPrimitive("reject")) }
 
         private fun JsonElement?.values(): List<JsonElement> = when (this) {
             null -> emptyList()

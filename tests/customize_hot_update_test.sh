@@ -634,7 +634,7 @@ test_native_catalog_lock() (
     NETPROXY_MODULE_DIR="$LIVE" timeout 1 "$DAEMON" check && return 1
     [ "$?" -eq 124 ]
   }
-  printf '%s\n' '{"outbounds":[{"type":"direct","tag":"direct"}],"route":{"auto_detect_interface":true}}' > "$LIVE/config/singbox/config.json"
+  printf '%s\n' '{"services":[{"type":"api","listen":"127.0.0.1","listen_port":9091,"secret":"test-only"}],"outbounds":[{"type":"direct","tag":"direct"}],"route":{"auto_detect_interface":true}}' > "$LIVE/config/singbox/config.json"
   (
     digest="$(printf '%s\000root' "$LIVE/data/catalog" | sha256sum | cut -c1-16)"
     exec 5>"$LIVE/data/.catalog.netproxy-$digest.lock"
@@ -644,7 +644,6 @@ test_native_catalog_lock() (
   cp "$DAEMON" "$STAGE/bin/netproxyd"
   cp "$NETPROXY_TEST_SINGBOX" "$STAGE/bin/sing-box"
   chmod +x "$STAGE/bin/sing-box"
-  printf '%s\n' '{"outbounds":[{"type":"direct","tag":"direct"}],"route":{"auto_detect_interface":true}}' > "$LIVE/config/singbox/config.json"
   export NETPROXY_DEV_ROOT="$WORKDIR/state"
   with_user_data_locks copy_user_data_locked verify
   cp "$STAGE/config/singbox/config.json" "$WORKDIR/verified.json"
