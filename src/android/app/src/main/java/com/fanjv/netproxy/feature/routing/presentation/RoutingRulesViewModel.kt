@@ -12,6 +12,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import com.fanjv.netproxy.core.config.text
 import com.fanjv.netproxy.feature.routing.model.NativeRules
+import com.fanjv.netproxy.feature.routing.model.RuleDns
 import com.fanjv.netproxy.feature.routing.model.RuleTarget
 import com.fanjv.netproxy.feature.routing.model.RuleField
 import com.fanjv.netproxy.feature.routing.model.RuleInputError
@@ -39,9 +40,11 @@ internal data class RuleDraft(
     val text: String = "",
     val policyTag: String? = null,
     val insertion: Int? = null,
-    val syncDns: Boolean = index == null,
+    val dns: RuleDns = if (index == null) RuleDns.Follow else RuleDns.Unchanged,
     val reviewInsertion: Boolean = false,
-)
+) {
+    val outbound get() = policyTag ?: target.tag
+}
 
 internal data class RuleFileState(
     val document: NativeRules? = null,
@@ -75,17 +78,19 @@ internal data class RoutingRulesState(
     val canAdd get() = editable
 
     fun canSave(draft: RuleDraft) = editable && (draft.target != RuleTarget.Policy ||
-        draft.policyTag in policyTargets) && (draft.index != null || ruleInsertion(draft) != null)
+        draft.policyTag in policyTargets) && (draft.index != null || ruleInsertion(draft) != null) && !dnsConflict(draft)
 
-    fun dnsSyncAvailable(draft: RuleDraft): Boolean {
-        val field = draft.field?.takeIf { it.isDomain } ?: return false
-        val document = file.document ?: return false
-        val tag = draft.policyTag ?: draft.target.tag
-        return when (field.inputError(draft.text)) {
-            null -> document.canSync(draft.index, field.policyRule(draft.text, tag))
-            RuleInputError.Empty -> document.supportsDnsSync(draft.index, tag)
-            else -> false
-        }
+    fun dnsOptions(draft: RuleDraft): List<RuleDns> =
+        if (draft.field?.isDomain == true) file.document?.dnsOptions(draft.index, draft.outbound).orEmpty()
+        else emptyList()
+
+    fun dnsChoice(draft: RuleDraft): RuleDns = draft.dns.takeIf { it in dnsOptions(draft) } ?: RuleDns.Unchanged
+
+    fun dnsConflict(draft: RuleDraft): Boolean {
+        val field = draft.field ?: return false
+        val choice = dnsChoice(draft)
+        return choice != RuleDns.Unchanged && field.inputError(draft.text) == null &&
+            file.document?.canSetDns(draft.index, field.policyRule(draft.text, draft.outbound), choice) == false
     }
 
     fun needsInsertion(draft: RuleDraft) = draft.index == null &&
@@ -229,8 +234,13 @@ internal class RoutingRulesViewModel(
         fallback.copy(requiresReload = true, error = error.userMessage())
     }
 
-    fun setSyncDns(value: Boolean) {
-        if (state.value.editable) mutableState.update { it.copy(draft = it.draft?.copy(syncDns = value)) }
+    fun selectDns(choice: RuleDns) {
+        mutableState.update { current ->
+            val draft = current.draft
+            if (current.editable && current.deleting == null && draft != null && choice in current.dnsOptions(draft)) {
+                current.copy(draft = draft.copy(dns = choice))
+            } else current
+        }
     }
 
     fun add(editor: RuleEditor? = state.value.editor) {
@@ -250,7 +260,8 @@ internal class RoutingRulesViewModel(
         if (RuleTarget.from(tag) != identity.target) return
         mutableState.update { it.copy(draft = RuleDraft(identity.target, identity.index, simple.field,
             simple.values.joinToString("\n"), tag.takeIf { identity.target == RuleTarget.Policy },
-            syncDns = document.pairedIndex(identity.index) != null), inputError = null, file = it.file.copy(error = "")) }
+            dns = if (document.pairedIndex(identity.index) != null) RuleDns.Follow else RuleDns.Unchanged),
+            inputError = null, file = it.file.copy(error = "")) }
     }
 
     fun updateDraft(field: RuleField, text: String) {
@@ -302,9 +313,8 @@ internal class RoutingRulesViewModel(
             return
         }
         val document = requireNotNull(current.file.document)
-        val rule = field.policyRule(draft.text, draft.policyTag ?: draft.target.tag)
-        val sync = draft.syncDns && field.isDomain && document.canSync(draft.index, rule)
-        apply(document.change(draft.index, rule, current.ruleInsertion(draft), sync))
+        val rule = field.policyRule(draft.text, draft.outbound)
+        apply(document.change(draft.index, rule, current.ruleInsertion(draft), current.dnsChoice(draft)))
     }
 
     fun delete() {
@@ -312,7 +322,8 @@ internal class RoutingRulesViewModel(
         val identity = current.deleting ?: return
         if (!current.editable) return
         val document = requireNotNull(current.file.document)
-        apply(document.change(identity.index, null, sync = document.pairedIndex(identity.index) != null))
+        val dnsChoice = if (document.pairedIndex(identity.index) != null) RuleDns.Follow else RuleDns.Unchanged
+        apply(document.change(identity.index, null, dnsChoice = dnsChoice))
     }
 
     private fun apply(document: NativeRules) {

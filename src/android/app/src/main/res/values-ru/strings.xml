@@ -645,8 +645,12 @@
     <string name="routing_delete_hint">Остальные правила останутся без изменений.</string>
     <string name="routing_raw">Изменить JSON конфигурации</string>
     <string name="routing_invalid_document">Проверьте route.rules и dns.rules в редакторе JSON.</string>
-    <string name="routing_only">Только маршрут</string>
-    <string name="routing_sync_dns">Синхронизировать домен</string>
+    <string name="routing_dns_follow">По маршруту</string>
+    <string name="routing_dns_proxy">Разрешать через прокси</string>
+    <string name="routing_dns_direct">Разрешать напрямую</string>
+    <string name="routing_dns_reject">Отклонять запросы DNS</string>
+    <string name="routing_dns_unchanged">Не менять DNS</string>
+    <string name="routing_dns_conflict">Изменение DNS конфликтует с существующими правилами. Выберите «Не менять DNS» или отредактируйте правила в JSON.</string>
     <string name="routing_delete_dns">Соответствующее правило DNS также будет удалено.</string>
     <string name="routing_empty">Нет пользовательских правил</string>
     <string name="routing_empty_hint">Добавьте правило для приложения, домена, IP-адреса или порта.</string>

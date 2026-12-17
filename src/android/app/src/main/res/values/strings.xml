@@ -645,8 +645,12 @@
     <string name="routing_delete_hint">Other rules will remain unchanged.</string>
     <string name="routing_raw">Edit configuration JSON</string>
     <string name="routing_invalid_document">Check route.rules and dns.rules in the JSON editor.</string>
-    <string name="routing_only">Route only</string>
-    <string name="routing_sync_dns">Sync domain rule</string>
+    <string name="routing_dns_follow">Follow route</string>
+    <string name="routing_dns_proxy">Resolve through proxy</string>
+    <string name="routing_dns_direct">Resolve directly</string>
+    <string name="routing_dns_reject">Reject DNS queries</string>
+    <string name="routing_dns_unchanged">Do not change DNS</string>
+    <string name="routing_dns_conflict">This DNS change conflicts with existing rules. Choose “Do not change DNS” or edit the rules in JSON.</string>
     <string name="routing_delete_dns">Also delete the matching DNS rule? The two rules will be removed together.</string>
     <string name="routing_empty">No custom rules</string>
     <string name="routing_empty_hint">Add a rule for an app, domain, IP address or port.</string>

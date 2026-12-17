@@ -41,6 +41,7 @@ import com.fanjv.netproxy.core.ui.component.DialogActionRole
 import com.fanjv.netproxy.core.ui.component.groupedCardSection
 import com.fanjv.netproxy.core.ui.component.dialogTextFieldColors
 import com.fanjv.netproxy.feature.routing.model.RuleTarget
+import com.fanjv.netproxy.feature.routing.model.RuleDns
 import com.fanjv.netproxy.feature.routing.model.RuleField
 import com.fanjv.netproxy.feature.routing.model.simpleRule
 import kotlinx.serialization.json.JsonArray
@@ -227,23 +228,20 @@ internal fun RoutingRuleEditorSheet(
                                 }
                             }
                         })
-                        add(CardItem("dns") {
-                            val available = state.dnsSyncAvailable(draft)
-                            val dnsTarget = when (draft.target) {
-                                RuleTarget.Direct -> RuleTarget.Direct
-                                RuleTarget.Block -> RuleTarget.Block
-                                else -> RuleTarget.Proxy
-                            }
-                            val choices = buildList {
-                                add(stringResource(R.string.routing_only))
-                                if (field.isDomain) add("${stringResource(R.string.routing_sync_dns)} · ${stringResource(dnsTarget.title())}")
-                            }
+                        val dnsOptions = state.dnsOptions(draft)
+                        if (dnsOptions.isNotEmpty()) add(CardItem("dns") {
                             AppDropdown(
                                 title = "DNS",
-                                items = choices,
-                                selectedIndex = if (available && draft.syncDns) 1 else 0,
-                                enabled = enabled && available,
-                                onSelectedIndexChange = { viewModel.setSyncDns(it == 1) },
+                                items = dnsOptions.map { stringResource(it.label()) },
+                                selectedIndex = dnsOptions.indexOf(state.dnsChoice(draft)),
+                                enabled = enabled,
+                                onSelectedIndexChange = { viewModel.selectDns(dnsOptions[it]) },
+                            )
+                            if (state.dnsConflict(draft)) Text(
+                                stringResource(R.string.routing_dns_conflict),
+                                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                                color = MiuixTheme.colorScheme.error,
+                                style = MiuixTheme.textStyles.footnote2,
                             )
                         })
                         if (placementDocument != null) add(CardItem("position") {
@@ -350,6 +348,14 @@ internal fun RoutingRuleEditorSheet(
             }
         }
     }
+}
+
+private fun RuleDns.label(): Int = when (this) {
+    RuleDns.Follow -> R.string.routing_dns_follow
+    RuleDns.Proxy -> R.string.routing_dns_proxy
+    RuleDns.Direct -> R.string.routing_dns_direct
+    RuleDns.Reject -> R.string.routing_dns_reject
+    RuleDns.Unchanged -> R.string.routing_dns_unchanged
 }
 
 @Composable

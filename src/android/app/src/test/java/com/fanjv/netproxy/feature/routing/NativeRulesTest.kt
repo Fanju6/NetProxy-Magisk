@@ -1,6 +1,7 @@
 package com.fanjv.netproxy.feature.routing
 
 import com.fanjv.netproxy.feature.routing.model.NativeRules
+import com.fanjv.netproxy.feature.routing.model.RuleDns
 import com.fanjv.netproxy.feature.routing.model.RuleField
 import com.fanjv.netproxy.feature.routing.model.RuleInputError
 import com.fanjv.netproxy.feature.routing.model.SimpleRule
@@ -18,17 +19,17 @@ class NativeRulesTest {
         val doc = NativeRules.parse(File("../../module/config/singbox/config.json").readText())
         assertEquals(4, doc.automaticInsertion)
         val rule = RuleField.DomainSuffix.policyRule("example.org", "direct")
-        val added = doc.change(null, rule, sync = true)
+        val added = doc.change(null, rule, dnsChoice = RuleDns.Follow)
         assertEquals(2, added.pairedIndex(4))
         assertEquals("direct", added.rules[4].policyRule()?.first)
-        assertEquals(doc, added.change(4, null, sync = true))
+        assertEquals(doc, added.change(4, null, dnsChoice = RuleDns.Follow))
         val duplicate = added.change(null, rule)
         assertNull(duplicate.pairedIndex(4))
-        assertFalse(duplicate.canSync(4, rule))
-        val updated = added.change(4, RuleField.Domain.policyRule("other.test", "block"), sync = true)
+        assertFalse(duplicate.canSetDns(4, rule, RuleDns.Follow))
+        val updated = added.change(4, RuleField.Domain.policyRule("other.test", "block"), dnsChoice = RuleDns.Follow)
         assertEquals(2, updated.pairedIndex(4))
-        assertEquals(doc, updated.change(4, null, sync = true))
-        val cidr = updated.change(4, RuleField.IpCidr.policyRule("192.0.2.0/24", "Proxy"), sync = true)
+        assertEquals(doc, updated.change(4, null, dnsChoice = RuleDns.Follow))
+        val cidr = updated.change(4, RuleField.IpCidr.policyRule("192.0.2.0/24", "Proxy"), dnsChoice = RuleDns.Follow)
         assertEquals(doc.root["dns"], cidr.root["dns"])
     }
 
@@ -40,11 +41,38 @@ class NativeRulesTest {
             """{"action":"evaluate","server":"dns-proxy"}""",
         )) {
             val doc = NativeRules.parse("""{"route":{"rules":[]},"dns":{"servers":[{"tag":"dns-proxy"}],"rules":[$query]}}""")
-            assertFalse(doc.canSync(null, rule))
+            assertFalse(doc.canSetDns(null, rule, RuleDns.Follow))
             val edited = doc.change(null, rule)
             assertNull(edited.pairedIndex(0))
             assertEquals(doc.root["dns"], edited.root["dns"])
         }
+    }
+
+    @Test fun explicitDnsChoicesWriteNativeRulesIndependentlyOfRoute() {
+        val doc = NativeRules.parse(defaultRoute)
+        val route = RuleField.Domain.policyRule("test.example", "AI")
+        for ((choice, action) in listOf(
+            RuleDns.Follow to """"server":"dns-proxy"""",
+            RuleDns.Proxy to """"server":"dns-proxy"""",
+            RuleDns.Direct to """"server":"dns-direct"""",
+            RuleDns.Reject to """"action":"reject"""",
+        )) {
+            val next = doc.change(null, route, dnsChoice = choice)
+            assertEquals("AI", next.rules.last().policyRule()?.first)
+            assertEquals(
+                Json.parseToJsonElement("""[{"domain":["test.example"],$action}]"""),
+                (next.root["dns"] as kotlinx.serialization.json.JsonObject)["rules"],
+            )
+        }
+        assertEquals(doc.root["dns"], doc.change(null, route).root["dns"])
+    }
+
+    @Test fun unrecognizedDnsTargetsAndUnsafePlacementAreNotOffered() {
+        val partial = NativeRules.parse("""{"route":{},"dns":{"servers":[{"tag":"dns-direct"}]}}""")
+        assertEquals(listOf(RuleDns.Direct, RuleDns.Reject, RuleDns.Unchanged), partial.dnsOptions(null, "AI"))
+        val custom = NativeRules.parse("""{"route":{},"dns":{"rules":[{"action":"evaluate","server":"custom"}]}}""")
+        assertTrue(custom.dnsOptions(null, "direct").isEmpty())
+        assertTrue(NativeRules.parse("""{"route":{}}""").dnsOptions(null, "direct").isEmpty())
     }
 
     @Test fun customRouteNeedsPositionAndPreservesAdvancedRules() {

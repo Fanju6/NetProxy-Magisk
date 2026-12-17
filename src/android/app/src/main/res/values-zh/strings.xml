@@ -675,8 +675,12 @@
     <string name="routing_delete_hint">其他规则保持不变。</string>
     <string name="routing_raw">编辑配置 JSON</string>
     <string name="routing_invalid_document">请在 JSON 编辑器中检查 route.rules 和 dns.rules。</string>
-    <string name="routing_only">仅路由</string>
-    <string name="routing_sync_dns">同步域名规则</string>
+    <string name="routing_dns_follow">跟随路由</string>
+    <string name="routing_dns_proxy">代理解析</string>
+    <string name="routing_dns_direct">直连解析</string>
+    <string name="routing_dns_reject">拒绝查询</string>
+    <string name="routing_dns_unchanged">不修改 DNS</string>
+    <string name="routing_dns_conflict">此 DNS 操作与现有规则冲突。请选择「不修改 DNS」，或在 JSON 中调整规则。</string>
     <string name="routing_delete_dns">将同时删除对应的 DNS 规则。</string>
     <string name="routing_empty">暂无自定义规则</string>
     <string name="routing_empty_hint">添加应用、域名、IP 地址或端口规则。</string>
