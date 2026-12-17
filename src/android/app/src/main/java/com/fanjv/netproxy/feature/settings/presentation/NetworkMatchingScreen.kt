@@ -92,7 +92,7 @@ internal fun NetworkMatchingScreen(
                                 stringResource(R.string.routing_reload_draft), onClick = viewModel::discardWifiAndReload,
                             )
                             SmallTitle(stringResource(R.string.wifi_policy_title),
-                                insideMargin = PaddingValues(start = 14.dp, top = 20.dp, end = 14.dp, bottom = 8.dp))
+                                insideMargin = PaddingValues(start = 14.dp, top = firstSectionTitleTopPadding, end = 14.dp, bottom = 8.dp))
                             AppContentCard {
                                 val modes = listOf("off", "blacklist", "whitelist")
                                 OverlayDropdownPreference(

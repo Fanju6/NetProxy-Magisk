@@ -304,7 +304,7 @@ internal fun AppsScreen(
                         // Read the collapsing bar inset during layout, with one origin for the header and list.
                         val contentPadding = remember(padding, bottomPadding) {
                             object : PaddingValues by PaddingValues(0.dp) {
-                                override fun calculateTopPadding() = padding.calculateTopPadding() + 6.dp
+                                override fun calculateTopPadding() = padding.calculateTopPadding() + 12.dp
                                 override fun calculateBottomPadding() = bottomPadding + 80.dp
                             }
                         }

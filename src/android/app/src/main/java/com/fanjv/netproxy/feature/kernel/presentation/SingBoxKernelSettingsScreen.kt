@@ -30,6 +30,7 @@ import com.fanjv.netproxy.core.ui.component.ContentStatus
 import com.fanjv.netproxy.core.ui.component.TopBarMenuAction
 import com.fanjv.netproxy.core.ui.component.TopBarMoreMenu
 import com.fanjv.netproxy.core.ui.component.groupedCardSection
+import com.fanjv.netproxy.core.ui.component.firstSectionTitleTopPadding
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
 import com.fanjv.netproxy.navigation.LocalNavigator
@@ -136,6 +137,7 @@ internal fun SingBoxKernelSettingsScreen(
                             keyPrefix = "singbox_config",
                             title = { stringResource(R.string.singbox_main_config) },
                             documents = configDocuments,
+                            first = true,
                             onOpen = { navigator.push(Route.JsonEdit(it.id)) },
                         )
                     }
@@ -144,6 +146,7 @@ internal fun SingBoxKernelSettingsScreen(
                             keyPrefix = "singbox_runtime",
                             title = { stringResource(R.string.singbox_runtime_configs) },
                             documents = runtimeDocuments,
+                            first = configDocuments.isEmpty(),
                             onOpen = { navigator.push(Route.JsonEdit(it.id)) },
                         )
                     }
@@ -159,11 +162,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.documentSection(
     keyPrefix: String,
     title: @Composable () -> String,
     documents: List<SingBoxDocument>,
+    first: Boolean,
     onOpen: (SingBoxDocument) -> Unit,
 ) {
     groupedCardSection(
         keyPrefix = keyPrefix,
         title = title,
+        titleTopPadding = if (first) firstSectionTitleTopPadding else 20.dp,
         items = documents.map { document ->
             CardItem(document.id) {
                 ArrowPreference(

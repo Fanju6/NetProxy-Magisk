@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.SmallTitleDefaults
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -96,6 +97,8 @@ fun LazyListScope.groupedCardItems(
         }
     }
 }
+
+internal val firstSectionTitleTopPadding = SmallTitleDefaults.InsideMargin.calculateTopPadding()
 
 fun LazyListScope.groupedCardSection(
     keyPrefix: String,

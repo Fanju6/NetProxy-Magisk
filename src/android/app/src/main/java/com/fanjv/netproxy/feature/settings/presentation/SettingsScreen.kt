@@ -33,6 +33,7 @@ import com.fanjv.netproxy.core.ui.component.BlurredBar
 import com.fanjv.netproxy.core.ui.component.LocalModuleAvailability
 import com.fanjv.netproxy.core.ui.component.CardItem
 import com.fanjv.netproxy.core.ui.component.groupedCardSection
+import com.fanjv.netproxy.core.ui.component.firstSectionTitleTopPadding
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
 import com.fanjv.netproxy.core.ui.component.appBarOverscroll
 import com.fanjv.netproxy.navigation.LocalNavigator
@@ -92,6 +93,7 @@ internal fun SettingsScreen(
                 groupedCardSection(
                     keyPrefix = "settings_entries",
                     title = { stringResource(R.string.settings_section_proxy) },
+                    titleTopPadding = firstSectionTitleTopPadding,
                     items = listOf(
                         CardItem("inbound") {
                             ArrowPreference(
