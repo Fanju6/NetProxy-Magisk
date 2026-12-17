@@ -408,8 +408,8 @@
     <string name="ebpf_data_plane_socket_assign">socket_assign (recomendado)</string>
     <string name="ebpf_data_plane_cgroup">cgroup (compatibilidade)</string>
     <string name="ebpf_data_plane_packet_rewrite">packet_rewrite (compatibilidade)</string>
-    <string name="ebpf_shared_default_interface">Manter a interceptação compartilhada no upstream padrão</string>
-    <string name="ebpf_shared_default_interface_hint">Desativado por padrão. Apenas para gateways de interface única: mantém as interfaces compartilhadas configuradas anexadas quando se tornam o upstream padrão. Não ativa encaminhamento, NAT ou serviços de hotspot.</string>
+    <string name="ebpf_shared_default_interface">Modo de gateway com interface única</string>
+    <string name="ebpf_shared_default_interface_hint">Mantém a interceptação quando a interface compartilhada se torna a saída padrão. Não ativa encaminhamento, NAT ou ponto de acesso.</string>
     <string name="ebpf_local_dns_mode">Modo de DNS local</string>
     <string name="ebpf_shared_dns_mode">Modo de DNS de rede compartilhada</string>
     <string name="ebpf_dns_mode_hijack">Sequestrar primeiro</string>

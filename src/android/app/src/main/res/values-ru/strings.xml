@@ -408,8 +408,8 @@
     <string name="ebpf_data_plane_socket_assign">socket_assign (рекомендуется)</string>
     <string name="ebpf_data_plane_cgroup">cgroup (совместимость)</string>
     <string name="ebpf_data_plane_packet_rewrite">packet_rewrite (совместимость)</string>
-    <string name="ebpf_shared_default_interface">Сохранять перехват общей сети на основном интерфейсе</string>
-    <string name="ebpf_shared_default_interface_hint">По умолчанию выключено. Только для шлюзов с одним интерфейсом: сохраняет перехват на настроенном общем интерфейсе, когда он становится основным восходящим. Не включает пересылку пакетов, NAT или точку доступа.</string>
+    <string name="ebpf_shared_default_interface">Режим шлюза с одним интерфейсом</string>
+    <string name="ebpf_shared_default_interface_hint">Сохраняет перехват трафика общей сети, когда её интерфейс становится основным каналом связи. Не включает пересылку, NAT или точку доступа.</string>
     <string name="ebpf_local_dns_mode">Режим DNS устройства</string>
     <string name="ebpf_shared_dns_mode">Режим DNS общей сети</string>
     <string name="ebpf_dns_mode_hijack">Приоритетный перехват</string>
