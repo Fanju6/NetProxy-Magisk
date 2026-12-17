@@ -186,7 +186,7 @@ func (f *coreFeed) sync() bool {
 		}
 		return changed
 	}
-	client, err := serviceapi.New(f.h.server.options.ServiceAddress, f.h.server.options.ServiceSecret)
+	client, err := f.h.server.options.ServiceAPI.Client()
 	if err != nil {
 		return changed
 	}

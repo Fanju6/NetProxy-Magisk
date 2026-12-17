@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
+	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/serviceapi/apitest"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -169,7 +170,7 @@ func TestReadStatusUsesActualServiceAPIMode(t *testing.T) {
 	withServiceProcess(t, 123)
 
 	status, err := ReadStatus(context.Background(), Options{SingBoxConfig: modeConfigFixture(t, temp, "Rule"),
-		ModuleConfig: moduleConfig, StateFile: stateFile, ServiceAddress: server.URL,
+		ModuleConfig: moduleConfig, StateFile: stateFile, ServiceAPI: apitest.Runtime(t, server.URL),
 		RequestTimeout: time.Second,
 	})
 	if err != nil {
@@ -205,7 +206,7 @@ func TestReadStatusFetchesIndependentServiceAPISnapshotsConcurrently(t *testing.
 	started := time.Now()
 	status, err := ReadStatus(context.Background(), Options{SingBoxConfig: modeConfigFixture(t, temp, "Rule"),
 		CatalogRoot: catalogRoot, ModuleConfig: moduleConfig, StateFile: stateFile,
-		ServiceAddress: server.URL, RequestTimeout: time.Second,
+		ServiceAPI: apitest.Runtime(t, server.URL), RequestTimeout: time.Second,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -229,7 +230,7 @@ func TestReadStatusServiceAPIFailureDoesNotUseConfiguredMode(t *testing.T) {
 	withServiceProcess(t, 123)
 
 	status, err := ReadStatus(context.Background(), Options{SingBoxConfig: modeConfigFixture(t, temp, "RuleAllowAds"),
-		ModuleConfig: moduleConfig, StateFile: stateFile, ServiceAddress: "127.0.0.1:1",
+		ModuleConfig: moduleConfig, StateFile: stateFile, ServiceAPI: apitest.Runtime(t, "127.0.0.1:1"),
 		RequestTimeout: 20 * time.Millisecond,
 	})
 	if err != nil {
@@ -253,7 +254,7 @@ func TestReadStatusEmptyModeAndRecovery(t *testing.T) {
 	defer server.Close()
 	withServiceProcess(t, 123)
 
-	options := Options{SingBoxConfig: modeConfigFixture(t, temp, "Direct"), ModuleConfig: moduleConfig, StateFile: stateFile, ServiceAddress: server.URL, RequestTimeout: time.Second}
+	options := Options{SingBoxConfig: modeConfigFixture(t, temp, "Direct"), ModuleConfig: moduleConfig, StateFile: stateFile, ServiceAPI: apitest.Runtime(t, server.URL), RequestTimeout: time.Second}
 	status, err := ReadStatus(context.Background(), options)
 	if err != nil {
 		t.Fatal(err)
@@ -265,7 +266,7 @@ func TestReadStatusEmptyModeAndRecovery(t *testing.T) {
 	server.Close()
 	server = serviceStatusFixture(t, "Rule", true)
 	defer server.Close()
-	options.ServiceAddress = server.URL
+	options.ServiceAPI = apitest.Runtime(t, server.URL)
 	status, err = ReadStatus(context.Background(), options)
 	if err != nil {
 		t.Fatal(err)
@@ -286,7 +287,7 @@ func TestReadStatusOldSnapshotDoesNotClaimConfiguredMode(t *testing.T) {
 	withServiceProcess(t, 0)
 
 	status, err := ReadStatus(context.Background(), Options{SingBoxConfig: modeConfigFixture(t, temp, "Proxy"),
-		ModuleConfig: moduleConfig, StateFile: stateFile, ServiceAddress: "127.0.0.1:1",
+		ModuleConfig: moduleConfig, StateFile: stateFile, ServiceAPI: apitest.Runtime(t, "127.0.0.1:1"),
 		RequestTimeout: 20 * time.Millisecond,
 	})
 	if err != nil {
@@ -321,7 +322,7 @@ func TestReadModeWithoutService(t *testing.T) {
 	if err := os.WriteFile(moduleConfig, []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	state, err := ReadMode(context.Background(), Options{SingBoxConfig: modeConfigFixture(t, temp, "RuleAllowAds"), ModuleConfig: moduleConfig, ServiceAddress: "127.0.0.1:1"})
+	state, err := ReadMode(context.Background(), Options{SingBoxConfig: modeConfigFixture(t, temp, "RuleAllowAds"), ModuleConfig: moduleConfig, ServiceAPI: apitest.Runtime(t, "127.0.0.1:1")})
 	if err != nil || state.Mode != "RuleAllowAds" || len(state.Available) != 3 || state.RuntimeMode != "" {
 		t.Fatalf("unexpected mode state: %#v, err=%v", state, err)
 	}
@@ -338,7 +339,7 @@ func TestCloseAllConnectionsUnavailable(t *testing.T) {
 	options := Options{
 		CatalogRoot:    catalogRoot,
 		ModuleConfig:   moduleConfig,
-		ServiceAddress: "127.0.0.1:1",
+		ServiceAPI:     apitest.Runtime(t, "127.0.0.1:1"),
 		RequestTimeout: 10 * time.Millisecond,
 	}
 	if err := CloseAllConnections(context.Background(), options); err == nil {

@@ -28,8 +28,8 @@ const targetCoreEnvironment = "NETPROXY_TEST_SINGBOX"
 const targetCoreStaticConfig = `{
   "log": {"disabled": true},
   "dns": {"servers": [{"type": "local", "tag": "dns-local"}], "final": "dns-local"},
-  "experimental": {"clash_api": {"external_controller": "127.0.0.1:9999", "secret": "singbox"}},
-  "services": [{"type": "api", "listen": "127.0.0.1", "listen_port": 9090, "secret": "singbox"}],
+  "experimental": {"clash_api": {"external_controller": "127.0.0.1:9092", "secret": "NETPROXY"}},
+  "services": [{"type": "api", "listen": "127.0.0.1", "listen_port": 9091, "secret": "NETPROXY"}],
   "inbounds": [{"type": "mixed", "tag": "user-mixed", "listen": "127.0.0.1", "listen_port": 1080}],
   "outbounds": [
     {"type": "selector", "tag": "Proxy", "outbounds": ["direct"], "use_all_providers": true, "default": "direct"},

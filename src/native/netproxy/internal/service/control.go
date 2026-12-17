@@ -33,8 +33,7 @@ type Options struct {
 	ProgressDir    string
 	WorkerPIDFile  string
 	SingBoxPath    string
-	ServiceAddress string
-	ServiceSecret  string
+	ServiceAPI     *serviceapi.Runtime
 	RequestTimeout time.Duration
 }
 
@@ -238,12 +237,6 @@ func normalizeOptions(options Options) Options {
 	if options.SingBoxConfig == "" {
 		options.SingBoxConfig = paths.SingBoxConfig(layout.SingBoxDir())
 	}
-	if options.ServiceAddress == "" {
-		options.ServiceAddress = "127.0.0.1:9090"
-	}
-	if options.ServiceSecret == "" {
-		options.ServiceSecret = "singbox"
-	}
 	if options.RequestTimeout <= 0 {
 		options.RequestTimeout = 8 * time.Second
 	}
@@ -258,7 +251,7 @@ func normalizeOptions(options Options) Options {
 
 func newClient(ctx context.Context, options Options) (*serviceapi.Client, context.Context, context.CancelFunc, error) {
 	options = normalizeOptions(options)
-	client, err := serviceapi.New(options.ServiceAddress, options.ServiceSecret)
+	client, err := options.ServiceAPI.Client()
 	if err != nil {
 		return nil, nil, nil, err
 	}

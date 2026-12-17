@@ -33,7 +33,7 @@ func inboundApplyFixture(t *testing.T, backend string, running bool) (Options, [
 		t.Fatal("意外调用 configRestoreReload")
 		return nil
 	}
-	if err := os.WriteFile(destination, []byte(`{"route":{"auto_detect_interface":true},"inbounds":[{"type":"mixed","tag":"user-mixed","listen":"127.0.0.1","listen_port":1080}]}`), 0o600); err != nil {
+	if err := os.WriteFile(destination, []byte(`{`+testAPIField+`,"route":{"auto_detect_interface":true},"inbounds":[{"type":"mixed","tag":"user-mixed","listen":"127.0.0.1","listen_port":1080}]}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	content := []byte(strings.Replace(testInboundConfig, `"backend": "ebpf"`, `"backend": "`+backend+`"`, 1))

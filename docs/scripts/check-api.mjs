@@ -8,7 +8,7 @@ import Ajv from 'ajv/dist/2020.js'
 
 const spec = JSON.parse(readFileSync(new URL('../public/openapi.json', import.meta.url)))
 assert.match(spec.openapi, /^3\.1\.\d+$/)
-assert.deepEqual(spec.security, [{ bearerAuth: [] }])
+assert.deepEqual(spec.security, [{ bearerAuth: [] }, {}])
 assert.equal(spec.components.securitySchemes.bearerAuth.scheme, 'bearer')
 const ajv = new Ajv({ strictTypes: false, strictRequired: false })
 const validators = new Map()

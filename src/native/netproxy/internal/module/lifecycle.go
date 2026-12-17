@@ -150,7 +150,7 @@ func StartService(ctx context.Context, options Options) (err error) {
 		if state.PID == int64(pid) && state.CoreStartedAtMillis == startedAt && state.ActiveBackend != "" {
 			identity = append(identity, ServiceIdentity{state.ActiveBackend, startedAt})
 		}
-		if _, err := applyConfiguredNetwork(ctx, options, reloadNetworkConfig); err != nil {
+		if _, err := applyConfiguredNetwork(ctx, options, reloadWithTransaction); err != nil {
 			return err
 		}
 		// 网络策略可能已经重载实例，不能再写回重载前的启动身份。
@@ -294,9 +294,6 @@ func ReloadService(ctx context.Context, options Options) (err error) {
 	if pid <= 0 {
 		return errors.New("sing-box 未运行，无法重新加载")
 	}
-	if _, err := serviceStartedAtMillis(ctx, options); err != nil {
-		return readyFailure(err)
-	}
 	configured, err := inbound.Load(options.InboundConfig)
 	if err != nil {
 		return err
@@ -305,25 +302,53 @@ func ReloadService(ctx context.Context, options Options) (err error) {
 		return &inbound.ValidationError{Diagnostics: []inbound.Diagnostic{{Level: "error", Code: "inbound.restart_required", Message: "运行后端与配置不同，请通过入站设置切换或重启服务"}}}
 	}
 	logService(options, "INFO", "service.reload", "started", "重新加载 sing-box 配置")
-	prepared, err := Prepare(ctx, options)
+	return reloadWithTransaction(ctx, options)
+}
+
+// 手动重载和网络切换没有外层配置事务，校验通过后才标记运行实例可能受影响。
+func reloadWithTransaction(ctx context.Context, options Options) error {
+	transaction, err := beginConfigApply(options, options.ModuleConfig)
 	if err != nil {
-		return fmt.Errorf("重新加载配置生成失败: %w", err)
-	}
-	if err := checkPreparedConfiguration(ctx, options, prepared); err != nil {
 		return err
 	}
-	return reloadPreparedService(ctx, options, prepared)
+	if options.networkEvaluation != nil {
+		transaction.journal.Mode = options.networkEvaluation.RuntimeMode
+	}
+	prepared, previous, err := prepareReload(ctx, options)
+	if err == nil {
+		err = transaction.setPhase("reload_started")
+	}
+	if err != nil {
+		return errors.Join(err, transaction.rollback())
+	}
+	if err := reloadPreparedService(ctx, options, prepared, previous); err != nil {
+		return rollbackConfigApply(options, transaction, err)
+	}
+	if err := transaction.commit(); err != nil {
+		return rollbackConfigApply(options, transaction, err)
+	}
+	return nil
 }
 
 func reloadAppliedConfig(ctx context.Context, options Options) error {
-	prepared, err := Prepare(ctx, options)
+	prepared, previous, err := prepareReload(ctx, options)
 	if err != nil {
-		return fmt.Errorf("重新加载配置生成失败: %w", err)
-	}
-	if err := checkPreparedConfiguration(ctx, options, prepared); err != nil {
 		return err
 	}
-	return reloadPreparedService(ctx, options, prepared)
+	return reloadPreparedService(ctx, options, prepared, previous)
+}
+
+func prepareReload(ctx context.Context, options Options) (PrepareResult, int64, error) {
+	// Prepare 会替换运行配置，必须先从旧实例取得身份。
+	previous, err := serviceStartedAtMillis(ctx, options)
+	if err != nil {
+		return PrepareResult{}, 0, readyFailure(err)
+	}
+	prepared, err := Prepare(ctx, options)
+	if err != nil {
+		return PrepareResult{}, 0, fmt.Errorf("重新加载配置生成失败: %w", err)
+	}
+	return prepared, previous, checkPreparedConfiguration(ctx, options, prepared)
 }
 
 func startAppliedConfig(ctx context.Context, options Options) error {
@@ -345,19 +370,19 @@ func reloadConfigSnapshot(ctx context.Context, options Options, journal configAp
 	if !service.ProcessRunning(options.SingBoxPath) {
 		return startPreparedService(ctx, options, prepared)
 	}
-	return reloadPreparedService(ctx, options, prepared)
+	previous, err := serviceStartedAtMillis(ctx, options)
+	if err != nil {
+		return readyFailure(err)
+	}
+	return reloadPreparedService(ctx, options, prepared, previous)
 }
 
-func reloadPreparedService(ctx context.Context, options Options, prepared PrepareResult) error {
+func reloadPreparedService(ctx context.Context, options Options, prepared PrepareResult, oldStartedAtMillis int64) error {
 	options.networkEvaluation = prepared.Network
 	state, _ := ReadServiceState(options.StateFile)
 	pid := service.FindProcess(options.SingBoxPath, int(state.PID))
 	if pid <= 0 {
 		return errors.New("sing-box 未运行，无法重新加载")
-	}
-	oldStartedAtMillis, err := serviceStartedAtMillis(ctx, options)
-	if err != nil {
-		return readyFailure(err)
 	}
 	oldStartedAt := oldStartedAtMillis / 1000
 	if err := writeServiceState(options.StateFile, "starting", int64(pid), oldStartedAt, 0, ""); err != nil {
@@ -516,7 +541,11 @@ func newSingBoxCommand(options Options, prepared PrepareResult) (*exec.Cmd, *os.
 func checkPreparedConfiguration(ctx context.Context, options Options, prepared PrepareResult) error {
 	command := exec.CommandContext(ctx, options.SingBoxPath, "check", "--disable-color", "-c", prepared.Config)
 	command.Dir = options.SingBoxDir
-	return runCoreCheck(ctx, command, "sing-box 配置检查失败")
+	if err := runCoreCheck(ctx, command, "sing-box 配置检查失败"); err != nil {
+		return err
+	}
+	_, err := serviceapi.Load(prepared.Config)
+	return err
 }
 
 func runCoreCheck(ctx context.Context, command *exec.Cmd, message string) error {
@@ -537,11 +566,15 @@ func runCoreCheck(ctx context.Context, command *exec.Cmd, message string) error 
 }
 
 func serviceStartedAtMillis(ctx context.Context, options Options) (int64, error) {
-	client, err := serviceapi.New(options.ServiceAddress, options.ServiceSecret)
+	client, err := options.ServiceAPI.Client()
 	if err != nil {
 		return 0, err
 	}
 	defer client.Close()
+	return probeStartedAt(ctx, client)
+}
+
+func probeStartedAt(ctx context.Context, client *serviceapi.Client) (int64, error) {
 	requestContext, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	startedAt, err := client.Ready(requestContext)
@@ -555,6 +588,22 @@ func serviceStartedAtMillis(ctx context.Context, options Options) (int64, error)
 }
 
 func waitForServiceReady(ctx context.Context, options Options, pid int, timeout time.Duration, previousStartedAtMillis int64) (int64, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, readyFailure(err)
+	}
+	active := options.ServiceAPI
+	if active == nil {
+		return 0, errors.New("缺少 Service API 运行配置")
+	}
+	candidate, err := serviceapi.Load(active.Config)
+	if err != nil {
+		return 0, readyFailure(err)
+	}
+	client, err := candidate.Client()
+	if err != nil {
+		return 0, readyFailure(err)
+	}
+	defer client.Close()
 	probe, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	ticker := time.NewTicker(200 * time.Millisecond)
@@ -564,8 +613,9 @@ func waitForServiceReady(ctx context.Context, options Options, pid int, timeout 
 		if !serviceProcessAlive(pid) {
 			return 0, &lifecycleFailure{"service.core_exit", "sing-box 进程在就绪前退出", lastError}
 		}
-		if startedAt, err := serviceStartedAtMillis(probe, options); err == nil {
+		if startedAt, err := probeStartedAt(probe, client); err == nil {
 			if previousStartedAtMillis == 0 || startedAt != previousStartedAtMillis {
+				active.Activate(candidate)
 				return startedAt, nil
 			}
 			lastError = errUnchangedCore
@@ -671,6 +721,9 @@ func restoreReloadState(options Options, pid int, startedAt int64, code string, 
 }
 
 func cleanupRuntimeFiles(options Options) error {
+	if options.ServiceAPI != nil {
+		options.ServiceAPI.Activate(nil)
+	}
 	err := os.Remove(paths.RuntimeConfig(options.RuntimeDir))
 	if os.IsNotExist(err) {
 		return nil

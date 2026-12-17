@@ -244,7 +244,7 @@ Go 生命周期控制器只将 `runtime/config.json` 传给核心。该只读文
 
 ### 模块 HTTP 与 SSE
 
-- `config/api.json` 保存 listen、随机 256 bit secret 和 allow_origins（权限 0600）。默认 HTTP 127.0.0.1:9091；0.0.0.0 显式开放私网 IPv4。校验实际 Host、精确 Origin 与 Bearer，禁止通配 CORS 和 URL 凭据。Android 通过固定签名私有 Provider 接收凭据；禁止凭据进入日志、诊断或遥测。HTTP 不认证服务端，不能抵御端口冒用或窃听。
+- `config/api.json` 保存 listen、secret 和 allow_origins（权限 0600）。默认 HTTP 127.0.0.1:9090，默认密钥 `NETPROXY`，默认允许任意来源，监听与跨域配置独立于密钥；0.0.0.0 显式开放私网 IPv4。校验实际 Host 和来源规则；允许单通配符，显式空密钥关闭 Bearer 校验，禁止 URL 凭据。Android 通过固定签名私有 Provider 接收凭据；禁止凭据进入日志、诊断或遥测。HTTP 不认证服务端，不能抵御端口冒用或窃听。
 - 公开接口以 [OpenAPI 3.1](docs/public/openapi.json) 为准。JSON 响应固定返回 `schema=1`、`ok`、`code`、`message`、`data`，二进制下载和 SSE 独立编码。配置保存校验 revision。客户端断线不取消已接受写入；服务关闭停止准入，并等待有界事务收尾。上传与下载仅使用服务端私有临时文件或内容接口，不接受设备路径。SSE 只在有订阅者时共享核心流，先发完整快照；旧核心启动身份的帧必须丢弃，慢客户端不得无限缓存。
 - HTTP 的 `HEAD` 不进入领域函数或 SSE。节点添加、编辑与导入直接传内容，复用领域事务，不落临时输入文件。SSE 文件事件按相关主题合并刷新，溢出必须重新校准快照；监听失效必须断开，不能保持连接却静默漏报。
 - HTTP 请求体统一上限 4 MiB，超限返回 `api.body_too_large` 与 413；API 监听失败或意外退出按 1–30 秒退避恢复，不需要重启核心。
@@ -255,14 +255,14 @@ Go 生命周期控制器只将 `runtime/config.json` 传给核心。该只读文
 
 ### 核心接口
 
-- Service API 与 Clash API 的固定监听和密钥位于 `config/singbox/config.json` 的 `services` 与 `experimental.clash_api`。不要重新引入运行时随机 bootstrap。
+- Service API 与 Clash API 的监听地址和密钥分别由 `config/singbox/config.json` 的 `services` 与 `experimental.clash_api` 定义。守护进程从运行配置解析 Service API，重载时仅在确认新核心身份后切换端点。
 
 当前控制入口是稳定产品契约：
 
 | 接口 | 本机客户端地址 | 用途 |
 |---|---|---|
-| Service API | `127.0.0.1:9090` | 核心状态、流量、节点组、选择和测速 |
-| Clash API | `127.0.0.1:9999` | 第三方 Clash 客户端 |
+| Service API | `127.0.0.1:9091` | 核心状态、流量、节点组、选择和测速 |
+| Clash API | `127.0.0.1:9092` | 第三方 Clash 客户端 |
 
 静态配置默认只监听 `127.0.0.1`，本机客户端统一通过 loopback 访问；配置文件使用固定密钥 `singbox`。需要 LAN 控制时必须显式修改监听范围并同步评估鉴权和网络安全影响，不能只改一端。
 

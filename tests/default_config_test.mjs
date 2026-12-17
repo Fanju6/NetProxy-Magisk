@@ -29,11 +29,13 @@ test('默认配置只提供 Proxy 和 Auto 策略组，并保留模式与 DNS �
   expected.route.default_http_client = 's-download'
   expected.log.output = 'stderr'
   expected.experimental.cache_file.path = '/data/adb/modules/netproxy/data/singbox/cache.db'
-  expected.experimental.clash_api.external_controller = '127.0.0.1:9999'
+  expected.experimental.clash_api.external_controller = '127.0.0.1:9092'
   delete expected.experimental.clash_api.external_ui
   delete expected.experimental.clash_api.external_ui_download_url
   expected.services[0].listen = '127.0.0.1'
-  expected.services[0].listen_port = 9090
+  expected.services[0].listen_port = 9091
+  expected.services[0].secret = 'NETPROXY'
+  expected.experimental.clash_api.secret = 'NETPROXY'
   delete expected.services[0].dashboard
   expected.inbounds = expected.inbounds.filter(inbound => inbound.type !== 'ebpf')
   expected.inbounds[0].listen = '127.0.0.1'

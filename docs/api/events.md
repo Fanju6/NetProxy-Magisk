@@ -7,7 +7,7 @@
 ```js
 async function watch(address, secret, signal, receive) {
   const response = await fetch(address + '/api/v1/events?topics=status,traffic', {
-    headers: { Authorization: 'Bearer ' + secret },
+    headers: secret ? { Authorization: 'Bearer ' + secret } : {},
     credentials: 'omit', redirect: 'error', signal
   })
   if (!response.ok) throw new Error(String(response.status))

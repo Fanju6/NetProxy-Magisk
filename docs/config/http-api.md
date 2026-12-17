@@ -4,33 +4,35 @@
 
 模块 HTTP API 管理持久配置、Catalog、订阅和服务生命周期。Android 管理器使用此接口，核心停止时仍可读取、编辑和修复配置。
 
-sing-box Service API 位于 9090，负责核心运行时；模块 HTTP API 默认位于 9091，两者的凭据与生命周期独立。
+sing-box Service API 默认位于 9091，负责核心运行时；模块 HTTP API 默认位于 9090，两者的凭据与生命周期独立。
 
 ## 连接与升级
 
-默认地址 `http://127.0.0.1:9091`。官方 Android 管理器通过固定签名的私有 Provider 自动接收地址和密钥，不申请 Root。自定义端口后，可点击仪表盘连接失败卡片填写新的回环 HTTP 地址。
+默认地址 `http://127.0.0.1:9090`。官方 Android 管理器通过固定签名的私有 Provider 自动接收地址和密钥，不申请 Root。自定义端口后，可点击仪表盘连接失败卡片填写新的回环 HTTP 地址。
 
-模块与管理器须同步升级并重启。没有 HTTPS 回退，不读取或迁移旧身份目录。首次启动生成 `config/api.json`（0600），以后保留已有配置；格式或权限错误时不会自动覆盖。用 Root 编辑并重启设备生效。示意如下，保留文件内实际生成的密钥：
+模块与管理器须同步升级并重启。没有 HTTPS 回退，不读取或迁移旧身份目录。首次启动生成 `config/api.json`（0600），以后保留已有配置；格式或权限错误时不会自动覆盖。用 Root 编辑并重启设备生效。示意如下，已有自定义密钥请保留：
 
 ```json
 {
-  "listen": "127.0.0.1:9091",
-  "secret": "<随机 32 字节，64 位小写十六进制>",
+  "listen": "127.0.0.1:9090",
+  "secret": "NETPROXY",
   "allow_origins": []
 }
 ```
 
-- 本机可用 127.0.0.1 或 [::1]。显式改为 `0.0.0.0:9091` 开放所有 IPv4 接口，仅允许回环或私网到私网的访问。Android 仍使用 127.0.0.1。远端填写设备私网 IP 和端口，Host 必须与目标一致。
+- 默认密钥公开，同机其他应用也能调用管理接口。建议立即更换独立强密钥（8–256 位英文字母、数字或 `._~+/-`）。监听地址与跨域来源可独立设置。使用公开密钥开放局域网时，能访问接口的其他设备也能控制模块。
+- 本机可用 127.0.0.1 或 [::1]。显式改为 `0.0.0.0:9090` 开放所有 IPv4 接口，仅允许回环或私网到私网的访问。Android 仍使用 127.0.0.1。远端填写设备私网 IP 和端口，Host 必须与目标一致。
 - 仅在可信网络开启。私网可能包括 VPN、热点等，不等于可信 Wi-Fi。HTTP 无加密和服务端身份验证，链路监听者或抢占本机端口的应用可能取得完整管理权限。不要映射公网；疑似泄露时更换随机密钥并重启。
-- 网页另需明确授权，例如 `"allow_origins":["https://panel.example.org"]`，不可使用通配符、路径或尾斜杠。只信任能托管完整管理密钥的网站。CORS 不是鉴权，非浏览器客户端不依赖它。
+- `allow_origins` 省略、空数组或包含 `"*"` 时允许任意来源。可用 `["https://panel.example.org"]` 限定来源，也支持单个通配符，如 `["https://*.example.org"]`。CORS 不是鉴权。
+- 显式设置 `"secret": ""` 会关闭 REST 和 SSE 的鉴权，缺失或 null 则拒绝加载。空密钥或公开默认密钥配合通配 CORS 时，能访问接口的网页可以控制模块，即使只监听本机也有风险。
 - 允许匹配来源的 OPTIONS 预检和私网访问预检。浏览器仍可能要求本地网络权限，或因 HTTPS 页面访问 HTTP 的混合内容策略阻止请求。授权来源不能绕过浏览器限制。
 
 ## REST 与事件流
 
-所有业务请求使用 `Authorization: Bearer <secret>`，不用 Cookie，不在 URL、日志或公开脚本保存密钥。仅本机无 Origin 的 `POST /api/v1/auth/provision` 可触发 Android 私有交付，响应不返回凭据。
+密钥非空时，业务请求使用 `Authorization: Bearer <secret>`，不用 Cookie，不在 URL、日志或公开脚本保存密钥。仅本机无 Origin 的 `POST /api/v1/auth/provision` 可触发 Android 私有交付，响应不返回凭据。
 
 ```js
-const headers = { Authorization: 'Bearer ' + secret }
+const headers = secret ? { Authorization: 'Bearer ' + secret } : {}
 const options = { headers, redirect: 'error', credentials: 'omit' }
 const info = await fetch(address + '/api/v1/info', options)
 if (!info.ok) throw new Error(String(info.status))

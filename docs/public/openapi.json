@@ -3,17 +3,18 @@
   "info": {
     "title": "NetProxy API",
     "version": "1.0.0",
-    "description": "管理宿主 REST 与快照式 SSE。只连接可信设备。写入结果未知时先回读，不自动重发。"
+    "description": "管理宿主 REST 与快照式 SSE。默认使用 Bearer；仅服务端显式设置空密钥时允许匿名访问。只连接可信设备。写入结果未知时先回读，不自动重发。"
   },
   "servers": [
     {
-      "url": "http://127.0.0.1:9091/api/v1"
+      "url": "http://127.0.0.1:9090/api/v1"
     }
   ],
   "security": [
     {
       "bearerAuth": []
-    }
+    },
+    {}
   ],
   "paths": {
     "/info": {

@@ -26,7 +26,7 @@ func writeSectionSource(t *testing.T, content string) string {
 func TestConfigSectionEditsPreserveOtherSections(t *testing.T) {
 	options, destination, _, runtimeContent := configApplyOptions(t)
 	isolateConfigApplyHooks(t, false)
-	initial := `{"dns":{"final":"old"},"route":{"rules":[{"port":80},{"port":443}]},"custom":{"number":9007199254740993}}`
+	initial := `{` + testAPIField + `,"dns":{"final":"old"},"route":{"rules":[{"port":80},{"port":443}]},"custom":{"number":9007199254740993}}`
 	if err := os.WriteFile(destination, []byte(initial), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestConfigSectionEditsPreserveOtherSections(t *testing.T) {
 func TestConfigSectionValidateRollbackAndDelete(t *testing.T) {
 	options, destination, _, runtimeContent := configApplyOptions(t)
 	isolateConfigApplyHooks(t, false)
-	initial := []byte(`{"dns":{"final":"old"},"route":{"final":"Proxy"}}`)
+	initial := []byte(`{` + testAPIField + `,"dns":{"final":"old"},"route":{"final":"Proxy"}}`)
 	if err := os.WriteFile(destination, initial, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestConfigSectionRejectsInvalidOrForeignFields(t *testing.T) {
 func TestConfigListAndFullDocumentConflict(t *testing.T) {
 	options, destination, source, _ := configApplyOptions(t)
 	isolateConfigApplyHooks(t, false)
-	if err := os.WriteFile(destination, []byte(`{"ntp":null}`), 0o600); err != nil {
+	if err := os.WriteFile(destination, []byte(`{`+testAPIField+`,"ntp":null}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	documents, err := ListConfigs(options)

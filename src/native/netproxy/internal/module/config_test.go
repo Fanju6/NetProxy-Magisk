@@ -63,7 +63,7 @@ func TestNativeRuleValidationTargetCore(t *testing.T) {
 			expr = "["
 		}
 		command := exec.Command(core, "check", "--disable-color", "-c", "stdin")
-		command.Stdin = strings.NewReader(`{"dns":{"rules":[{"domain":"example.com","action":"reject"}]},"route":{"rules":[{"domain_regex":"` + expr + `","action":"reject"}]}}`)
+		command.Stdin = strings.NewReader(`{` + testAPIField + `,"dns":{"rules":[{"domain":"example.com","action":"reject"}]},"route":{"rules":[{"domain_regex":"` + expr + `","action":"reject"}]}}`)
 		err := runCoreCheck(context.Background(), command, "配置检查失败")
 		if (err != nil) != invalid {
 			t.Fatalf("invalid=%v: %v", invalid, err)
@@ -89,7 +89,7 @@ func TestApplyNativeRulesStoppedValidatesBeforeCommit(t *testing.T) {
 	if _, err := configObject([]byte(`{"route":{},"route":{}}`)); err == nil {
 		t.Fatal("重复键不应通过配置检查")
 	}
-	if err := os.WriteFile(source, []byte(`{"dns":{"rules":[{"domain":"example.com","action":"reject"}]},"route":{"auto_detect_interface":true,"rules":[{"domain_regex":"[","action":"reject"}]}}`), 0o600); err != nil {
+	if err := os.WriteFile(source, []byte(`{`+testAPIField+`,"dns":{"rules":[{"domain":"example.com","action":"reject"}]},"route":{"auto_detect_interface":true,"rules":[{"domain_regex":"[","action":"reject"}]}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("NETPROXY_FAKE_SING_BOX_FAIL", "1")
@@ -101,7 +101,7 @@ func TestApplyNativeRulesStoppedValidatesBeforeCommit(t *testing.T) {
 		t.Fatalf("无效规则覆盖了原文件: %q, %v", content, err)
 	}
 	t.Setenv("NETPROXY_FAKE_SING_BOX_FAIL", "0")
-	valid := []byte(`{"dns":{"rules":[{"domain":"example.com","action":"reject"}]},"route":{"auto_detect_interface":true,"rules":[{"ip_cidr":"192.0.2.0/24","action":"reject"}]}}`)
+	valid := []byte(`{` + testAPIField + `,"dns":{"rules":[{"domain":"example.com","action":"reject"}]},"route":{"auto_detect_interface":true,"rules":[{"ip_cidr":"192.0.2.0/24","action":"reject"}]}}`)
 	if err := os.WriteFile(source, valid, 0o600); err != nil {
 		t.Fatal(err)
 	}

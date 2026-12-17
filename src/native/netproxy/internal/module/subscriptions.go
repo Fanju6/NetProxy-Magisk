@@ -290,8 +290,7 @@ func WorkerOptions(options Options) worker.Options {
 		ModuleConfig:        options.ModuleConfig,
 		APIConfig:           paths.New(options.ModuleDir).APIConfig(),
 		SingBoxPath:         options.SingBoxPath,
-		ServiceAddress:      options.ServiceAddress,
-		ServiceSecret:       options.ServiceSecret,
+		ServiceAPI:          options.ServiceAPI,
 		NetworkWatchEnabled: true,
 		GuardProviderCommit: ProviderCommitGuard(options, false),
 		SyncCatalog: func(ctx context.Context, groupID string, structureChanged bool) (string, bool, error) {

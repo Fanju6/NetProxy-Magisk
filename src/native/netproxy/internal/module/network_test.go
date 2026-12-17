@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	json "encoding/json/v2"
 	"errors"
+	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/serviceapi/apitest"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -199,7 +200,7 @@ func TestNetworkDNSReloadOnlyForParameterChanges(t *testing.T) {
 				w.Write(append(header, payload...))
 			}))
 			defer server.Close()
-			options.ServiceAddress = server.URL
+			options.ServiceAPI = apitest.Runtime(t, server.URL)
 			modes, _ := moduleconfig.LoadModes(filepath.Join(options.SingBoxDir, "config.json"))
 			reloads := 0
 			failReload := false

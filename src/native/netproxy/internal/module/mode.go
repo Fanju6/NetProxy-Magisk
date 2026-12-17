@@ -58,7 +58,7 @@ func ApplyMode(ctx context.Context, options Options, mode string) (result servic
 	if !service.ProcessRunning(options.SingBoxPath) {
 		return result, nil
 	}
-	evaluation, err := applyConfiguredNetwork(ctx, options, reloadNetworkConfig)
+	evaluation, err := applyConfiguredNetwork(ctx, options, reloadWithTransaction)
 	result.RuntimeMode = evaluation.RuntimeMode
 	if err != nil {
 		return result, &service.Error{

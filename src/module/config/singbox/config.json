@@ -8,14 +8,14 @@
   },
   "experimental": {
     "cache_file": { "enabled": true, "path": "/data/adb/modules/netproxy/data/singbox/cache.db" },
-    "clash_api": { "default_mode": "Rule", "external_controller": "127.0.0.1:9999", "secret": "singbox" }
+    "clash_api": { "default_mode": "Rule", "external_controller": "127.0.0.1:9092", "secret": "NETPROXY" }
   },
   "services": [
     {
       "type": "api",
       "listen": "127.0.0.1",
-      "listen_port": 9090,
-      "secret": "singbox"
+      "listen_port": 9091,
+      "secret": "NETPROXY"
     }
   ],
   "http_clients": [

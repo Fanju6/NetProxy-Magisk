@@ -177,11 +177,12 @@ func (s *Server) allowBrowser(w http.ResponseWriter, r *http.Request) bool {
 	if len(origins) == 0 {
 		return true
 	}
-	if len(origins) != 1 || !slices.Contains(s.config.AllowOrigins, origins[0]) || r.URL.Path == "/api/v1/auth/provision" {
+	allowed := s.config.AllowedOrigin(origins[0])
+	if len(origins) != 1 || allowed == "" || r.URL.Path == "/api/v1/auth/provision" {
 		writeResult(w, http.StatusForbidden, contract.Result{Schema: 1, Code: "api.origin_invalid", Message: "此网页不能访问管理接口"})
 		return false
 	}
-	w.Header().Set("Access-Control-Allow-Origin", origins[0])
+	w.Header().Set("Access-Control-Allow-Origin", allowed)
 	w.Header().Set("Vary", "Origin")
 	if r.Method != http.MethodOptions {
 		return true
@@ -251,7 +252,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeResult(w, http.StatusForbidden, contract.Result{Schema: 1, Code: "api.provision_invalid", Message: "自动连接请求无效"})
 		return
 	}
-	if !provision && (len(authorization) != 1 || subtle.ConstantTimeCompare([]byte(authorization[0]), []byte("Bearer "+s.config.Secret)) != 1) {
+	if !provision && s.config.Secret != "" && (len(authorization) != 1 || subtle.ConstantTimeCompare([]byte(authorization[0]), []byte("Bearer "+s.config.Secret)) != 1) {
 		w.Header().Set("WWW-Authenticate", "Bearer")
 		writeResult(w, http.StatusUnauthorized, contract.Result{Schema: 1, Code: "api.unauthorized", Message: "需要有效的管理接口凭据"})
 		return
@@ -437,7 +438,7 @@ func (s *Server) controlOptions() service.Options {
 		SingBoxConfig: paths.SingBoxConfig(s.options.SingBoxDir), InboundConfig: s.options.InboundConfig,
 		StateFile: s.options.StateFile, ProgressDir: s.options.ProgressDir,
 		WorkerPIDFile: s.options.WorkerPIDFile, SingBoxPath: s.options.SingBoxPath,
-		ServiceAddress: s.options.ServiceAddress, ServiceSecret: s.options.ServiceSecret, RequestTimeout: s.options.RequestTimeout}
+		ServiceAPI: s.options.ServiceAPI, RequestTimeout: s.options.RequestTimeout}
 }
 
 func (s *Server) info(_ context.Context, r *http.Request) (contract.Result, error) {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/serviceapi/apitest"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -30,7 +31,7 @@ func TestReadinessDiagnosticsKeepStatusNotResponseBody(t *testing.T) {
 				http.Error(w, "private-response-marker", test.status)
 			}))
 			defer server.Close()
-			_, err := waitForServiceReady(t.Context(), Options{ServiceAddress: server.URL}, os.Getpid(), 200*time.Millisecond, 0)
+			_, err := waitForServiceReady(t.Context(), Options{ServiceAPI: apitest.Runtime(t, server.URL)}, os.Getpid(), 200*time.Millisecond, 0)
 			if err == nil {
 				t.Fatal("unusable endpoint reported ready")
 			}
@@ -45,6 +46,81 @@ func TestReadinessDiagnosticsKeepStatusNotResponseBody(t *testing.T) {
 	if _, err := waitForServiceReady(ctx, Options{}, os.Getpid(), time.Second, 0); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancel lost: %v", err)
 	}
+}
+
+func readyTestServer(t *testing.T, secret string, identity byte) string {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+secret {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		// gRPC-Web: version.api_version (field 2) or started_at.unix_milli (field 1).
+		if strings.HasSuffix(r.URL.Path, "/GetVersion") {
+			w.Write([]byte{0, 0, 0, 0, 2, 16, 1})
+			return
+		}
+		w.Write([]byte{0, 0, 0, 0, 2, 8, identity})
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL
+}
+
+func TestInvalidReloadPreservesServiceEndpoint(t *testing.T) {
+	options, destination, _, _ := configApplyOptions(t)
+	isolateConfigApplyHooks(t, true)
+	old := apitest.Runtime(t, readyTestServer(t, "fixture", 1))
+	data, err := os.ReadFile(old.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(options.ServiceAPI.Config, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(destination, []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := reloadWithTransaction(t.Context(), options); err == nil || !strings.Contains(err.Error(), "Service API") {
+		t.Fatalf("unexpected reload result: %v", err)
+	}
+	options.ServiceAPI.Activate(nil)
+	if got, err := serviceStartedAtMillis(t.Context(), options); err != nil || got != 1 {
+		t.Fatalf("old endpoint not restored: %d, %v", got, err)
+	}
+}
+
+func TestServiceEndpointSwitchRequiresReadyCore(t *testing.T) {
+	if !serviceProcessAlive(os.Getpid()) {
+		t.Skip("requires procfs")
+	}
+
+	options := Options{ServiceAPI: apitest.Runtime(t, readyTestServer(t, "fixture", 1))}
+	check := func(want int64) {
+		t.Helper()
+		if got, err := serviceStartedAtMillis(t.Context(), options); err != nil || got != want {
+			t.Fatalf("identity=%d, want %d: %v", got, want, err)
+		}
+	}
+	check(1)
+	next := apitest.Runtime(t, readyTestServer(t, "next", 2))
+	data, err := os.ReadFile(next.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(content []byte) {
+		if err := os.WriteFile(options.ServiceAPI.Config, content, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(data)
+	if _, err := waitForServiceReady(t.Context(), options, os.Getpid(), 100*time.Millisecond, 1); err == nil {
+		t.Fatal("wrong credential accepted")
+	}
+	check(1)
+	write(bytes.Replace(data, []byte("fixture"), []byte("next"), 1))
+	if _, err := waitForServiceReady(t.Context(), options, os.Getpid(), time.Second, 1); err != nil {
+		t.Fatal(err)
+	}
+	check(2)
 }
 
 func TestCoreLogEvidenceAndFailureState(t *testing.T) {

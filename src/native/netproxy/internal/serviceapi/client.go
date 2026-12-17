@@ -152,7 +152,7 @@ func New(address string, secret string) (*Client, error) {
 	return &Client{
 		baseURL:    strings.TrimRight(serverURL.String(), "/"),
 		secret:     secret,
-		httpClient: &http.Client{},
+		httpClient: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}, nil
 }
 

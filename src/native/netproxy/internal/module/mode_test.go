@@ -7,6 +7,7 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/serviceapi/apitest"
 	"io"
 	"net"
 	"net/http"
@@ -22,7 +23,6 @@ import (
 	moduleconfig "github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/config"
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/paths"
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/service"
-	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/serviceapi"
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/worker"
 	"google.golang.org/protobuf/encoding/protowire"
 )
@@ -109,7 +109,7 @@ func TestRuntimeModeReconciliation(t *testing.T) {
 				_, _ = w.Write(append(header, payload...))
 			}))
 			defer server.Close()
-			options.ServiceAddress = server.URL
+			options.ServiceAPI = apitest.Runtime(t, server.URL)
 			result, err := syncConfiguredMode(t.Context(), options)
 			if (err != nil) != test.wantError || sets.Load() != test.sets {
 				t.Fatalf("结果 %+v，错误 %v，SetMode 次数 %d", result, err, sets.Load())
@@ -247,8 +247,6 @@ func TestModeTargetCoreRestoresCacheAndReconcilesDefault(t *testing.T) {
 	}
 	address := listener.Addr().(*net.TCPAddr)
 	_ = listener.Close()
-	options.ServiceAddress = address.String()
-	options.ServiceSecret = "fixture"
 	path := paths.SingBoxConfig(options.SingBoxDir)
 	if err := os.MkdirAll(options.SingBoxDir, 0o700); err != nil {
 		t.Fatal(err)
@@ -256,7 +254,8 @@ func TestModeTargetCoreRestoresCacheAndReconcilesDefault(t *testing.T) {
 	content := fmt.Sprintf(`{"log":{"disabled":true},"experimental":{"cache_file":{"enabled":true,"path":"cache.db"},"clash_api":{"default_mode":"Rule"}},"services":[{"type":"api","listen":"127.0.0.1","listen_port":%d,"secret":"fixture"}],"outbounds":[{"type":"direct","tag":"direct"}],"route":{"rules":[{"clash_mode":["Rule","Proxy","Direct","RuleAllowAds","Office"],"action":"route","outbound":"direct"}]}}`, address.Port)
 	targetCoreWrite(t, path, []byte(content))
 	targetCoreWrite(t, options.ModuleConfig, []byte("{\"wifi\":{\"enabled\":false}}"))
-	client, err := serviceapi.New(options.ServiceAddress, options.ServiceSecret)
+	options.ServiceAPI.Config = path
+	client, err := options.ServiceAPI.Client()
 	if err != nil {
 		t.Fatal(err)
 	}

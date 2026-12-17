@@ -2,6 +2,7 @@ package service
 
 import (
 	"errors"
+	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/serviceapi/apitest"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -105,7 +106,7 @@ func TestPolicyOperationsDoNotReplayUnconfirmedWrites(t *testing.T) {
 		writeServiceAPIFrame(t, w, payload)
 	}))
 	defer server.Close()
-	options := Options{StateFile: path, ServiceAddress: server.URL, RequestTimeout: time.Second}
+	options := Options{StateFile: path, ServiceAPI: apitest.Runtime(t, server.URL), RequestTimeout: time.Second}
 	target := PolicyTarget{GroupTag: "Custom", CoreStartedAtMillis: identity}
 	if err := RequestPolicyDelay(t.Context(), options, target); err != nil || delays.Load() != 1 {
 		t.Fatalf("expected one accepted async delay request, got %d: %v", delays.Load(), err)

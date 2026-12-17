@@ -2,6 +2,7 @@ package service
 
 import (
 	"fmt"
+	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/serviceapi/apitest"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -59,7 +60,7 @@ func TestStatusBackendRequiresMatchingInstance(t *testing.T) {
 				writeServiceAPIFrame(t, writer, payload)
 			}))
 			defer server.Close()
-			status, err := ReadStatus(t.Context(), Options{ModuleConfig: modulePath, SingBoxConfig: modePath, CatalogRoot: filepath.Join(root, "catalog"), StateFile: statePath, InboundConfig: inboundPath, ServiceAddress: server.URL})
+			status, err := ReadStatus(t.Context(), Options{ModuleConfig: modulePath, SingBoxConfig: modePath, CatalogRoot: filepath.Join(root, "catalog"), StateFile: statePath, InboundConfig: inboundPath, ServiceAPI: apitest.Runtime(t, server.URL)})
 			if err != nil {
 				t.Fatal(err)
 			}

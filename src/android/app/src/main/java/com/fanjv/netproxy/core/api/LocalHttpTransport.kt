@@ -42,7 +42,7 @@ import kotlin.coroutines.resumeWithException
 
 internal class LocalHttpTransport internal constructor(
     private val connections: ConnectionStore,
-    private val defaultAddress: String = "http://127.0.0.1:9091",
+    private val defaultAddress: String = "http://127.0.0.1:9090",
 ) : ModuleApiTransport {
     constructor(context: Context) : this(ConnectionStore(context.applicationContext))
 
@@ -205,7 +205,9 @@ internal class LocalHttpTransport internal constructor(
         require(path.startsWith('/') && !path.contains('?') && !path.contains('#'))
         val url = (credentials.address + "/api/v1" + path).toHttpUrl().newBuilder()
         query.forEach { (key, value) -> url.addQueryParameter(key, value) }
-        return Request.Builder().url(url.build()).header("Authorization", "Bearer ${credentials.secret}")
+        return Request.Builder().url(url.build()).apply {
+            if (credentials.secret.isNotEmpty()) header("Authorization", "Bearer ${credentials.secret}")
+        }
     }
 
     private suspend fun <T> execute(

@@ -9,6 +9,7 @@ import (
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/catalog"
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/paths"
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/service"
+	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/serviceapi"
 )
 
 const moduleRootEnvironment = "NETPROXY_PGO_MODULE_DIR"
@@ -30,8 +31,7 @@ func BenchmarkAndroidPGO(b *testing.B) {
 		ProgressDir:    layout.ProgressDir(),
 		WorkerPIDFile:  layout.WorkerPID(),
 		SingBoxPath:    layout.SingBox(),
-		ServiceAddress: "127.0.0.1:9090",
-		ServiceSecret:  "singbox",
+		ServiceAPI:     &serviceapi.Runtime{Config: paths.RuntimeConfig(layout.Runtime())},
 		RequestTimeout: 2 * time.Second,
 	}
 

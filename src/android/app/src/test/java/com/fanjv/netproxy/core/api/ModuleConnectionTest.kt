@@ -10,7 +10,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 class ModuleConnectionTest {
-    private val connection = ModuleConnection("http://127.0.0.1:9091", "a".repeat(64))
+    private val connection = ModuleConnection("http://127.0.0.1:9090", "a".repeat(64))
 
     @Test fun readsAndValidatesDiskOnlyOnce() {
         val reads = AtomicInteger()
@@ -77,12 +77,13 @@ class ModuleConnectionTest {
     }
 
     @Test fun rejectsMalformedSecretsAndNonLoopbackAddresses() {
-        listOf("https://127.0.0.1:9091", "http://localhost:9091", "http://192.0.2.1:9091",
-            "http://127.0.0.1:9091/", "http://user@127.0.0.1:9091", "http://127.0.0.1:9091?secret=x").forEach {
+        listOf("https://127.0.0.1:9090", "http://localhost:9090", "http://192.0.2.1:9090",
+            "http://127.0.0.1:9090/", "http://user@127.0.0.1:9090", "http://127.0.0.1:9090?secret=x").forEach {
             assertThrows(IllegalArgumentException::class.java) { connection.copy(address = it).validate() }
         }
+        connection.copy(secret = "").validate()
         assertThrows(IllegalArgumentException::class.java) { connection.copy(secret = "bad").validate() }
         assertThrows(IllegalArgumentException::class.java) { connection.copy(secret = "invalid").validate() }
-        assertEquals(connection.copy(address = "http://[::1]:9091"), connection.copy(address = "http://[::1]:9091").validate())
+        assertEquals(connection.copy(address = "http://[::1]:9090"), connection.copy(address = "http://[::1]:9090").validate())
     }
 }

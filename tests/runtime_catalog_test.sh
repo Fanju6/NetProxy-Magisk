@@ -175,9 +175,9 @@ trap 'rm -rf "$TMP_ROOT"' EXIT INT TERM
 [ ! -e "$NETPROXY_DEV_ROOT/daemon.pid.ready" ]
 
 
-grep -q '"external_controller": "127.0.0.1:9999"' "$SINGBOX_DIR/config.json"
+grep -q '"external_controller": "127.0.0.1:9092"' "$SINGBOX_DIR/config.json"
 grep -q '"listen": "127.0.0.1"' "$SINGBOX_DIR/config.json"
-grep -q '"secret": "singbox"' "$SINGBOX_DIR/config.json"
+grep -q '"secret": "NETPROXY"' "$SINGBOX_DIR/config.json"
 
 # mixed 7080 仅供本机订阅下载使用，不得暴露到通配 IPv4/IPv6 地址。
 grep -q '"tag": "mixed-in"' "$MIXED_INBOUND_FILE"

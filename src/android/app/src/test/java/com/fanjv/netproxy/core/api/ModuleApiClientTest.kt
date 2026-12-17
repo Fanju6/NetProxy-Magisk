@@ -60,12 +60,12 @@ class ModuleApiClientTest {
     }
 
     @Test fun connectionOnlyAllowsPinnedNumericLoopback() {
-        val secret = "a".repeat(64)
-        for (address in listOf("http://127.0.0.1:9091", "http://[::1]:9091")) {
+        val secret = "NETPROXY"
+        for (address in listOf("http://127.0.0.1:9090", "http://[::1]:9090")) {
             ModuleConnection(address, secret).validate()
         }
-        for (address in listOf("https://127.0.0.1:9091", "http://localhost:9091", "http://192.168.1.1:9091",
-            "http://127.0.0.1:9091/", "http://127.0.0.1:9091?secret=x", "http://user@127.0.0.1:9091")) {
+        for (address in listOf("https://127.0.0.1:9090", "http://localhost:9090", "http://192.168.1.1:9090",
+            "http://127.0.0.1:9090/", "http://127.0.0.1:9090?secret=x", "http://user@127.0.0.1:9090")) {
             assertThrows(IllegalArgumentException::class.java) { ModuleConnection(address, secret).validate() }
         }
     }

@@ -75,7 +75,7 @@ Wi-Fi 策略只临时使用 `Direct` 或保存的默认模式，不写回主配�
 仅保留以下部署差异：
 
 - 核心日志输出到 `stderr`，由模块统一保存；缓存 与规则文件使用模块目录。
-- mixed 入站和两个 API 仅监听本机，端口保持 `7080`、`9999`（Clash）与 `9090`（Service）。
+- mixed 入站和两个 API 仅监听本机，默认端口为 `7080`、`9092`（Clash）与 `9091`（Service）。
 - 不复制上游的示例 Provider、出站和 eBPF 入站，继续由 Catalog 与 `config/singbox/inbound.json` 生成。只输出选中的 eBPF 或 TUN，应用与接口策略按所选后端的原生语义生效。
 - 路由末尾显式保留 `Rule` 的 Proxy 兜底，与原 `route.final` 行为一致，便于修改默认模式后继续切回规则模式。
 - 规则模式下，DNS 和路由均使用本地 `block`、AWAvenue 和 `geosite/category-ads-all` 拦截规则。
@@ -138,9 +138,11 @@ NetProxy 将主配置与 Catalog 投影、当前受管入站装配成一份 sing
 
 ## API
 
-- Service API：`127.0.0.1:9090`。
-- Clash API：`127.0.0.1:9999`，供兼容的第三方 Clash 客户端连接。
-- 默认密钥：`singbox`。
+- Service API：默认 `127.0.0.1:9091`。在 `services` 中配置唯一的 `type: "api"`，指定 `listen`、`listen_port`（1–65535）与非空 `secret`。管理器通过模块连接，不需要另填密钥。
+- Clash API：`127.0.0.1:9092`，供兼容的第三方 Clash 客户端连接。
+- 两个 API 的默认密钥均为 `NETPROXY`，可分别修改。Service API 变更在核心启动或重载就绪后生效，不影响 netproxyd 的管理密钥。
+
+Service API 使用 HTTP。建议仅监听回环地址。通配地址 `0.0.0.0` 和 `::` 分别通过 `127.0.0.1` 和 `::1` 连接，但会对外开放监听；不要将默认密钥暴露在网络上。
 
 两个 API 均默认只监听 loopback。固定配置位于主配置的 `experimental.clash_api` 和 `services`，替换主配置时不要移除或随意更改它们，否则管理器可能无法连接核心。
 

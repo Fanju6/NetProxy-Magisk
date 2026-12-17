@@ -1,15 +1,17 @@
 # NetProxy API
 
-使用设备地址和管理密钥直接访问 netproxyd。代理停止时仍能管理配置与资源。9091 是管理宿主，9090 是 sing-box 的运行时接口，不能混用。
+使用设备地址和管理密钥直接访问 netproxyd。代理停止时仍能管理配置与资源。默认情况下，9090 是管理宿主，9091 是 sing-box 的运行时接口，不能混用。
 
 [接口参考](/api/reference) · [OpenAPI 3.1.2](/openapi.json) · [连接与安全](/config/http-api)
 
 ## 首次连接
 
+默认允许任何网页来源，仍需 Bearer 鉴权。仅当设备显式配置空密钥时，省略 Authorization 请求头即可。
+
 在可信终端把密钥放入环境变量 `NETPROXY_TOKEN`，不要写进命令历史、查询参数、前端构建产物或公开日志。
 
 ```bash
-export NETPROXY_API=http://127.0.0.1:9091/api/v1
+export NETPROXY_API=http://127.0.0.1:9090/api/v1
 curl "$NETPROXY_API/info" -H "Authorization: Bearer $NETPROXY_TOKEN"
 ```
 
@@ -30,7 +32,7 @@ curl "$NETPROXY_API/info" -H "Authorization: Bearer $NETPROXY_TOKEN"
 
 ```js
 async function request(path, method = 'GET', body) {
-  const headers = { Authorization: 'Bearer ' + secret }
+  const headers = secret ? { Authorization: 'Bearer ' + secret } : {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   const response = await fetch(address + '/api/v1' + path, {
     method, headers, body: JSON.stringify(body), credentials: 'omit', redirect: 'error'

@@ -2,8 +2,6 @@ package apiconfig
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
@@ -11,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -18,7 +17,11 @@ import (
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/processlock"
 )
 
-const DefaultListen = "127.0.0.1:9091"
+const DefaultListen = "127.0.0.1:9090"
+
+const DefaultSecret = "NETPROXY"
+
+var secretPattern = regexp.MustCompile(`^[A-Za-z0-9._~+/-]{8,256}$`)
 
 type Config struct {
 	Listen       string   `json:"listen"`
@@ -31,17 +34,32 @@ func (config Config) Validate() error {
 	if err != nil || !slices.Contains([]string{"127.0.0.1", "::1", "0.0.0.0"}, address.Addr().String()) || address.String() != config.Listen || address.Port() == 0 {
 		return errors.New("API 监听地址必须为带有效端口的回环地址或 0.0.0.0")
 	}
-	secret, err := hex.DecodeString(config.Secret)
-	if err != nil || len(secret) != 32 || config.Secret != strings.ToLower(config.Secret) {
-		return errors.New("API secret 必须为 32 字节随机值的十六进制编码")
+	if config.Secret != "" && !secretPattern.MatchString(config.Secret) {
+		return errors.New("API secret 必须为空或为 8–256 位字母、数字或 ._~+/-")
 	}
 	for _, origin := range config.AllowOrigins {
+		if origin == "*" {
+			continue
+		}
 		u, err := url.Parse(origin)
-		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" || strings.Contains(origin, "*") || origin != u.Scheme+"://"+u.Host {
-			return errors.New("allow_origins 必须为精确的 HTTP(S) 来源")
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" || strings.Count(origin, "*") > 1 || origin != u.Scheme+"://"+u.Host {
+			return errors.New("allow_origins 必须为 * 或至多含一个通配符的 HTTP(S) 来源")
 		}
 	}
 	return nil
+}
+
+func (c Config) AllowedOrigin(origin string) string {
+	if len(c.AllowOrigins) == 0 || slices.Contains(c.AllowOrigins, "*") {
+		return "*"
+	}
+	for _, pattern := range c.AllowOrigins {
+		prefix, suffix, wild := strings.Cut(pattern, "*")
+		if !wild && origin == pattern || wild && len(origin) >= len(prefix)+len(suffix) && strings.HasPrefix(origin, prefix) && strings.HasSuffix(origin, suffix) {
+			return origin
+		}
+	}
+	return ""
 }
 
 func (c Config) Equal(other Config) bool {
@@ -69,10 +87,16 @@ func Load(path string) (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("读取 API 配置失败: %w", err)
 	}
+	// 仅显式空字符串关闭鉴权，缺失或 null 不能静默降级。
 	var config Config
-	if err := json.Unmarshal(content, &config, json.RejectUnknownMembers(true)); err != nil {
+	input := struct {
+		*Config
+		Secret *string `json:"secret"`
+	}{Config: &config}
+	if err := json.Unmarshal(content, &input, json.RejectUnknownMembers(true)); err != nil || input.Secret == nil {
 		return Config{}, errors.New("API 配置格式无效")
 	}
+	config.Secret = *input.Secret
 	return config, config.Validate()
 }
 
@@ -89,12 +113,7 @@ func Initialize(ctx context.Context, path string) (Config, error) {
 	if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
 		return Load(path)
 	}
-	var random [32]byte
-	if _, err := rand.Read(random[:]); err != nil {
-		return Config{}, err
-	}
-	config := Config{Listen: DefaultListen, Secret: hex.EncodeToString(random[:])}
-	config.AllowOrigins = []string{}
+	config := Config{Listen: DefaultListen, Secret: DefaultSecret, AllowOrigins: []string{}}
 	content, err := json.Marshal(config, json.Deterministic(true))
 	if err != nil {
 		return Config{}, err

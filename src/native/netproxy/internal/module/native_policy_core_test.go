@@ -26,15 +26,17 @@ func TestNativePolicyTargetCoreSelectionPersistsByGroup(t *testing.T) {
 	dir := t.TempDir()
 	options := newTestOptions(dir)
 	for _, id := range []string{"a", "b"} {
-		if err := catalog.EnsureGroup(t.Context(), catalog.GroupOptions{
-			Root: options.CatalogRoot, GroupID: id, Name: "同名订阅", Type: "subscription",
-			URL: "https://invalid.invalid/never", UpdateInterval: 3600, UpdateViaProxy: "never", Timeout: 60,
-		}); err != nil {
+		group := catalog.GroupOptions{Root: options.CatalogRoot, GroupID: id, Name: "同名订阅", Type: "local"}
+		if id == "b" {
+			group.Type, group.URL = "subscription", "https://invalid.invalid/never"
+			group.UpdateInterval, group.UpdateViaProxy, group.Timeout = 3600, "never", 60
+		}
+		if err := catalog.EnsureGroup(t.Context(), group); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := catalog.AppendNode(t.Context(), catalog.MutationOptions{
 			GroupDir: filepath.Join(options.CatalogRoot, id), GroupID: id,
-			Type: "subscription", Input: "socks://127.0.0.1:1080#shared",
+			Type: group.Type, Input: "socks://127.0.0.1:1080#shared",
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -60,8 +62,7 @@ func TestNativePolicyTargetCoreSelectionPersistsByGroup(t *testing.T) {
 	configPath := filepath.Join(dir, "effective.json")
 	options.SingBoxDir = dir
 	options.SingBoxPath = core
-	options.ServiceAddress = address.String()
-	options.ServiceSecret = "fixture"
+	options.ServiceAPI.Config = configPath
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	client, err := serviceapi.New(address.String(), "fixture")

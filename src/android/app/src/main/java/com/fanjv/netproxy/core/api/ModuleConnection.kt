@@ -15,13 +15,13 @@ internal data class ModuleConnection(
 ) {
     fun validate(): ModuleConnection {
         validateModuleAddress(address)
-        require(secret.matches(secretPattern))
+        require(secret.isEmpty() || secret.matches(secretPattern))
         return this
     }
 
 }
 
-private val secretPattern = Regex("[0-9a-fA-F]{64}")
+private val secretPattern = Regex("[A-Za-z0-9._~+/-]{8,256}")
 
 internal fun validateModuleAddress(address: String) {
     val uri = URI(address)

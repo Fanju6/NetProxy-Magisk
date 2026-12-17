@@ -70,7 +70,7 @@ func TestPreflightRejectsUnknownCapabilities(t *testing.T) {
 
 func TestLANAccess(t *testing.T) {
 	s := resourceFixture(t)
-	s.config.Listen = "0.0.0.0:9091"
+	s.config.Listen = "0.0.0.0:9090"
 	s.config.AllowOrigins = []string{"https://example.org"}
 	for _, tc := range []struct {
 		peer, host, path string
@@ -82,7 +82,7 @@ func TestLANAccess(t *testing.T) {
 		{"203.0.113.1", "192.168.1.2", "info", 403},
 		{"192.168.1.3", "203.0.113.1", "info", 403},
 	} {
-		addr := &net.TCPAddr{IP: net.ParseIP(tc.host), Port: 9091}
+		addr := &net.TCPAddr{IP: net.ParseIP(tc.host), Port: 9090}
 		ctx := context.WithValue(t.Context(), http.LocalAddrContextKey, addr)
 		req := httptest.NewRequestWithContext(ctx, "GET", "/api/v1/"+tc.path, nil)
 		req.Host, req.RemoteAddr = addr.String(), tc.peer+":1234"
@@ -100,14 +100,40 @@ func TestLANAccess(t *testing.T) {
 	}
 }
 
+func TestOriginAndOptionalBearer(t *testing.T) {
+	s := resourceFixture(t)
+	for _, tc := range []struct {
+		origins       []string
+		secret, allow string
+		status        int
+	}{
+		{nil, "NETPROXY", "*", 401},
+		{[]string{}, "", "*", 200},
+		{[]string{"*"}, "", "*", 200},
+		{[]string{"https://*.example.org"}, "", "https://panel.example.org", 200},
+		{[]string{"https://*.example.com"}, "", "", 403},
+	} {
+		s.config.AllowOrigins, s.config.Secret = tc.origins, tc.secret
+		req := httptest.NewRequest("GET", "/api/v1/info", nil)
+		req.Host = s.config.Listen
+		req.Header.Set("Origin", "https://panel.example.org")
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, req)
+		if w.Code != tc.status || w.Header().Get("Access-Control-Allow-Origin") != tc.allow {
+			t.Fatalf("origins %v: %d %q", tc.origins, w.Code, w.Header().Get("Access-Control-Allow-Origin"))
+		}
+	}
+}
+
 func TestHTTPBoundaryRejectsUntrustedRequests(t *testing.T) {
 	server := resourceFixture(t)
+	server.config.AllowOrigins = []string{"https://trusted.example"}
 	for _, test := range []struct {
 		name, method, path, host, origin, auth string
 		status                                 int
 	}{
 		{"auth", "GET", "/api/v1/info", server.config.Listen, "", "", 401},
-		{"host", "GET", "/api/v1/info", "localhost:9091", "", "Bearer " + server.config.Secret, 403},
+		{"host", "GET", "/api/v1/info", "localhost:9090", "", "Bearer " + server.config.Secret, 403},
 		{"origin", "GET", "/api/v1/info", server.config.Listen, "https://example.test", "Bearer " + server.config.Secret, 403},
 		{"null-origin", "GET", "/api/v1/info", server.config.Listen, "null", "Bearer " + server.config.Secret, 403},
 		{"query-token", "GET", "/api/v1/info?token=redacted", server.config.Listen, "", "Bearer " + server.config.Secret, 400},

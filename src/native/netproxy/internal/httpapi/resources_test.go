@@ -50,7 +50,6 @@ func resourceFixture(t testing.TB) *Server {
 	options := module.NewOptions(root)
 	options.Telemetry = nil
 	options.RequestTimeout = 20 * time.Millisecond
-	options.ServiceAddress = "127.0.0.1:1"
 	resourceWriteFile(t, options.ModuleConfig, resourceTestModule)
 	resourceWriteFile(t, options.InboundConfig, resourceTestInbound)
 	resourceWriteFile(t, paths.SingBoxConfig(options.SingBoxDir), `{"experimental":{"clash_api":{"default_mode":"Rule"}},"route":{"rules":[{"clash_mode":"Direct","action":"route","outbound":"direct"}]}}`)

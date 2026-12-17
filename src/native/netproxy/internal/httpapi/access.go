@@ -25,7 +25,9 @@ func Probe(ctx context.Context, config apiconfig.Config) (map[string]any, error)
 	if err != nil {
 		return nil, err
 	}
-	request.Header.Set("Authorization", "Bearer "+config.Secret)
+	if config.Secret != "" {
+		request.Header.Set("Authorization", "Bearer "+config.Secret)
+	}
 	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	defer client.CloseIdleConnections()
 	response, err := client.Do(request)

@@ -115,7 +115,7 @@ func evaluateNetwork(ctx context.Context, options Options, networkType, ssid str
 	if result.Target == "" {
 		return result, nil
 	}
-	return applyNetworkPolicy(ctx, options, modes, result, running, reloadNetworkConfig)
+	return applyNetworkPolicy(ctx, options, modes, result, running, reloadWithTransaction)
 }
 
 func networkPolicy(module moduleconfig.ModuleConfig, base, networkType, ssid string) NetworkEvaluation {
@@ -211,24 +211,6 @@ func applyNetworkPolicy(ctx context.Context, options Options, modes moduleconfig
 	return applyNetworkMode(ctx, options, modes, result, running)
 }
 
-func reloadNetworkConfig(ctx context.Context, options Options) error {
-	transaction, err := beginConfigApply(options, options.ModuleConfig)
-	if err != nil {
-		return err
-	}
-	transaction.journal.Mode = options.networkEvaluation.RuntimeMode
-	if err := transaction.setPhase("reload_started"); err != nil {
-		return errors.Join(err, transaction.rollback())
-	}
-	if err := reloadAppliedConfig(ctx, options); err != nil {
-		return rollbackConfigApply(options, transaction, err)
-	}
-	if err := transaction.commit(); err != nil {
-		return rollbackConfigApply(options, transaction, err)
-	}
-	return nil
-}
-
 func validateDirectRouting(options Options) error {
 	content, err := os.ReadFile(paths.SingBoxConfig(options.SingBoxDir))
 	if err != nil {
@@ -319,8 +301,7 @@ func networkControlOptions(options Options) service.Options {
 		ProgressDir:    options.ProgressDir,
 		WorkerPIDFile:  options.WorkerPIDFile,
 		SingBoxPath:    options.SingBoxPath,
-		ServiceAddress: options.ServiceAddress,
-		ServiceSecret:  options.ServiceSecret,
+		ServiceAPI:     options.ServiceAPI,
 		RequestTimeout: options.RequestTimeout,
 	}
 }
