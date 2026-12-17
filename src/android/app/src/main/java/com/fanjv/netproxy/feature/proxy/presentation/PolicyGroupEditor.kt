@@ -26,11 +26,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import com.fanjv.netproxy.core.ui.UiText
-import com.fanjv.netproxy.core.ui.toUiText
 import com.fanjv.netproxy.feature.proxy.data.PolicyGroup
 import com.fanjv.netproxy.feature.proxy.data.PolicyGroupDraft
-import kotlinx.coroutines.CancellationException
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -228,6 +225,7 @@ internal fun PolicyGroupEditorScreen(
                             enabled = enabled,
                             onClick = {
                                 focus.clearFocus()
+                                viewModel.retryGroups()
                                 picker = PolicyPicker.Default
                             },
                         )
@@ -285,11 +283,21 @@ internal fun PolicyGroupEditorScreen(
         val members = kind == PolicyPicker.Members
         val blocked = remember(document, draft.tag) { document.blockedMembers(tag ?: draft.tag.trim()) }
         if (kind == PolicyPicker.Default) {
+            val groups = state?.groups
+            if (groups == null) {
+                OverlayDialog(show = true, title = stringResource(R.string.policy_group_default),
+                    onDismissRequest = { picker = null }) {
+                    val failure = state?.groupsError
+                    if (failure == null) InfiniteProgressIndicator()
+                    else Text(failure.resolve(), color = colorScheme.error)
+                }
+                return@let
+            }
             DefaultMemberDialog(
                 currentTag = tag ?: draft.tag.trim(),
                 draft = draft,
                 blocked = blocked,
-                loadGroups = viewModel::configuredGroups,
+                groups = groups,
                 currentMembers = { document.currentMembers(draft, it) },
                 onDismiss = { picker = null },
                 onApply = { updated ->
@@ -386,24 +394,13 @@ private fun DefaultMemberDialog(
     currentTag: String,
     draft: PolicyGroupDraft,
     blocked: Set<String>,
-    loadGroups: suspend () -> List<PolicyGroup>,
+    groups: List<PolicyGroup>,
     currentMembers: (List<PolicyGroup>) -> Set<String>,
     onDismiss: () -> Unit,
     onApply: (PolicyGroupDraft) -> Unit,
 ) {
-    var groups by remember { mutableStateOf(emptyList<PolicyGroup>()) }
     var source by rememberSaveable { mutableStateOf<String?>(null) }
     var choice by rememberSaveable(source) { mutableStateOf(draft.defaultMember) }
-    var error by remember { mutableStateOf<UiText>(UiText.Empty) }
-    LaunchedEffect(Unit) {
-        try {
-            groups = loadGroups()
-        } catch (cancel: CancellationException) {
-            throw cancel
-        } catch (failure: Exception) {
-            error = failure.toUiText()
-        }
-    }
     val current = remember(groups) { currentMembers(groups) }
     val others = remember(groups) { groups.filterNot { it.tag == currentTag } }
     val group = others.find { it.tag == source }
@@ -422,7 +419,6 @@ private fun DefaultMemberDialog(
                 insideMargin = PaddingValues(0.dp),
                 onSelectedIndexChange = { source = others.getOrNull(it - 1)?.tag },
             )
-            if (error != UiText.Empty) Text(error.resolve(), color = colorScheme.error)
             key(group?.tag) {
                 LazyColumn(Modifier.heightIn(max = 360.dp).weight(1f, fill = false), overscrollEffect = null) {
                     items(entries, key = { it }) { member ->

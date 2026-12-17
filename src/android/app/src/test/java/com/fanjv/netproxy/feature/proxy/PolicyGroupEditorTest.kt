@@ -27,6 +27,39 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PolicyGroupEditorTest {
+    @Test fun localMembersSurviveRepeatedPickerOpensAfterReadFailure() = runBlocking {
+        val scope = CoroutineScope(coroutineContext + SupervisorJob(coroutineContext.job))
+        var reads = 0
+        val client = ModuleApiClient(TestApiTransport { request ->
+            when {
+                request.path == "/policy-groups" -> {
+                    if (++reads == 1) throw java.io.IOException("offline")
+                    apiSuccess("""{"live":false,"core_started_at_millis":0,"groups":[
+                        {"tag":"Proxy","type":"selector","selectable":true,"items":[{"tag":"Local/HK","type":"vless"}]},
+                        {"tag":"AUTO","type":"urltest","selectable":false,"items":[]}
+                    ]}""")
+                }
+                request.path == "/catalog/groups" -> apiSuccess("[]")
+                request.target == "singbox/outbounds" -> configResponse(source)
+                else -> configResponse("{}")
+            }
+        }, scope)
+        try {
+            val vm = PolicyGroupEditorViewModel(PolicyRepository(client), scope)
+            vm.openEditor("Proxy")
+            withTimeout(5000) { vm.editor.first { it?.groupsError != null } }
+            vm.retryGroups()
+            val state = withTimeout(5000) { vm.editor.first { it?.groups != null } }!!
+            val groups = requireNotNull(state.groups)
+            assertEquals(listOf("Proxy", "AUTO"), groups.map { it.tag })
+            assertTrue("Local/HK" in state.document!!.currentMembers(state.draft!!, groups))
+            vm.retryGroups()
+            assertEquals(2, reads)
+        } finally {
+            scope.cancel()
+        }
+    }
+
     @Test fun defaultOnlyAddsMembersOutsideTheCurrentSelector() {
         val items = parsePolicySection(source, "outbounds")
         val doc = PolicyGroupDocument(items, "r1", "Proxy", listOf("direct", "Proxy", "block"), emptyList())

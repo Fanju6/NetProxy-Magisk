@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.fanjv.netproxy.core.api.ModuleApiException
 import com.fanjv.netproxy.core.ui.UiText
 import com.fanjv.netproxy.core.ui.toUiText
+import com.fanjv.netproxy.feature.proxy.data.PolicyGroup
 import com.fanjv.netproxy.feature.proxy.data.PolicyGroupDocument
 import com.fanjv.netproxy.feature.proxy.data.PolicyGroupDraft
 import com.fanjv.netproxy.feature.proxy.data.PolicyRepository
@@ -33,6 +34,7 @@ internal class PolicyGroupEditorViewModel(
                 val document = repository.openEditor(tag)
                 ensureActive()
                 editState.value = PolicyEditorState(tag, document, document.initial, loading = false)
+                loadGroups()
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -42,7 +44,23 @@ internal class PolicyGroupEditorViewModel(
         }
     }
 
-    suspend fun configuredGroups() = repository.snapshot().groups
+    fun retryGroups() {
+        if (editor.value?.groupsError != null) {
+            editState.update { it?.copy(groupsError = null) }
+            viewModelScope.launch { loadGroups() }
+        }
+    }
+
+    private suspend fun loadGroups() {
+        try {
+            val groups = repository.snapshot().groups
+            editState.update { it?.copy(groups = groups) }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (error: Exception) {
+            editState.update { it?.copy(groupsError = error.toUiText()) }
+        }
+    }
 
     fun changeGroupDraft(change: (PolicyGroupDraft) -> PolicyGroupDraft) {
         editState.update { current ->
@@ -82,6 +100,8 @@ internal data class PolicyEditorState(
     val conflict: Boolean = false,
     val saved: Boolean = false,
     val error: UiText = UiText.Empty,
+    val groups: List<PolicyGroup>? = null,
+    val groupsError: UiText? = null,
 ) {
     val canSave: Boolean get() {
         val value = draft ?: return false
