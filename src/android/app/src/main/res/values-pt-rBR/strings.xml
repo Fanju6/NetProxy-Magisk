@@ -252,7 +252,6 @@
     <string name="apps_export">Copiar para a área de transferência</string>
     <string name="apps_import">Importar da área de transferência</string>
     <string name="apps_no_match">Nenhum app instalado encontrado na área de transferência</string>
-    <string name="apps_smart_confirm">Atualizar lista branca (%1$d) e negra (%2$d)? Estimativa aproximada. Apps ocultos serão mantidos.</string>
     <string name="apps_import_confirm">Substituir a lista pelos %1$d apps encontrados?</string>
     <string name="apps_copied">Copiado</string>
     <string name="app_selected_first">Selecionados primeiro</string>

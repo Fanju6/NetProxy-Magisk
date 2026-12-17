@@ -266,7 +266,6 @@
     <string name="apps_export">导出到剪贴板</string>
     <string name="apps_import">从剪贴板导入</string>
     <string name="apps_no_match">剪贴板中没有可匹配的已安装应用</string>
-    <string name="apps_smart_confirm">将更新白名单（%1$d 个）和黑名单（%2$d 个）。识别结果仅供参考，隐藏应用保持不变。</string>
     <string name="apps_import_confirm">用匹配到的 %1$d 个应用替换当前名单？</string>
     <string name="apps_copied">已复制</string>
     <string name="app_selected_first">选中优先</string>

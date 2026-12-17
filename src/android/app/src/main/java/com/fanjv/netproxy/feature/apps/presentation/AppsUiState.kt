@@ -64,7 +64,7 @@ internal fun AppsUiState.clipboardSelection(text: String): Set<String> {
 }
 
 internal fun AppsUiState.orderedApps(items: List<AppInfoModel> = allApps): List<AppInfoModel> {
-    if (!appProxyEnabled || !appSelectedFirst) return items
+    if (!appSelectedFirst) return items
     val (selected, other) = items.partition { it.id in proxiedApps }
     return if (appReverseSort) other + selected else selected + other
 }

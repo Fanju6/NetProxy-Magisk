@@ -181,23 +181,20 @@ internal fun AppsScreen(
     val backdrop = rememberBlurBackdrop()
     val pageAlpha by rememberGlassSearchBarAlpha(searching)
     val allApps = remember(apps.allApps, apps.proxiedApps, apps.appSelectedFirst,
-        apps.appReverseSort, apps.appProxyEnabled) { apps.orderedApps() }
+        apps.appReverseSort) { apps.orderedApps() }
     val results = remember(apps.searchResults, apps.proxiedApps, apps.appSelectedFirst,
-        apps.appReverseSort, apps.appProxyEnabled) { apps.orderedApps(apps.searchResults) }
+        apps.appReverseSort) { apps.orderedApps(apps.searchResults) }
     val context = LocalContext.current
     val clipboard = context.getSystemService(ClipboardManager::class.java)
     val ready = apps.policyConfirmed
     fun notify(message: Int) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-    var pending by remember(apps.appProxyMode, ready) { mutableStateOf<Pair<Int, Set<String>>?>(null) }
-    var scanning by remember(ready) { mutableStateOf(false) }
-    var smart by remember(ready) { mutableStateOf<SmartSelection?>(null) }
+    var pending by remember(apps.appProxyMode, ready) { mutableStateOf<Set<String>?>(null) }
+    // A manual change while scanning takes precedence over the pending result.
+    var scanning by remember(ready, apps.proxyApps, apps.bypassApps) { mutableStateOf(false) }
     if (scanning) {
-        AppDialog(show = true, title = stringResource(R.string.apps_smart), onDismissRequest = { scanning = false }) {
-            InfiniteProgressIndicator()
-        }
         LaunchedEffect(Unit) {
             try {
-                smart = viewModel.smartSelection()
+                viewModel.smartSelect()
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -207,22 +204,14 @@ internal fun AppsScreen(
             }
         }
     }
-    val suggestion = smart
-    (suggestion?.let { R.string.apps_smart to it.proxy } ?: pending)?.let { (title, selected) ->
-        fun dismiss() { pending = null; smart = null }
-        AppDialog(show = true, title = stringResource(title), onDismissRequest = ::dismiss) {
+    pending?.let { selected ->
+        AppDialog(show = true, title = stringResource(R.string.apps_import), onDismissRequest = { pending = null }) {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(if (suggestion != null) {
-                    stringResource(R.string.apps_smart_confirm, suggestion.proxy.size, suggestion.bypass.size)
-                } else stringResource(R.string.apps_import_confirm, selected.size))
+                Text(stringResource(R.string.apps_import_confirm, selected.size))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AppDialogButton(stringResource(R.string.common_cancel), modifier = Modifier.weight(1f), onClick = ::dismiss)
+                    AppDialogButton(stringResource(R.string.common_cancel), modifier = Modifier.weight(1f), onClick = { pending = null })
                     AppDialogButton(stringResource(R.string.common_confirm), modifier = Modifier.weight(1f), role = DialogActionRole.Primary,
-                        onClick = {
-                            if (suggestion != null) viewModel.applySmartSelection(suggestion)
-                            else viewModel.replaceSelection(selected)
-                            dismiss()
-                        })
+                        onClick = { viewModel.replaceSelection(selected); pending = null })
                 }
             }
         }
@@ -274,7 +263,7 @@ internal fun AppsScreen(
                         val text = clipboard?.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
                         val ids = apps.clipboardSelection(text)
                         if (ids.isEmpty()) notify(R.string.apps_no_match)
-                        else pending = R.string.apps_import to ids
+                        else pending = ids
                     }
                 }),
             )),
@@ -289,6 +278,9 @@ internal fun AppsScreen(
                             title = stringResource(R.string.proxy_apps),
                             modifier = Modifier.glassSearchBarTransition(searching) { pageAlpha },
                             scrollBehavior = scroll,
+                            contentOffset = {
+                                if (listState.canScrollBackward) -1f else scroll.state.heightOffset
+                            },
                             navigationIcon = { onBack?.let { BackIconButton(onClick = leave) } },
                             actions = {
                                 IconButton(onClick = { searching = true }, enabled = apps.hasLoadedApps) {
@@ -427,7 +419,7 @@ private fun AppItem(
                 }
                 top.yukonga.miuix.kmp.basic.Checkbox(
                     modifier = Modifier.padding(end = 12.dp),
-                    state = androidx.compose.ui.state.ToggleableState(enabled && isProxied),
+                    state = androidx.compose.ui.state.ToggleableState(isProxied),
                     enabled = enabled,
                     onClick = onClick.takeIf { enabled }
                 )
