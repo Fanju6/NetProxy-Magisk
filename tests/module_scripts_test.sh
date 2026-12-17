@@ -35,9 +35,10 @@ check_service_bridge() {
 # 确认管理器操作按钮不在 Shell 中推断服务状态
 #######################################
 check_action_bridge() {
-  grep -q 'am start' "$MODULE_DIR/action.sh"
-  ! grep -q 'pidof\|is_sing_box_running' "$MODULE_DIR/action.sh"
-  ! grep -q 'grep.*schema\|grep.*json' "$MODULE_DIR/action.sh"
+  grep -Fq 'NETPROXY_START=action exec "$PWD/bin/netproxyd"' "$MODULE_DIR/action.sh"
+  if grep -Eq 'am start|pidof|is_sing_box_running|grep.*(schema|json)' "$MODULE_DIR/action.sh"; then
+    return 1
+  fi
 }
 
 #######################################

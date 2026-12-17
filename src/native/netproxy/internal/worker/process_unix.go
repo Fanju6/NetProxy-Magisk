@@ -4,12 +4,19 @@ package worker
 
 import (
 	"os"
+	"os/exec"
 
 	"strconv"
 	"strings"
 	"syscall"
 	"time"
 )
+
+// StartDetached 启动独立会话，避免 Root 管理器关闭操作窗口时终止后台。
+func StartDetached(command *exec.Cmd) error {
+	command.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	return command.Start()
+}
 
 func isProcessRunningPID(pid int) bool {
 	if pid <= 0 {

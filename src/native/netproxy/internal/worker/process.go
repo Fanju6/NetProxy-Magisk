@@ -84,9 +84,22 @@ func prepareProcessEnvironment() error {
 	return os.Chdir("/")
 }
 
+// HostPID 返回已登记且身份匹配的后台进程。
+func HostPID(options Options) int {
+	if pid := readPID(options.PIDFile); pid > 0 && isWorkerProcessPID(pid) {
+		return pid
+	}
+	return 0
+}
+
+// HostReady 检查指定后台实例是否已打开管理接口。
+func HostReady(options Options, pid int) bool {
+	return pid > 0 && readPID(options.PIDFile+".ready") == pid && HostPID(options) == pid
+}
+
 // Wake 仅通知已存在的 Worker，不因保存停止状态的配置而启动后台进程。
 func Wake(options Options) error {
-	if pid := readPID(options.PIDFile); pid > 0 && isWorkerProcessPID(pid) {
+	if pid := HostPID(options); pid > 0 {
 		return wakeProcess(pid)
 	}
 	return nil
@@ -94,8 +107,8 @@ func Wake(options Options) error {
 
 // Stop 请求 Worker 优雅退出。
 func Stop(options Options) error {
-	pid := readPID(options.PIDFile)
-	if pid <= 0 || !isWorkerProcessPID(pid) {
+	pid := HostPID(options)
+	if pid == 0 {
 		return nil
 	}
 	if err := terminateProcess(pid); err != nil {

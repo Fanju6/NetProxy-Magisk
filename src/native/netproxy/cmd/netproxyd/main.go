@@ -65,6 +65,13 @@ func run(ctx context.Context, args []string) error {
 	}
 	reason := os.Getenv("NETPROXY_START")
 	os.Unsetenv("NETPROXY_START")
+	if reason == "action" {
+		fmt.Println("启动模块与核心")
+		if err := runModuleAction(ctx, m, opts); err != nil {
+			return errors.New(logfile.RedactMessage(err.Error()))
+		}
+		return nil
+	}
 	logger, closer, err := worker.OpenLogger(opts.LogFile)
 	if err != nil {
 		return err

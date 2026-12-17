@@ -8,12 +8,14 @@
 Android 管理器 → LocalHttpTransport → 模块 HTTP API → Go 领域函数 → sing-box
 Go 领域函数 → sing-box Service API（核心状态与控制）
 service.sh → bin/netproxyd → 初始化、调度与 HTTP 监听
+action.sh → bin/netproxyd → 启动宿主及核心，或仅切换核心
 ```
 
 `netproxyd` 是唯一长期 Go 宿主，负责订阅调度、网络事件、厂商联网修复、统计与 HTTP。停止代理核心不关闭宿主；代理配置错误不应阻断修复入口。
 
 - 仅保留无参数运行、`stop` 关闭宿主和核心、`check` 离线校验。无业务 CLI 或隐藏子命令。
 - 安装器热更新用 `NETPROXY_START=resume` 恢复原运行意图，未运行时保持空闲。`service.sh` 使用 `boot`，仅开机读取 auto_start。
+- Root 管理器的 `action.sh` 使用内部启动模式 `action`。宿主未运行时先以空闲模式启动宿主，再请求启动核心（不受开机自启选项影响）；宿主运行时根据实际核心进程通过现有本机 API 启停核心，不关闭宿主。
 - 模块、配置、Catalog、运行时、日志、二进制与 `/dev/netproxy` 状态路径统一由 `internal/paths.Layout` 推导。生产代码不得自行拼接这些布局；测试和用户指定的导入、导出、临时路径仍可显式注入。
 
 ## 事实源
@@ -48,7 +50,7 @@ Android 不建立另一份节点数据库，也不直接修改这些文件。核
 
 - 运行时脚本面向 Android `/system/bin/sh`，只写 POSIX/mksh 可执行语法，不使用 Bash 数组、`[[ ]]`、进程替换或 Bash 专属选项。
 - 参数和路径始终双引号包裹；跨进程传递复杂数据时使用文件或 JSON，不使用 `eval` 拼装命令。
-- 公共业务能力统一放在 Go；运行时 Shell 只保留 `service.sh` 开机桥接，不要在 Shell 中复制配置、Catalog、API 或进程管理逻辑。
+- 公共业务能力统一放在 Go；`service.sh` 和 `action.sh` 只做模块管理器桥接，不在 Shell 中复制配置、Catalog、API 或进程管理逻辑。
 - 新增可执行文件时同步检查 `customize.sh` 权限列表和模块打包结果。
 
 ## Go 宿主

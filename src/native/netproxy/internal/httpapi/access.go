@@ -16,12 +16,24 @@ import (
 )
 
 func Probe(ctx context.Context, config apiconfig.Config) (map[string]any, error) {
+	ctx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	data, err := LocalRequest(ctx, config, http.MethodGet, "/api/v1/info", "api.info")
+	if err != nil {
+		return nil, err
+	}
+	if data["instance_id"] == nil || data["pid"] == nil {
+		return nil, errors.New("管理接口没有返回有效的就绪身份")
+	}
+	return data, nil
+}
+
+// LocalRequest 从回环地址调用本机管理接口，不使用环境代理或跟随重定向。
+func LocalRequest(ctx context.Context, config apiconfig.Config, method, path, code string) (map[string]any, error) {
 	if err := config.Validate(); err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, time.Second)
-	defer cancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, config.Connection().Address+"/api/v1/info", nil)
+	request, err := http.NewRequestWithContext(ctx, method, config.Connection().Address+path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -35,21 +47,28 @@ func Probe(ctx context.Context, config apiconfig.Config) (map[string]any, error)
 		return nil, err
 	}
 	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		return nil, errors.New("管理接口尚未就绪或凭据不匹配")
-	}
 	content, err := io.ReadAll(io.LimitReader(response.Body, 64<<10))
 	if err != nil {
 		return nil, err
 	}
 	var result struct {
-		Schema int            `json:"schema"`
-		OK     bool           `json:"ok"`
-		Code   string         `json:"code"`
-		Data   map[string]any `json:"data"`
+		Schema  int            `json:"schema"`
+		OK      bool           `json:"ok"`
+		Code    string         `json:"code"`
+		Message string         `json:"message"`
+		Data    map[string]any `json:"data"`
 	}
-	if err := json.Unmarshal(content, &result); err != nil || result.Schema != 1 || !result.OK || result.Code != "api.info" || result.Data["instance_id"] == nil || result.Data["pid"] == nil {
-		return nil, errors.New("管理接口没有返回有效的就绪身份")
+	if err := json.Unmarshal(content, &result); err != nil || result.Schema != 1 {
+		return nil, errors.New("管理接口未返回有效响应")
+	}
+	if response.StatusCode != http.StatusOK || !result.OK {
+		if result.Message != "" {
+			return nil, errors.New(result.Message)
+		}
+		return nil, errors.New("管理接口请求失败")
+	}
+	if result.Code != code {
+		return nil, errors.New("管理接口响应与请求不匹配")
 	}
 	return result.Data, nil
 }

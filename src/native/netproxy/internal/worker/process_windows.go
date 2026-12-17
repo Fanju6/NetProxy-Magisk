@@ -4,9 +4,12 @@ package worker
 
 import (
 	"errors"
+	"os/exec"
 
 	"time"
 )
+
+func StartDetached(_ *exec.Cmd) error { return errors.New("Windows 不支持模块后台启动") }
 
 func isWorkerProcessPID(pid int) bool                     { return false }
 func isProcessRunning(binary string) bool                 { return false }
