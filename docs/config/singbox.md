@@ -53,7 +53,7 @@ runtime/           # 启动时生成的运行时配置
 
 ### 出站模式
 
-`experimental.clash_api.default_mode` 保存默认模式，默认配置为 `Rule`。可选模式由主配置中路由与 DNS 规则的 `clash_mode` 条件和默认模式共同决定，支持自定义名称。
+`experimental.clash_api.default_mode` 保存默认模式，省略时默认为 `Rule`。可选模式由主配置中路由与 DNS 规则的 `clash_mode` 条件和默认模式共同决定，支持自定义名称。
 
 默认规则提供 `Rule`（规则）、`Proxy`（代理）和 `Direct`（直连）。模式的实际行为由对应规则决定；仅添加名称不会自动创建代理或直连规则。
 
@@ -70,17 +70,17 @@ Wi-Fi 策略只临时使用 `Direct` 或保存的默认模式，不写回主配�
 
 ### 默认配置来源
 
-默认配置参考 [CHIZI-0618 的上游配置](https://gist.github.com/CHIZI-0618/35f59df7b17bf66ea988d775aaf76152/a950e96dbe9bea70a1cd7905c9d74b21bf0d86a0)。默认 DNS 和路由按域名优先级分流，保留原生规则集和 HTTP Client，包括 `find_process: true`；observability 不额外默认开启。
+默认配置参考 [CHIZI-0618 的上游配置](https://gist.github.com/CHIZI-0618/35f59df7b17bf66ea988d775aaf76152/a950e96dbe9bea70a1cd7905c9d74b21bf0d86a0)。默认 DNS 和路由按域名优先级分流，保留原生规则集和 HTTP Client，由内核按规则需要查询进程信息；observability 不额外默认开启。
 
 仅保留以下部署差异：
 
-- 核心日志输出到 `stderr`，由模块统一保存；缓存 与规则文件使用模块目录。
+- 核心日志默认只记录 `warn` 及以上级别，排查连接细节时可将 `level` 改为 `info`。模块接管标准输出和错误输出。
 - mixed 入站和两个 API 仅监听本机，默认端口为 `7080`、`9092`（Clash）与 `9091`（Service）。
 - 不复制上游的示例 Provider、出站和 eBPF 入站，继续由 Catalog 与 `config/singbox/inbound.json` 生成。只输出选中的 eBPF 或 TUN，应用与接口策略按所选后端的原生语义生效。
 - 路由末尾显式保留 `Rule` 的 Proxy 兜底，与原 `route.final` 行为一致，便于修改默认模式后继续切回规则模式。
-- 规则模式下，DNS 和路由均使用本地 `block`、AWAvenue 和 `geosite/category-ads-all` 拦截规则。
+- 规则模式下，DNS 通过 `geosite/category-ads-all` 拒绝广告查询，启用 `no_drop` 避免高频拒绝转为静默丢包。路由另外使用含 IP 规则的 AWAvenue。
 
-远程规则使用 `geosite/` 与 `geoip/` 标签，内置文件放在 `rules/remote/geosite/` 与 `rules/remote/geoip/`。保留个人主配置时不会自动替换其规则标签；如需采用新默认规则，应同时更新主配置和入站 `ebpf.local.bypass_rule_set`、`ebpf.shared.bypass_rule_set`，默认绕过标签均为 `geoip/cn`。TUN 的接管/绕过规则集按其原生字段单独配置。
+默认内置 9 个规则集，由内核按 URL 后缀推断格式，默认每 24 小时更新。保留配置升级时，新包覆盖同名文件，其他离线规则保留。SRS 规则使用 `geosite/` 与 `geoip/` 标签，内置文件放在 `rules/remote/geosite/` 与 `rules/remote/geoip/`。保留个人主配置时不会自动替换其规则标签；如需采用新默认规则，应同时更新主配置和入站 `ebpf.local.bypass_rule_set`、`ebpf.shared.bypass_rule_set`，默认绕过标签均为 `geoip/cn`。TUN 的接管/绕过规则集按其原生字段单独配置。
 
 ### 在管理器中编辑
 
@@ -101,9 +101,9 @@ DNS 编辑器只显示 `{"dns": {...}}`。保存时 Go 只替换 `dns`，其他�
 ## 规则集
 
 - `route.rule_set` 支持原生 inline、local、remote 规则集。自定义分流直接写入 `route.rules` 和 `dns.rules`。
-- `rules/remote/`：模块内置的 `.srs` 规则资源，由 sing-box 更新，不通过配置编辑器修改。
+- `rules/remote/`：模块内置的 `.srs` 和 `.json` 初始规则，在线更新写入核心缓存，不通过配置编辑器修改。
 
-保留配置升级时会保留主配置和自定义文件，`rules/remote/` 使用安装包提供的资源。
+保留配置升级不会改写主配置。若要使用精简后的默认规则，可在安装时选择仅保留节点与订阅。
 
 ## Catalog 与运行时
 

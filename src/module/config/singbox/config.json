@@ -1,14 +1,9 @@
 {
   "$schema": "https://raw.githubusercontent.com/reF1nd/sing-box/v1.15.0-beta.1-reF1nd/docs/schema.json",
-  "log": {
-    "disabled": false,
-    "level": "info",
-    "output": "stderr",
-    "timestamp": true
-  },
+  "log": { "level": "warn", "timestamp": true },
   "experimental": {
     "cache_file": { "enabled": true, "path": "/data/adb/modules/netproxy/data/singbox/cache.db" },
-    "clash_api": { "default_mode": "Rule", "external_controller": "127.0.0.1:9092", "secret": "NETPROXY" }
+    "clash_api": { "external_controller": "127.0.0.1:9092", "secret": "NETPROXY" }
   },
   "services": [
     {
@@ -43,16 +38,9 @@
     "rules": [
       { "clash_mode": "Proxy", "action": "route", "server": "dns-proxy" },
       { "clash_mode": "Direct", "action": "route", "server": "dns-direct" },
-      { "rule_set": "geosite/category-ads-all", "action": "reject" },
+      { "rule_set": "geosite/category-ads-all", "action": "reject", "no_drop": true },
       { "rule_set": "geosite/bilibili", "action": "route", "server": "dns-direct" },
-      {
-        "rule_set": [
-          "geosite/category-ai-!cn", "geosite/github", "geosite/youtube", "geosite/google",
-          "geosite/telegram", "geosite/netflix", "geosite/spotify"
-        ],
-        "action": "route",
-        "server": "dns-proxy"
-      },
+      { "rule_set": ["geosite/category-ai-!cn", "geosite/google"], "action": "route", "server": "dns-proxy" },
       { "rule_set": ["geosite/apple-cn", "geosite/cn"], "action": "route", "server": "dns-direct" }
     ],
     "final": "dns-proxy",
@@ -82,21 +70,16 @@
       {
         "type": "remote",
         "tag": "Ads_AWAvenue",
-        "format": "source",
         "url": "https://raw.githubusercontent.com/TG-Twilight/AWAvenue-Ads-Rule/main/Filters/AWAvenue-Ads-Rule-Singbox.json",
-        "update_interval": "24h",
         "initial_path": "./rules/remote/Ads_AWAvenue.json"
       },
       {
         "type": "remote",
         "tag": [
           "geosite/category-ads-all", "geosite/apple-cn", "geosite/category-ai-!cn", "geosite/google",
-          "geosite/geolocation-!cn", "geosite/cn", "geoip/cn", "geoip/telegram", "geosite/github",
-          "geosite/youtube", "geosite/telegram", "geosite/spotify", "geosite/bilibili", "geosite/netflix"
+          "geosite/geolocation-!cn", "geosite/cn", "geoip/cn", "geosite/bilibili"
         ],
-        "format": "binary",
         "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/{tag}.srs",
-        "update_interval": "24h",
         "initial_path": "./rules/remote/{tag}.srs"
       }
     ],
@@ -107,23 +90,14 @@
       { "clash_mode": "Proxy", "action": "route", "outbound": "Proxy" },
       { "rule_set": ["Ads_AWAvenue", "geosite/category-ads-all"], "action": "reject" },
       { "rule_set": "geosite/bilibili", "action": "route", "outbound": "direct" },
-      {
-        "rule_set": [
-          "geosite/category-ai-!cn", "geosite/github", "geosite/youtube", "geosite/google",
-          "geosite/telegram", "geosite/netflix", "geosite/spotify"
-        ],
-        "action": "route",
-        "outbound": "Proxy"
-      },
+      { "rule_set": ["geosite/category-ai-!cn", "geosite/google"], "action": "route", "outbound": "Proxy" },
       { "rule_set": ["geosite/apple-cn", "geosite/cn"], "action": "route", "outbound": "direct" },
       { "rule_set": ["geosite/geolocation-!cn"], "action": "route", "outbound": "Proxy" },
       { "action": "resolve", "match_only": true },
+      { "ip_is_private": true, "action": "route", "outbound": "direct" },
       { "rule_set": "geoip/cn", "action": "route", "outbound": "direct" },
-      { "rule_set": ["geoip/telegram"], "action": "route", "outbound": "Proxy" },
-      { "ip_is_private": true, "outbound": "direct" },
       { "clash_mode": "Rule", "action": "route", "outbound": "Proxy" }
     ],
-    "find_process": true,
     "auto_detect_interface": true,
     "final": "Proxy"
   }

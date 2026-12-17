@@ -318,7 +318,7 @@ rollback_snapshot() {
 #######################################
 copy_user_data_locked() {
   [ "$INSTALL_MODE" != fresh ] || return 0
-  local snapshot entries entry failed=false
+  local snapshot entries entry remote links failed=false
   [ -d "$LIVE_DIR/data/catalog" ] || return 1
   [ ! -e "$LIVE_DIR/data/transactions/config" ] || return 1
   if [ "$INSTALL_MODE" = preserve ]; then
@@ -337,9 +337,12 @@ copy_user_data_locked() {
     else
       cp -a "$LIVE_DIR/$entry" "$snapshot/current/$entry" || { failed=true; break; }
       if [ "$entry" = config ]; then
-        # 用户配置可包含核心持久状态；仅内置远程规则由本次安装包提供。
-        rm -rf "$snapshot/current/config/singbox/rules/remote" \
-          && cp -a "$MODPATH/config/singbox/rules/remote" "$snapshot/current/config/singbox/rules/remote" \
+        # 保留主配置引用的旧版离线规则，同名文件以新包为准；禁止沿链接写入。
+        remote="$snapshot/current/config/singbox/rules/remote"
+        [ ! -L "$snapshot/current/config" ] && [ ! -L "$snapshot/current/config/singbox" ] \
+          && [ ! -L "$snapshot/current/config/singbox/rules" ] && [ ! -L "$remote" ] \
+          && mkdir -p "$remote" && links="$(find "$remote" -type l -print)" && [ -z "$links" ] \
+          && cp -a "$MODPATH/config/singbox/rules/remote/." "$remote/" \
           || { failed=true; break; }
       fi
     fi

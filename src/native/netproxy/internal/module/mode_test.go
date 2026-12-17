@@ -344,7 +344,7 @@ func TestModeTargetCoreDefaultConfig(t *testing.T) {
 	}
 	// Host 校验隔离 Android 的日志、缓存和面板路径，规则文件与路由内容保持原样。
 	root["log"] = jsontext.Value(`{"disabled":true}`)
-	root["experimental"] = jsontext.Value(`{"clash_api":{"default_mode":"Rule"}}`)
+	root["experimental"] = jsontext.Value(`{"clash_api":{}}`)
 	root["services"] = jsontext.Value(`[{"type":"api","listen":"127.0.0.1","listen_port":9090,"secret":"fixture"}]`)
 	root["outbounds"] = jsontext.Value(`[{"type":"direct","tag":"direct"},{"type":"selector","tag":"Proxy","outbounds":["direct"]}]`)
 	content, err = json.Marshal(root, json.Deterministic(true))

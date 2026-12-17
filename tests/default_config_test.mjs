@@ -10,10 +10,7 @@ const managed = readJSON('src/module/config/singbox/inbound.json')
 const upstream = readJSON('tests/fixtures/singbox-upstream.json')
 const { raw: resources, singBox } = readJSON('.github/resources.json')
 const list = value => value === undefined ? [] : Array.isArray(value) ? value : [value]
-const proxyServices = [
-  'geosite/category-ai-!cn', 'geosite/github', 'geosite/youtube', 'geosite/google',
-  'geosite/telegram', 'geosite/netflix', 'geosite/spotify',
-]
+const proxyServices = ['geosite/category-ai-!cn', 'geosite/google']
 
 test('模块设置只有 module.json 默认文件，字段使用 JSON 原生类型', () => {
   assert.equal(existsSync(new URL('src/module/config/module.conf', root)), false)
@@ -27,7 +24,9 @@ test('默认配置只提供 Proxy 和 Auto 策略组，并保留模式与 DNS �
   const expected = structuredClone(upstream)
   expected.$schema = `https://raw.githubusercontent.com/${singBox.repo}/${singBox.currentVersion}/docs/schema.json`
   expected.route.default_http_client = 's-download'
-  expected.log.output = 'stderr'
+  expected.log = { level: 'warn', timestamp: true }
+  delete expected.experimental.clash_api.default_mode
+  delete expected.route.find_process
   expected.experimental.cache_file.path = '/data/adb/modules/netproxy/data/singbox/cache.db'
   expected.experimental.clash_api.external_controller = '127.0.0.1:9092'
   delete expected.experimental.clash_api.external_ui
@@ -50,6 +49,8 @@ test('默认配置只提供 Proxy 和 Auto 策略组，并保留模式与 DNS �
   for (const rule of expected.route.rule_set) {
     rule.initial_path = rule.path.replace('./source/rule_set/', './rules/remote/')
     delete rule.path
+    delete rule.format
+    delete rule.update_interval
   }
   for (const { rules } of [expected.dns, expected.route]) {
     rules.find(rule => rule.clash_mode === 'Global').clash_mode = 'Proxy'
@@ -59,7 +60,7 @@ test('默认配置只提供 Proxy 和 Auto 策略组，并保留模式与 DNS �
     { rule_set: ['Ads_AWAvenue', 'geosite/category-ads-all'], action: 'reject' }
   expected.dns.rules = [
     ...expected.dns.rules.slice(0, 2),
-    { rule_set: 'geosite/category-ads-all', action: 'reject' },
+    { rule_set: 'geosite/category-ads-all', action: 'reject', no_drop: true },
     { rule_set: 'geosite/bilibili', action: 'route', server: 'dns-direct' },
     { rule_set: proxyServices, action: 'route', server: 'dns-proxy' },
     { rule_set: ['geosite/apple-cn', 'geosite/cn'], action: 'route', server: 'dns-direct' },
@@ -67,8 +68,12 @@ test('默认配置只提供 Proxy 和 Auto 策略组，并保留模式与 DNS �
   expected.route.rules.push({ clash_mode: 'Rule', action: 'route', outbound: expected.route.final })
   const directIndex = expected.route.rules.findIndex(rule => rule.clash_mode === 'Direct')
   expected.route.rules.unshift(...expected.route.rules.splice(directIndex, 1))
-  expected.route.rule_set.find(rule => list(rule.tag).includes('geosite/google')).tag.push(
-    'geosite/github', 'geosite/youtube', 'geosite/telegram', 'geosite/spotify', 'geosite/bilibili', 'geosite/netflix',
+  const sets = expected.route.rule_set.find(rule => list(rule.tag).includes('geosite/google'))
+  sets.tag = [...sets.tag.filter(tag => tag !== 'geoip/telegram'), 'geosite/bilibili']
+  const resolve = expected.route.rules.findIndex(rule => rule.action === 'resolve')
+  expected.route.rules.splice(resolve + 1, 3,
+    { ip_is_private: true, action: 'route', outbound: 'direct' },
+    { rule_set: 'geoip/cn', action: 'route', outbound: 'direct' },
   )
   const serviceIndex = expected.route.rules.findIndex(rule => list(rule.rule_set).includes('geosite/category-ai-!cn'))
   assert.ok(serviceIndex >= 0)
@@ -96,7 +101,7 @@ test('应用规则优先于地域兜底，且所有路由目标都是已定义�
 test('默认规则显式提供 Rule，保存其他默认模式后仍可切回', () => {
   const rule = config.route.rules.at(-1)
   assert.deepEqual(rule, { clash_mode: 'Rule', action: 'route', outbound: config.route.final })
-  assert.equal(config.experimental.clash_api.default_mode, 'Rule')
+  assert.equal(config.experimental.clash_api.default_mode, undefined)
   const modes = rules => rules.flatMap(rule => [...list(rule.clash_mode), ...modes(rule.rules ?? [])])
   assert.deepEqual([...new Set([...modes(config.route.rules), ...modes(config.dns.rules)])].sort(),
     ['Direct', 'Proxy', 'Rule'])
@@ -106,6 +111,7 @@ test('默认远程规则使用内置文件兜底，在线更新独立存入 cach
   const client = config.http_clients.find(item => item.tag === config.route.default_http_client)
   assert.equal(client.detour, 'Proxy')
   assert.equal(config.experimental.cache_file.enabled, true)
+  assert.deepEqual(config.route.rule_set.flatMap(rule => list(rule.tag)).sort(), resources.map(r => r.name).sort())
   for (const rule of config.route.rule_set.filter(rule => rule.type === 'remote')) {
     assert.equal(Object.hasOwn(rule, 'path'), false, '安装包替换内置规则时不能覆盖核心的下载缓存')
     assert.ok(rule.initial_path)
@@ -117,7 +123,7 @@ test('默认远程规则使用内置文件兜底，在线更新独立存入 cach
       const content = readFileSync(new URL(path, root))
       assert.ok(content.length > 0, `${tag} 内置规则为空`)
       assert.equal(createHash('sha256').update(content).digest('hex'), resource.currentSha256, tag)
-      if (rule.format === 'binary') {
+      if (path.endsWith('.srs')) {
         assert.equal(content.subarray(0, 3).toString(), 'SRS', tag)
       }
     }

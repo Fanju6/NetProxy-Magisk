@@ -225,7 +225,7 @@ su -c 'mkdir -p /sdcard/Download/NetProxy-backup && cp /data/adb/modules/netprox
   "geosite/geolocation-!cn",
   "geosite/cn",
   "geoip/cn",
-  "geoip/telegram",
+  "geosite/bilibili",
   "geosite/netflix",
   "geoip/netflix"
 ]

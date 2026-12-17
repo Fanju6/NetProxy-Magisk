@@ -220,6 +220,8 @@ test_snapshot_modes() (
     mode="$INSTALL_MODE"
     reset_modules
     INSTALL_MODE="$mode"
+    mkdir -p "$LIVE/config/singbox/rules/remote/geosite"
+    printf "%s\n" old-rule > "$LIVE/config/singbox/rules/remote/geosite/github.srs"
     copy_user_data_locked
     if [ "$mode" = fresh ]; then
       assert_value "$STAGE/data/catalog/default/provider.json" package-provider
@@ -233,11 +235,13 @@ test_snapshot_modes() (
       assert_inbound "$STAGE/config/singbox/inbound.json" current
       assert_module "$STAGE/config/module.json" current
       assert_value "$STAGE/config/singbox/config.json" current-config
+      assert_value "$STAGE/config/singbox/rules/remote/geosite/github.srs" old-rule
       assert_value "$STAGE/config/singbox/rules/custom/custom.json" current-local
       assert_value "$STAGE/data/singbox/cache.db" current-cache
       assert_value "$STAGE/config/singbox/custom-state/state.json" current-state
       assert_value "$STAGE/data/telemetry/state.json" current-telemetry-queue
     else
+      [ ! -e "$STAGE/config/singbox/rules/remote/geosite/github.srs" ]
       assert_inbound "$STAGE/config/singbox/inbound.json" package
       assert_module "$STAGE/config/module.json" package
       assert_value "$STAGE/config/singbox/rules/custom/custom.json" package-local
@@ -250,6 +254,14 @@ test_snapshot_modes() (
     [ ! -e "$STAGE/data/catalog/staging/download.tmp" ]
     [ -z "$(find "$STAGE" -name '.install-state.*' -print)" ]
   done
+)
+
+test_remote_rule_symlink() (
+  reset_modules
+  ln -s "$LIVE/config/module.json" "$LIVE/config/singbox/rules/remote/linked.srs"
+  if copy_user_data_locked; then exit 1; fi
+  assert_module "$STAGE/config/module.json" package
+  assert_module "$LIVE/config/module.json" current
 )
 
 test_snapshot_failure() (
@@ -740,6 +752,7 @@ test_install_choices
 test_key_events
 test_key_output_descriptor
 test_snapshot_modes
+test_remote_rule_symlink
 test_snapshot_failure
 test_snapshot_rename_failure
 test_missing_current_data
