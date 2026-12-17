@@ -125,19 +125,7 @@ jobs:
             fi
           } > "$notes_file"
 
-          # 删除已有的 nightly 发布和 Tag
-          gh release delete nightly --cleanup-tag -y || true
-          
-          # 等待 API 状态同步
-          sleep 2
-          
-          # 创建新的 nightly 发布并上传资产
-          gh release create nightly \
-            --target "$GITHUB_SHA" \
-            --prerelease \
-            --title "nightly Pre-release" \
-            --notes-file "$notes_file" \
-            "$MODULE_NAME"
+          sh .github/scripts/publish-nightly.sh "$MODULE_NAME" "$notes_file"
 
       - name: Telegram 构建成功通知
         if: success()

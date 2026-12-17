@@ -59,6 +59,7 @@ run_shell_contracts() {
   sh "$ROOT/tests/customize_hot_update_test.sh" "$HOST_BIN"
   sh "$ROOT/tests/module_packaging_test.sh"
   sh "$ROOT/tests/release_notes_test.sh"
+  sh "$ROOT/tests/nightly_publish_test.sh"
 }
 
 build_binaries
