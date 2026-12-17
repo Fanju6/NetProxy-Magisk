@@ -58,6 +58,10 @@ NetProxy 将两条路径省略或留空的 `data_plane` 均解析为 `socket_ass
 
 `socket_assign` 是实验性机制，比兼容选项需要更多内核能力，包括网络命名空间、veth、透明 socket 与策略路由；本机和共享网络可以独立选择。缺少所选能力时明确报错，不会自动切换机制。具体要求可参考 [alpha.13 上游说明](https://github.com/reF1nd/sing-box/blob/v1.15.0-alpha.13-reF1nd/docs/configuration/inbound/ebpf.md)。
 
+### 本机 `socket_assign` 预检报 `create eBPF maps: invalid argument`
+
+如果 eBPF 能力探测的「网卡接管（TC） · 必要能力 → selected TC eBPF object」失败，并提示 `eBPF data plane is not supported by this kernel: create eBPF maps: invalid argument`，说明当前内核没有接受所选 TC eBPF 对象的 BPF map。可以先把本机 `local.data_plane` 改为 `cgroup` 兼容选项，保存后再次执行 `ebpf status configured` 并启动服务。`cgroup` 预检通过即可继续使用 eBPF；如果两种本机数据面都失败，则当前内核缺少所需能力，需要更换支持的内核。
+
 启用共享网络时，`shared.interface` 必须包含至少一个真实下游接口，不能填写 loopback。`wlan2` 只是保存的默认偏好，不代表所有设备。接口出现、消失或成为默认上游时由 sing-box 管理 attachment；模块不会创建热点、DHCP、NAT、IPv6 RA 或 IP 转发。
 
 ### 默认上游接口（高级）
