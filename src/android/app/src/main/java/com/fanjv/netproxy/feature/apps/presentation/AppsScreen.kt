@@ -301,26 +301,28 @@ internal fun AppsScreen(
                             InfiniteProgressIndicator()
                         }
                     } else {
-                        val topGap = 20.dp
-                        val barHeight = padding.calculateTopPadding()
+                        // Read the collapsing bar inset during layout, with one origin for the header and list.
+                        val contentPadding = remember(padding, bottomPadding) {
+                            object : PaddingValues by PaddingValues(0.dp) {
+                                override fun calculateTopPadding() = padding.calculateTopPadding() + 6.dp
+                                override fun calculateBottomPadding() = bottomPadding + 80.dp
+                            }
+                        }
                         PullToRefresh(
+                            modifier = Modifier.padding(
+                                start = padding.calculateStartPadding(direction),
+                                end = padding.calculateEndPadding(direction),
+                            ),
                             isRefreshing = apps.isLoadingApps,
                             onRefresh = { viewModel.load(force = true) },
                             pullToRefreshState = rememberPullToRefreshState(),
                             refreshTexts = listOf(stringResource(R.string.refresh_pulling), stringResource(R.string.refresh_release),
                                 stringResource(R.string.refresh_refresh), stringResource(R.string.refresh_complete)),
-                            contentPadding = PaddingValues(
-                                top = barHeight + topGap / 2,
-                                start = padding.calculateStartPadding(direction),
-                                end = padding.calculateEndPadding(direction),
-                                bottom = padding.calculateBottomPadding(),
-                            ),
+                            contentPadding = contentPadding,
                         ) {
                             LazyColumn(state = listState, modifier = Modifier.fillMaxSize().scrollEndHaptic()
                                 .appBarOverscroll(scroll).nestedScroll(scroll.nestedScrollConnection),
-                                contentPadding = PaddingValues(top = barHeight + topGap,
-                                    start = padding.calculateStartPadding(direction), end = padding.calculateEndPadding(direction),
-                                    bottom = bottomPadding + 80.dp), overscrollEffect = null) {
+                                contentPadding = contentPadding, overscrollEffect = null) {
                                 if (apps.error.isNotBlank()) item("error") {
                                     Text(apps.error, Modifier.padding(14.dp), color = colorScheme.error)
                                 }
