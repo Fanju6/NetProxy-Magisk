@@ -155,6 +155,42 @@ class RoutingRulesViewModelTest {
         assertEquals(listOf("GET"), transport.calls.map { it.method })
     }
 
+    @Test fun reopeningSameRuleUsesListSnapshotAndIgnoresOldDismissCallback() = runBlocking {
+        val transport = Transport()
+        val vm = model(this, transport)
+        vm.refresh()
+        val list = vm.loaded()
+        val rule = list.rules.single()
+        transport.readGate = CompletableDeferred()
+        vm.openEditor(rule, list.file.revision)
+        val first = vm.state.value
+        assertNotNull(first.draft)
+        vm.closeEditor(first.editor!!.session)
+        vm.dismiss(first.editor.session)
+
+        vm.openEditor(rule, list.file.revision)
+        val second = vm.state.value
+        assertNotEquals(first.editor.session, second.editor!!.session)
+        assertFalse(second.isLoading)
+        assertEquals(first.draft, second.draft)
+        vm.dismiss(first.editor.session)
+        assertEquals(second, vm.state.value)
+        assertEquals(listOf("GET"), transport.calls.map { it.method })
+    }
+
+    @Test fun dnsSyncCanBeChosenBeforeTypingADomainButNotForPortRules() = runBlocking {
+        val vm = model(this, Transport())
+        vm.refresh()
+        vm.loaded()
+        vm.openEditor(null, null)
+        val state = vm.state.value
+        val draft = state.draft!!
+        assertTrue(state.dnsSyncAvailable(draft))
+        assertTrue(state.dnsSyncAvailable(draft.copy(text = "example.org")))
+        assertFalse(state.dnsSyncAvailable(draft.copy(text = "bad value")))
+        assertFalse(state.dnsSyncAvailable(draft.copy(field = RuleField.Port, text = "443")))
+    }
+
     @Test fun closingRuleSheetDuringReadDoesNotCreateAHiddenDraft() = runBlocking {
         val gate = CompletableDeferred<Unit>()
         val transport = Transport().apply { readGate = gate }

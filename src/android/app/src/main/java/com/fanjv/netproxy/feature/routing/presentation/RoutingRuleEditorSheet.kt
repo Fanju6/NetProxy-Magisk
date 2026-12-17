@@ -12,6 +12,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -37,7 +41,6 @@ import com.fanjv.netproxy.core.ui.component.DialogActionRole
 import com.fanjv.netproxy.core.ui.component.groupedCardSection
 import com.fanjv.netproxy.core.ui.component.dialogTextFieldColors
 import com.fanjv.netproxy.feature.routing.model.RuleTarget
-import com.fanjv.netproxy.feature.routing.model.policyRule
 import com.fanjv.netproxy.feature.routing.model.RuleField
 import com.fanjv.netproxy.feature.routing.model.simpleRule
 import kotlinx.serialization.json.JsonArray
@@ -69,6 +72,12 @@ internal fun RoutingRuleEditorSheet(
     val draft = state.draft
     val identity = draft?.index?.let { RuleIdentity(draft.target, it) }
     val field = draft?.field
+    val values = if (draft != null && field != null) rememberTextFieldState(draft.text) else null
+    LaunchedEffect(values, field, editor.visible) {
+        if (values != null && field != null && editor.visible) {
+            snapshotFlow { values.text.toString() }.collect { viewModel.updateDraft(field, it) }
+        }
+    }
     val file = state.file
     val reviewingPlacement = draft != null && draft.index == null && file.requiresReload
     val placementDocument = file.document?.takeIf { draft != null && state.needsInsertion(draft) }
@@ -93,11 +102,11 @@ internal fun RoutingRuleEditorSheet(
     AppBottomSheet(
         show = editor.visible,
         title = stringResource(if (requested == null) R.string.routing_add else R.string.routing_edit),
-        onDismissRequest = viewModel::closeEditor,
+        onDismissRequest = { viewModel.closeEditor(editor.session) },
         allowDismiss = !state.isSaving,
-        onDismissFinished = viewModel::dismiss,
+        onDismissFinished = { viewModel.dismiss(editor.session) },
         startAction = {
-            AppBarButton(onClick = viewModel::closeEditor, enabled = !state.isSaving) {
+            AppBarButton(onClick = { viewModel.closeEditor(editor.session) }, enabled = !state.isSaving) {
                 Icon(MiuixIcons.Symbol.Close1.toImageVector(), stringResource(R.string.common_cancel))
             }
         },
@@ -149,7 +158,7 @@ internal fun RoutingRuleEditorSheet(
                     }
                 }
 
-                if (field != null) {
+                if (field != null && values != null) {
                     val enabled = state.editable && state.deleting == null
                     groupedCardSection("match", { stringResource(R.string.routing_section_match) }, buildList {
                         add(CardItem("kind") {
@@ -158,7 +167,7 @@ internal fun RoutingRuleEditorSheet(
                                 items = RuleField.entries.map { stringResource(it.title()) },
                                 selectedIndex = field.ordinal,
                                 enabled = !state.isSaving,
-                                onSelectedIndexChange = { viewModel.updateDraft(RuleField.entries[it], draft.text) },
+                                onSelectedIndexChange = { viewModel.updateDraft(RuleField.entries[it], values.text.toString()) },
                             )
                         })
                         if (field == RuleField.PackageName) add(CardItem("choose_apps") {
@@ -172,12 +181,10 @@ internal fun RoutingRuleEditorSheet(
                         })
                         add(CardItem("values") {
                             GlassTextField(
-                                value = draft.text,
-                                onValueChange = { viewModel.updateDraft(field, it) },
+                                state = values,
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                                 label = stringResource(if (field == RuleField.PackageName) R.string.routing_package_name else R.string.routing_values),
-                                minLines = 2,
-                                maxLines = 5,
+                                lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 2, maxHeightInLines = 5),
                                 enabled = !state.isSaving,
                                 colors = dialogTextFieldColors(isError = state.inputError != null),
                                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false,
@@ -220,12 +227,20 @@ internal fun RoutingRuleEditorSheet(
                                 }
                             }
                         })
-                        if (field.isDomain && field.inputError(draft.text) == null) add(CardItem("dns") {
-                            val rule = field.policyRule(draft.text, draft.policyTag ?: draft.target.tag)
-                            val available = file.document?.canSync(draft.index, rule) == true
+                        add(CardItem("dns") {
+                            val available = state.dnsSyncAvailable(draft)
+                            val dnsTarget = when (draft.target) {
+                                RuleTarget.Direct -> RuleTarget.Direct
+                                RuleTarget.Block -> RuleTarget.Block
+                                else -> RuleTarget.Proxy
+                            }
+                            val choices = buildList {
+                                add(stringResource(R.string.routing_only))
+                                if (field.isDomain) add("${stringResource(R.string.routing_sync_dns)} · ${stringResource(dnsTarget.title())}")
+                            }
                             AppDropdown(
                                 title = "DNS",
-                                items = listOf(stringResource(R.string.routing_only), stringResource(R.string.routing_sync_dns)),
+                                items = choices,
                                 selectedIndex = if (available && draft.syncDns) 1 else 0,
                                 enabled = enabled && available,
                                 onSelectedIndexChange = { viewModel.setSyncDns(it == 1) },
@@ -263,10 +278,14 @@ internal fun RoutingRuleEditorSheet(
                     }), titleTopPadding = 8.dp)
                 }
             }
-            if (draft != null && field != null) {
+            if (draft != null && field != null && values != null) {
                 AppDialogButton(
                     text = stringResource(if (state.isSaving) R.string.routing_saving else R.string.save_text),
-                    onClick = { sheetFocus.clearFocus(); viewModel.save() },
+                    onClick = {
+                        sheetFocus.clearFocus()
+                        viewModel.updateDraft(field, values.text.toString())
+                        viewModel.save()
+                    },
                     modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                     enabled = editor.visible && state.deleting == null && state.canSave(draft),
                     role = DialogActionRole.Primary,
@@ -307,6 +326,7 @@ internal fun RoutingRuleEditorSheet(
         onDismissRequest = { pickingApps = false },
     ) {
         RoutingAppPicker(draft.text, viewModel, onCancel = { pickingApps = false }, onDone = {
+            values?.setTextAndPlaceCursorAtEnd(it)
             viewModel.updateDraft(RuleField.PackageName, it)
             pickingApps = false
         })

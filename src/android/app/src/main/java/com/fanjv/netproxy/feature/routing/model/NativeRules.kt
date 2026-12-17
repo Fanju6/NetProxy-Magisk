@@ -113,13 +113,21 @@ internal data class NativeRules(val root: JsonObject) {
 
     private fun dnsRule(rule: JsonObject): JsonObject? {
         val (tag, match) = rule.policyRule() ?: return null
-        if (!match.field.isDomain || dns == null) return null
+        if (!match.field.isDomain || !hasDnsTarget(tag)) return null
         val condition = JsonObject(mapOf(match.field.key to rule.getValue(match.field.key)))
         if (tag == "block") return JsonObject(condition + ("action" to JsonPrimitive("reject")))
-        val server = JsonPrimitive(if (tag == "direct") "dns-direct" else "dns-proxy")
-        if ((dns["servers"] as? JsonArray).orEmpty().none { (it as? JsonObject)?.get("tag") == server }) return null
-        return JsonObject(condition + ("server" to server))
+        return JsonObject(condition + ("server" to JsonPrimitive(dnsServerTag(tag))))
     }
+
+    private fun dnsServerTag(tag: String) = if (tag == "direct") "dns-direct" else "dns-proxy"
+
+    private fun hasDnsTarget(tag: String): Boolean =
+        dns != null && (tag == "block" || (dns["servers"] as? JsonArray).orEmpty().any {
+            (it as? JsonObject)?.get("tag") == JsonPrimitive(dnsServerTag(tag))
+        })
+
+    fun supportsDnsSync(index: Int?, tag: String): Boolean =
+        hasDnsTarget(tag) && (index?.let(::pairedIndex) != null || dnsInsertion != null)
 
     // 仅联动唯一、条件和目标均相同的简单规则，保留独立编写的 DNS 策略。
     fun pairedIndex(index: Int): Int? {
@@ -140,8 +148,8 @@ internal data class NativeRules(val root: JsonObject) {
     }
 
     fun canSync(index: Int?, rule: JsonObject): Boolean {
-        if (dnsRule(rule) == null) return false
-        val match = rule.policyRule()!!.second
+        val (tag, match) = rule.policyRule() ?: return false
+        if (!match.field.isDomain || !hasDnsTarget(tag)) return false
         val paired = index?.let(::pairedIndex)
         if (paired == null && dnsInsertion == null) return false
         return rules.indices.none { it != index && rules[it].matches(match) } &&

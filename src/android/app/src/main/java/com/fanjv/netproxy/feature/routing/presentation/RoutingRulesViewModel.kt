@@ -30,7 +30,7 @@ import kotlinx.coroutines.withContext
 
 internal data class RuleIdentity(val target: RuleTarget, val index: Int)
 
-internal data class RuleEditor(val identity: RuleIdentity?, val visible: Boolean = true)
+internal data class RuleEditor(val identity: RuleIdentity?, val session: Long, val visible: Boolean = true)
 
 internal data class RuleDraft(
     val target: RuleTarget,
@@ -77,6 +77,17 @@ internal data class RoutingRulesState(
     fun canSave(draft: RuleDraft) = editable && (draft.target != RuleTarget.Policy ||
         draft.policyTag in policyTargets) && (draft.index != null || ruleInsertion(draft) != null)
 
+    fun dnsSyncAvailable(draft: RuleDraft): Boolean {
+        val field = draft.field?.takeIf { it.isDomain } ?: return false
+        val document = file.document ?: return false
+        val tag = draft.policyTag ?: draft.target.tag
+        return when (field.inputError(draft.text)) {
+            null -> document.canSync(draft.index, field.policyRule(draft.text, tag))
+            RuleInputError.Empty -> document.supportsDnsSync(draft.index, tag)
+            else -> false
+        }
+    }
+
     fun needsInsertion(draft: RuleDraft) = draft.index == null &&
         (draft.reviewInsertion || file.document?.automaticInsertion == null)
 
@@ -95,6 +106,7 @@ internal class RoutingRulesViewModel(
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) : ViewModel(scope) {
     private val mutableState = MutableStateFlow(RoutingRulesState())
+    private var editorSession = 0L
     val state = mutableState.asStateFlow()
 
     suspend fun installedApps(): List<AppInfoModel> {
@@ -161,12 +173,19 @@ internal class RoutingRulesViewModel(
     fun openEditor(identity: RuleIdentity?, revision: String?, discardDraft: Boolean = false) {
         val current = state.value
         if (current.isLoading || current.isSaving || (!discardDraft && current.editor != null)) return
-        val editor = RuleEditor(identity)
-        if (identity == null && !discardDraft && current.canAdd) {
-            add(editor)
-            return
+        val editor = RuleEditor(identity, ++editorSession)
+        mutableState.update { it.copy(editor = editor, draft = null, deleting = null, inputError = null) }
+        if (!discardDraft && current.editable) {
+            if (identity == null) {
+                add()
+                return
+            }
+            if (revision != null && revision == current.file.revision) {
+                // 卡片和编辑器使用同一快照，保存仍用该 revision 拒绝覆盖并发修改。
+                edit(identity)
+                return
+            }
         }
-        mutableState.update { it.copy(editor = editor) }
         refresh(discardDraft) {
             if (state.value.editor != editor) return@refresh
             if (identity == null) add()
@@ -238,6 +257,7 @@ internal class RoutingRulesViewModel(
         val current = state.value
         val draft = current.draft ?: return
         if (current.isSaving || current.deleting != null || draft.field == null) return
+        if (draft.field == field && draft.text == text) return
         mutableState.update {
             val file = it.file
             it.copy(draft = draft.copy(field = field, text = text), inputError = null, file = file.copy(error = if (file.requiresReload) file.error else ""))
@@ -257,15 +277,17 @@ internal class RoutingRulesViewModel(
         if (!state.value.isSaving) mutableState.update { it.copy(deleting = null) }
     }
 
-    fun closeEditor() {
+    fun closeEditor(session: Long? = null) {
         if (!state.value.isSaving) mutableState.update {
-            it.copy(editor = it.editor?.copy(visible = false), deleting = null)
+            if (session != null && it.editor?.session != session) it
+            else it.copy(editor = it.editor?.copy(visible = false), deleting = null)
         }
     }
 
-    fun dismiss() {
+    fun dismiss(session: Long? = null) {
         if (!state.value.isSaving) mutableState.update {
-            it.copy(editor = null, draft = null, deleting = null, inputError = null)
+            if (session != null && it.editor?.let { active -> active.session == session && !active.visible } != true) it
+            else it.copy(editor = null, draft = null, deleting = null, inputError = null)
         }
     }
 

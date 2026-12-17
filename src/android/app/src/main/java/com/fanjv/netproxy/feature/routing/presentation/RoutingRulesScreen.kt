@@ -22,6 +22,8 @@ import com.fanjv.netproxy.core.ui.component.AppBarButton
 import com.fanjv.netproxy.core.ui.component.CardItem
 import com.fanjv.netproxy.core.ui.component.ContentStatus
 import com.fanjv.netproxy.core.ui.component.groupedCardSection
+import com.fanjv.netproxy.core.ui.component.firstSectionTitleTopPadding
+import androidx.compose.runtime.key
 import com.fanjv.netproxy.feature.routing.model.MAIN_CONFIG
 import com.fanjv.netproxy.feature.routing.model.RuleTarget
 import com.fanjv.netproxy.feature.routing.model.RuleField
@@ -119,6 +121,7 @@ internal fun RoutingRulesScreen(onBack: () -> Unit, viewModel: RoutingRulesViewM
                 )
             }
         }
+        var firstSection = true
         for (section in RuleSection.entries) {
             val rows = groups[section].orEmpty().map { entry ->
                 val (target, index) = entry.identity
@@ -145,8 +148,16 @@ internal fun RoutingRulesScreen(onBack: () -> Unit, viewModel: RoutingRulesViewM
                     onClick = { navigator.push(Route.JsonEdit(MAIN_CONFIG)) },
                 )
             } else rows
-            if (items.isNotEmpty()) groupedCardSection(section.name, { stringResource(section.title) }, items)
+            if (items.isNotEmpty()) {
+                groupedCardSection(section.name, { stringResource(section.title) }, items,
+                    titleTopPadding = if (firstSection) firstSectionTitleTopPadding else 20.dp)
+                firstSection = false
+            }
         }
     }
-    RoutingRuleEditorSheet(state, viewModel, onEditJson = { navigator.push(Route.JsonEdit(MAIN_CONFIG)) })
+    state.editor?.let { editor ->
+        key(editor.session) {
+            RoutingRuleEditorSheet(state, viewModel, onEditJson = { navigator.push(Route.JsonEdit(MAIN_CONFIG)) })
+        }
+    }
 }
