@@ -165,7 +165,7 @@ func TestTUNRejectsConflictingProviderBeforeCommit(t *testing.T) {
 			s := resourceFixture(t)
 			resourceWriteFile(t, paths.SingBoxConfig(s.options.SingBoxDir), `{"outbounds":[{"tag":"direct","type":"direct"}],"route":{"auto_detect_interface":true}}`)
 			const node = `{"outbounds":[{"type":"socks","server":"127.0.0.1","server_port":1081,"tag":"synthetic","routing_mark":42}]}`
-			path, body := "/api/v1/nodes", resourceJSON(t, map[string]string{"content": node})
+			path, body := "/api/v1/nodes", resourceJSON(t, map[string]string{"group_id": "default", "content": node})
 			if id == "sub" {
 				source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(node)) }))
 				defer source.Close()
@@ -344,7 +344,7 @@ func TestResourcesEBPFDiagnosticRequiresKnownMode(t *testing.T) {
 func TestResourcesImportSharesBoundedRequestSize(t *testing.T) {
 	server := resourceFixture(t)
 	content := "socks://127.0.0.1:1085#ANONYMOUS_IMPORT"
-	resourceAssertSuccess(t, server, "POST", "/api/v1/nodes/import", resourceJSON(t, map[string]string{"content": content}), "node.imported", nil)
+	resourceAssertSuccess(t, server, "POST", "/api/v1/nodes/import", resourceJSON(t, map[string]string{"group_id": "default", "content": content}), "node.imported", nil)
 	body := resourceJSON(t, map[string]string{"content": strings.Repeat("x", bodyLimit)})
 	for _, path := range []string{"/api/v1/nodes", "/api/v1/nodes/import"} {
 		response, result := resourceRequest(t, server, "POST", path, body)
@@ -377,9 +377,9 @@ func TestSubscriptionValidationUsesUnprocessableStatus(t *testing.T) {
 func TestResourcesNodeContentNeedsNoTemporaryFiles(t *testing.T) {
 	server := resourceFixture(t)
 	content := `{"outbounds":[{"type":"socks","tag":"JSON / Node","server":"127.0.0.1","server_port":1086}]}`
-	resourceAssertSuccess(t, server, "POST", "/api/v1/nodes", resourceJSON(t, map[string]string{"content": content}), "node.added", nil)
+	resourceAssertSuccess(t, server, "POST", "/api/v1/nodes", resourceJSON(t, map[string]string{"group_id": "default", "content": content}), "node.added", nil)
 	resourceAssertSuccess(t, server, "PUT", "/api/v1/nodes?group_id=default&node_tag=JSON%20%2F%20Node", resourceJSON(t, map[string]string{"content": content}), "node.edited", nil)
-	resourceRequest(t, server, "POST", "/api/v1/nodes", `{"content":"/data/adb/private-input.json"}`)
+	resourceRequest(t, server, "POST", "/api/v1/nodes", `{"group_id":"default","content":"/data/adb/private-input.json"}`)
 	if _, err := os.Stat(paths.New(server.options.ModuleDir).Temp()); !os.IsNotExist(err) {
 		t.Fatalf("节点内容入口创建了临时目录: %v", err)
 	}

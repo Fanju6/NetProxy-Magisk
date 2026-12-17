@@ -470,7 +470,16 @@ test_hot_update() (
       done
       "$@"
     }
+    if [ "$mode" != fresh ]; then
+      mv "$LIVE/data/catalog/default" "$LIVE/data/catalog/work"
+      copy_user_data_locked
+      if validate_stage package; then exit 1; fi
+    fi
     apply_hot_update
+    if [ "$mode" != fresh ]; then
+      [ ! -e "$LIVE/data/catalog/default" ]
+      assert_value "$LIVE/data/catalog/work/provider.json" current-provider
+    fi
     [ ! -e "$STAGE" ] && [ ! -e "$LIVE/update" ]
     assert_value "$LIVE/module.prop" version=package
     grep -Fq '后台热更新已完成' "$LIVE/logs/service.log"

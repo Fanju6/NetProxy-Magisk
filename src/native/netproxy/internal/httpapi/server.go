@@ -317,7 +317,7 @@ func (s *Server) registerRoute(pattern string, budget time.Duration, expensive, 
 		}
 		status := http.StatusOK
 		switch pattern {
-		case "POST /api/v1/nodes", "POST /api/v1/catalog/groups":
+		case "POST /api/v1/nodes", "POST /api/v1/catalog/groups", "POST /api/v1/catalog/local-groups":
 			status = http.StatusCreated
 		case "POST /api/v1/policy-groups/delay":
 			status = http.StatusAccepted

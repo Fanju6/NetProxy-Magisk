@@ -201,8 +201,8 @@ func GroupIDs(ctx context.Context, root, groupType string) ([]string, error) {
 	return ids, nil
 }
 
-// NewSubscriptionGroupID 为新订阅生成不冲突的稳定 ID。
-func NewSubscriptionGroupID(ctx context.Context, root string) (string, error) {
+// NewGroupID 为资源分组生成不冲突的稳定 ID。
+func NewGroupID(ctx context.Context, root string) (string, error) {
 	if strings.TrimSpace(root) == "" {
 		return "", errors.New("Catalog 根目录不能为空")
 	}
@@ -221,7 +221,7 @@ func NewSubscriptionGroupID(ctx context.Context, root string) (string, error) {
 			return "", err
 		}
 	}
-	return "", errors.New("无法生成不冲突的订阅分组 ID")
+	return "", errors.New("无法生成不冲突的资源分组 ID")
 }
 
 func BuildRuntime(ctx context.Context, root string) (RuntimeResult, error) {

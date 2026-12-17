@@ -22,6 +22,6 @@ internal fun TopBarMoreMenu(
     ManagerMenu(
         listOf(DropdownEntry(actions.map { DropdownItem(text = it.text, enabled = it.enabled, onClick = it.onClick) })),
         contentDescription,
-        page,
+        page = page,
     )
 }

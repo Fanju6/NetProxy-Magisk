@@ -50,6 +50,20 @@ type resourceSubscriptionEdit struct {
 	Timeout        *int64             `json:"download_timeout_seconds"`
 }
 
+func (s *Server) addLocalGroup(ctx context.Context, r *http.Request) (contract.Result, error) {
+	var input struct {
+		Name string `json:"name"`
+	}
+	if err := resourceDecode(r, &input); err != nil {
+		return contract.Result{}, err
+	}
+	if !catalog.ValidProviderName(strings.TrimSpace(input.Name)) {
+		return contract.Result{}, invalid("分组名称不能为空或包含斜线及控制字符")
+	}
+	id, err := module.CreateLocalGroup(ctx, s.options, input.Name)
+	return contract.Success("catalog.created", "本地分组已创建", map[string]string{"id": id}), err
+}
+
 func (s *Server) addSubscription(ctx context.Context, r *http.Request) (contract.Result, error) {
 	input := resourceSubscriptionEdit{}
 	if err := resourceDecode(r, &input); err != nil {
@@ -190,19 +204,19 @@ func (s *Server) editSubscription(ctx context.Context, r *http.Request) (contrac
 	return contract.Success("subscription.edited", "订阅设置已更新", data), err
 }
 
-func (s *Server) removeSubscription(ctx context.Context, r *http.Request) (contract.Result, error) {
-	if err := resourceEmptyBody(r); err != nil {
+func (s *Server) removeGroup(ctx context.Context, r *http.Request) (contract.Result, error) {
+	if err := resourceEmptyRequest(r); err != nil {
 		return contract.Result{}, err
 	}
-	if _, err := resourceQuery(r); err != nil {
+	id := r.PathValue("id")
+	if err := resourceGroupID(id, false); err != nil {
 		return contract.Result{}, err
 	}
-	metadata, err := s.subscriptionMetadata(ctx, r)
-	if err != nil {
-		return contract.Result{}, err
+	kind, err := module.RemoveGroup(ctx, s.options, id)
+	if kind == "subscription" {
+		return contract.Success("subscription.removed", "订阅已删除", map[string]string{"id": id}), err
 	}
-	err = module.RemoveSubscription(ctx, s.options, metadata.ID)
-	return contract.Success("subscription.removed", "订阅已删除", map[string]string{"id": metadata.ID}), err
+	return contract.Success("catalog.removed", "资源分组已删除", map[string]string{"id": id}), err
 }
 
 func (s *Server) updateSubscription(ctx context.Context, r *http.Request) (contract.Result, error) {

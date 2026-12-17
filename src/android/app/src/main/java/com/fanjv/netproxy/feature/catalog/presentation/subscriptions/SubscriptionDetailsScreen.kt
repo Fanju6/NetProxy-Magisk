@@ -212,13 +212,13 @@ internal fun SubscriptionDetailsScreen(
                             items(history.takeLast(20).asReversed()) { HistoryRow(it) }
                         }
                     }
-                    item {
-                        TextButton(
-                            text = stringResource(R.string.common_delete),
-                            onClick = { showDelete = true },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
+                }
+                item {
+                    TextButton(
+                        text = stringResource(R.string.common_delete),
+                        onClick = { showDelete = true },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }
@@ -226,11 +226,13 @@ internal fun SubscriptionDetailsScreen(
 
     OverlayDialog(
         show = showDelete,
-        title = stringResource(R.string.subscription_delete_title),
+        title = stringResource(R.string.resource_delete_title),
         onDismissRequest = { showDelete = false }
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.subscription_delete_details_message))
+            val group = state.details?.group
+            Text(if (group != null && group.type == "local") stringResource(R.string.local_group_delete_message, group.displayName())
+                else stringResource(R.string.subscription_delete_details_message))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 AppDialogButton(
                     text = stringResource(R.string.common_cancel),
@@ -308,7 +310,7 @@ private fun SubscriptionSummaryCard(subscription: CatalogGroupSummary) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = subscription.name,
+                    text = subscription.displayName(),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),

@@ -216,7 +216,12 @@ internal fun AppSheetMoreMenu(entry: DropdownEntry, description: String) {
 }
 
 @Composable
-internal fun ManagerMenu(entries: List<DropdownEntry>, description: String, page: @Composable (@Composable () -> Unit) -> Unit) {
+internal fun ManagerMenu(
+    entries: List<DropdownEntry>,
+    description: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector = MiuixIcons.Symbol.More.toImageVector(),
+    page: @Composable (@Composable () -> Unit) -> Unit,
+) {
     var expanded by remember { mutableStateOf(false) }
     val anchor = rememberGlassPopupAnchor()
     val scene = rememberBlurBackdrop()
@@ -226,12 +231,12 @@ internal fun ManagerMenu(entries: List<DropdownEntry>, description: String, page
             page {
                 GlassIconButton(onClick = { expanded = !expanded },
                     modifier = Modifier.glassPopupAnchor(anchor, GlassTopAppBarDefaults.ButtonSize / 2, floating = true)) {
-                    Icon(MiuixIcons.Symbol.More.toImageVector(), description, Modifier.glassPopupAnchorContent(anchor), tint = colorScheme.onSurface)
+                    Icon(icon, description, Modifier.glassPopupAnchorContent(anchor), tint = colorScheme.onSurface)
                 }
             }
         }
         GlassIconDropdownMenu(show = expanded, onDismissRequest = { expanded = false }, anchor = anchor,
-            anchorContent = { Icon(MiuixIcons.Symbol.More.toImageVector(), null, tint = colorScheme.onSurface) },
+            anchorContent = { Icon(icon, null, tint = colorScheme.onSurface) },
             entries = entries, backdrop = glassBackdrop(scene),
             collapseOnSelection = true)
     }

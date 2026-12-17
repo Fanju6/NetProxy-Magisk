@@ -110,7 +110,7 @@ data/catalog/
 └── staging/
 ```
 
-- `default` 固定表示本地配置组；单节点和本地文件节点追加到这里。
+- `default` 是首次安装预置的本地分组，可删除；单节点和文件可导入指定本地分组。
 - URL 订阅使用稳定的分组 ID，名称保存于 `meta.json`。
 - `provider.json` 是节点内容事实源，使用标准 sing-box Provider 文档。
 - `meta.json` 保存分组类型、名称、节点数、revision、订阅状态和运行时同步状态。

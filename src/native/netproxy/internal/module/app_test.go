@@ -80,7 +80,7 @@ func TestCatalogRemovalWaitsForLifecycleBeforeCommit(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 			defer cancel()
 			if subscriptionGroup {
-				err = RemoveSubscription(ctx, options, groupID)
+				_, err = RemoveGroup(ctx, options, groupID)
 			} else {
 				_, err = NodeRemove(ctx, options, groupID, tag)
 			}
@@ -130,7 +130,7 @@ func TestCatalogSyncCleanupDeadlineIncludesLockWait(t *testing.T) {
 	}
 }
 
-func TestRemoveSubscriptionRecoversConfigBeforeDeletion(t *testing.T) {
+func TestRemoveGroupRecoversConfigBeforeDeletion(t *testing.T) {
 	options := catalogFixture(t)
 	isolateConfigApplyHooks(t, false)
 	if err := os.MkdirAll(filepath.Dir(options.InboundConfig), 0o700); err != nil {
@@ -155,7 +155,7 @@ func TestRemoveSubscriptionRecoversConfigBeforeDeletion(t *testing.T) {
 		}
 		return restoreConfigSnapshot(snapshot)
 	}
-	if err := RemoveSubscription(t.Context(), options, "subscription"); err != nil {
+	if _, err := RemoveGroup(t.Context(), options, "subscription"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(configTransactionPath(options)); !os.IsNotExist(err) {
@@ -163,7 +163,7 @@ func TestRemoveSubscriptionRecoversConfigBeforeDeletion(t *testing.T) {
 	}
 }
 
-func TestNodeImportAppendsToDefaultGroup(t *testing.T) {
+func TestNodeAppendFileTargetsLocalGroup(t *testing.T) {
 	root := t.TempDir()
 	options := newTestOptions(root)
 	if err := os.MkdirAll(filepath.Dir(options.ModuleConfig), 0o700); err != nil {
@@ -173,12 +173,12 @@ func TestNodeImportAppendsToDefaultGroup(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := catalog.InitializeGroup(context.Background(), catalog.GroupOptions{
-		Root: options.CatalogRoot, GroupID: "default", Name: "已有本地配置", Type: "local",
+		Root: options.CatalogRoot, GroupID: "office", Name: "已有本地配置", Type: "local",
 	}); err != nil {
-		t.Fatalf("initialize default group: %v", err)
+		t.Fatalf("initialize office group: %v", err)
 	}
 	if _, err := catalog.AppendNode(context.Background(), catalog.MutationOptions{
-		GroupDir: filepath.Join(options.CatalogRoot, "default"), GroupID: "default",
+		GroupDir: filepath.Join(options.CatalogRoot, "office"), GroupID: "office",
 		Name: "已有本地配置", Type: "local", Input: "socks://existing.example:1080#EXISTING",
 	}); err != nil {
 		t.Fatalf("append existing node: %v", err)
@@ -189,33 +189,33 @@ func TestNodeImportAppendsToDefaultGroup(t *testing.T) {
 		t.Fatalf("write node file: %v", err)
 	}
 
-	result, err := NodeImport(context.Background(), options, input, false)
+	result, err := NodeAppend(context.Background(), options, "office", input, false)
 	if err != nil {
 		t.Fatalf("import nodes: %v", err)
 	}
-	if result.GroupID != "default" || result.NodeCount != 3 || result.Revision != 2 {
+	if result.GroupID != "office" || result.NodeCount != 3 || result.Revision != 2 {
 		t.Fatalf("unexpected import result: %+v", result)
 	}
 	ids, err := catalog.GroupIDs(context.Background(), options.CatalogRoot, "all")
 	if err != nil {
 		t.Fatalf("list catalog groups: %v", err)
 	}
-	if len(ids) != 1 || ids[0] != "default" {
+	if len(ids) != 1 || ids[0] != "office" {
 		t.Fatalf("unexpected groups after import: %v", ids)
 	}
-	document, err := provider.Load(context.Background(), filepath.Join(options.CatalogRoot, "default", "provider.json"))
+	document, err := provider.Load(context.Background(), filepath.Join(options.CatalogRoot, "office", "provider.json"))
 	if err != nil {
-		t.Fatalf("load default provider: %v", err)
+		t.Fatalf("load office provider: %v", err)
 	}
 	if got := len(provider.Inspect(document)); got != 3 {
-		t.Fatalf("default node count = %d, want 3", got)
+		t.Fatalf("office node count = %d, want 3", got)
 	}
-	metadata, err := catalog.LoadMetadata(context.Background(), filepath.Join(options.CatalogRoot, "default", "meta.json"), "default")
+	metadata, err := catalog.LoadMetadata(context.Background(), filepath.Join(options.CatalogRoot, "office", "meta.json"), "office")
 	if err != nil {
-		t.Fatalf("load default metadata: %v", err)
+		t.Fatalf("load office metadata: %v", err)
 	}
 	if metadata.Name != "已有本地配置" {
-		t.Fatalf("default group name changed unexpectedly: %q", metadata.Name)
+		t.Fatalf("office group name changed unexpectedly: %q", metadata.Name)
 	}
 }
 

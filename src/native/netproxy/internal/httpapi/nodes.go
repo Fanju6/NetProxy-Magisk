@@ -50,19 +50,23 @@ type resourceNodeContent struct {
 	AllowInsecure bool   `json:"allow_insecure"`
 }
 
-func (s *Server) addNode(ctx context.Context, r *http.Request) (contract.Result, error) {
-	var input resourceNodeContent
-	if err := resourceDecode(r, &input); err != nil {
-		return contract.Result{}, err
-	}
-	if input.GroupID == "" {
-		input.GroupID = "default"
+func (input *resourceNodeContent) decode(r *http.Request) error {
+	if err := resourceDecode(r, input); err != nil {
+		return err
 	}
 	if err := resourceGroupID(input.GroupID, false); err != nil {
-		return contract.Result{}, err
+		return err
 	}
 	if strings.TrimSpace(input.Content) == "" {
-		return contract.Result{}, invalid("节点内容不能为空")
+		return invalid("节点内容不能为空")
+	}
+	return nil
+}
+
+func (s *Server) addNode(ctx context.Context, r *http.Request) (contract.Result, error) {
+	var input resourceNodeContent
+	if err := input.decode(r); err != nil {
+		return contract.Result{}, err
 	}
 	data, err := module.NodeAppendContent(ctx, s.options, input.GroupID, []byte(input.Content), input.AllowInsecure)
 	return contract.Success("node.added", "节点已加入本地配置", data), err
@@ -100,19 +104,10 @@ func (s *Server) removeNode(ctx context.Context, r *http.Request) (contract.Resu
 }
 
 func (s *Server) importNodes(ctx context.Context, r *http.Request) (contract.Result, error) {
-	var input struct {
-		Content       string `json:"content"`
-		AllowInsecure bool   `json:"allow_insecure"`
-	}
-	if _, err := resourceQuery(r); err != nil {
+	var input resourceNodeContent
+	if err := input.decode(r); err != nil {
 		return contract.Result{}, err
 	}
-	if err := decodeRequest(r, &input); err != nil {
-		return contract.Result{}, err
-	}
-	if strings.TrimSpace(input.Content) == "" {
-		return contract.Result{}, invalid("导入内容不能为空")
-	}
-	data, err := module.NodeImportContent(ctx, s.options, []byte(input.Content), input.AllowInsecure)
+	data, err := module.NodeImportContent(ctx, s.options, input.GroupID, []byte(input.Content), input.AllowInsecure)
 	return contract.Success("node.imported", "文件节点已加入本地配置", data), err
 }

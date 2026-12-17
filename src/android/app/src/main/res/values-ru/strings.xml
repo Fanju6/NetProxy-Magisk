@@ -144,7 +144,7 @@
     <string name="subscriptions">Подписки</string>
     <string name="subscription_update_all">Обновить все подписки</string>
     <string name="subscription_add_url">Добавить подписку по URL</string>
-    <string name="subscription_empty">Нет подписок</string>
+    <string name="subscription_empty">Нет ресурсов</string>
     <string name="subscription_active">Активна</string>
     <string name="subscription_node_count">Узлов: %1$d</string>
     <string name="subscription_usage">Использовано %1$s / %2$s</string>
@@ -156,7 +156,12 @@
     <string name="local_config_modified_at">Нет времени изменения</string>
     <string name="subscription_details">Сведения о подписке</string>
     <string name="local_config_details">Локальная конфигурация</string>
-    <string name="subscription_delete_title">Удалить подписку?</string>
+    <string name="resource_add">Добавить подписку или узлы</string>
+    <string name="local_group_create">Новая локальная группа</string>
+    <string name="local_group_target">Локальная группа</string>
+    <string name="local_group_created">Локальная группа создана</string>
+    <string name="resource_delete_title">Удалить ресурс?</string>
+    <string name="local_group_delete_message">Удалить группу «%1$s» и все её узлы? Действие необратимо.</string>
     <string name="subscription_delete_message">Узлы и история обновлений %1$s будут удалены. Это действие нельзя отменить.</string>
     <string name="subscription_delete_details_message">Узлы и история обновлений будут удалены. Это действие нельзя отменить.</string>
     <string name="subscription_nodes_section">Узлы (%1$d)</string>
@@ -175,7 +180,7 @@
     <string name="subscription_updated">Подписка обновлена</string>
     <string name="subscription_update_all_success">Все подписки обновлены</string>
     <string name="subscription_activated">Конфигурация активирована</string>
-    <string name="subscription_deleted">Подписка удалена</string>
+    <string name="resource_deleted">Ресурс удалён</string>
     <string name="subscription_update_sheet_all">Последовательное обновление всех подписок…</string>
     <string name="subscription_update_sheet_single">Загрузка, преобразование и применение подписки…</string>
     <string name="subscription_duration_days">%1$d дн.</string>

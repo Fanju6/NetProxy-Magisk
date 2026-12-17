@@ -218,14 +218,17 @@ set_permissions() {
   done
 }
 
-# 参数: 无。
+# 参数: package 表示尚未覆盖用户数据的原始安装包。
 # 返回: 0=包结构有效，1=缺少当前模块所需文件。
 validate_stage() {
   grep -qx "id=$MODULE_ID" "$MODPATH/module.prop" || return 1
+  [ -d "$MODPATH/data/catalog" ] || return 1
+  if [ "${1:-}" = package ] || [ "$INSTALL_MODE" = fresh ]; then
+    [ -s "$MODPATH/data/catalog/default/meta.json" ] && [ -s "$MODPATH/data/catalog/default/provider.json" ] || return 1
+  fi
   local entry
   for entry in bin/netproxyd bin/sing-box bin/android-platform.dex service.sh \
-    config/module.json config/singbox/inbound.json config/singbox/config.json \
-    data/catalog/default/meta.json data/catalog/default/provider.json; do
+    config/module.json config/singbox/inbound.json config/singbox/config.json; do
     [ -s "$MODPATH/$entry" ] || return 1
   done
 }
@@ -566,7 +569,7 @@ choose_install_mode || exit 1
 print_title "准备安装"
 print_step "解压与校验安装包..."
 unzip -o "$ZIPFILE" -x 'META-INF/*' -d "$MODPATH" >/dev/null 2>&1 \
-  && [ -s "$MODPATH/NetProxy.apk" ] && validate_stage && set_permissions \
+  && [ -s "$MODPATH/NetProxy.apk" ] && validate_stage package && set_permissions \
   || { print_error "安装包或权限检查失败"; exit 1; }
 install_bundled_manager || { print_error "管理器安装步骤失败"; exit 1; }
 print_title "安装模块"

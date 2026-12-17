@@ -124,7 +124,7 @@ func resourceAssertSuccess(t *testing.T, server *Server, method, target, body, c
 	t.Helper()
 	response, result := resourceRequest(t, server, method, target, body)
 	want := 200
-	if method == "POST" && (target == "/api/v1/nodes" || target == "/api/v1/catalog/groups") {
+	if method == "POST" && (target == "/api/v1/nodes" || target == "/api/v1/catalog/groups" || target == "/api/v1/catalog/local-groups") {
 		want = 201
 	}
 	if response.Code != want || result.Code != code {
@@ -134,6 +134,38 @@ func resourceAssertSuccess(t *testing.T, server *Server, method, target, body, c
 		if err := json.Unmarshal(result.Data, data); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+func TestResourcesLocalGroupLifecycle(t *testing.T) {
+	server := resourceFixture(t)
+	const root = "/api/v1/catalog/groups/"
+	for _, path := range []string{"/api/v1/nodes", "/api/v1/nodes/import"} {
+		for _, body := range []string{`{"content":"socks://127.0.0.1:1080#C"}`, `{"group_id":"","content":"socks://127.0.0.1:1080#C"}`} {
+			if w, _ := resourceRequest(t, server, "POST", path, body); w.Code != 400 {
+				t.Fatalf("%s 未拒绝缺失或空白的分组 ID: %d", path, w.Code)
+			}
+		}
+	}
+	resourceAssertSuccess(t, server, "DELETE", root+"default", "", "catalog.removed", nil)
+	var created struct {
+		ID string `json:"id"`
+	}
+	resourceAssertSuccess(t, server, "POST", "/api/v1/catalog/local-groups", `{"name":"Office"}`, "catalog.created", &created)
+	for _, op := range []struct{ path, code, tag string }{
+		{"/nodes", "node.added", "A"}, {"/nodes/import", "node.imported", "B"},
+	} {
+		body := resourceJSON(t, map[string]string{"group_id": created.ID, "content": "socks://127.0.0.1:1080#" + op.tag})
+		resourceAssertSuccess(t, server, "POST", "/api/v1"+op.path, body, op.code, nil)
+	}
+	var groups []catalog.GroupSummary
+	resourceAssertSuccess(t, server, "GET", "/api/v1/catalog/groups", "", "catalog.groups", &groups)
+	if len(groups) != 1 || groups[0].ID != created.ID || groups[0].Name != "Office" || groups[0].NodeCount != 2 {
+		t.Fatal(groups)
+	}
+	resourceAssertSuccess(t, server, "DELETE", root+created.ID, "", "catalog.removed", nil)
+	if w, _ := resourceRequest(t, server, "POST", "/api/v1/nodes", `{"group_id":"default","content":"socks://127.0.0.1:1080#C"}`); w.Code < 400 {
+		t.Fatal("删除后不应重建默认分组")
 	}
 }
 
@@ -222,7 +254,7 @@ func TestResourcesNodeContentAndImportNeverReadPaths(t *testing.T) {
 	}{
 		{"POST", "/api/v1/nodes", map[string]string{"group_id": "default", "content": path}},
 		{"PUT", "/api/v1/nodes", map[string]string{"group_id": "default", "node_tag": "节点 / 02", "content": path}},
-		{"POST", "/api/v1/nodes/import", map[string]string{"content": path}},
+		{"POST", "/api/v1/nodes/import", map[string]string{"group_id": "default", "content": path}},
 		{"POST", "/api/v1/nodes/import", map[string]string{"source": path}},
 	} {
 		response, _ := resourceRequest(t, server, request.method, request.target, resourceJSON(t, request.body))
@@ -234,8 +266,8 @@ func TestResourcesNodeContentAndImportNeverReadPaths(t *testing.T) {
 			t.Fatalf("拒绝路径时改变了 Provider: %v", err)
 		}
 	}
-	resourceAssertSuccess(t, server, "POST", "/api/v1/nodes", `{"content":"socks://127.0.0.1:1082#HTTP_NODE"}`, "node.added", nil)
-	resourceAssertSuccess(t, server, "POST", "/api/v1/nodes/import", `{"content":"socks://127.0.0.1:1083#IMPORTED_NODE"}`, "node.imported", nil)
+	resourceAssertSuccess(t, server, "POST", "/api/v1/nodes", `{"group_id":"default","content":"socks://127.0.0.1:1082#HTTP_NODE"}`, "node.added", nil)
+	resourceAssertSuccess(t, server, "POST", "/api/v1/nodes/import", `{"group_id":"default","content":"socks://127.0.0.1:1083#IMPORTED_NODE"}`, "node.imported", nil)
 }
 
 func TestResourcesConfigRevisionAndValidation(t *testing.T) {

@@ -92,7 +92,7 @@ internal class SubscriptionDetailsViewModel(
         repository.remove(id)
         currentCoroutineContext().ensureActive()
         onRemoved()
-        UiText.Resource(R.string.subscription_deleted)
+        UiText.Resource(R.string.resource_deleted)
     }
 
     fun exportNode(groupId: String, tag: String) = runOperation("export", groupId, refresh = false) {

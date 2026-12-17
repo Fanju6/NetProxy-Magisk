@@ -147,7 +147,7 @@ func DeleteGroup(ctx context.Context, root, groupID string) error {
 }
 
 func DeleteGroupWithGuard(ctx context.Context, root, groupID string, validate func() error) error {
-	if !isValidGroupID(groupID) || groupID == "default" {
+	if !isValidGroupID(groupID) {
 		return fmt.Errorf("不允许删除分组: %s", groupID)
 	}
 	release, err := acquireCatalogMutation(ctx, root, groupID)

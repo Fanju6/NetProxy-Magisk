@@ -144,7 +144,7 @@
     <string name="subscriptions">Assinaturas</string>
     <string name="subscription_update_all">Atualizar todas as assinaturas</string>
     <string name="subscription_add_url">Adicionar assinatura por URL</string>
-    <string name="subscription_empty">Nenhuma assinatura</string>
+    <string name="subscription_empty">Nenhum recurso</string>
     <string name="subscription_active">Ativa</string>
     <string name="subscription_node_count">%1$d nós</string>
     <string name="subscription_usage">Usado %1$s / %2$s</string>
@@ -156,7 +156,12 @@
     <string name="local_config_modified_at">Sem horário de modificação</string>
     <string name="subscription_details">Detalhes da assinatura</string>
     <string name="local_config_details">Detalhes da configuração local</string>
-    <string name="subscription_delete_title">Excluir assinatura?</string>
+    <string name="resource_add">Adicionar assinatura ou nós</string>
+    <string name="local_group_create">Novo grupo local</string>
+    <string name="local_group_target">Grupo local</string>
+    <string name="local_group_created">Grupo local criado</string>
+    <string name="resource_delete_title">Excluir recurso?</string>
+    <string name="local_group_delete_message">Excluir “%1$s” e todos os seus nós? Esta ação é irreversível.</string>
     <string name="subscription_delete_message">Os nós e o histórico de atualizações de %1$s serão excluídos. Isso não pode ser desfeito.</string>
     <string name="subscription_delete_details_message">Os nós e o histórico de atualizações serão excluídos. Isso não pode ser desfeito.</string>
     <string name="subscription_nodes_section">Nós (%1$d)</string>
@@ -175,7 +180,7 @@
     <string name="subscription_updated">Assinatura atualizada</string>
     <string name="subscription_update_all_success">Todas as assinaturas atualizadas</string>
     <string name="subscription_activated">Configuração ativada</string>
-    <string name="subscription_deleted">Assinatura excluída</string>
+    <string name="resource_deleted">Recurso excluído</string>
     <string name="subscription_update_sheet_all">Atualizando todas as assinaturas em sequência…</string>
     <string name="subscription_update_sheet_single">Baixando, convertendo e aplicando a assinatura…</string>
     <string name="subscription_duration_days">%1$d dias</string>

@@ -91,7 +91,7 @@ func TestCatalogRemovalReloadFailureRestoresProviderAndRuntime(t *testing.T) {
 		}
 		return nil
 	}
-	err := RemoveSubscription(t.Context(), options, groupID)
+	_, err := RemoveGroup(t.Context(), options, groupID)
 	var problem *service.Error
 	if !errors.As(err, &problem) || problem.Code != "subscription.runtime_sync_failed" || reloadCalls != 1 || restores != 1 {
 		t.Fatalf("rollback not confirmed: %v reloads=%d restores=%d", err, reloadCalls, restores)
@@ -196,6 +196,29 @@ func TestSubscriptionCommitGuardRejectsBusyLifecycle(t *testing.T) {
 	var problem *subscription.Error
 	if release != nil || !errors.As(err, &problem) || problem.Code != "subscription.busy" {
 		t.Fatalf("conflicting lifecycle operation not rejected: %v", err)
+	}
+}
+
+func TestLocalGroupNamesAndDeleteGuard(t *testing.T) {
+	options := catalogFixture(t)
+	targetCoreWrite(t, paths.SingBoxConfig(options.SingBoxDir), []byte(`{"outbounds":[{"type":"selector","tag":"Proxy","providers":["本地配置"]}]}`))
+	for _, expected := range []string{"Proxy (2)", "Proxy (3)"} {
+		id, err := CreateLocalGroup(t.Context(), options, "Proxy")
+		if err != nil {
+			t.Fatal(err)
+		}
+		group, err := catalog.ReadGroupSummary(t.Context(), options.CatalogRoot, id, "")
+		if err != nil || group.Name != expected || group.Type != "local" {
+			t.Fatal(group, err)
+		}
+	}
+	_, err := RemoveGroup(t.Context(), options, "default")
+	var problem *service.Error
+	if !errors.As(err, &problem) || problem.Code != "catalog.provider_in_use" {
+		t.Fatalf("删除被显式引用的本地分组: %v", err)
+	}
+	if found, err := catalog.GroupContainsTag(t.Context(), options.CatalogRoot, "default", "NODE"); err != nil || !found {
+		t.Fatal("拒绝删除后应保留原节点", err)
 	}
 }
 

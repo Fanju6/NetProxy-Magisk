@@ -56,14 +56,27 @@ func AddSubscription(ctx context.Context, options SubscriptionOptions) (result s
 }
 
 func initializeSubscription(ctx context.Context, options SubscriptionOptions) (string, error) {
-	base, release, err := lockCatalogChange(ctx, options.Options)
+	name := strings.TrimSpace(options.Name)
+	if name == "" {
+		name = hostName(options.URL)
+	}
+	return initializeGroup(ctx, options.Options, catalog.GroupOptions{Name: name, Type: "subscription", URL: options.URL, UserAgent: options.UserAgent, HWID: options.HWID, CustomHeaders: options.Headers, AutoUpdate: options.AutoUpdate, UpdateInterval: options.UpdateInterval, IntervalSource: options.IntervalSource, UpdateViaProxy: options.UpdateViaProxy, Include: options.Include, Exclude: options.Exclude, AllowInsecure: options.AllowInsecure, Timeout: options.Timeout})
+}
+
+func CreateLocalGroup(ctx context.Context, options Options, name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return "", errors.New("本地分组名称不能为空")
+	}
+	return initializeGroup(ctx, options, catalog.GroupOptions{Name: name, Type: "local"})
+}
+
+func initializeGroup(ctx context.Context, options Options, group catalog.GroupOptions) (string, error) {
+	base, release, err := lockCatalogChange(ctx, options)
 	if err != nil {
 		return "", err
 	}
 	defer release()
-	if err := ensureDefaultGroup(ctx, base); err != nil {
-		return "", err
-	}
 	config, err := readCatalogConfig(base)
 	if err != nil {
 		return "", err
@@ -72,16 +85,12 @@ func initializeSubscription(ctx context.Context, options SubscriptionOptions) (s
 	if err != nil {
 		return "", err
 	}
-	groupID, err := catalog.NewSubscriptionGroupID(ctx, base.CatalogRoot)
+	groupID, err := catalog.NewGroupID(ctx, base.CatalogRoot)
 	if err != nil {
 		return "", err
 	}
-	name := strings.TrimSpace(options.Name)
-	if name == "" {
-		name = hostName(options.URL)
-	}
-	err = catalog.InitializeGroup(ctx, catalog.GroupOptions{Root: base.CatalogRoot, GroupID: groupID, Name: name, ReservedNames: names, Type: "subscription", URL: options.URL, UserAgent: options.UserAgent, HWID: options.HWID, CustomHeaders: options.Headers, AutoUpdate: options.AutoUpdate, UpdateInterval: options.UpdateInterval, IntervalSource: options.IntervalSource, UpdateViaProxy: options.UpdateViaProxy, Include: options.Include, Exclude: options.Exclude, AllowInsecure: options.AllowInsecure, Timeout: options.Timeout})
-	return groupID, err
+	group.Root, group.GroupID, group.ReservedNames = base.CatalogRoot, groupID, names
+	return groupID, catalog.InitializeGroup(ctx, group)
 }
 
 // UpdateSubscription 执行指定订阅更新并处理更新后的运行时副作用。
@@ -301,30 +310,33 @@ func WorkerOptions(options Options) worker.Options {
 	return workerOptions
 }
 
-// RemoveSubscription 仅在原生引用仍有效时删除订阅。
-func RemoveSubscription(ctx context.Context, options Options, query string) (err error) {
+// RemoveGroup 仅在原生引用仍有效时删除资源分组。
+func RemoveGroup(ctx context.Context, options Options, groupID string) (kind string, err error) {
 	deleted := false
-	defer func() { logOperation(options, "subscription", "subscription.remove", "订阅删除", deleted, err) }()
+	defer func() { logOperation(options, "catalog", "catalog.remove", "资源分组删除", deleted, err) }()
 	options, release, err := lockCatalogChange(ctx, options)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer release()
-	groupID, err := catalog.ResolveGroup(ctx, options.CatalogRoot, query)
+	meta, err := catalog.PrivateMetadata(ctx, options.CatalogRoot, groupID)
 	if err != nil {
-		return err
+		return "", err
 	}
-	typ, err := catalog.GroupType(ctx, options.CatalogRoot, groupID)
-	if err != nil || typ != "subscription" {
-		return errors.New("目标不是 URL 订阅")
+	if meta.ID != groupID || (meta.Type != "local" && meta.Type != "subscription") {
+		return "", errors.New("资源分组无效")
 	}
 	change := resourceChange{options: options, id: groupID}
 	mutationErr := catalog.DeleteGroupWithGuard(ctx, options.CatalogRoot, groupID, func() error {
 		return change.validate(provider.Document{}, true)
 	})
-	_, err = change.finish(ctx, "subscription", catalog.MutationResult{}, mutationErr)
+	component := meta.Type
+	if component == "local" {
+		component = "node"
+	}
+	_, err = change.finish(ctx, component, catalog.MutationResult{}, mutationErr)
 	deleted = mutationErr == nil && (change.transaction == nil || change.transaction.journal.Phase != "rolled_back")
-	return err
+	return meta.Type, err
 }
 
 func hostName(rawURL string) string {

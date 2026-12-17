@@ -32,6 +32,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.fanjv.netproxy.core.ui.component.AppDropdown
+import com.fanjv.netproxy.core.ui.component.ManagerMenu
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -103,10 +108,14 @@ internal fun SubscriptionsScreen(
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
     var showAddActions by remember { mutableStateOf(false) }
+    var createGroup by remember { mutableStateOf(false) }
     var addNode by remember { mutableStateOf(false) }
+    var targetId by rememberSaveable { mutableStateOf("") }
+    val locals = state.groups.filter { it.type == "local" }
+    val target = locals.firstOrNull { it.id == targetId } ?: locals.firstOrNull()
     var link by remember { mutableStateOf("") }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let(nodes::importFile)
+        if (uri != null && targetId.isNotEmpty()) nodes.importFile(targetId, uri)
     }
 
     LifecycleResumeEffect(isActive) {
@@ -134,73 +143,77 @@ internal fun SubscriptionsScreen(
         if (nodeState.noticeId > 0) viewModel.refresh(silent = true)
     }
 
-    Scaffold(
-        snackbarHost = {
-            AppSnackbarHost(snackbarHostState, Modifier.padding(bottom = bottomPadding))
-        },
-        topBar = {
-            BlurredBar(backdrop) {
-                TopAppBar(
-                    title = stringResource(R.string.resources),
-                    scrollBehavior = scrollBehavior,
-                    actions = {
-                        if (state.groups.any { it.type == "subscription" }) {
-                            AppBarButton(
-                                enabled = state.operation.isEmpty(),
-                                onClick = viewModel::updateAll
-                            ) {
-                                Icon(
-                                    imageVector = MiuixIcons.Symbol.Refresh.toImageVector(),
-                                    contentDescription = stringResource(R.string.subscription_update_all),
-                                    tint = colorScheme.onSurface
-                                )
+    val actions = listOf(DropdownEntry(items = listOf(
+        DropdownItem(text = stringResource(R.string.resource_add), onClick = { showAddActions = true }),
+        DropdownItem(text = stringResource(R.string.local_group_create), onClick = { createGroup = true }),
+    )))
+    ManagerMenu(actions, stringResource(R.string.common_add), MiuixIcons.Symbol.Add.toImageVector()) { addButton ->
+        Scaffold(
+            snackbarHost = {
+                AppSnackbarHost(snackbarHostState, Modifier.padding(bottom = bottomPadding))
+            },
+            topBar = {
+                BlurredBar(backdrop) {
+                    TopAppBar(
+                        title = stringResource(R.string.resources),
+                        scrollBehavior = scrollBehavior,
+                        actions = {
+                            if (state.groups.any { it.type == "subscription" }) {
+                                AppBarButton(
+                                    enabled = state.operation.isEmpty(),
+                                    onClick = viewModel::updateAll
+                                ) {
+                                    Icon(
+                                        imageVector = MiuixIcons.Symbol.Refresh.toImageVector(),
+                                        contentDescription = stringResource(R.string.subscription_update_all),
+                                        tint = colorScheme.onSurface
+                                    )
+                                }
                             }
+                            addButton()
                         }
-                        AppBarButton(onClick = { showAddActions = true }) {
-                            Icon(MiuixIcons.Symbol.Add.toImageVector(), stringResource(R.string.common_add))
-                        }
-                    }
-                )
-            }
-        },
-        contentWindowInsets = WindowInsets.systemBars.add(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)
-    ) { innerPadding ->
-        val direction = LocalLayoutDirection.current
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
-        ) {
-            when {
-                state.groups.isEmpty() -> ContentStatus(
-                    padding = PaddingValues(top = innerPadding.calculateTopPadding(),
-                        bottom = innerPadding.calculateBottomPadding() + bottomPadding),
-                    text = stringResource(if (state.loadFailed) R.string.subscriptions_read_failed else R.string.subscription_empty),
-                    loading = state.loading,
-                )
+                    )
+                }
+            },
+            contentWindowInsets = WindowInsets.systemBars.add(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)
+        ) { innerPadding ->
+            val direction = LocalLayoutDirection.current
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+            ) {
+                when {
+                    state.groups.isEmpty() -> ContentStatus(
+                        padding = PaddingValues(top = innerPadding.calculateTopPadding(),
+                            bottom = innerPadding.calculateBottomPadding() + bottomPadding),
+                        text = stringResource(if (state.loadFailed) R.string.subscriptions_read_failed else R.string.subscription_empty),
+                        loading = state.loading,
+                    )
 
-                else -> LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .scrollEndHaptic()
-                        .appBarOverscroll(scrollBehavior)
-                        .nestedScroll(scrollBehavior.nestedScrollConnection),
-                    contentPadding = PaddingValues(
-                        start = innerPadding.calculateStartPadding(direction) + 12.dp,
-                        top = innerPadding.calculateTopPadding() + 12.dp,
-                        end = innerPadding.calculateEndPadding(direction) + 12.dp,
-                        bottom = innerPadding.calculateBottomPadding() + bottomPadding + 84.dp
-                    ),
-                    overscrollEffect = null
-                ) {
-                    items(state.groups, key = CatalogGroupSummary::id) { group ->
-                        CatalogGroupCard(
-                            group = group,
-                            busy = state.operation.isNotEmpty(),
-                            onUpdate = { viewModel.updateSubscription(group.id) },
-                            onDelete = { viewModel.remove(group.id) },
-                            onEdit = { navigator.push(Route.SubscriptionDetails(group.id)) },
-                        )
+                    else -> LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .scrollEndHaptic()
+                            .appBarOverscroll(scrollBehavior)
+                            .nestedScroll(scrollBehavior.nestedScrollConnection),
+                        contentPadding = PaddingValues(
+                            start = innerPadding.calculateStartPadding(direction) + 12.dp,
+                            top = innerPadding.calculateTopPadding() + 12.dp,
+                            end = innerPadding.calculateEndPadding(direction) + 12.dp,
+                            bottom = innerPadding.calculateBottomPadding() + bottomPadding + 84.dp
+                        ),
+                        overscrollEffect = null
+                    ) {
+                        items(state.groups, key = CatalogGroupSummary::id) { group ->
+                            CatalogGroupCard(
+                                group = group,
+                                busy = state.operation.isNotEmpty(),
+                                onUpdate = { viewModel.updateSubscription(group.id) },
+                                onDelete = { viewModel.remove(group.id) },
+                                onEdit = { navigator.push(Route.SubscriptionDetails(group.id)) },
+                            )
+                        }
                     }
                 }
             }
@@ -223,12 +236,27 @@ internal fun SubscriptionsScreen(
                 },
             )
             AppOverlayListDivider()
+            if (locals.size > 1) {
+                AppDropdown(
+                    title = stringResource(R.string.local_group_target),
+                    items = locals.map { it.displayName() },
+                    selectedIndex = locals.indexOf(target),
+                    onSelectedIndexChange = { targetId = locals[it].id },
+                )
+                AppOverlayListDivider()
+            }
             BasicComponent(
                 title = stringResource(R.string.node_single_link),
                 summary = stringResource(R.string.node_single_link_summary),
                 startAction = { OverlayActionIcon(Icons.Rounded.Link) },
                 enabled = nodeState.operation.isEmpty(),
-                onClick = { showAddActions = false; addNode = true },
+                onClick = {
+                    showAddActions = false
+                    if (target == null) createGroup = true else {
+                        targetId = target.id
+                        addNode = true
+                    }
+                },
             )
             AppOverlayListDivider()
             BasicComponent(
@@ -236,8 +264,32 @@ internal fun SubscriptionsScreen(
                 summary = stringResource(R.string.node_local_file_summary),
                 startAction = { OverlayActionIcon(Icons.Rounded.FileOpen) },
                 enabled = nodeState.operation.isEmpty(),
-                onClick = { showAddActions = false; filePicker.launch(arrayOf("*/*")) },
+                onClick = {
+                    showAddActions = false
+                    if (target == null) createGroup = true else {
+                        targetId = target.id
+                        filePicker.launch(arrayOf("*/*"))
+                    }
+                },
             )
+        }
+    }
+    if (createGroup) {
+        var name by remember { mutableStateOf("") }
+        OverlayDialog(show = true, title = stringResource(R.string.local_group_create),
+            onDismissRequest = { createGroup = false }) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                GlassTextField(value = name, onValueChange = { name = it }, singleLine = true,
+                    colors = dialogTextFieldColors(), label = stringResource(R.string.policy_group_name),
+                    modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AppDialogButton(stringResource(R.string.common_cancel), modifier = Modifier.weight(1f),
+                        onClick = { createGroup = false })
+                    AppDialogButton(stringResource(R.string.common_add), modifier = Modifier.weight(1f),
+                        enabled = name.isNotBlank() && state.operation.isEmpty(), role = DialogActionRole.Primary,
+                        onClick = { viewModel.createLocal(name); createGroup = false })
+                }
+            }
         }
     }
     OverlayDialog(
@@ -265,7 +317,7 @@ internal fun SubscriptionsScreen(
                     text = stringResource(R.string.common_add),
                     enabled = link.isNotBlank() && nodeState.operation.isEmpty(),
                     role = DialogActionRole.Primary,
-                    onClick = { nodes.addNode(link); addNode = false; link = "" },
+                    onClick = { nodes.addNode(targetId, link); addNode = false; link = "" },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -300,7 +352,7 @@ private fun CatalogGroupCard(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = group.name,
+                text = group.displayName(),
                 modifier = Modifier.weight(1f),
                 fontSize = 17.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -392,32 +444,33 @@ private fun CatalogGroupCard(
                         tint = colorScheme.onSurfaceVariantSummary
                     )
                 }
-                Spacer(Modifier.width(8.dp))
-                IconButton(
-                    onClick = { showDeleteDialog = true },
-                    enabled = !busy,
-                    minHeight = 35.dp,
-                    minWidth = 35.dp,
-                    backgroundColor = colorScheme.secondaryContainer
-                ) {
-                    Icon(
-                        modifier = Modifier.size(20.dp),
-                        imageVector = MiuixIcons.Symbol.Delete.toImageVector(),
-                        contentDescription = stringResource(R.string.common_delete),
-                        tint = colorScheme.onSurfaceVariantSummary
-                    )
-                }
+            }
+            Spacer(Modifier.width(8.dp))
+            IconButton(
+                onClick = { showDeleteDialog = true },
+                enabled = !busy,
+                minHeight = 35.dp,
+                minWidth = 35.dp,
+                backgroundColor = colorScheme.secondaryContainer
+            ) {
+                Icon(
+                    modifier = Modifier.size(20.dp),
+                    imageVector = MiuixIcons.Symbol.Delete.toImageVector(),
+                    contentDescription = stringResource(R.string.common_delete),
+                    tint = colorScheme.onSurfaceVariantSummary
+                )
             }
         }
     }
 
     OverlayDialog(
-        show = isSubscription && showDeleteDialog,
-        title = stringResource(R.string.subscription_delete_title),
+        show = showDeleteDialog,
+        title = stringResource(R.string.resource_delete_title),
         onDismissRequest = { showDeleteDialog = false }
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.subscription_delete_message, group.name))
+            Text(if (isSubscription) stringResource(R.string.subscription_delete_message, group.name)
+                else stringResource(R.string.local_group_delete_message, group.displayName()))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppDialogButton(
                     text = stringResource(R.string.common_cancel),
@@ -437,3 +490,10 @@ private fun CatalogGroupCard(
         }
     }
 }
+
+
+@Composable
+internal fun CatalogGroupSummary.displayName(): String =
+    if (type == "local" && id == "default" && (name == "default" || name == "本地配置")) {
+        stringResource(R.string.node_local_config)
+    } else name

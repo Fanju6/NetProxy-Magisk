@@ -111,9 +111,14 @@ internal class SubscriptionsViewModel(
         UiText.Resource(R.string.subscription_update_all_success)
     }
 
+    fun createLocal(name: String) = runOperation("create", "") {
+        repository.createLocal(name)
+        UiText.Resource(R.string.local_group_created)
+    }
+
     fun remove(id: String) = runOperation("remove", id) {
         repository.remove(id)
-        UiText.Resource(R.string.subscription_deleted)
+        UiText.Resource(R.string.resource_deleted)
     }
 
     fun clearNotice() {

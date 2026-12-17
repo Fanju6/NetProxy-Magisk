@@ -33,6 +33,20 @@ class SubscriptionViewModelsTest {
 
     private fun output(data: String) = apiSuccess(data)
 
+    @Test fun localActionsUseStableGroupId() = runBlocking {
+        val client = catalog { output("""{"id":"work"}""") }
+        val groups = SubscriptionRepository(client)
+        val nodes = NodeRepository(client)
+        groups.createLocal(" Office ")
+        nodes.add("work", "node")
+        nodes.import("work", "file")
+        groups.remove("work")
+        assertEquals(listOf("/catalog/local-groups", "/nodes", "/nodes/import", "/catalog/groups/work"), calls.map { it.path })
+        assertEquals("Office", calls.first().text("name"))
+        assertEquals(listOf("work", "work"), calls.slice(1..2).map { it.text("group_id") })
+        assertEquals("DELETE", calls.last().method)
+    }
+
     @Test fun consumingFailureNoticeDoesNotTurnReadFailureIntoEmptySubscriptions() = runBlocking {
         var fail = true
         val vm = SubscriptionsViewModel(SubscriptionRepository(catalog {

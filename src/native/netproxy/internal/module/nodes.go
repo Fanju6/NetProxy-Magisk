@@ -2,7 +2,7 @@ package module
 
 import (
 	"context"
-	"os"
+	"errors"
 	"path/filepath"
 
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/catalog"
@@ -23,17 +23,9 @@ func NodeAppendContent(ctx context.Context, options Options, groupID string, con
 	})
 }
 
-// NodeImport 将本地文件中的节点追加到 default 本地配置组。
-func NodeImport(ctx context.Context, options Options, input string, allowInsecure bool) (mutation catalog.MutationResult, err error) {
-	return nodeAppend(ctx, options, "default", "import", allowInsecure, func(mutationOptions catalog.MutationOptions) (catalog.MutationResult, error) {
-		mutationOptions.Input = input
-		return catalog.AppendNode(ctx, mutationOptions)
-	})
-}
-
-// NodeImportContent 将原始节点内容追加到 default 组，不读取客户端指定的文件路径。
-func NodeImportContent(ctx context.Context, options Options, content []byte, allowInsecure bool) (catalog.MutationResult, error) {
-	return nodeAppend(ctx, options, "default", "import", allowInsecure, func(mutationOptions catalog.MutationOptions) (catalog.MutationResult, error) {
+// NodeImportContent 将原始节点内容追加到指定本地组，不读取客户端指定的文件路径。
+func NodeImportContent(ctx context.Context, options Options, groupID string, content []byte, allowInsecure bool) (catalog.MutationResult, error) {
+	return nodeAppend(ctx, options, groupID, "import", allowInsecure, func(mutationOptions catalog.MutationOptions) (catalog.MutationResult, error) {
 		return catalog.AppendNodeContent(ctx, mutationOptions, content)
 	})
 }
@@ -49,15 +41,12 @@ func nodeAppend(ctx context.Context, options Options, groupID, action string, al
 		return catalog.MutationResult{}, err
 	}
 	defer release()
-	if err := ensureDefaultGroup(ctx, options); err != nil {
-		return catalog.MutationResult{}, err
-	}
-	if groupID == "" {
-		groupID = "default"
-	}
-	groupID, err = catalog.ResolveGroup(ctx, options.CatalogRoot, groupID)
+	meta, err := catalog.PrivateMetadata(ctx, options.CatalogRoot, groupID)
 	if err != nil {
 		return catalog.MutationResult{}, err
+	}
+	if meta.ID != groupID || meta.Type != "local" {
+		return catalog.MutationResult{}, errors.New("请选择本地分组")
 	}
 	change := resourceChange{options: options, id: groupID}
 	result, err := appendNodes(catalog.MutationOptions{
@@ -116,19 +105,4 @@ func mutateReferencedNode(ctx context.Context, options Options, groupID, tag, ac
 		Validate:      change.validate,
 	})
 	return change.finish(ctx, "node", result, err)
-}
-
-func ensureDefaultGroup(ctx context.Context, options Options) error {
-	if err := os.MkdirAll(options.CatalogRoot, 0o700); err != nil {
-		return err
-	}
-	config, err := readCatalogConfig(options)
-	if err != nil {
-		return err
-	}
-	names, err := nativeResourceTags(config)
-	if err != nil {
-		return err
-	}
-	return catalog.EnsureGroup(ctx, catalog.GroupOptions{Root: options.CatalogRoot, GroupID: "default", Name: "本地配置", Type: "local", ReservedNames: names})
 }

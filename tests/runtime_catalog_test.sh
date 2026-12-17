@@ -24,7 +24,7 @@ printf '%s\n' '{"inbounds":[],"providers":[],"outbounds":[]}' > "$TEST_MODULE/ru
 cp "$MODDIR/data/catalog/default/meta.json" "$CATALOG_DIR/default/meta.json"
 cp "$MODDIR/data/catalog/default/meta.json" "$CATALOG_DIR/secondary/meta.json"
 sed -i 's/"node_count": 0/"node_count": 1/' "$CATALOG_DIR/default/meta.json" "$CATALOG_DIR/secondary/meta.json"
-sed -i 's/"id": "default"/"id": "secondary"/; s/"name": "本地配置"/"name": "备用配置"/' "$CATALOG_DIR/secondary/meta.json"
+sed -i 's/"id": "default"/"id": "secondary"/; s/"name": "default"/"name": "备用配置"/' "$CATALOG_DIR/secondary/meta.json"
 
 printf '%s\n' '{"outbounds":[{"type":"socks","tag":"SOCKS","server":"example.com","server_port":1080}]}' \
   > "$CATALOG_DIR/default/provider.json"
@@ -76,7 +76,7 @@ async function get(path,query){
   return response.data;
 }
 const groups=await get('catalog/groups');
-for(const [id,tag] of [['default','本地配置'],['secondary','备用配置']]){
+for(const [id,tag] of [['default','default'],['secondary','备用配置']]){
   assert.equal(groups.find(g=>g.id===id).runtime_tag,tag);
 }
 assert.match(JSON.stringify(await get('nodes',{group_id:'default'})),/"tag":"SOCKS"/);

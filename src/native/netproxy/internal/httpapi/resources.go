@@ -32,6 +32,7 @@ func (s *Server) registerResources() {
 			return contract.Success("service."+action, "服务操作完成", data), err
 		})
 	}
+	s.route("POST /api/v1/catalog/local-groups", resourceWriteTimeout, true, s.addLocalGroup)
 	s.route("GET /api/v1/catalog/groups", resourceReadTimeout, false, s.readCatalog)
 	s.route("GET /api/v1/policy-groups", resourceReadTimeout, false, s.readPolicyGroups)
 	s.route("POST /api/v1/policy-groups/select", resourceWriteTimeout, false, s.selectPolicyGroup)
@@ -49,7 +50,7 @@ func (s *Server) registerResources() {
 	s.route("GET /api/v1/catalog/groups/{id}", resourceReadTimeout, false, s.showGroup)
 	s.route("GET /api/v1/catalog/groups/{id}/settings", resourceReadTimeout, false, s.groupSettings)
 	s.route("PATCH /api/v1/catalog/groups/{id}", resourceSubscriptionTimeout, true, s.editSubscription)
-	s.route("DELETE /api/v1/catalog/groups/{id}", resourceWriteTimeout, true, s.removeSubscription)
+	s.route("DELETE /api/v1/catalog/groups/{id}", resourceWriteTimeout, true, s.removeGroup)
 	s.route("POST /api/v1/catalog/groups/{id}/update", resourceSubscriptionTimeout, true, s.updateSubscription)
 	s.route("POST /api/v1/catalog/update", resourceSubscriptionTimeout, true, s.updateAllSubscriptions)
 	s.route("GET /api/v1/catalog/groups/{id}/history", resourceReadTimeout, false, s.subscriptionHistory)

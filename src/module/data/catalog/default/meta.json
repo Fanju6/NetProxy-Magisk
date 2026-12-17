@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "default",
-  "name": "本地配置",
+  "name": "default",
   "type": "local",
   "url": "",
   "user_agent": "",

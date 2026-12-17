@@ -28,13 +28,13 @@ internal class CatalogNodesViewModel(
     private val mutable = MutableStateFlow(CatalogNodesUiState())
     val state = mutable.asStateFlow()
 
-    fun addNode(link: String) {
+    fun addNode(groupId: String, link: String) {
         if (link.isBlank()) return
-        runOperation("add", UiText.Resource(R.string.node_added)) { repository.add(link.trim()) }
+        runOperation("add", UiText.Resource(R.string.node_added)) { repository.add(groupId, link.trim()) }
     }
 
-    fun importFile(uri: Uri) = runOperation("import", UiText.Resource(R.string.node_file_added)) {
-        repository.import(importStore.read(uri))
+    fun importFile(groupId: String, uri: Uri) = runOperation("import", UiText.Resource(R.string.node_file_added)) {
+        repository.import(groupId, importStore.read(uri))
     }
 
     suspend fun loadNodeConfigContent(reference: String): String = repository.get(reference)

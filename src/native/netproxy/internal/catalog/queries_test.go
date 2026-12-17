@@ -30,9 +30,9 @@ func TestCatalogGroupQueries(t *testing.T) {
 	}
 }
 
-func TestNewSubscriptionGroupID(t *testing.T) {
+func TestNewGroupID(t *testing.T) {
 	root := t.TempDir()
-	subscriptionID, err := NewSubscriptionGroupID(context.Background(), root)
+	subscriptionID, err := NewGroupID(context.Background(), root)
 	if err != nil || !validGroupID.MatchString(subscriptionID) {
 		t.Fatalf("subscription id: %q, %v", subscriptionID, err)
 	}

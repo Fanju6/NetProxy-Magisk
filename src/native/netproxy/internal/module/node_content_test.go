@@ -26,7 +26,7 @@ func TestNodeImportContentAppendsSupportedFormats(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			options := catalogFixture(t)
-			result, err := NodeImportContent(t.Context(), options, []byte(content), false)
+			result, err := NodeImportContent(t.Context(), options, "default", []byte(content), false)
 			if err != nil || result.GroupID != "default" || result.NodeCount != 3 || result.Revision != 3 || result.StructureChanged {
 				t.Fatal("内容导入结果错误", result, err)
 			}
@@ -51,7 +51,7 @@ func TestNodeImportContentAppendsSupportedFormats(t *testing.T) {
 func TestNodeImportContentAppliesAllowInsecure(t *testing.T) {
 	options := catalogFixture(t)
 	content := []byte(`{"outbounds":[{"type":"trojan","tag":"TLS","server":"example.test","server_port":443,"password":"fixture-password","tls":{"enabled":true}}]}`)
-	if _, err := NodeImportContent(t.Context(), options, content, true); err != nil {
+	if _, err := NodeImportContent(t.Context(), options, "default", content, true); err != nil {
 		t.Fatal(err)
 	}
 	document, err := catalog.GroupProvider(t.Context(), options.CatalogRoot, "default")
@@ -84,9 +84,9 @@ func TestNodeContentDoesNotReadSystemPaths(t *testing.T) {
 	}
 	for name, mutate := range map[string]func() (catalog.MutationResult, error){
 		"content-import": func() (catalog.MutationResult, error) {
-			return NodeImportContent(t.Context(), options, []byte(source), false)
+			return NodeImportContent(t.Context(), options, "default", []byte(source), false)
 		},
-		"empty-import": func() (catalog.MutationResult, error) { return NodeImportContent(t.Context(), options, nil, false) },
+		"empty-import": func() (catalog.MutationResult, error) { return NodeImportContent(t.Context(), options, "default", nil, false) },
 		"content-append": func() (catalog.MutationResult, error) {
 			return NodeAppendContent(t.Context(), options, "default", []byte(source), false)
 		},
@@ -127,7 +127,7 @@ func TestNodeImportContentWaitsForLifecycleLock(t *testing.T) {
 	defer lock.release()
 	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 	defer cancel()
-	if _, err := NodeImportContent(ctx, options, []byte("socks://example.test:1080#WAIT"), false); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := NodeImportContent(ctx, options, "default", []byte("socks://example.test:1080#WAIT"), false); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatal("内容导入绕过生命周期锁或丢失取消", err)
 	}
 	document, err := catalog.GroupProvider(t.Context(), options.CatalogRoot, "default")

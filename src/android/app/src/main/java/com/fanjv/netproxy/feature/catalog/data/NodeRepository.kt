@@ -8,12 +8,12 @@ import kotlinx.serialization.json.*
 internal data class ExportedNodeLink(val tag: String, val protocol: String, val link: String)
 
 internal class NodeRepository(private val client: ModuleApiClient) {
-    suspend fun add(link: String) {
-        client.post("/nodes", buildJsonObject { put("content", link) })
+    suspend fun add(groupId: String, link: String) {
+        client.post("/nodes", buildJsonObject { put("group_id", groupId); put("content", link) })
     }
 
-    suspend fun import(content: String): String {
-        return client.post("/nodes/import", buildJsonObject { put("content", content) }).data
+    suspend fun import(groupId: String, content: String): String {
+        return client.post("/nodes/import", buildJsonObject { put("group_id", groupId); put("content", content) }).data
             .jsonObject["group_id"]?.jsonPrimitive?.content.orEmpty()
     }
 
