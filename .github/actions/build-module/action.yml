@@ -45,6 +45,8 @@ runs:
       uses: actions/setup-node@v7
       with:
         node-version: 24
+        cache: npm
+        cache-dependency-path: docs/package-lock.json
 
     - name: 验证 HTTP 与 SSE 契约
       shell: bash

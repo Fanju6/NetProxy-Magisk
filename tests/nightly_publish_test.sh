@@ -18,8 +18,9 @@ case "$1" in
   api)
     echo lookup >> "$CALLS"
     case "$SCENARIO" in
-      missing|orphan_tag) echo 'gh: Not Found (HTTP 404)' >&2; exit 1 ;;
+      missing) echo 'gh: Not Found (HTTP 404)' >&2; exit 1 ;;
       unavailable) echo 'gh: Server Error (HTTP 500)' >&2; exit 1 ;;
+      immutable) echo '不是可更新的 nightly 预发布' >&2; exit 1 ;;
     esac
     printf '%s\n' NetProxy_v8.9.0_1192.zip other.zip
     if [ "$SCENARIO" = same_commit ]; then echo NetProxy_v8.9.0_1195.zip; fi
@@ -29,7 +30,8 @@ case "$1" in
     case "$2" in
       upload) test "$SCENARIO" != upload_failed ;;
       delete-asset) test "$4" = NetProxy_v8.9.0_1192.zip ;;
-      create|edit) : ;;
+      edit) test "$SCENARIO" != edit_failed ;;
+      create) test "$4" = --target && test "$5" = "$GITHUB_SHA" && test "$6" = --prerelease ;;
       *) exit 2 ;;
     esac
     ;;
@@ -39,21 +41,8 @@ EOF
 
 cat > "$TMP/git" <<'EOF'
 #!/usr/bin/env sh
-case "$1" in
-  ls-remote)
-    echo lookup-ref >> "$CALLS"
-    case "$SCENARIO" in
-      missing) : ;;
-      same_commit) printf 'new_commit\trefs/tags/nightly\n' ;;
-      *) printf 'old_commit\trefs/tags/nightly\n' ;;
-    esac
-    ;;
-  push)
-    printf '%s\n' "$*" >> "$CALLS"
-    test "$SCENARIO" != ref_conflict
-    ;;
-  *) exit 2 ;;
-esac
+echo "意外调用 git: $*" >> "$CALLS"
+exit 2
 EOF
 
 chmod +x "$TMP/gh" "$TMP/git"
@@ -77,28 +66,20 @@ check_publish() {
 }
 
 upload='lookup
-lookup-ref
 upload:nightly'
-push="$upload
-push --force-with-lease=refs/tags/nightly:old_commit origin new_commit:refs/tags/nightly"
 finish='edit:nightly
 delete-asset:nightly'
 
-check_publish existing 0 "$push
+check_publish existing 0 "$upload
 $finish"
 check_publish same_commit 0 "lookup
-lookup-ref
 $finish"
 check_publish upload_failed 1 "$upload"
-check_publish ref_conflict 1 "$push"
+check_publish edit_failed 1 "$upload
+edit:nightly"
 check_publish unavailable 1 'lookup'
+check_publish immutable 1 'lookup'
 check_publish missing 0 'lookup
-lookup-ref
-push --force-with-lease=refs/tags/nightly: origin new_commit:refs/tags/nightly
-create:nightly'
-check_publish orphan_tag 0 'lookup
-lookup-ref
-push --force-with-lease=refs/tags/nightly:old_commit origin new_commit:refs/tags/nightly
 create:nightly'
 
 printf '%s\n' 'nightly publish test passed'

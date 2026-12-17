@@ -7,7 +7,7 @@ on:
       - 'v*'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -61,6 +61,8 @@ jobs:
     needs: [preflight, build]
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: write
     env:
       VERSION: ${{ needs.build.outputs.version }}
       COMMIT_COUNT: ${{ needs.build.outputs.commit_count }}
@@ -137,16 +139,14 @@ jobs:
           token: ${{ secrets.TG_BOT_TOKEN }}
           to: ${{ secrets.TG_CHAT_ID }}
           thread-id: 2343
-          parse-mode: markdown
+          parse-mode: html
+          disable-web-page-preview: true
           message: |
-            **新版本发布通知**
+            <b>正式版已发布</b>
 
-            版本: `${{ github.ref_name }}`
+            版本：<code>${{ github.ref_name }}</code>
 
-            [查看更新日志并下载](${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ github.ref_name }})
-
-            **直接下载:**
-            [模块包](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}/${{ env.MODULE_NAME }})
+            <a href="${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ github.ref_name }}">查看更新日志并下载</a> · <a href="${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}/${{ env.MODULE_NAME }}">模块包</a>
 
   kernelsu:
     name: 分发至 KernelSU Modules

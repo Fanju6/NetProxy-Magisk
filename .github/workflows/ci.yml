@@ -57,7 +57,7 @@ jobs:
   build:
     name: 并行构建模块与管理器
     needs: changes
-    if: needs.changes.outputs.module == 'true'
+    if: github.ref == 'refs/heads/main' && needs.changes.outputs.module == 'true'
     uses: ./.github/workflows/build-module.yml
     secrets:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -80,51 +80,49 @@ jobs:
       VERSION: ${{ needs.build.outputs.version }}
       COMMIT_COUNT: ${{ needs.build.outputs.commit_count }}
       MODULE_NAME: ${{ needs.build.outputs.module_name }}
+      REPO_URL: ${{ github.server_url }}/${{ github.repository }}
     steps:
       - name: 拉取提交记录
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
           sparse-checkout: .github/scripts
+          persist-credentials: false
 
       - name: 下载本次运行的完整模块包
         uses: actions/download-artifact@v8
         with:
           name: module-package
 
-      - name: 设置构建元信息
-        run: |
-          echo "TIMESTAMP=$(TZ='Asia/Shanghai' date +'%Y-%m-%d %H:%M:%S')" >> "$GITHUB_ENV"
-          echo "SHORT_HASH=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
-          echo "COMMIT_MESSAGE=$(git log -1 --format=%s "$GITHUB_SHA")" >> "$GITHUB_ENV"
-
       - name: 发布 Pre-release 到 GitHub Release
+        id: nightly
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          base_tag="$(git tag --list 'v*' --sort=-version:refname | head -n 1)"
+          set -euo pipefail
+          base_tag="$(git for-each-ref --merged="$GITHUB_SHA" --sort=-version:refname --count=1 --format='%(refname:short)' 'refs/tags/v*')"
           notes_file="$RUNNER_TEMP/nightly-notes.md"
 
           {
-            echo "同步最新代码变更，仅保留最新版本的构建产物。"
+            echo "请下载下方 NetProxy 模块包。GitHub 自动生成的 Source code 压缩包不对应本次构建。"
             echo
             echo "版本: \`${VERSION}\` (build ${COMMIT_COUNT})"
-            echo "构建时间: ${TIMESTAMP}"
-            echo "提交: \`${SHORT_HASH}\`"
+            echo "构建时间: $(TZ='Asia/Shanghai' date +'%Y-%m-%d %H:%M:%S')"
+            echo "构建源码: [${GITHUB_SHA::7}](${REPO_URL}/tree/${GITHUB_SHA})"
             echo
             echo "## 提交记录"
             echo
+            git log --first-parent --pretty=format:"- %s ([%h](${REPO_URL}/commit/%H))" "${base_tag:+$base_tag..}$GITHUB_SHA"
+            echo
             if [ -n "$base_tag" ]; then
-              git log --first-parent --pretty=format:"- %s ([%h](${{ github.server_url }}/${{ github.repository }}/commit/%H))" "$base_tag..$GITHUB_SHA"
               echo
-              echo
-              echo "完整对比: ${{ github.server_url }}/${{ github.repository }}/compare/${base_tag}...nightly"
-            else
-              git log --first-parent --pretty=format:"- %s ([%h](${{ github.server_url }}/${{ github.repository }}/commit/%H))" "$GITHUB_SHA"
-              echo
+              echo "[完整对比](${REPO_URL}/compare/${base_tag}...${GITHUB_SHA})"
             fi
           } > "$notes_file"
 
+          # 提交标题是文本而非 Telegram HTML；先转义再作为消息内容。
+          subject="$(git log -1 --format=%s "$GITHUB_SHA" | jq -Rr '.[0:500] | @html | gsub("&apos;"; "&#39;")')"
+          printf 'subject=%s\n' "$subject" >> "$GITHUB_OUTPUT"
           sh .github/scripts/publish-nightly.sh "$MODULE_NAME" "$notes_file"
 
       - name: Telegram 构建成功通知
@@ -135,16 +133,15 @@ jobs:
           token: ${{ secrets.TG_BOT_TOKEN }}
           to: ${{ secrets.TG_CHAT_ID }}
           thread-id: 2275
-          parse-mode: ""
+          parse-mode: html
+          disable-web-page-preview: true
           message: |
-            持续集成构建成功
+            <b>测试版构建成功</b>
 
-            版本: ${{ needs.build.outputs.version }} (build ${{ needs.build.outputs.commit_count }})
-            说明: ${{ env.COMMIT_MESSAGE }}
+            版本：${{ env.VERSION }}（构建 ${{ env.COMMIT_COUNT }}）
+            说明：${{ steps.nightly.outputs.subject }}
 
-            下载开发包: ${{ github.server_url }}/${{ github.repository }}/releases/tag/nightly
-            提交记录: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
-            构建日志: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+            <a href="${{ env.REPO_URL }}/releases/tag/nightly">下载开发包</a> · <a href="${{ env.REPO_URL }}/commit/${{ github.sha }}">提交记录</a> · <a href="${{ env.REPO_URL }}/actions/runs/${{ github.run_id }}">构建日志</a>
 
   failure:
     name: 通知验证或发布失败
@@ -159,9 +156,9 @@ jobs:
           token: ${{ secrets.TG_BOT_TOKEN }}
           to: ${{ secrets.TG_CHAT_ID }}
           thread-id: 2275
-          parse-mode: markdown
+          parse-mode: html
+          disable-web-page-preview: true
           message: |
-            **持续集成失败！**
+            <b>测试版构建或发布失败</b>
 
-            提交: `${{ github.sha }}`
-            [点击查看构建日志](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
+            <a href="${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}">提交记录</a> · <a href="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}">构建日志</a>
