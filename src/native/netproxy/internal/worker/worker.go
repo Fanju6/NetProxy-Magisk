@@ -22,8 +22,6 @@ import (
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/subscription"
 )
 
-const defaultServiceSecret = "singbox"
-
 const (
 	workerTransientRetryBase = time.Minute
 	workerTransientRetryMax  = time.Hour
@@ -67,6 +65,8 @@ type Options struct {
 	ModuleConfig   string
 	APIConfig      string
 	SingBoxPath    string
+	SingBoxConfig  string
+	RuntimeConfig  string
 	ServiceAddress string
 	ServiceSecret  string
 	ProxyURL       string
@@ -123,12 +123,12 @@ type Status struct {
 func NewOptions(root string) Options {
 	layout := paths.Default()
 	return Options{
-		Root:           root,
-		ProgressDir:    layout.ProgressDir(),
-		PIDFile:        layout.WorkerPID(),
-		ServiceAddress: "127.0.0.1:9090",
-		ServiceSecret:  defaultServiceSecret,
-		Now:            time.Now,
+		Root:          root,
+		ProgressDir:   layout.ProgressDir(),
+		PIDFile:       layout.WorkerPID(),
+		SingBoxConfig: paths.SingBoxConfig(layout.SingBoxDir()),
+		RuntimeConfig: paths.RuntimeConfig(layout.Runtime()),
+		Now:           time.Now,
 	}
 }
 
@@ -577,7 +577,11 @@ func verifyRuntimeState(ctx context.Context, options Options, groupID string) er
 	if len(expected) == 0 {
 		return fmt.Errorf("运行时 Provider %s 没有可验证节点", runtimeTag)
 	}
-	client, err := serviceapi.New(options.ServiceAddress, options.ServiceSecret)
+	endpoint, err := serviceapi.ResolveEndpoint(options.ServiceAddress, options.ServiceSecret, options.RuntimeConfig, options.SingBoxConfig)
+	if err != nil {
+		return err
+	}
+	client, err := serviceapi.New(endpoint.Address, endpoint.Secret)
 	if err != nil {
 		return err
 	}

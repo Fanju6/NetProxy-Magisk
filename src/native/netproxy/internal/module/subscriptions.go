@@ -287,6 +287,8 @@ func WorkerOptions(options Options) worker.Options {
 		ModuleConfig:        options.ModuleConfig,
 		APIConfig:           paths.New(options.ModuleDir).APIConfig(),
 		SingBoxPath:         options.SingBoxPath,
+		SingBoxConfig:       paths.SingBoxConfig(options.SingBoxDir),
+		RuntimeConfig:       paths.RuntimeConfig(options.RuntimeDir),
 		ServiceAddress:      options.ServiceAddress,
 		ServiceSecret:       options.ServiceSecret,
 		NetworkWatchEnabled: true,

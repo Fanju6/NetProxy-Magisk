@@ -537,7 +537,16 @@ func runCoreCheck(ctx context.Context, command *exec.Cmd, message string) error 
 }
 
 func serviceStartedAtMillis(ctx context.Context, options Options) (int64, error) {
-	client, err := serviceapi.New(options.ServiceAddress, options.ServiceSecret)
+	endpoint, err := serviceapi.ResolveEndpoint(
+		options.ServiceAddress,
+		options.ServiceSecret,
+		paths.RuntimeConfig(options.RuntimeDir),
+		paths.SingBoxConfig(options.SingBoxDir),
+	)
+	if err != nil {
+		return 0, err
+	}
+	client, err := serviceapi.New(endpoint.Address, endpoint.Secret)
 	if err != nil {
 		return 0, err
 	}

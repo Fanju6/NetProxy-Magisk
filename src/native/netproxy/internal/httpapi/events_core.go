@@ -14,6 +14,7 @@ import (
 
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/contract"
 	moduleapp "github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/module"
+	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/paths"
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/service"
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/serviceapi"
 )
@@ -186,7 +187,16 @@ func (f *coreFeed) sync() bool {
 		}
 		return changed
 	}
-	client, err := serviceapi.New(f.h.server.options.ServiceAddress, f.h.server.options.ServiceSecret)
+	endpoint, err := serviceapi.ResolveEndpoint(
+		f.h.server.options.ServiceAddress,
+		f.h.server.options.ServiceSecret,
+		paths.RuntimeConfig(f.h.server.options.RuntimeDir),
+		paths.SingBoxConfig(f.h.server.options.SingBoxDir),
+	)
+	if err != nil {
+		return changed
+	}
+	client, err := serviceapi.New(endpoint.Address, endpoint.Secret)
 	if err != nil {
 		return changed
 	}

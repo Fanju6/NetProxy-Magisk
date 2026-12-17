@@ -88,7 +88,7 @@ Android Root、开机启动、模块命令、快捷设置磁贴、eBPF、热点�
 新增防回退条款写清已发生的故障现象，避免把一般风格偏好列为硬约束。
 
 - 分应用策略按 `<user-id>:<package>` 保存并在 Go 中按用户查询 UID——把多个 Android 用户合并成包名或直接把包名交给 sing-box 会在应用分身场景下静默漏配。
-- Service API 与 Clash API 使用主配置中 `services`、`experimental.clash_api` 的固定监听与密钥——改回运行时随机 bootstrap 会让 WebUI 连不上核心且无任何报错。
+- Service API 与 Clash API 以主配置中 `services`、`experimental.clash_api` 的持久监听与密钥为事实源（默认 `127.0.0.1:9090` / `singbox`，控制端动态解析并仅经本地回环连接）——改回运行时随机 bootstrap 会让客户端连不上核心且无任何报错。
 - Android 依赖由 `AppContainer` 与 `NetProxyViewModelFactory` 手工构造——引入 Hilt/Koin 需先有全项目架构决策。
 - 默认代理组未选择节点时必须阻断，不能让用户误以为流量正在代理。
 - CI 与 Release 管理器 APK 使用同一固定签名；轮换密钥或改回临时签名会导致后续 APK 无法覆盖已安装版本。应用不按安装来源或签名证书限制使用，也不显示来源警告。

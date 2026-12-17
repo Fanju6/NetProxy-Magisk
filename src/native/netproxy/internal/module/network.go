@@ -313,6 +313,7 @@ func networkControlOptions(options Options) service.Options {
 	return service.Options{
 		ModuleConfig:   options.ModuleConfig,
 		SingBoxConfig:  paths.SingBoxConfig(options.SingBoxDir),
+		RuntimeConfig:  paths.RuntimeConfig(options.RuntimeDir),
 		InboundConfig:  options.InboundConfig,
 		CatalogRoot:    options.CatalogRoot,
 		StateFile:      options.StateFile,

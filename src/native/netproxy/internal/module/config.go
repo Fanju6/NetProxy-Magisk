@@ -19,6 +19,7 @@ import (
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/inbound"
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/paths"
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/service"
+	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/serviceapi"
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/worker"
 	"github.com/sagernet/sing-box/option"
 )
@@ -383,6 +384,36 @@ func applyConfigLocked(ctx context.Context, options Options, target, destination
 			}
 		}
 	}
+	if !inboundTarget && !moduleTarget && configProcessRunning(options.SingBoxPath) {
+		previousBytes := current
+		if len(previousBytes) == 0 {
+			previousBytes, _ = os.ReadFile(destination)
+		}
+		if len(previousBytes) > 0 {
+			oldEndpoint, oldFound, oldErr := serviceapi.ParseConfigEndpoint(previousBytes)
+			newEndpoint, newFound, newErr := serviceapi.ParseConfigEndpoint(content)
+			if oldErr == nil && newErr == nil {
+				if !oldFound {
+					oldEndpoint = serviceapi.Endpoint{
+						ListenAddress: serviceapi.DefaultAddress,
+						Address:       serviceapi.DefaultAddress,
+						Secret:        serviceapi.DefaultSecret,
+					}
+				}
+				if !newFound {
+					newEndpoint = serviceapi.Endpoint{
+						ListenAddress: serviceapi.DefaultAddress,
+						Address:       serviceapi.DefaultAddress,
+						Secret:        serviceapi.DefaultSecret,
+					}
+				}
+				if oldEndpoint != newEndpoint {
+					// Service API 监听范围、端口或密钥变化时需先停旧实例再启新实例，避免 SIGHUP 重载期间监听或地址错配。
+					switchBackend = true
+				}
+			}
+		}
+	}
 	transaction, err := beginConfigApply(transactionOptions, destination)
 	if err != nil {
 		return "", err
@@ -538,6 +569,9 @@ func validateManagedConfig(options Options, config inbound.Config) error {
 		if log.Output != "" && log.Output != "stderr" {
 			return errors.New(`log.output 必须为 "stderr"；核心日志由模块统一写入 logs/sing-box.log`)
 		}
+	}
+	if _, _, err := serviceapi.ParseConfigEndpoint(content); err != nil {
+		return err
 	}
 	var configured []struct {
 		Type string `json:"type"`

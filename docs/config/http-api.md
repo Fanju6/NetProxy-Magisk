@@ -4,7 +4,7 @@
 
 模块 HTTP API 管理持久配置、Catalog、订阅和服务生命周期。Android 管理器使用此接口，核心停止时仍可读取、编辑和修复配置。
 
-sing-box Service API 位于 9090，负责核心运行时；模块 HTTP API 默认位于 9091，两者的凭据与生命周期独立。
+sing-box Service API 默认位于 `127.0.0.1:9090`（`netproxyd` 从 `config/singbox/config.json` 的 `services` 动态读取本地回环端口与密钥），负责核心运行时；模块 HTTP API 默认位于 9091，两者的凭据与生命周期独立。
 
 ## 连接与升级
 

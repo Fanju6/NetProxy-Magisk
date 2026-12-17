@@ -28,6 +28,7 @@ type Options struct {
 	CatalogRoot    string
 	ModuleConfig   string
 	SingBoxConfig  string
+	RuntimeConfig  string
 	InboundConfig  string
 	StateFile      string
 	ProgressDir    string
@@ -238,12 +239,6 @@ func normalizeOptions(options Options) Options {
 	if options.SingBoxConfig == "" {
 		options.SingBoxConfig = paths.SingBoxConfig(layout.SingBoxDir())
 	}
-	if options.ServiceAddress == "" {
-		options.ServiceAddress = "127.0.0.1:9090"
-	}
-	if options.ServiceSecret == "" {
-		options.ServiceSecret = "singbox"
-	}
 	if options.RequestTimeout <= 0 {
 		options.RequestTimeout = 8 * time.Second
 	}
@@ -258,7 +253,11 @@ func normalizeOptions(options Options) Options {
 
 func newClient(ctx context.Context, options Options) (*serviceapi.Client, context.Context, context.CancelFunc, error) {
 	options = normalizeOptions(options)
-	client, err := serviceapi.New(options.ServiceAddress, options.ServiceSecret)
+	endpoint, err := serviceapi.ResolveEndpoint(options.ServiceAddress, options.ServiceSecret, options.RuntimeConfig, options.SingBoxConfig)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	client, err := serviceapi.New(endpoint.Address, endpoint.Secret)
 	if err != nil {
 		return nil, nil, nil, err
 	}

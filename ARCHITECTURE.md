@@ -258,16 +258,17 @@ Go 生命周期控制器只将 `runtime/config.json` 传给核心。该只读文
 
 ### 核心接口
 
-- Service API 与 Clash API 的固定监听和密钥位于 `config/singbox/config.json` 的 `services` 与 `experimental.clash_api`。不要重新引入运行时随机 bootstrap。
+- Service API 与 Clash API 的监听和密钥以 `config/singbox/config.json` 的 `services` 与 `experimental.clash_api` 为事实源；不要重新引入运行时随机 bootstrap。
+- `netproxyd` 按「`runtime/config.json` → `config/singbox/config.json` → 默认 `127.0.0.1:9090` / `singbox`」动态解析 `services[type=api]` 的连接地址与密钥，本机控制端始终仅通过本地回环（`127.0.0.1` / `::1`）连接，拒绝非回环单播地址或远端主机名；运行中修改 Service API 地址或密钥时通过配置事务先停旧实例再启新实例（失败回滚）。
 
-当前控制入口是稳定产品契约：
+当前默认控制入口如下：
 
-| 接口 | 本机客户端地址 | 用途 |
+| 接口 | 默认本机客户端地址 | 用途 |
 |---|---|---|
 | Service API | `127.0.0.1:9090` | 核心状态、流量、节点组、选择和测速 |
 | Clash API | `127.0.0.1:9999` | 第三方 Clash 客户端 |
 
-静态配置默认只监听 `127.0.0.1`，本机客户端统一通过 loopback 访问；配置文件使用固定密钥 `singbox`。需要 LAN 控制时必须显式修改监听范围并同步评估鉴权和网络安全影响，不能只改一端。
+静态配置默认只监听 `127.0.0.1`，本机客户端统一通过 loopback 访问；默认密钥为 `singbox`。允许按需修改监听端口和密钥以避开系统端口占用；需要 LAN 控制时必须显式将监听地址改为通配地址并同步评估鉴权与网络安全影响（本机控制端仍通过 loopback 访问）。
 
 ## 客户端边界
 

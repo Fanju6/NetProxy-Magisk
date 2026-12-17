@@ -434,7 +434,8 @@ func busy() error {
 
 func (s *Server) controlOptions() service.Options {
 	return service.Options{CatalogRoot: s.options.CatalogRoot, ModuleConfig: s.options.ModuleConfig,
-		SingBoxConfig: paths.SingBoxConfig(s.options.SingBoxDir), InboundConfig: s.options.InboundConfig,
+		SingBoxConfig: paths.SingBoxConfig(s.options.SingBoxDir), RuntimeConfig: paths.RuntimeConfig(s.options.RuntimeDir),
+		InboundConfig: s.options.InboundConfig,
 		StateFile: s.options.StateFile, ProgressDir: s.options.ProgressDir,
 		WorkerPIDFile: s.options.WorkerPIDFile, SingBoxPath: s.options.SingBoxPath,
 		ServiceAddress: s.options.ServiceAddress, ServiceSecret: s.options.ServiceSecret, RequestTimeout: s.options.RequestTimeout}
