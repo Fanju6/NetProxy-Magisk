@@ -125,7 +125,7 @@ assert_contains "$CI_WORKFLOW" "verify-android: \${{ needs.changes.outputs.andro
 assert_contains "$CI_WORKFLOW" 'MODULE_NAME: ${{ needs.build.outputs.module_name }}'
 assert_contains "$SHARED_WORKFLOW" 'compression-level: 0'
 assert_contains "$SHARED_WORKFLOW" '            src/module/config/singbox'
-assert_contains "$CI_WORKFLOW" '--target "$GITHUB_SHA"'
+assert_contains "$CI_WORKFLOW" 'sh .github/scripts/publish-nightly.sh "$MODULE_NAME" "$notes_file"'
 assert_contains "$CI_WORKFLOW" 'COMMIT_MESSAGE=$(git log -1 --format=%s "$GITHUB_SHA")'
 assert_contains "$CI_WORKFLOW" 'parse-mode: ""'
 sed -n '/      - name: Telegram 构建成功通知/,/        with:/p' "$CI_WORKFLOW" |
