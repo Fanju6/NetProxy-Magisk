@@ -142,11 +142,10 @@ jobs:
           parse-mode: html
           disable-web-page-preview: true
           message: |
-            <b>正式版已发布</b>
+            <b>${{ github.ref_name }} 正式发布</b>
 
-            版本：<code>${{ github.ref_name }}</code>
-
-            <a href="${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ github.ref_name }}">查看更新日志并下载</a> · <a href="${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}/${{ env.MODULE_NAME }}">模块包</a>
+            <a href="${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ github.ref_name }}">查看更新日志并下载</a>
+            <a href="${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}/${{ env.MODULE_NAME }}">直接下载模块包</a>
 
   kernelsu:
     name: 分发至 KernelSU Modules

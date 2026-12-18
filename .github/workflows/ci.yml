@@ -141,7 +141,9 @@ jobs:
             版本：${{ env.VERSION }}（构建 ${{ env.COMMIT_COUNT }}）
             说明：${{ steps.nightly.outputs.subject }}
 
-            <a href="${{ env.REPO_URL }}/releases/tag/nightly">下载开发包</a> · <a href="${{ env.REPO_URL }}/commit/${{ github.sha }}">提交记录</a> · <a href="${{ env.REPO_URL }}/actions/runs/${{ github.run_id }}">构建日志</a>
+            <a href="${{ env.REPO_URL }}/releases/tag/nightly">下载开发包</a>
+            <a href="${{ env.REPO_URL }}/commit/${{ github.sha }}">提交记录</a>
+            <a href="${{ env.REPO_URL }}/actions/runs/${{ github.run_id }}">构建日志</a>
 
   failure:
     name: 通知验证或发布失败
