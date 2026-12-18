@@ -8,7 +8,7 @@ set -eu
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 BUILD_DIR="${NETPROXY_CI_BUILD_DIR:-$ROOT/.agents/runs/ci-$$}"
-NATIVE_DIR="$ROOT/src/native/netproxy"
+NATIVE_DIR="$ROOT/src/netproxyd"
 HOST_BIN="$BUILD_DIR/netproxyd"
 if [ "$(go env GOOS)" = windows ]; then
   HOST_BIN="$HOST_BIN.exe"
@@ -37,7 +37,7 @@ build_binaries() {
     version="go$(awk '/^go / { sub(/\r$/, "", $2); print $2; exit }' go.mod)"
     GOTOOLCHAIN="$version" CC="$cc" CGO_ENABLED=1 GOOS=android GOARCH=arm64 go build \
       -trimpath -buildvcs=false -pgo=auto \
-      -ldflags="-s -w -buildid= -X github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/telemetry.ProjectToken=${POSTHOG_PROJECT_TOKEN:-} -X github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/telemetry.IngestionHost=${POSTHOG_HOST:-}" \
+      -ldflags="-s -w -buildid= -X github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/telemetry.ProjectToken=${POSTHOG_PROJECT_TOKEN:-} -X github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/telemetry.IngestionHost=${POSTHOG_HOST:-}" \
       -o "$BUILD_DIR/netproxyd-android" \
       ./cmd/netproxyd
     info="$(go version -m "$BUILD_DIR/netproxyd-android")"

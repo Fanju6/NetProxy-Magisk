@@ -31,13 +31,13 @@ jobs:
           fetch-depth: 0
           sparse-checkout: |
             docs
-            src/native/netproxy
+            src/netproxyd
             src/module/config
 
       - uses: actions/setup-go@v7
         with:
-          go-version-file: src/native/netproxy/go.mod
-          cache-dependency-path: src/native/netproxy/go.sum
+          go-version-file: src/netproxyd/go.mod
+          cache-dependency-path: src/netproxyd/go.sum
 
       - name: 配置 Node
         uses: actions/setup-node@v7

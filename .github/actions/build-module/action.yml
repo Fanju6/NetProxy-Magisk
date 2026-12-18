@@ -27,7 +27,7 @@ runs:
     - name: 配置 Go
       uses: actions/setup-go@v7
       with:
-        go-version-file: src/native/netproxy/go.mod
+        go-version-file: src/netproxyd/go.mod
         cache: false
 
     - name: 缓存 Go 依赖与编译结果
@@ -36,9 +36,9 @@ runs:
         path: |
           ~/go/pkg/mod
           ~/.cache/go-build
-        key: ${{ runner.os }}-${{ runner.arch }}-native-${{ hashFiles('src/native/netproxy/go.sum') }}-${{ hashFiles('src/native/netproxy/**/*.pgo', 'tests/ci_verify.sh', '.github/actions/build-module/action.yml') }}
+        key: ${{ runner.os }}-${{ runner.arch }}-native-${{ hashFiles('src/netproxyd/go.sum') }}-${{ hashFiles('src/netproxyd/**/*.pgo', 'tests/ci_verify.sh', '.github/actions/build-module/action.yml') }}
         restore-keys: |
-          ${{ runner.os }}-${{ runner.arch }}-native-${{ hashFiles('src/native/netproxy/go.sum') }}-
+          ${{ runner.os }}-${{ runner.arch }}-native-${{ hashFiles('src/netproxyd/go.sum') }}-
           ${{ runner.os }}-${{ runner.arch }}-native-
 
     - name: 配置 Node
@@ -57,7 +57,7 @@ runs:
     - name: 构建发布验证用 Linux 核心
       if: startsWith(github.ref, 'refs/tags/v')
       shell: bash
-      working-directory: src/native/netproxy
+      working-directory: src/netproxyd
       run: |
         set -euo pipefail
         go mod download github.com/sagernet/sing-box

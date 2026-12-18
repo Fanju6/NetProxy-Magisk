@@ -13,7 +13,7 @@ MODULE_JSON="$TEST_MODULE/config/module.json"
 CATALOG_DIR="$TEST_MODULE/data/catalog"
 SINGBOX_DIR="$MODDIR/config/singbox"
 MIXED_INBOUND_FILE="$SINGBOX_DIR/config.json"
-SUBSCRIPTION_UPDATE_SOURCE="$ROOT/src/native/netproxy/internal/subscription/update.go"
+SUBSCRIPTION_UPDATE_SOURCE="$ROOT/src/netproxyd/internal/subscription/update.go"
 
 mkdir -p "$TEST_MODULE/config/singbox" "$CATALOG_DIR/default" "$CATALOG_DIR/secondary" "$CATALOG_DIR/staging"
 cp "$MODDIR/config/module.json" "$MODULE_JSON"

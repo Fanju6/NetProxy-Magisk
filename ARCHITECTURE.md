@@ -41,7 +41,7 @@ Android 不建立另一份节点数据库，也不直接修改这些文件。核
 
 ## 命令入口与脚本布局
 
-- 源码入口 `src/native/netproxy/cmd/netproxyd`，模块只打包 `bin/netproxyd` 一个管理二进制。
+- 源码入口 `src/netproxyd/cmd/netproxyd`，模块只打包 `bin/netproxyd` 一个管理二进制。
 - 业务接口以 `internal/httpapi` 为准。
 - `scripts/` 不承载运行时业务；配置、Catalog、状态和 Service API 业务统一由 Go 实现。
 - `/dev/netproxy/daemon.pid` 标识宿主，`.flock` 覆盖整个进程生命周期，`.ready` 标识监听已建立，不代表代理已启动。

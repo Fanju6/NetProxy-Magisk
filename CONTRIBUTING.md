@@ -8,7 +8,7 @@
 
 ## sing-box 内核
 
-Android arm64 的 netproxyd 与 sing-box 共用 [go.mod](src/native/netproxy/go.mod) 指定的 Go 1.27.5 和 [资源清单](.github/resources.json) 的 `androidGo` 配置：NDK r30（30.0.16248370）、API 30、`CGO_ENABLED=1`。内核标签取自 `singBox.buildTags`，已移除 `with_tailscale`。上游 Schema 仍可能列出未编译的功能。
+Android arm64 的 netproxyd 与 sing-box 共用 [go.mod](src/netproxyd/go.mod) 指定的 Go 1.27.5 和 [资源清单](.github/resources.json) 的 `androidGo` 配置：NDK r30（30.0.16248370）、API 30、`CGO_ENABLED=1`。内核标签取自 `singBox.buildTags`，已移除 `with_tailscale`。上游 Schema 仍可能列出未编译的功能。
 
 更新工作流按上游标签构建。只变更工具链或标签时，可手动勾选 `rebuild` 重编最新匹配版本。通过 `go version -m src/module/bin/sing-box` 核对 Go、CGO 和标签，通过 NDK 的 `llvm-readelf -n` 核对 Android API 与 NDK 标识。
 

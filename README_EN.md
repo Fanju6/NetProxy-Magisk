@@ -96,8 +96,9 @@ The service starts manually by default. Enable **Start on boot** in **Settings**
 
 ```text
 src/module/          Module installation and runtime files
-src/native/netproxy/ Native Go component
-src/android/         Android Manager
+src/netproxyd/        Go daemon
+src/android/app/     Android Manager
+src/android/module-bridge/  Android platform DEX invoked by the module
 docs/                User documentation
 tests/               Contract and regression tests
 ```

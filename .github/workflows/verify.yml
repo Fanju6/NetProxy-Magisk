@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - 'src/module/**'
-      - 'src/native/netproxy/**'
+      - 'src/netproxyd/**'
       - 'src/android/**'
       - 'docs/**'
       - 'tests/**'
@@ -72,9 +72,9 @@ jobs:
       - name: 配置 Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: src/native/netproxy/go.mod
+          go-version-file: src/netproxyd/go.mod
           cache: true
-          cache-dependency-path: src/native/netproxy/go.sum
+          cache-dependency-path: src/netproxyd/go.sum
 
       - name: 配置 Node
         uses: actions/setup-node@v7

@@ -34,6 +34,7 @@
 ```text
 src/android/
 ├── app/                   # Android 应用
+├── module-bridge/         # 随模块打包的 Android 平台 DEX
 ├── gradle/                # 依赖版本与 Gradle Wrapper
 ├── ARCHITECTURE.md        # Android 分层与边界
 └── settings.gradle.kts
@@ -64,14 +65,14 @@ Compose UI -> ViewModel -> Repository -> ModuleApiClient -> HTTP
 
 ```bash
 cd src/android
-./gradlew testDebugUnitTest lintDebug assembleDebug
+./gradlew testDebugUnitTest lintDebug assembleDebug :module-bridge:assembleDex
 ```
 
 Windows PowerShell：
 
 ```powershell
 cd src/android
-.\gradlew.bat testDebugUnitTest lintDebug assembleDebug
+.\gradlew.bat testDebugUnitTest lintDebug assembleDebug :module-bridge:assembleDex
 ```
 
 调试 APK 位于 `app/build/outputs/apk/debug/`。本地 Release APK 未签名；模块包中的管理器由 CI 使用 GitHub Secrets 中的固定密钥签名。密钥库以 Base64 放入 `ANDROID_KEYSTORE_BASE64`，密码和别名分别放入 `ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_PASSWORD`、`ANDROID_KEY_ALIAS`，不得写入源码或本地构建配置后提交。

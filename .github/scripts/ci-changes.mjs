@@ -26,7 +26,7 @@ export function classifyChanges(paths) {
   ].includes(path))) return allChecks()
   const shared = paths.some(isSharedBuildInput)
   const moduleFiles = paths.some((path) => path.startsWith('src/module/'))
-  const native = paths.some((path) => path.startsWith('src/native/netproxy/'))
+  const native = paths.some((path) => path.startsWith('src/netproxyd/'))
   const tests = paths.some((path) => path.startsWith('tests/'))
   const androidSource = paths.some((path) => path.startsWith('src/android/'))
   const moduleConfig = paths.some((path) => path.startsWith('src/module/config/'))

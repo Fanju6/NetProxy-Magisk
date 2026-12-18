@@ -53,7 +53,7 @@ if (process.argv.includes('--go')) {
   const dir = mkdtempSync(join(tmpdir(), 'netproxy-contract-'))
   try {
     execFileSync('go', ['test', './internal/httpapi', '-count=1', '-run', '^Test(Public|Resources|Policy)'], {
-      cwd: fileURLToPath(new URL('../../src/native/netproxy/', import.meta.url)),
+      cwd: fileURLToPath(new URL('../../src/netproxyd/', import.meta.url)),
       env: { ...process.env, NETPROXY_CONTRACT_DIR: dir }, stdio: 'inherit'
     })
     const seen = new Set()

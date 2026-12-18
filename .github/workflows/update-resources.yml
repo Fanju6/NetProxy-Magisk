@@ -92,7 +92,7 @@ jobs:
         if: steps.singbox_check.outputs.changed == 'true'
         uses: actions/setup-go@v7
         with:
-          go-version-file: src/native/netproxy/go.mod
+          go-version-file: src/netproxyd/go.mod
           cache-dependency-path: .sing-box-source/go.sum
 
       - name: 更新 sing-box 内核
@@ -200,7 +200,7 @@ jobs:
 
       - name: 同步 NetProxy 原生组件依赖
         if: steps.singbox_check.outputs.changed == 'true'
-        working-directory: src/native/netproxy
+        working-directory: src/netproxyd
         env:
           SING_BOX_VERSION: ${{ steps.singbox_check.outputs.latest_version }}
         shell: bash

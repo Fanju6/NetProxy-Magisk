@@ -12,7 +12,7 @@ test('Android 修改会重建模块并执行 Android 验证', () => {
 })
 
 test('Native 与默认配置变化仍验证 Android 调用方', () => {
-  for (const path of ['src/native/netproxy/internal/module/app.go', 'src/module/config/singbox/config.json']) {
+  for (const path of ['src/netproxyd/internal/module/app.go', 'src/module/config/singbox/config.json']) {
     assert.deepEqual(classifyChanges([path]), {
       module: true, core: true, android: true, docs: false,
     })

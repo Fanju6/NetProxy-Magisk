@@ -28,4 +28,4 @@ dependencyResolutionManagement {
 rootProject.name = "NetProxyManager"
 
 include(":app")
-include(":platform")
+include(":module-bridge")

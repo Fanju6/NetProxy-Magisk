@@ -92,7 +92,7 @@ jobs:
           name: manager-binaries
           path: |
             src/module/NetProxy.apk
-            src/android/platform/build/dex/classes.dex
+            src/android/module-bridge/build/dex/classes.dex
           if-no-files-found: error
           compression-level: 0
           retention-days: 3
@@ -123,7 +123,7 @@ jobs:
           path: manager
 
       - name: 完成唯一模块包
-        run: sh .github/scripts/complete-module.sh "$MODULE_NAME" manager/module/NetProxy.apk manager/android/platform/build/dex/classes.dex
+        run: sh .github/scripts/complete-module.sh "$MODULE_NAME" manager/module/NetProxy.apk manager/android/module-bridge/build/dex/classes.dex
 
       - name: 保存最终模块包
         uses: actions/upload-artifact@v7

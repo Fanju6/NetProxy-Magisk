@@ -1,0 +1,28 @@
+package worker
+
+import (
+	"context"
+	"path/filepath"
+
+	moduleconfig "github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/config"
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/subscription"
+)
+
+func newTestOptions(root string) Options {
+	options := NewOptions(root)
+	testDevRoot := filepath.Join(filepath.Dir(root), filepath.Base(root)+"-dev")
+	options.ProgressDir = filepath.Join(testDevRoot, "subscriptions")
+	options.PIDFile = filepath.Join(testDevRoot, "daemon.pid")
+	options.LogFile = filepath.Join(testDevRoot, "worker.log")
+	options.ModuleConfig = filepath.Join(root, "module.json")
+	options.SyncCatalog = func(ctx context.Context, groupID string, _ bool) (string, bool, error) {
+		editor, err := moduleconfig.Lock(ctx, options.ModuleConfig)
+		if err != nil {
+			return subscription.RuntimeSyncNotRunning, false, err
+		}
+		defer editor.Release()
+		_, err = moduleconfig.LoadModule(options.ModuleConfig)
+		return subscription.RuntimeSyncNotRunning, false, err
+	}
+	return options
+}
