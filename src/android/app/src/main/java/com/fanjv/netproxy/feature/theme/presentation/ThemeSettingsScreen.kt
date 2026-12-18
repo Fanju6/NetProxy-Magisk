@@ -321,11 +321,14 @@ private fun ThemePreviewCard() {
     val serviceStatus = stringResource(R.string.service_status)
     val cpu = stringResource(R.string.cpu_usage)
     val memory = stringResource(R.string.mem_usage)
+    val lanIp = stringResource(R.string.dashboard_lan_ip)
+    val totalTraffic = stringResource(R.string.dashboard_total_traffic)
     val outbound = stringResource(R.string.dashboard_outbound_mode)
     val titleColor = colorScheme.onSurface
     val summaryColor = colorScheme.onSurfaceVariantSummary
     val textMeasurer = rememberTextMeasurer()
     val navIcons = AppDestination.entries.map { rememberVectorPainter(chromeIcon(it.icon)) }
+    val navLabels = AppDestination.entries.map { stringResource(it.labelRes) }
 
     Box(
         modifier = Modifier.fillMaxWidth().padding(top = 40.dp, bottom = 60.dp),
@@ -347,7 +350,10 @@ private fun ThemePreviewCard() {
                 if (stroke) drawRoundRect(edge, offset, dimensions, corners, style = Stroke(0.5.dp.toPx()))
             }
 
-            fun previewLabel(text: String, left: Float, centerY: Float, width: Float, height: Float, style: TextStyle) {
+            fun previewLabel(
+                text: String, left: Float, centerY: Float, width: Float, height: Float,
+                style: TextStyle, centered: Boolean = false,
+            ) {
                 val layout = textMeasurer.measure(
                     text = text,
                     style = style,
@@ -358,7 +364,8 @@ private fun ThemePreviewCard() {
                         maxHeight = (size.height * height).toInt(),
                     ),
                 )
-                drawText(layout, topLeft = Offset(size.width * left, size.height * centerY - layout.size.height / 2f))
+                val x = size.width * left + if (centered) (size.width * width - layout.size.width) / 2f else 0f
+                drawText(layout, topLeft = Offset(x, size.height * centerY - layout.size.height / 2f))
             }
 
             silhouette(0.035f, 0.187f, 0.93f, 0.259f)
@@ -379,26 +386,33 @@ private fun ThemePreviewCard() {
             silhouette(0.07f, 0.902f, 0.86f, 0.068f, radius = 0.10f)
             silhouette(0.079f, 0.907f, 0.195f, 0.058f, accent.copy(alpha = 0.16f), radius = 0.09f, stroke = false)
 
-            val detail = TextStyle(color = summaryColor, fontSize = 9.sp)
+            val detail = TextStyle(color = titleColor, fontSize = 7.sp)
             previewLabel(
                 dashboard, left = 0.075f, centerY = 0.142f, width = 0.85f, height = 0.088f,
                 style = TextStyle(color = titleColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
             )
-            previewLabel(serviceStatus, 0.08f, 0.23f, 0.65f, 0.064f, detail)
-            previewLabel(cpu, 0.08f, 0.50f, 0.37f, 0.065f, detail)
-            previewLabel(memory, 0.56f, 0.50f, 0.37f, 0.065f, detail)
+            previewLabel(serviceStatus, 0.08f, 0.22f, 0.65f, 0.064f, detail)
+            previewLabel(cpu, 0.08f, 0.493f, 0.37f, 0.065f, detail.copy(fontSize = 6.5.sp))
+            previewLabel(memory, 0.56f, 0.493f, 0.37f, 0.065f, detail.copy(fontSize = 6.5.sp))
+            previewLabel(lanIp, 0.08f, 0.608f, 0.84f, 0.05f, detail)
+            previewLabel(totalTraffic, 0.08f, 0.672f, 0.84f, 0.05f, detail)
             previewLabel(outbound, 0.08f, 0.755f, 0.84f, 0.065f, detail)
 
-            val iconSize = minOf(size.width * 0.06f, size.height * 0.034f)
+            val navItemWidth = 0.215f
+            val iconSize = minOf(size.width * 0.055f, size.height * 0.027f)
             navIcons.forEachIndexed { index, painter ->
+                val left = 0.07f + index * navItemWidth
+                val color = if (index == 0) accent else summaryColor
                 translate(
-                    left = size.width * (0.1765f + index * 0.215f) - iconSize / 2,
-                    top = size.height * 0.936f - iconSize / 2,
+                    left = size.width * (left + navItemWidth / 2) - iconSize / 2,
+                    top = size.height * 0.924f - iconSize / 2,
                 ) {
                     with(painter) {
-                        draw(Size(iconSize, iconSize), colorFilter = ColorFilter.tint(if (index == 0) accent else summaryColor))
+                        draw(Size(iconSize, iconSize), colorFilter = ColorFilter.tint(color))
                     }
                 }
+                previewLabel(navLabels[index], left + 0.01f, 0.947f, navItemWidth - 0.02f, 0.027f,
+                    TextStyle(color = color, fontSize = 5.5.sp), centered = true)
             }
         }
     }
