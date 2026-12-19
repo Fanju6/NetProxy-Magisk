@@ -19,8 +19,8 @@
       "ref": "sing",
       "sourcePath": "geo/geosite/category-ads-all.srs",
       "metadataPath": "geo/geosite/category-ads-all.json",
-      "currentCommit": "45a96d80ce08dff8da0a4b8e3832ca5c6ebf0088",
-      "currentSha256": "5de35fe3eec8d722836c85b4d0b80e712a21394b62cbdd366e166e64106c92f1"
+      "currentCommit": "e8d060f450946d36059a865cb75cbf7e20f19c10",
+      "currentSha256": "0426293a58527a01213147ec5978abad9a942d1cf77e95c1c79f3b41dbe383f0"
     },
     {
       "name": "geosite/apple-cn",
@@ -41,8 +41,8 @@
       "ref": "sing",
       "sourcePath": "geo/geosite/category-ai-!cn.srs",
       "metadataPath": "geo/geosite/category-ai-!cn.json",
-      "currentCommit": "45a96d80ce08dff8da0a4b8e3832ca5c6ebf0088",
-      "currentSha256": "6f91b71e7ceb8dbf769be0fef10347973c4818a12b569d015ca6d8e7105cba57"
+      "currentCommit": "e8d060f450946d36059a865cb75cbf7e20f19c10",
+      "currentSha256": "70398797caa79fc390121de3c03786af8e7a898dbcc0b279a2006d3f1266ad3c"
     },
     {
       "name": "geosite/google",
@@ -52,8 +52,8 @@
       "ref": "sing",
       "sourcePath": "geo/geosite/google.srs",
       "metadataPath": "geo/geosite/google.json",
-      "currentCommit": "45a96d80ce08dff8da0a4b8e3832ca5c6ebf0088",
-      "currentSha256": "9ebc38ea06d7ec22b83ce3f84e0c270cfbafd83803e8d01a819a43bcde4642ed"
+      "currentCommit": "e8d060f450946d36059a865cb75cbf7e20f19c10",
+      "currentSha256": "46e37cd1af7cbf0fc288330dc5520347e8dd9e26d9f299a65d7378e5ecc86c18"
     },
     {
       "name": "geosite/geolocation-!cn",
@@ -63,8 +63,8 @@
       "ref": "sing",
       "sourcePath": "geo/geosite/geolocation-!cn.srs",
       "metadataPath": "geo/geosite/geolocation-!cn.json",
-      "currentCommit": "da68e20e112f8bc93760e2da4b9bb4021d347088",
-      "currentSha256": "a84643393ca3f5fe22e79a4cac58d5277282f48fc15a44b2531ec04633fbf8f2"
+      "currentCommit": "e8d060f450946d36059a865cb75cbf7e20f19c10",
+      "currentSha256": "005c815869b1bfa829be02687082a135405cb9188c9c3658c187194a39c7453c"
     },
     {
       "name": "geosite/cn",
@@ -85,8 +85,8 @@
       "ref": "sing",
       "sourcePath": "geo/geoip/cn.srs",
       "metadataPath": "geo/geoip/cn.json",
-      "currentCommit": "45a96d80ce08dff8da0a4b8e3832ca5c6ebf0088",
-      "currentSha256": "bc87477b2bff54b601ece2689569d266bdcec15e27794169c3d758343784565b"
+      "currentCommit": "e8d060f450946d36059a865cb75cbf7e20f19c10",
+      "currentSha256": "2365a8f070ce30d44ab00993be4dc3c8396fb6ccc1c35221dfd4db7e253495fd"
     },
     {
       "name": "geosite/bilibili",
@@ -108,7 +108,7 @@
     "path": "src/module/bin/sing-box",
     "repo": "reF1nd/sing-box",
     "tagPattern": "^v[0-9].*-reF1nd$",
-    "currentVersion": "v1.15.0-beta.1-reF1nd",
+    "currentVersion": "v1.15.0-beta.2-reF1nd",
     "buildTags": [
       "with_quic",
       "with_utls",
