@@ -31,21 +31,47 @@ test('校验真正的 eBPF/TUN 分支，缺失、重复和旧结构均失败', (
 })
 
 test('删除实际入站分支依赖的任一原生字段都会阻止资源更新', () => {
-  for (const backend of ['ebpf', 'tun']) {
-    const branch = source.$defs.Inbound.oneOf.find(branch => branch.properties?.type?.const === backend)
-    for (const key of Object.keys(branch.properties).filter(key => !['type', 'udp_fragment', 'fakeip_icmp',
-      'netns', 'auto_redirect_disable_mark_mode', 'auto_redirect_iproute2_fallback_rule_index',
-      'exclude_mptcp', 'loopback_address', 'udp_mapping', 'udp_filtering', 'udp_nat_max', 'multi_queue', 'platform'].includes(key))) {
-      const schema = structuredClone(source)
-      delete schema.$defs.Inbound.oneOf.find(branch => branch.properties?.type?.const === backend).properties[key]
-      assert.throws(() => checkEbpfSchema(schema), undefined, `${backend}.${key}`)
-    }
+  // 独立列出 NetProxy 依赖的字段，不从待更新的上游 Schema 推导必填项。
+  const requiredFields = {
+    ebpf: ['tag', 'network', 'udp_timeout', 'tc_priority', 'local', 'shared'],
+    tun: [
+      'tag', 'interface_name', 'address', 'dns_mode', 'dns_address', 'auto_route', 'auto_redirect',
+      'mtu', 'strict_route', 'udp_timeout', 'route_address', 'route_address_set', 'route_exclude_address',
+      'route_exclude_address_set', 'include_interface', 'exclude_interface', 'include_uid',
+      'include_uid_range', 'exclude_uid', 'exclude_uid_range', 'include_android_user', 'include_package',
+      'exclude_package', 'include_mac_address', 'exclude_mac_address', 'auto_redirect_input_mark',
+      'auto_redirect_output_mark', 'auto_redirect_reset_mark', 'auto_redirect_nfqueue',
+      'iproute2_table_index', 'iproute2_rule_index',
+    ],
+    EBPFLocalOptions: [
+      'enabled', 'data_plane', 'cgroup_path', 'dns_mode', 'ipv6', 'bypass_private_address',
+      'bypass_port', 'bypass_port_range', 'bypass_rule_set', 'bypass_exclude', 'include_uid',
+      'include_uid_range', 'exclude_uid', 'exclude_uid_range', 'include_android_user',
+      'include_package', 'exclude_package',
+    ],
+    EBPFSharedOptions: [
+      'enabled', 'default_interface', 'data_plane', 'interface', 'dns_mode', 'ipv6',
+      'bypass_private_address', 'bypass_port', 'bypass_port_range', 'bypass_rule_set', 'bypass_exclude',
+      'include_source_cidr', 'exclude_source_cidr', 'include_mac_address', 'exclude_mac_address',
+    ],
   }
-  for (const name of ['EBPFLocalOptions', 'EBPFSharedOptions']) {
-    for (const key of Object.keys(source.$defs[name].properties)) {
+  for (const [name, keys] of Object.entries(requiredFields)) {
+    for (const key of keys) {
       const schema = structuredClone(source)
-      delete schema.$defs[name].properties[key]
+      const properties = schema.$defs[name]?.properties
+        ?? schema.$defs.Inbound.oneOf.find(branch => branch.properties?.type?.const === name).properties
+      assert.ok(Object.hasOwn(properties, key), `${name}.${key} 未出现在测试 Schema 中`)
+      delete properties[key]
       assert.throws(() => checkEbpfSchema(schema), undefined, `${name}.${key}`)
     }
   }
+})
+
+test('上游新增的可选字段不改变 NetProxy 入站契约', () => {
+  const schema = structuredClone(source)
+  const local = schema.$defs.EBPFLocalOptions.properties
+  local.netns_filter ??= { type: 'object' }
+  checkEbpfSchema(schema)
+  delete local.netns_filter
+  checkEbpfSchema(schema)
 })
