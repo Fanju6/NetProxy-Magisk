@@ -17,18 +17,18 @@ src/module/bin/netproxyd
 # CI 打包时临时生成的含管理器发行资产
 src/module/NetProxy.apk
 
-# Android 管理器本地配置与构建产物
-src/android/**/.gradle/
-src/android/**/.kotlin/
-src/android/**/build/
-src/android/app/release/
-src/android/**/local.properties
-src/android/captures/
-src/android/.externalNativeBuild/
-src/android/.cxx/
-src/android/**/*.jks
-src/android/**/*.keystore
-src/android/**/keystore.properties
+# 管理器与 Android 平台桥接的本地配置和构建产物
+/src/**/.gradle/
+/src/**/.kotlin/
+/src/**/build/
+/src/manager/android/release/
+/src/**/local.properties
+/src/manager/captures/
+/src/manager/.externalNativeBuild/
+/src/manager/.cxx/
+/src/**/*.jks
+/src/**/*.keystore
+/src/**/keystore.properties
 
 
 # 文档站本地依赖、缓存与构建产物

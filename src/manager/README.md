@@ -32,15 +32,16 @@
 ## 项目结构
 
 ```text
-src/android/
-├── app/                   # Android 应用
+src/manager/
+├── android/               # Android 应用
 ├── shared/                # Android / Web 共用的 Kotlin 与 Compose 实现
 ├── web/                   # 浏览器入口、资源与静态产物
-├── module-bridge/         # 随模块打包的 Android 平台 DEX
 ├── gradle/                # 依赖版本与 Gradle Wrapper
-├── ARCHITECTURE.md        # Android 分层与边界
+├── ARCHITECTURE.md        # 双端管理器分层与边界
 └── settings.gradle.kts
 ```
+
+`src/netproxyd/android-platform/` 是模块运行时使用的 DEX 源码，复用本工程的 Gradle 工具链，不打入管理器 APK。
 
 应用代码按功能域组织：
 
@@ -65,18 +66,18 @@ Compose UI -> ViewModel -> Repository -> ModuleApiClient -> HTTP
 准备 Android SDK 37.2（Build Tools 37.0.0）和 JDK 25，然后从仓库根目录执行：
 
 ```bash
-cd src/android
-./gradlew testDebugUnitTest :shared:testAndroidHostTest :web:compileKotlinWasmJs lintDebug assembleDebug :module-bridge:assembleDex
+cd src/manager
+./gradlew :android:testDebugUnitTest :shared:testAndroidHostTest :web:compileKotlinWasmJs :android:lintDebug :android:assembleDebug :android-platform:assembleDex
 ```
 
 Windows PowerShell：
 
 ```powershell
-cd src/android
-.\gradlew.bat testDebugUnitTest :shared:testAndroidHostTest :web:compileKotlinWasmJs lintDebug assembleDebug :module-bridge:assembleDex
+cd src/manager
+.\gradlew.bat :android:testDebugUnitTest :shared:testAndroidHostTest :web:compileKotlinWasmJs :android:lintDebug :android:assembleDebug :android-platform:assembleDex
 ```
 
-调试 APK 位于 `app/build/outputs/apk/debug/`。本地 Release APK 未签名；模块包中的管理器由 CI 使用 GitHub Secrets 中的固定密钥签名。密钥库以 Base64 放入 `ANDROID_KEYSTORE_BASE64`，密码和别名分别放入 `ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_PASSWORD`、`ANDROID_KEY_ALIAS`，不得写入源码或本地构建配置后提交。
+调试 APK 位于 `android/build/outputs/apk/debug/`。本地 Release APK 未签名；模块包中的管理器由 CI 使用 GitHub Secrets 中的固定密钥签名。密钥库以 Base64 放入 `ANDROID_KEYSTORE_BASE64`，密码和别名分别放入 `ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_PASSWORD`、`ANDROID_KEY_ALIAS`，不得写入源码或本地构建配置后提交。
 
 ## Web 管理器
 
@@ -84,7 +85,7 @@ cd src/android
 
 Web 和 Android 共用仪表盘、代理、资源、设置、入站、应用代理、代理规则、外观、日志、关于和 JSON 编辑器。Web 的应用清单及图标来自所连接的模块；入站接口名可手动输入，不读取浏览器所在设备的网卡。外观偏好各平台独立保存。Web 下载脱敏诊断包，Android 继续提供系统保存和分享。
 
-在 `src/android` 下使用本机 Node.js 24 或更新版本运行 `./gradlew :web:wasmJsBrowserDevelopmentRun`。生产构建另需将 Binaryen 的 `wasm-opt` 放入 PATH，再执行 `./gradlew :web:wasmJsBrowserDistribution`。静态产物位于 `web/build/dist/wasmJs/productionExecutable/`。Windows 可用 `.\gradlew.bat` 执行相同任务。
+在 `src/manager` 下使用本机 Node.js 24 或更新版本运行 `./gradlew :web:wasmJsBrowserDevelopmentRun`。生产构建另需将 Binaryen 的 `wasm-opt` 放入 PATH，再执行 `./gradlew :web:wasmJsBrowserDistribution`。静态产物位于 `web/build/dist/wasmJs/productionExecutable/`。Windows 可用 `.\gradlew.bat` 执行相同任务。
 
 Wasm 链接阶段内存不足时，单独运行 Web 构建并追加 `-Pkotlin.daemon.jvmargs=-Xmx4g --max-workers=2`。
 

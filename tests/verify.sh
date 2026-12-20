@@ -32,8 +32,8 @@ run_quick() {
 run_android() {
   printf '%s\n' '==> 验证 Android 管理器'
   (
-    cd "$ROOT/src/android"
-    ./gradlew testDebugUnitTest :shared:testAndroidHostTest :web:compileKotlinWasmJs lintDebug :app:assembleDebug :module-bridge:assembleDex --build-cache --parallel --no-daemon
+    cd "$ROOT/src/manager"
+    ./gradlew :android:testDebugUnitTest :shared:testAndroidHostTest :web:compileKotlinWasmJs :android:lintDebug :android:assembleDebug :android-platform:assembleDex --build-cache --parallel --no-daemon
   )
 }
 

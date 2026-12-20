@@ -7,7 +7,7 @@ on:
     paths:
       - 'src/module/**'
       - 'src/netproxyd/**'
-      - 'src/android/**'
+      - 'src/manager/**'
       - 'LICENSE'
       - 'NOTICE'
       - 'tests/**'

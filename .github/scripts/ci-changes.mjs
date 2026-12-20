@@ -28,13 +28,13 @@ export function classifyChanges(paths) {
   const moduleFiles = paths.some((path) => path.startsWith('src/module/'))
   const native = paths.some((path) => path.startsWith('src/netproxyd/'))
   const tests = paths.some((path) => path.startsWith('tests/'))
-  const androidSource = paths.some((path) => path.startsWith('src/android/'))
+  const managerSource = paths.some((path) => path.startsWith('src/manager/'))
   const moduleConfig = paths.some((path) => path.startsWith('src/module/config/'))
   const docs = paths.some((path) =>
     path.startsWith('docs/') || path === '.github/workflows/docs.yml')
   const storeMetadata = paths.some((path) => path === 'module.yaml' || path.startsWith('.github/kernelsu/'))
   const core = shared || moduleFiles || native || tests || storeMetadata
-  const android = shared || native || androidSource || moduleConfig
+  const android = shared || native || managerSource || moduleConfig
 
   return {
     module: core || android,

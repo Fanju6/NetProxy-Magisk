@@ -48,19 +48,20 @@ kotlin {
     }
 }
 
+val androidAppDir = project(":android").layout.projectDirectory
+
 tasks.withType<Test>().configureEach {
-    val app = rootProject.layout.projectDirectory.dir("app")
-    workingDir(app)
+    workingDir(androidAppDir)
     inputs.files(fileTree("src/commonMain/composeResources") { include("values*/strings.xml") },
-        app.file("src/main/assets/sing-box.schema.json"), app.file("src/main/res/resources.properties"),
+        androidAppDir.file("src/main/assets/sing-box.schema.json"), androidAppDir.file("src/main/res/resources.properties"),
         rootProject.file("../module/config/singbox/config.json")).withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 val copyBrowserSchema = tasks.register<Sync>("copyBrowserSchema") {
-    from(rootProject.layout.projectDirectory.file("app/src/main/assets/sing-box.schema.json")) {
+    from(androidAppDir.file("src/main/assets/sing-box.schema.json")) {
         into("files")
     }
-    from(rootProject.layout.projectDirectory.file("app/src/main/res/drawable-nodpi/netproxy_icon_artwork.png")) {
+    from(androidAppDir.file("src/main/res/drawable-nodpi/netproxy_icon_artwork.png")) {
         into("drawable")
     }
     into(layout.buildDirectory.dir("browserSchema"))

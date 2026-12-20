@@ -15,9 +15,8 @@
 
 - `src/module/`：Magisk、KernelSU 与 APatch 模块，包含生命周期脚本、`netproxyd`、sing-box 配置、资源和打包内容。
 - `src/netproxyd/`：模块专用 Go 组件，负责节点转换、Provider、订阅、配置、eBPF 运行时、Service API 与唯一允许的后台 Worker。
-- `src/webui/`：原生 TypeScript 终端式 WebUI，构建产物写入 `src/module/webroot/netproxy/`。
-- `src/android/app/`：Android 管理器，使用 Compose、miuix-nav 和内置 Android 配置编辑器。
-- `src/android/module-bridge/`：随模块打包的 Android DEX，由 `netproxyd` 按需调用，不打入管理器 APK。
+- `src/netproxyd/android-platform/`：随模块打包的 Android DEX 源码，由 `netproxyd` 按需调用，不打入管理器 APK。
+- `src/manager/`：Android 与 Web 管理器的 Gradle 工程。共享界面、业务与编辑器位于 `shared/`，平台入口位于 `android/` 和 `web/`。
 - `docs/`：VitePress 用户文档；`tests/`：Shell 契约与运行时回归测试。
 
 `src/module/` 与设备上的 `/data/adb/modules/netproxy/` 1:1 对应，改脚本即改部署布局。
@@ -36,8 +35,7 @@
 | 资源、策略组、节点 | [Catalog 与 Provider](ARCHITECTURE.md#catalog-与-provider)、[订阅事务](ARCHITECTURE.md#订阅事务)、[选择状态](ARCHITECTURE.md#选择状态) |
 | 配置、启停、回滚 | [事实源](ARCHITECTURE.md#事实源)、[配置组合](ARCHITECTURE.md#sing-box-配置组合)、[事务与锁](ARCHITECTURE.md#事务与锁)、[生命周期](ARCHITECTURE.md#服务生命周期) |
 | 入站、应用、网络 | [入站与应用策略](ARCHITECTURE.md#入站与应用策略)、[出站模式与网络策略](ARCHITECTURE.md#出站模式与网络策略)、[路由与 DNS](ARCHITECTURE.md#路由与-dns) |
-| Android、导航、编辑、图标 | [管理器契约](ARCHITECTURE.md#android-管理器)、[Android 分层](src/android/ARCHITECTURE.md) |
-| 终端 WebUI | [WebUI](ARCHITECTURE.md#webui) |
+| Android、Web、导航、编辑、图标 | [管理器契约](ARCHITECTURE.md#android-管理器)、[管理器分层](src/manager/ARCHITECTURE.md) |
 | CI、签名、版本、打包 | [构建与发布](ARCHITECTURE.md#构建与发布)、[贡献指南](CONTRIBUTING.md) |
 
 ## 跨组件约束
@@ -47,7 +45,7 @@
 - Android 与第三方客户端均通过 HTTP API 使用 Bearer，模块不交付凭据。默认监听回环，并按配置校验 Host、Origin 和 Bearer；LAN、CORS、Private Network Access 和远程鉴权变化须单独评审。
 - 客户端区分持久配置和实时状态。SSE 按核心实例隔离，重连等完整快照。结果未知时核对，不自动重发写入。
 - Go 负责候选校验、revision、原子写入、运行时确认与回滚。遵循既有锁顺序；恢复未完成保留 journal 和备份。服务停止时保存配置不启动核心。
-- Android 沿用 Compose、miuix 与 Miuix Nav，复用现有组件；中英俄文案使用原生资源。终端 WebUI 的 Root 命令集中于 `src/webui/src/exec.ts`。
+- Android 与 Web 沿用 Compose、Miuix 与 Miuix Nav，复用现有组件和共享文案资源。
 
 ## 本地开发资料
 

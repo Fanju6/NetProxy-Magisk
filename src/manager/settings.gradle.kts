@@ -27,7 +27,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "NetProxyManager"
 
-include(":app")
-include(":module-bridge")
-include(":shared")
-include(":web")
+include(":android", ":shared", ":web", ":android-platform")
+project(":android-platform").projectDir = file("../netproxyd/android-platform")

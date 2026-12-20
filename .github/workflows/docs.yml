@@ -6,7 +6,7 @@ on:
     branches: [main]
     paths:
       - 'docs/**'
-      - 'src/android/**'
+      - 'src/manager/**'
       - 'src/module/module.prop'
       - 'LICENSE'
       - 'NOTICE'
@@ -40,7 +40,7 @@ jobs:
             docs
             src/netproxyd
             src/module/config
-            src/android
+            src/manager
             .github/actions/verify-android
             .github/actions/setup-wasm
             .github/scripts
@@ -80,7 +80,7 @@ jobs:
       - name: 安装面板静态资源
         run: |
           sh .github/scripts/stage-web-panel.sh \
-            src/android/web/build/dist/wasmJs/productionExecutable docs/.vitepress/dist/panel
+            src/manager/web/build/dist/wasmJs/productionExecutable docs/.vitepress/dist/panel
 
       - name: 上传站点产物
         uses: actions/upload-pages-artifact@v5

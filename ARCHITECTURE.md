@@ -1,6 +1,6 @@
 # NetProxy 跨组件架构与契约
 
-本文记录各组件共享的事实源、状态机与实现约束。按改动领域查阅；仓库工作约定见 [AGENTS.md](AGENTS.md)，Android 内部分层见 [Android 架构](src/android/ARCHITECTURE.md)。
+本文记录各组件共享的事实源、状态机与实现约束。按改动领域查阅；仓库工作约定见 [AGENTS.md](AGENTS.md)，客户端内部分层见 [管理器架构](src/manager/ARCHITECTURE.md)。
 
 ## 系统边界
 
@@ -326,7 +326,7 @@ Go 生命周期控制器只将 `runtime/config.json` 传给核心。该只读文
 - 主仓库只发布 `NetProxy_<版本>_<构建号>.zip`，必须包含本次构建的管理器 APK。APK 只在首次解压检查时必需，用户安装或跳过后均清理，热切换校验不得要求它仍然存在。
 - 已有 nightly 预发布原地更新：先上传新包，再更新说明，最后清理旧模块包。nightly 标签仅用作固定下载入口，不随构建移动；实际构建源码以发布说明中的提交链接为准，不使用 GitHub 自动生成的 Source code 压缩包。查询确认不存在才创建，不删除已有 Release；正式标签不受影响。
 - 模块使用 ZIP 容器和 XZ 9 压缩，根目录唯一的 `module.prop` 必须使用 Store，供 KernelSU 索引读取；汇合任务以 Store 追加 APK 与 `bin/android-platform.dex`，以 Deflate 追加 `webroot/`，不重新压缩核心。
-- Web 管理器统一构建自 `src/android/web`。模块包和 Pages 部署都从 Wasm 生产分发目录校验并复制静态产物，不分发调试 sourcemap；KernelSU 入口为 `webroot/index.html`，文档站使用独立静态入口 `/panel/`，不加载 VitePress 布局或广告脚本。两端均由浏览器直连设备 API，不增加代理后端，也不改模块鉴权配置。
+- Web 管理器统一构建自 `src/manager/web`。模块包和 Pages 部署都从 Wasm 生产分发目录校验并复制静态产物，不分发调试 sourcemap；KernelSU 入口为 `webroot/index.html`，文档站使用独立静态入口 `/panel/`，不加载 VitePress 布局或广告脚本。两端均由浏览器直连设备 API，不增加代理后端，也不改模块鉴权配置。
 - KernelSU 仅从公开 `Fanju6/NetProxy-Releases` 分发不可变正式版本，源码和可变 nightly 留在主仓库；不镜像源码、全部标签或历史 Release。根目录 `module.yaml` 与 `.github/kernelsu/` 是展示元数据，不是设备上的 `config/module.json`。正式发布先经过官方 Action 预检，主仓库发布后分发同一 ZIP；分发资源按官方规则命名 `netproxy-<构建号>-<版本>.zip`，摘要必须一致。
 - `publish-kernelsu.yml` 重试只下载既有主仓库正式 Release，不重新构建。已发布的分发版本只能验证不可变状态和摘要，不能覆盖、删除或移动 tag；分发失败不能冒充主仓库发布失败。`DIST_REPO_TOKEN` 仅有分发仓库 Contents 读写和 Administration 只读权限，资源更新使用仅限主仓库的 `RESOURCE_UPDATE_TOKEN`，两者不能互用。
 - 正式发布或 Android 受影响时，CI 在管理器构建任务中使用同一次 Gradle 调用执行单元测试、Lint 与 Release 构建；正式发布另用 go.mod 锁定源码构建 Linux 宿主核心，运行 TargetCore 用例，不把宿主产物打入模块。普通 CI 仅需模块打包时仍构建当前管理器，不额外执行 Android 验证。资源维护复用纯验证模式，不构建 APK，也不需要签名密钥。固定签名由 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD` 四个 GitHub Secrets 注入；缺失时构建失败，不生成替代密钥。CI 版本名保留提交短哈希，仅用于区分构建。

@@ -66,7 +66,7 @@ runs:
 
     - name: 构建管理器并执行所需验证
       shell: bash
-      working-directory: src/android
+      working-directory: src/manager
       env:
         BUILD_MANAGER: ${{ inputs.build-manager }}
         BUILD_WEB: ${{ inputs.build-web }}
@@ -77,7 +77,7 @@ runs:
       run: |
         set --
         if [ "$BUILD_MANAGER" = true ]; then
-          set -- :app:assembleRelease :module-bridge:assembleDex \
+          set -- :android:assembleRelease :android-platform:assembleDex \
             -PnetproxyManagerCi=true \
             -PnetproxyManagerBuildId="$BUILD_ID" \
             -PnetproxyManagerVersion="$MANAGER_VERSION"
@@ -85,14 +85,14 @@ runs:
         if [ "$VERIFY_ANDROID" = true ]; then
           set -- "$@" testDebugUnitTest :shared:testAndroidHostTest :web:compileKotlinWasmJs lintDebug
           if [ "$BUILD_MANAGER" != true ]; then
-            set -- "$@" :module-bridge:assembleDex
+            set -- "$@" :android-platform:assembleDex
           fi
         fi
         if [ "$BUILD_WEB" = true ]; then
           set -- "$@" :web:wasmJsBrowserDistribution -Pkotlin.daemon.jvmargs=-Xmx4g --max-workers=2
         fi
         if [ "$ASSEMBLE_DEBUG" = true ]; then
-          set -- "$@" :app:assembleDebug
+          set -- "$@" :android:assembleDebug
         fi
         test "$#" -gt 0
         ./gradlew "$@" --build-cache --parallel --no-daemon
@@ -112,7 +112,7 @@ runs:
         set -euo pipefail
         umask 077
         KEYSTORE="$RUNNER_TEMP/netproxy-signing.jks"
-        UNSIGNED_APK="src/android/app/build/outputs/apk/release/app-release-unsigned.apk"
+        UNSIGNED_APK="src/manager/android/build/outputs/apk/release/android-release-unsigned.apk"
         SIGNED_APK="$RUNNER_TEMP/NetProxy.apk"
         trap 'rm -f "$KEYSTORE" "$SIGNED_APK" "$SIGNED_APK.idsig"' EXIT
 

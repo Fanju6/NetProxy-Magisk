@@ -2,7 +2,7 @@
 
 感谢你为 NetProxy 提交改进。本仓库同时包含模块、原生组件 和 Android 管理器，请把修改限制在对应目录，并说明是否改变跨组件契约。
 
-目录见 [README](README.md) 的「源码结构」。协作与编码约定见 [AGENTS.md](AGENTS.md)；涉及跨组件行为时查阅[架构与契约](ARCHITECTURE.md)的对应章节，Android 内部分层见 [Android 架构](src/android/ARCHITECTURE.md)。
+目录见 [README](README.md) 的「源码结构」。协作与编码约定见 [AGENTS.md](AGENTS.md)；涉及跨组件行为时查阅[架构与契约](ARCHITECTURE.md)的对应章节，客户端内部分层见 [管理器架构](src/manager/ARCHITECTURE.md)。
 
 修改 HTTP 或 SSE 时，同步更新 [OpenAPI](docs/public/openapi.json)、Go 实现和 Android 调用方。仓库根目录运行 `npm ci --prefix docs` 后执行 `node docs/scripts/check-api.mjs --go`，核对路由、请求、响应和事件。
 

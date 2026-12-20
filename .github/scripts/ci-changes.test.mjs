@@ -5,14 +5,16 @@ import { checksForEvent, checksForRange, classifyChanges, lastVerifiedCommit } f
 const allChecks = { module: true, core: true, android: true, docs: true }
 const noChecks = { module: false, core: false, android: false, docs: false }
 
-test('Android 修改会重建模块并执行 Android 验证', () => {
-  assert.deepEqual(classifyChanges(['src/android/app/src/main/MainActivity.kt']), {
-    module: true, core: false, android: true, docs: false,
-  })
+test('Android、Web 或共享层修改会重建模块并验证管理器', () => {
+  for (const path of ['src/manager/android/build.gradle.kts', 'src/manager/shared/build.gradle.kts', 'src/manager/web/build.gradle.kts']) {
+    assert.deepEqual(classifyChanges([path]), {
+      module: true, core: false, android: true, docs: false,
+    })
+  }
 })
 
 test('Native 与默认配置变化仍验证 Android 调用方', () => {
-  for (const path of ['src/netproxyd/internal/module/app.go', 'src/module/config/singbox/config.json']) {
+  for (const path of ['src/netproxyd/internal/module/app.go', 'src/netproxyd/android-platform/build.gradle.kts', 'src/module/config/singbox/config.json']) {
     assert.deepEqual(classifyChanges([path]), {
       module: true, core: true, android: true, docs: false,
     })
@@ -62,7 +64,7 @@ test('文档与 Issue 模板不触发模块打包', () => {
   })
   assert.deepEqual(classifyChanges(['.github/ISSUE_TEMPLATE/bug_report.yml']), noChecks)
   assert.deepEqual(classifyChanges([]), noChecks)
-  assert.deepEqual(classifyChanges(['src/android/old name.kt', 'src/android/新文件.kt']), {
+  assert.deepEqual(classifyChanges(['src/manager/old name.kt', 'src/manager/新文件.kt']), {
     module: true, core: false, android: true, docs: false,
   })
 })
@@ -91,7 +93,7 @@ test('查询同分支上次成功的 push，跳过失败或取消的运行', () 
   assert.deepEqual(checksForEvent('push', base, 'b'.repeat(40), (command, args) => {
     assert.equal(command, 'git')
     assert.deepEqual(args, ['diff', '--name-only', '--no-renames', '-z', sha, 'b'.repeat(40), '--'])
-    return 'src/module/customize.sh\0src/android/新 文件.kt\0'
+    return 'src/module/customize.sh\0src/manager/新 文件.kt\0'
   }), { module: true, core: true, android: true, docs: false })
 })
 

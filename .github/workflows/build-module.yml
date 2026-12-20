@@ -71,7 +71,8 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           sparse-checkout: |
-            src/android
+            src/manager
+            src/netproxyd/android-platform
             src/module/config/singbox
             .github/actions/verify-android
             .github/actions/setup-wasm
@@ -88,14 +89,14 @@ jobs:
           signing-key-alias: ${{ secrets.ANDROID_KEY_ALIAS }}
           signing-key-password: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
-      - name: 保存本次签名的管理器
+      - name: 保存管理器与 Android 平台 DEX
         uses: actions/upload-artifact@v7
         with:
           name: manager-binaries
           path: |
             src/module/NetProxy.apk
-            src/android/module-bridge/build/dex/classes.dex
-            src/android/web/build/dist/wasmJs/productionExecutable/
+            src/netproxyd/android-platform/build/dex/classes.dex
+            src/manager/web/build/dist/wasmJs/productionExecutable/
           if-no-files-found: error
           compression-level: 0
           retention-days: 3
@@ -123,13 +124,13 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: manager-binaries
-          path: manager
+          path: artifacts
 
       - name: 完成唯一模块包
         run: |
           sh .github/scripts/complete-module.sh "$MODULE_NAME" \
-            manager/module/NetProxy.apk manager/android/module-bridge/build/dex/classes.dex \
-            manager/android/web/build/dist/wasmJs/productionExecutable
+            artifacts/module/NetProxy.apk artifacts/netproxyd/android-platform/build/dex/classes.dex \
+            artifacts/manager/web/build/dist/wasmJs/productionExecutable
 
       - name: 保存最终模块包
         uses: actions/upload-artifact@v7

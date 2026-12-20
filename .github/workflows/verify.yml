@@ -6,7 +6,7 @@ on:
     paths:
       - 'src/module/**'
       - 'src/netproxyd/**'
-      - 'src/android/**'
+      - 'src/manager/**'
       - 'docs/**'
       - 'tests/**'
       - '.github/actions/**'
@@ -115,7 +115,8 @@ jobs:
         with:
           filter: blob:none
           sparse-checkout: |
-            src/android
+            src/manager
+            src/netproxyd/android-platform
             src/module/config/singbox
             .github/actions/verify-android
 
