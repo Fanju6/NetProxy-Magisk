@@ -179,15 +179,13 @@ internal fun SubscriptionDetailsScreen(
                     SectionLabel(stringResource(R.string.subscription_nodes_section, details.nodes.size))
                 }
                 items(details.nodes, key = { it.tag }) { node ->
-                    val local = details.group.type == "local"
                     AppContentCard(
                         modifier = Modifier.fillMaxWidth(),
-                        onLongPress = if (local) ({ actionNode = node }) else null,
+                        onLongPress = { actionNode = node },
                     ) {
                         BasicComponent(
                             title = node.tag,
                             summary = "${node.protocol.uppercase()} · ${node.server}:${node.port}",
-                            onClick = if (local) null else ({ actionNode = node }),
                         )
                     }
                 }
