@@ -164,8 +164,9 @@
     <string name="local_config_modified_label">修改</string>
     <string name="subscription_not_updated">尚未更新</string>
     <string name="local_config_modified_at">暂无修改时间</string>
-    <string name="subscription_details">订阅详情</string>
-    <string name="local_config_details">本地配置详情</string>
+    <string name="resource_details">资源详情</string>
+    <string name="resource_type_local">本地</string>
+    <string name="resource_type_subscription">订阅</string>
     <string name="resource_add">添加订阅或节点</string>
     <string name="local_group_create">新建本地分组</string>
     <string name="local_group_target">选择目标分组</string>
@@ -181,7 +182,6 @@
     <string name="subscription_set_active">设为活动订阅</string>
     <string name="local_config_set_active">设为活动配置</string>
     <string name="subscription_summary">%1$d 个节点 · 每 %2$s 更新</string>
-    <string name="local_config_summary">%1$d 个节点 · 本地配置</string>
     <string name="subscription_updated">订阅更新完成</string>
     <string name="subscription_update_all_success">全部订阅更新完成</string>
     <string name="subscription_activated">已启用该配置</string>

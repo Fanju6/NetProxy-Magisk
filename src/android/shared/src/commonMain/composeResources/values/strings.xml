@@ -154,8 +154,9 @@
     <string name="local_config_modified_label">Modified</string>
     <string name="subscription_not_updated">Not updated yet</string>
     <string name="local_config_modified_at">No modification time</string>
-    <string name="subscription_details">Subscription details</string>
-    <string name="local_config_details">Local configuration details</string>
+    <string name="resource_details">Resource details</string>
+    <string name="resource_type_local">Local</string>
+    <string name="resource_type_subscription">Subscription</string>
     <string name="resource_add">Add subscription or nodes</string>
     <string name="local_group_create">New local group</string>
     <string name="local_group_target">Choose destination group</string>
@@ -171,7 +172,6 @@
     <string name="subscription_set_active">Set as active subscription</string>
     <string name="local_config_set_active">Set as active configuration</string>
     <string name="subscription_summary">%1$d nodes · Update every %2$s</string>
-    <string name="local_config_summary">%1$d nodes · Local configuration</string>
     <string name="subscription_updated">Subscription updated</string>
     <string name="subscription_update_all_success">All subscriptions updated</string>
     <string name="subscription_activated">Configuration activated</string>

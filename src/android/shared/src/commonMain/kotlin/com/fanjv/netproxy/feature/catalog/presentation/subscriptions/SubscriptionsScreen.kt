@@ -420,10 +420,7 @@ private fun CatalogGroupCard(
                 Icon(
                     modifier = Modifier.size(20.dp),
                     imageVector = MiuixIcons.Symbol.More.toImageVector(),
-                    contentDescription = stringResource(
-                        if (isSubscription) Res.string.subscription_details
-                        else Res.string.local_config_details
-                    ),
+                    contentDescription = stringResource(Res.string.resource_details),
                     tint = colorScheme.onSurfaceVariantSummary
                 )
             }

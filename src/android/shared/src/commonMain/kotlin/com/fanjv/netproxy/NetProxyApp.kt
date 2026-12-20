@@ -167,7 +167,7 @@ fun NetProxyApp(
                                 }
                             }
                             entry<Route.SubscriptionDetails> { route ->
-                                ModulePage(Res.string.subscriptions, Res.string.subscriptions_read_failed, back) {
+                                ModulePage(Res.string.resource_details, Res.string.subscriptions_read_failed, back) {
                                     SubscriptionDetailsScreen(route.id, onBack = back, viewModel = viewModel { models.details() })
                                 }
                             }

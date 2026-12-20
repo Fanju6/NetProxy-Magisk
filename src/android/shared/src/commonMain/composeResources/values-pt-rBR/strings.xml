@@ -154,8 +154,9 @@
     <string name="local_config_modified_label">Modificada</string>
     <string name="subscription_not_updated">Ainda não atualizada</string>
     <string name="local_config_modified_at">Sem horário de modificação</string>
-    <string name="subscription_details">Detalhes da assinatura</string>
-    <string name="local_config_details">Detalhes da configuração local</string>
+    <string name="resource_details">Detalhes do recurso</string>
+    <string name="resource_type_local">Local</string>
+    <string name="resource_type_subscription">Assinatura</string>
     <string name="resource_add">Adicionar assinatura ou nós</string>
     <string name="local_group_create">Novo grupo local</string>
     <string name="local_group_target">Escolha o grupo de destino</string>
@@ -171,7 +172,6 @@
     <string name="subscription_set_active">Definir como assinatura ativa</string>
     <string name="local_config_set_active">Definir como configuração ativa</string>
     <string name="subscription_summary">%1$d nós · Atualiza a cada %2$s</string>
-    <string name="local_config_summary">%1$d nós · Configuração local</string>
     <string name="subscription_updated">Assinatura atualizada</string>
     <string name="subscription_update_all_success">Todas as assinaturas atualizadas</string>
     <string name="subscription_activated">Configuração ativada</string>

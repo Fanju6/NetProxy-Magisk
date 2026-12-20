@@ -154,8 +154,9 @@
     <string name="local_config_modified_label">Изменено</string>
     <string name="subscription_not_updated">Ещё не обновлялась</string>
     <string name="local_config_modified_at">Нет времени изменения</string>
-    <string name="subscription_details">Сведения о подписке</string>
-    <string name="local_config_details">Локальная конфигурация</string>
+    <string name="resource_details">Сведения о ресурсе</string>
+    <string name="resource_type_local">Локально</string>
+    <string name="resource_type_subscription">Подписка</string>
     <string name="resource_add">Добавить подписку или узлы</string>
     <string name="local_group_create">Новая локальная группа</string>
     <string name="local_group_target">Выберите целевую группу</string>
@@ -171,7 +172,6 @@
     <string name="subscription_set_active">Сделать активной подпиской</string>
     <string name="local_config_set_active">Сделать активной конфигурацией</string>
     <string name="subscription_summary">Узлов: %1$d · Обновление каждые %2$s</string>
-    <string name="local_config_summary">Узлов: %1$d · Локальная конфигурация</string>
     <string name="subscription_updated">Подписка обновлена</string>
     <string name="subscription_update_all_success">Все подписки обновлены</string>
     <string name="subscription_activated">Конфигурация активирована</string>

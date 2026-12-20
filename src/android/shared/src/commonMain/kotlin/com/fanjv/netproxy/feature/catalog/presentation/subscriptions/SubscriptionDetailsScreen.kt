@@ -71,7 +71,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
-/** 订阅详情：展示节点摘要和订阅状态。 */
+/** 资源详情：本地分组与订阅共用摘要和节点列表。 */
 @Composable
 fun SubscriptionDetailsScreen(
     id: String,
@@ -116,13 +116,7 @@ fun SubscriptionDetailsScreen(
         topBar = {
             BlurredBar(backdrop) {
                 TopAppBar(
-                    title = stringResource(
-                        if (state.details?.group?.type == "local") {
-                            Res.string.local_config_details
-                        } else {
-                            Res.string.subscription_details
-                        }
-                    ),
+                    title = stringResource(Res.string.resource_details),
                     scrollBehavior = scrollBehavior,
                     navigationIcon = { BackIconButton(onClick = onBack) },
                     actions = {
@@ -175,7 +169,7 @@ fun SubscriptionDetailsScreen(
                 overscrollEffect = null
             ) {
                 item {
-                    SubscriptionSummaryCard(details.group)
+                    ResourceSummaryCard(details.group)
                 }
                 item {
                     SectionLabel(stringResource(Res.string.subscription_nodes_section, details.nodes.size))
@@ -243,45 +237,50 @@ fun SubscriptionDetailsScreen(
 }
 
 @Composable
-private fun SubscriptionSummaryCard(subscription: CatalogGroupSummary) {
-    val isSubscription = subscription.type == "subscription"
-    val status = subscriptionBadge(subscription)
+private fun ResourceSummaryCard(group: CatalogGroupSummary) {
+    val isSubscription = group.type == "subscription"
+    val status = subscriptionBadge(group)
     AppContentCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = subscription.displayName(),
+                    text = group.displayName(),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (status != null) {
-                    val (background, foreground) = when (status) {
-                        SubscriptionUpdateStatus.Updating -> colorScheme.primaryContainer to colorScheme.onPrimaryContainer
-                        SubscriptionUpdateStatus.Failed, SubscriptionUpdateStatus.Expired ->
-                            colorScheme.errorContainer to colorScheme.onErrorContainer
-                        SubscriptionUpdateStatus.NeverUpdated -> colorScheme.secondaryContainer to colorScheme.onSecondaryContainer
-                    }
-                    StatusTag(stringResource(status.label), backgroundColor = background, contentColor = foreground)
-                }
+                StatusTag(
+                    label = stringResource(if (isSubscription) Res.string.resource_type_subscription else Res.string.resource_type_local),
+                    backgroundColor = colorScheme.onSurface.copy(alpha = 0.06f),
+                    contentColor = colorScheme.onSurfaceVariantSummary,
+                )
             }
             Text(
-                text = when {
-                    isSubscription && subscription.autoUpdate -> stringResource(
-                        Res.string.subscription_summary, subscription.nodeCount, formatDuration(subscription.updateInterval),
-                    )
-                    isSubscription -> stringResource(Res.string.subscription_node_count, subscription.nodeCount)
-                    else -> stringResource(Res.string.local_config_summary, subscription.nodeCount)
+                text = if (isSubscription && group.autoUpdate) {
+                    stringResource(Res.string.subscription_summary, group.nodeCount, formatDuration(group.updateInterval))
+                } else {
+                    stringResource(Res.string.subscription_node_count, group.nodeCount)
                 },
                 color = colorScheme.onSurfaceVariantSummary,
                 fontSize = 13.sp,
             )
-            subscription.profileTitle.takeIf { it.isNotBlank() && it != subscription.name }?.let {
+            if (status != null) {
+                Text(
+                    text = stringResource(status.label),
+                    color = when (status) {
+                        SubscriptionUpdateStatus.Updating -> colorScheme.primary
+                        SubscriptionUpdateStatus.Failed, SubscriptionUpdateStatus.Expired -> colorScheme.error
+                        SubscriptionUpdateStatus.NeverUpdated -> colorScheme.onSurfaceVariantSummary
+                    },
+                    fontSize = 13.sp,
+                )
+            }
+            group.profileTitle.takeIf { it.isNotBlank() && it != group.name }?.let {
                 Text(it, color = colorScheme.onSurfaceVariantSummary, fontSize = 13.sp)
             }
         }
