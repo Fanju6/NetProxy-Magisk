@@ -16,6 +16,7 @@ SHARED_WORKFLOW="$ROOT/.github/workflows/build-module.yml"
 VERIFY_SCRIPT="$ROOT/tests/ci_verify.sh"
 DEVELOPER_VERIFY_SCRIPT="$ROOT/tests/verify.sh"
 PR_VERIFY_WORKFLOW="$ROOT/.github/workflows/verify.yml"
+DOCS_WORKFLOW="$ROOT/.github/workflows/docs.yml"
 
 assert_contains() {
   grep -Fq -- "$2" "$1" || {
@@ -39,7 +40,8 @@ assert_contains "$BUILD_ACTION" 'sh tests/ci_verify.sh'
 assert_contains "$BUILD_ACTION" 'install -m 0755 "$NETPROXY_CI_BUILD_DIR/netproxyd-android" src/module/bin/netproxyd'
 assert_not_contains "$BUILD_ACTION" 'gradlew|setup-java|setup-gradle|keytool'
 assert_contains "$ANDROID_ACTION" 'set -- :app:assembleRelease'
-assert_contains "$ANDROID_ACTION" 'set -- "$@" testDebugUnitTest lintDebug'
+assert_contains "$ANDROID_ACTION" 'set -- "$@" testDebugUnitTest :shared:testAndroidHostTest :web:compileKotlinWasmJs lintDebug'
+assert_contains "$ANDROID_ACTION" 'set -- "$@" :web:wasmJsBrowserDistribution'
 assert_contains "$ANDROID_ACTION" './gradlew "$@" --build-cache --parallel --no-daemon'
 assert_contains "$ANDROID_ACTION" '-PnetproxyManagerCi=true'
 assert_contains "$ANDROID_ACTION" 'printf '\''%s'\'' "$SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"'
@@ -77,7 +79,7 @@ assert_not_contains "$BUILD_ACTION" 'netproxy-native|cmd/netproxy-native'
   exit 1
 }
 [ ! -e "$ROOT/src/module/webroot" ] || {
-  printf '%s\n' '模块不应包含 WebUI 资源' >&2
+  printf '%s\n' 'WebUI 应在汇合任务追加，不应放在模块源码目录' >&2
   exit 1
 }
 assert_not_contains "$ROOT/src/module/module.prop" 'webuiIcon'
@@ -116,7 +118,11 @@ assert_not_contains "$RELEASE_WORKFLOW" 'full_name|lite_name|FULL_NAME|LITE_NAME
 
 assert_contains "$SHARED_WORKFLOW" '${{ steps.pack.outputs.module_name }}'
 assert_contains "$SHARED_WORKFLOW" 'needs: [module, android]'
-assert_contains "$SHARED_WORKFLOW" 'sh .github/scripts/complete-module.sh "$MODULE_NAME" manager/module/NetProxy.apk manager/android/module-bridge/build/dex/classes.dex'
+assert_contains "$SHARED_WORKFLOW" 'sh .github/scripts/complete-module.sh "$MODULE_NAME"'
+assert_contains "$SHARED_WORKFLOW" 'manager/android/web/build/dist/wasmJs/productionExecutable'
+assert_contains "$SHARED_WORKFLOW" "build-web: 'true'"
+assert_contains "$DOCS_WORKFLOW" "build-web: 'true'"
+assert_contains "$DOCS_WORKFLOW" 'productionExecutable docs/.vitepress/dist/panel'
 assert_contains "$SHARED_WORKFLOW" 'name: module-content'
 assert_contains "$SHARED_WORKFLOW" 'name: manager-binaries'
 assert_contains "$SHARED_WORKFLOW" 'name: module-package'
@@ -187,16 +193,27 @@ printf 'id=netproxy\nversion=test\n' > "$TEMP/module/module.prop"
 printf '{}\n' > "$TEMP/module/config/singbox/config.json"
 cp "$ROOT/src/module/config/singbox/inbound.json" "$TEMP/module/config/singbox/inbound.json"
 : > "$TEMP/module/runtime/.gitkeep"
+web="$TEMP/web"
+mkdir -p "$web/licenses" "$web/composeResources/catalog"
+printf '%s\n' '<script defer src="./netproxy.js"></script>' > "$web/index.html"
+printf '%s\n' 'anonymous JS fixture' > "$web/netproxy.js"
+printf '%s\n' 'anonymous source map fixture' > "$web/netproxy.js.map"
+printf '%s\n' 'anonymous Wasm fixture' > "$web/panel.wasm"
+printf '%s\n' 'anonymous Compose resource fixture' > "$web/composeResources/catalog/strings.cvr"
+cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$web/licenses/"
+
+sh "$ROOT/.github/scripts/stage-web-panel.sh" "$web" "$TEMP/panel"
+test ! -e "$TEMP/panel/netproxy.js.map"
 
 sh "$ROOT/.github/scripts/package-module.sh" "$TEMP/module" "$TEMP/output" module.zip > "$TEMP/package.log"
 cp "$TEMP/output/module.zip" "$TEMP/before.zip"
-if sh "$ROOT/.github/scripts/complete-module.sh" "$TEMP/output/module.zip" "$TEMP/module/NetProxy.apk" "$TEMP/module/bin/android-platform.dex" >/dev/null 2>&1; then
+if sh "$ROOT/.github/scripts/complete-module.sh" "$TEMP/output/module.zip" "$TEMP/module/NetProxy.apk" "$TEMP/module/bin/android-platform.dex" "$web" >/dev/null 2>&1; then
   printf '%s\n' '缺少 APK 时不能完成模块包' >&2
   exit 1
 fi
 cmp "$TEMP/before.zip" "$TEMP/output/module.zip"
 : > "$TEMP/module/NetProxy.apk"
-if sh "$ROOT/.github/scripts/complete-module.sh" "$TEMP/output/module.zip" "$TEMP/module/NetProxy.apk" "$TEMP/module/bin/android-platform.dex" >/dev/null 2>&1; then
+if sh "$ROOT/.github/scripts/complete-module.sh" "$TEMP/output/module.zip" "$TEMP/module/NetProxy.apk" "$TEMP/module/bin/android-platform.dex" "$web" >/dev/null 2>&1; then
   printf '%s\n' '空 APK 时不能完成模块包' >&2
   exit 1
 fi
@@ -204,15 +221,20 @@ cmp "$TEMP/before.zip" "$TEMP/output/module.zip"
 cp "$TEMP/module/bin/netproxyd" "$TEMP/module/NetProxy.apk"
 for dex in missing empty; do
   if [ "$dex" = empty ]; then : > "$TEMP/module/bin/android-platform.dex"; fi
-  if sh "$ROOT/.github/scripts/complete-module.sh" "$TEMP/output/module.zip" "$TEMP/module/NetProxy.apk" "$TEMP/module/bin/android-platform.dex" >/dev/null 2>&1; then
+  if sh "$ROOT/.github/scripts/complete-module.sh" "$TEMP/output/module.zip" "$TEMP/module/NetProxy.apk" "$TEMP/module/bin/android-platform.dex" "$web" >/dev/null 2>&1; then
     printf '%s\n' '缺少或空 DEX 时不能完成模块包' >&2
     exit 1
   fi
   cmp "$TEMP/before.zip" "$TEMP/output/module.zip"
 done
 printf '%s\n' 'anonymous dex packaging fixture' > "$TEMP/module/bin/android-platform.dex"
+if sh "$ROOT/.github/scripts/complete-module.sh" "$TEMP/output/module.zip" "$TEMP/module/NetProxy.apk" "$TEMP/module/bin/android-platform.dex" "$TEMP/missing-web" >/dev/null 2>&1; then
+  printf '%s\n' '缺少 Web 产物时不能完成模块包' >&2
+  exit 1
+fi
+cmp "$TEMP/before.zip" "$TEMP/output/module.zip"
 7z l -slt "$TEMP/before.zip" bin/netproxyd > "$TEMP/before.core"
-sh "$ROOT/.github/scripts/complete-module.sh" "$TEMP/output/module.zip" "$TEMP/module/NetProxy.apk" "$TEMP/module/bin/android-platform.dex" >> "$TEMP/package.log"
+sh "$ROOT/.github/scripts/complete-module.sh" "$TEMP/output/module.zip" "$TEMP/module/NetProxy.apk" "$TEMP/module/bin/android-platform.dex" "$web" >> "$TEMP/package.log"
 7z l -slt "$TEMP/output/module.zip" | tr '\\' '/' > "$TEMP/module.list"
 assert_contains "$TEMP/module.list" 'Path = module.prop'
 [ "$(grep -c '^Path = module.prop$' "$TEMP/module.list")" -eq 1 ]
@@ -222,6 +244,13 @@ assert_contains "$TEMP/module.list" 'Path = config/singbox/inbound.json'
 assert_not_contains "$TEMP/module.list" 'Path = config/ebpf/ebpf.conf'
 assert_contains "$TEMP/module.list" 'Path = runtime/.gitkeep'
 assert_contains "$TEMP/module.list" 'Path = NetProxy.apk'
+assert_not_contains "$TEMP/module.list" 'Path = webroot/.*\.map$'
+for file in index.html netproxy.js panel.wasm licenses/LICENSE licenses/NOTICE composeResources/catalog/strings.cvr; do
+  assert_contains "$TEMP/module.list" "Path = webroot/$file"
+  7z x -so "$TEMP/output/module.zip" "webroot/$file" > "$TEMP/extracted"
+  cmp "$web/$file" "$TEMP/extracted"
+  cmp "$web/$file" "$TEMP/panel/$file"
+done
 [ "$(find "$TEMP/output" -type f | wc -l)" -eq 1 ]
 7z l -slt "$TEMP/output/module.zip" bin/netproxyd > "$TEMP/core.list"
 grep -Eiq '^Method = xz$' "$TEMP/core.list" || {
@@ -241,7 +270,7 @@ if sh "$ROOT/.github/scripts/package-module.sh" "$TEMP/module" "$TEMP/output" mo
   printf '%s\n' '打包程序不应复用已有输出归档' >&2
   exit 1
 fi
-if sh "$ROOT/.github/scripts/complete-module.sh" "$TEMP/output/missing.zip" "$TEMP/module/NetProxy.apk" "$TEMP/module/bin/android-platform.dex" >/dev/null 2>&1; then
+if sh "$ROOT/.github/scripts/complete-module.sh" "$TEMP/output/missing.zip" "$TEMP/module/NetProxy.apk" "$TEMP/module/bin/android-platform.dex" "$web" >/dev/null 2>&1; then
   printf '%s\n' '不能从缺失的模块内容生成发行包' >&2
   exit 1
 fi

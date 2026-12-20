@@ -22,6 +22,7 @@
 <p align="center">
   <a href="https://github.com/Fanju6/NetProxy-Magisk/releases">下载模块与管理器</a> ·
   <a href="https://www.netproxy.store/">使用文档</a> ·
+  <a href="https://www.netproxy.store/panel/">在线管理面板</a> ·
   <a href="src/android/">管理器源码</a> ·
   <a href="https://t.me/NetProxy_Magisk">Telegram</a>
 </p>
@@ -97,7 +98,9 @@ NetProxy 是面向已 Root Android 设备的系统级透明代理模块，支持
 ```text
 src/module/          模块安装与运行文件
 src/netproxyd/        Go 后台服务
-src/android/app/     Android 管理器
+src/android/shared/  Android 与 Web 管理器共享 UI、状态及 API
+src/android/app/     Android 应用入口与系统适配
+src/android/web/     Web 入口与浏览器适配
 src/android/module-bridge/  模块调用的 Android 平台桥接 DEX
 docs/                用户文档站
 tests/               契约与回归测试

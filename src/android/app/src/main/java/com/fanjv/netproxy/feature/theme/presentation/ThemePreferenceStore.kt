@@ -8,13 +8,13 @@ import com.fanjv.netproxy.core.ui.theme.AppThemeDefaults
 internal class ThemePreferenceStore(
     private val prefs: SharedPreferences
 ) {
-    fun read(): ThemePreferencesSnapshot {
+    fun read(): ThemeUiState {
         val miuixMonet = if (prefs.contains("miuix_monet")) {
             prefs.getBoolean("miuix_monet", AppThemeDefaults.miuixMonet)
         } else {
             prefs.getInt("color_mode", 3) in 3..5
         }
-        return ThemePreferencesSnapshot(
+        return ThemeUiState(
             miuixMonet = miuixMonet,
             keyColor = prefs.getInt("key_color", AppThemeDefaults.keyColor),
             colorStyle = prefs.getString("color_style", AppThemeDefaults.paletteStyle.name)
@@ -25,17 +25,13 @@ internal class ThemePreferenceStore(
         )
     }
 
-    fun setMiuixMonet(enabled: Boolean) = prefs.edit { putBoolean("miuix_monet", enabled) }
-    fun setKeyColor(color: Int) = prefs.edit { putInt("key_color", color) }
-    fun setColorStyle(style: String) = prefs.edit { putString("color_style", style) }
-    fun setColorSpec(spec: String) = prefs.edit { putString("color_spec", spec) }
-    fun setPageScale(scale: Float) = prefs.edit { putFloat("page_scale", scale) }
+    fun controls() = ThemeControls(read()) { theme ->
+        prefs.edit {
+            putBoolean("miuix_monet", theme.miuixMonet)
+            putInt("key_color", theme.keyColor)
+            putString("color_style", theme.colorStyle)
+            putString("color_spec", theme.colorSpec)
+            putFloat("page_scale", theme.pageScale)
+        }
+    }
 }
-
-internal data class ThemePreferencesSnapshot(
-    val miuixMonet: Boolean,
-    val keyColor: Int,
-    val colorStyle: String,
-    val colorSpec: String,
-    val pageScale: Float,
-)

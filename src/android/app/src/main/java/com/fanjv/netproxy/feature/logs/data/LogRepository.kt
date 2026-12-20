@@ -5,9 +5,6 @@ import com.fanjv.netproxy.BuildConfig
 import com.fanjv.netproxy.core.api.ModuleApiClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.io.IOException
 
@@ -15,29 +12,9 @@ import java.io.IOException
 internal class LogRepository(
     private val client: ModuleApiClient,
     private val reportsDir: File
-) {
+) : ModuleLogRepository(client) {
     constructor(client: ModuleApiClient, context: Context) :
         this(client, File(context.applicationContext.cacheDir, "reports"))
-
-    suspend fun read(type: LogType, lines: Int = 800): List<LogItem> {
-        val data = client.get("/logs", mapOf("kind" to type.commandName, "lines" to lines.toString())).data.jsonObject
-        return withContext(Dispatchers.Default) { when (type) {
-            LogType.SERVICE -> {
-                val entries = data["entries"]?.jsonArray
-                    ?: error("Native 日志响应缺少 entries")
-                LogParser.parseNative(entries)
-            }
-
-            LogType.KERNEL -> {
-                val content = data["content"]?.jsonPrimitive?.content.orEmpty()
-                LogParser.parseKernel(content)
-            }
-        } }
-    }
-
-    suspend fun clear(type: LogType) {
-        client.delete("/logs", mapOf("kind" to type.commandName))
-    }
 
     suspend fun export(outputPath: String): String {
         client.download("/diagnostics/export", mapOf("manager_version" to BuildConfig.VERSION_NAME,
@@ -74,9 +51,4 @@ internal class LogRepository(
         }
     }
 
-    private val LogType.commandName: String
-        get() = when (this) {
-            LogType.SERVICE -> "service"
-            LogType.KERNEL -> "core"
-        }
 }

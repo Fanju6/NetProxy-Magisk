@@ -1,15 +1,15 @@
 # 架构说明
 
-本文说明 NetProxy Android Manager 的代码边界、数据流和扩展原则。它不是模块实现文档；模块侧命令与 JSON 字段以兼容版本的 模块 API 契约为准。
+本文说明 NetProxy Android / Web Manager 的代码边界、数据流和扩展原则。它不是模块实现文档；模块侧命令与 JSON 字段以当前模块 API 契约为准。
 
 跨组件事实源、Catalog、Provider、sing-box 运行时与发布边界见仓库根目录的 [ARCHITECTURE.md](../../ARCHITECTURE.md)，自动化编码约束见 [AGENTS.md](../../AGENTS.md)。
 
 ## 设计目标
 
-- Android 端只负责交互、Android 平台能力和状态呈现。
+- 共享层负责业务交互、导航与状态呈现。各平台入口只组合依赖及适配系统能力。
 - 节点、订阅、服务与配置的事实源位于 NetProxy 模块。
 - 页面不直接读写 `/data/adb`，也不通过 PID 猜测服务状态。
-- 所有模块业务通过本机 HTTP API，管理器不申请 Root、不执行 Shell。
+- 所有模块业务通过 HTTP API，管理器不申请 Root、不执行 Shell。
 - 功能域可以独立测试和演进，避免共享的全能 Repository 或 ViewModel。
 
 ## 分层
@@ -27,6 +27,12 @@ Go Worker HTTP API
 ```
 
 ### `core`
+
+仪表盘、代理、资源、设置及其子页位于 `shared/src/commonMain`，Android 与 Web 共用页面、ViewModel、API 客户端及 SSE 快照。JSON 编辑器也在共享层，包括画布、高亮、查找、补全、Schema 校验及配置保存。Android 保留原生输入连接、文件导入、OkHttp 和凭据存储；Web 使用 ComposeViewport、浏览器输入会话、文件选择和 Fetch。浏览器通过模块 API 读取远端设备的应用和图标，不读取浏览器宿主的接口列表；入站字段仍支持手动输入。外观偏好按平台保存，诊断包通过同一脱敏 API 生成，下载及系统分享由平台处理。
+
+主导航的目的地、Pager 行为、图标和页面由两端共享，代理页面布局偏好分别持久化在 Android 应用存储和浏览器本地存储。关于页共用着色器源码、颜色、动画、滚动淡出与链接文案；Android 用 RuntimeShader、Web 用 Skiko 绘制同一效果。
+
+窗口适配基于界面缩放前的实际 dp：宽度至少 840 dp，或宽度至少 600 dp 且高宽比小于 1.2 时使用宽屏导航；达到 1200 dp 默认展开侧栏。宽屏主页面使用 MIUIX GlassNavigationRail，共用 760 dp 内容宽度上限；顶部胶囊与应用栏共用一行，展开侧栏后恢复页标题。宽屏玻璃侧栏浮在全窗口路由上方，只有各页的前景内容避让侧栏，背景和过渡贯穿窗口。普通子页打开时侧栏仍可用，但不高亮主页面。策略组、订阅、节点和 JSON 编辑器也复用这个布局。保存期间阻止侧栏切页；JSON 编辑器使用导航旁的全部工作宽度，通过侧栏离开时仍检查未保存改动。缩放窗口不重建 NavDisplay 返回栈。
 
 `core` 只放跨功能域基础设施：
 
@@ -60,7 +66,7 @@ feature/<name>/
 - `feature/inbound` 管理入站后端、独立 `root_policy` 三态和原生 eBPF/TUN 表单，复用 `ConfigRepository` 的 HTTP 内容提交与分区 revision。唯一事实源为 `config/singbox/inbound.json`，表单更新只替换所拥有的原生字段并保留其余字段；冲突必须重新加载。Root 选择即时提交自己的分区，复用后端标量保存流程并先提交已确认原生草稿；不在应用列表创建 Root 条目，也不扩展应用名单格式。完整 JSON 编辑位于入站页右上角菜单。
 - `SettingsViewModel` 管理模块开关与独立「网络匹配」页的 Wi-Fi 策略；通过 `ConfigRepository` 与 kotlinx.serialization 类型模型读取 `config/module.json` 的 `module/wifi`、`module/auto_start` 分区，各自持有独立 revision，只提交所拥有的分区，不读后合并整份旧快照。两个保存任务独立维护在途状态，写入阶段不重新读取配置。入站页只依赖 `InboundViewModel`，分应用入口位于入站页。分应用通过 `ConfigRepository` 保存带 revision 的 `inbound/app` 分区，Go 负责应用与回滚；`AppsViewModel` 合并全部模式、开关与名单编辑，仅在离页或进入后台提交，不设闲置计时器。应用条目不保存勾选状态，统一读取当前名单；搜索匹配结果与勾选独立，只有关键词、过滤条件和应用清单变化时重新计算。默认列表与搜索列表复用选中优先和反序的显示排序，勾选只更新名单与排序投影；搜索重排保持视口位置，不跟随已选条目上移。搜索使用官方 GlassSearchOverlay，模式设置不进入搜索浮层；普通列表与搜索列表分别持有滚动状态，模型筛选沿用查询代际隔离。
 - 模块 JSON 分区读取允许字段省略，沿用类型模型的构造默认值；写入始终包含默认字段，不能把全默认分区编码为 `{}`。模块内容复用现有 kotlinx.serialization 并单独拒绝未知字段；布尔字段在类型解码前检查 JSON primitive 类型，避免引号布尔值被宽容解码，不改变模块 API 响应的未知字段兼容策略。
-- 应用代理默认关闭，读取时以持久配置为准；模式选择保持在普通页面顶部，搜索由顶栏按钮打开官方 GlassSearchOverlay，搜索层不复制模式设置。刷新图标缓存不重建条目的图标状态，新图加载成功才替换已展示图，重新进入列表时直接使用图标键匹配的缓存。
+- 应用代理默认关闭，读取时以持久配置为准；模式选择在顶栏菜单内，搜索由顶栏按钮打开官方 GlassSearchOverlay，搜索层不复制模式设置。刷新图标缓存不重建条目的图标状态，新图加载成功才替换已展示图，重新进入列表时直接使用图标键匹配的缓存。
 - 网络匹配配置分别保存启用开关与黑/白名单模式，界面派生为关闭/黑名单/白名单三态；关闭只修改开关，保留原模式与两份 SSID JSON 名单。名称精确保留。添加弹窗通过 ConfigRepository 查询只读 `network wifi-list` 候选，查询失败仍允许手动输入；确认只修改页面草稿，取消和未确认输入不保存。列表只显示当前名单，不因网络变化刷新。候选不进入遥测，页面不读取系统 Wi-Fi 文件或执行额外 Root 命令。
 - 入站原生参数和网络匹配同样合并已确认的页面草稿，离页或进入后台时提交；未确认弹窗不进入草稿。普通返回先登记提交快照，立即导航，不展示待保存提示。`AppContainer` 持有应用级 `ConfigurationWrites`，只管理任务生命周期、按配置文件等待写入和失败通知；不管理草稿类型或配置事务。任务不随页面 ViewModel 销毁取消，`ConfigRepository` 只等待目标文件的在途写入，写后确认在解除等待后读取配置。草稿比较、revision 和事务结果仍归各功能域，没有磁盘草稿或后台保存服务。写入期间的新编辑和撤销继续保留，旧结果只推进确认基线与 revision；提交触发后的新编辑须等下次触发，不自动追随排队或在途保存。页面存续时失败保留草稿，重新加载须显式放弃，不借用新 revision 重试。后端切换、重启和进入入站子页仍先等待参数提交；已确认切换与重启由应用级任务完成收尾，未确认切换不在离页后执行。开机自启、节点、模式和主题保持即时操作，显式保存的编辑器不受影响。
 - `feature/routing` 使用 ConfigRepository 读写完整 singbox/config.json，从同一快照获取策略组、route.rules 和 dns.rules。列表按原生路由索引定位，域名规则可联动唯一匹配的简单 DNS 规则。高级规则保留原顺序并使用 JSON 编辑器。保存失败保留草稿，revision 变化时要求重新加载。
@@ -73,14 +79,14 @@ feature/<name>/
 - Repository 负责命令组合与模块响应映射，不保存 Compose 状态。
 - `AppContainer` 只在应用入口创建长期依赖，不提供运行时服务定位。
 - Miuix Nav 条目拥有自己的 ViewModelStore；列表、详情和编辑页面使用独立 ViewModel。
-- `MainActivity` 组合主分页，`MainBottomBar` 是唯一底部导航实现；主题状态不参与导航结构选择。
+- `NetProxyApp` 统一声明两端的主题、导航、连接状态与保存失败通知。`ManagerHomePager` 负责主分页和底栏，宽屏由 `ManagerWindowLayout` 承载同一导航栈。仪表盘状态只在仪表盘收集。
 - `ModuleAccessViewModel` 在应用入口检查模块 HTTP 可连接性与凭据有效性，启动与恢复前台共用同一状态，检查在途时不清空上次结果。未确认可用时主导航只保留仪表盘和设置，主题与关于可独立使用；模块路由由 `ModulePage` 统一阻止无效读取，并保存编辑器的可恢复状态。分页保存目的地身份，不保存会随权限变化失效的索引。
 - 首次读取失败使用 `ContentStatus` 在 Scaffold 内容区居中展示，不作为空列表或默认配置；后续读取失败保留已加载内容和草稿。日志按服务/核心分别持有加载与错误状态，不让另一页成功读取清除本页失败。
-- 仪表盘快照合并放在纯 Kotlin reducer 中。内网地址在前台订阅及 Android 网络变化时独立读取，不随流量事件枚举网卡，退出前台时释放监听。
+- 仪表盘快照合并放在纯 Kotlin reducer 中，处理器占用只用同一核心的两次有效计数计算。两端直接显示模块返回的核心内存百分比，缺少采样不显示数值。Android 从系统读取内网地址；Web 只使用连接握手返回的地址，不额外轮询或从 API URL 推断。
 
 ## HTTP 契约
 
-Android 端只接受一份完整 JSON：
+两端都按完整 JSON 信封解码：
 
 ```json
 {
@@ -106,8 +112,9 @@ Android 端只接受一份完整 JSON：
 
 - 应用数据禁止系统云备份。
 - FileProvider 只共享 `cache/reports/` 下的诊断包。
-- Bearer 只发送到 loopback HTTP 服务，禁用代理与重定向。
-- 默认使用回环地址与默认密钥。用户输入的地址与密钥在 `GET /api/v1/info` 验证通过后写入应用私有、不可备份的目录；明文 HTTP 不验证服务端身份。
+- Android 只连接数字回环 HTTP 地址，禁用代理。Web 连接用户指定的 HTTP(S) 地址，浏览器只保存验证通过的地址，密钥仅在页面会话内存中保存。两端均禁止重定向。
+- Web 切换设备先校验新连接，再替换传输对象、事件订阅及页面状态。前台恢复不抢占用户重连。跨设备的 HTTP 连接没有传输加密，仅用于可信网络。
+- Android 默认使用回环地址与默认密钥。用户输入的地址与密钥在 `GET /api/v1/info` 验证通过后写入应用私有、不可备份的目录；明文 HTTP 不验证服务端身份。
 - `module-bridge` 子项目只依赖 Android 框架，产物 `bin/android-platform.dex` 随模块打包，由 Go 按需启动，不属于管理器 APK，也不是常驻服务。
 - 应用清单一次 DEX 查询全部用户并准备固定 128px 的 PNG；图标键包含用户、应用版本与资源配置。模块应用查询串行，完成全部用户后统一清理缓存。滚动只读取已缓存的 PNG，显示尺寸变化只缩放，管理器有界并发解码并复用内存图片；刷新清单不清空已显示图标。
 - 日志与诊断包的敏感信息脱敏由模块统一完成，Android 端不重复实现另一套规则。
@@ -121,10 +128,10 @@ Android 端只接受一份完整 JSON：
 - 每次提交至少运行：
 
 ```bash
-./gradlew testDebugUnitTest lintDebug assembleDebug
+./gradlew testDebugUnitTest :shared:testAndroidHostTest :web:compileKotlinWasmJs lintDebug assembleDebug
 ```
 
-发布前额外运行 `assembleRelease`，确保 R8 和资源压缩可用。
+发布前额外运行 `:app:assembleRelease :web:wasmJsBrowserDistribution`，确保 R8 和资源压缩可用。
 
 ## 扩展原则
 
@@ -132,5 +139,5 @@ Android 端只接受一份完整 JSON：
 2. ViewModel 通过构造参数接收依赖，不读取 Application 单例。
 3. 业务判断优先写成纯函数并覆盖测试。
 4. 页面文件按职责拆分，不以行数作为唯一标准。
-5. 界面文案使用完整的英文默认资源及中文、俄语资源，由 Android 自动匹配系统语言；未支持的语言使用英文，不增加应用内语言状态。
+5. 界面文案位于 `shared/src/commonMain/composeResources`，两端自动匹配英语、中文、俄语和巴西葡萄牙语，Android 原生资源只保留系统入口需要的应用名；未支持的语言使用英文，不增加应用内语言状态。
 6. 不为尚未出现的需求预建抽象层，出现真实重复后再提取。

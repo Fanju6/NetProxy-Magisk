@@ -75,7 +75,7 @@ type Version struct {
 }
 
 type Status struct {
-	Memory           uint64 `json:"memory"`
+	Memory           uint64 `json:"-"`
 	Goroutines       int32  `json:"goroutines"`
 	ConnectionsIn    int32  `json:"connections_in"`
 	ConnectionsOut   int32  `json:"connections_out"`

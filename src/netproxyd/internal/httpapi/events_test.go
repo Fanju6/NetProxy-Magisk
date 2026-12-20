@@ -2,9 +2,9 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/serviceapi/apitest"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -20,7 +20,9 @@ import (
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/contract"
 	moduleapp "github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/module"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/paths"
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/service"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/serviceapi"
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/serviceapi/apitest"
 	"github.com/fsnotify/fsnotify"
 )
 
@@ -559,8 +561,13 @@ func TestStatusSubscriberJoiningGroupsFeedGetsFullSnapshotAndCurrentTraffic(t *t
 	for len(client.messages) > 0 {
 		event := <-client.messages
 		seen[event.name] = true
-		if event.name == "traffic" && (!strings.Contains(string(event.content), "12345") || strings.Contains(string(event.content), "\"available\":false")) {
-			t.Fatal("新 status 消费者收到过期的不可用占位", string(event.content))
+		if event.name == "traffic" {
+			content := string(event.content)
+			percent, err := json.Marshal(service.CoreMemoryPercent(status.Memory))
+			if err != nil || !strings.Contains(content, `"memory_percent":`+string(percent)) ||
+				strings.Contains(content, `"memory":`) || strings.Contains(content, `"available":false`) {
+				t.Fatal("新 status 消费者未收到当前内存百分比快照", content)
+			}
 		}
 	}
 	if !seen["status"] || !seen["traffic"] || seen["groups"] {

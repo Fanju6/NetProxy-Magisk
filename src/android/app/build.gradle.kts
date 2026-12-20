@@ -20,13 +20,7 @@ fun gitCommitCount(): Int {
 }
 
 val ciManagerBuild = providers.gradleProperty("netproxyManagerCi").orNull == "true"
-val managerVersion = providers.gradleProperty("netproxyManagerVersion").orNull
-    ?: rootProject.file("../module/module.prop").takeIf { it.isFile }?.useLines { lines ->
-        lines.firstOrNull { it.startsWith("version=") }
-            ?.substringAfter('=')
-            ?.removePrefix("v")
-    }
-    ?: "8.2.0"
+val managerVersion = rootProject.extra["netproxyClientVersion"].toString()
 val managerBuildId = providers.gradleProperty("netproxyManagerBuildId").orNull ?: "local"
 
 android {
@@ -72,7 +66,7 @@ android {
 
     androidResources {
         generateLocaleConfig = true
-        localeFilters += listOf("en", "zh", "ru")
+        localeFilters += listOf("en", "zh", "ru", "pt-rBR")
     }
 
     lint {
@@ -117,6 +111,7 @@ tasks.withType<Test>().configureEach {
 }
 
 dependencies {
+    implementation(project(":shared"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
@@ -126,17 +121,7 @@ dependencies {
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
-    implementation(libs.androidx.compose.material.icons.extended)
 
-    // Miuix
-    implementation(libs.miuix.ui)
-    implementation(libs.miuix.icons.symbol)
-    implementation(libs.miuix.nav)
-    implementation(libs.miuix.preference)
-    implementation(libs.miuix.blur)
-    implementation(libs.miuix.squircle)
-    implementation(libs.miuix.glass)
-    implementation(libs.androidx.navigationevent.compose)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
     testImplementation(libs.junit)

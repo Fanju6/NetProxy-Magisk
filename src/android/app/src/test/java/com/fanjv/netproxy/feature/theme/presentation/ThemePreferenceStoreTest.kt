@@ -56,9 +56,9 @@ class ThemePreferenceStoreTest {
 
     @Test
     fun disabledMonetDoesNotReenableWhenOtherPreferencesAreMissing() {
-        val settings = ThemeManager(
+        val settings = ThemePreferenceStore(
             preferences("color_mode" to 1, "miuix_monet" to false)
-        ).state.value
+        ).controls().state.value
 
         assertFalse(settings.miuixMonet)
         assertEquals(AppThemeDefaults.keyColor, settings.keyColor)

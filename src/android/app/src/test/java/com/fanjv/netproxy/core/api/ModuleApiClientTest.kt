@@ -53,6 +53,27 @@ class ModuleApiClientTest {
         withTimeout(5_000) { assertEquals(repository.list(), repository.observe().first().getOrThrow()) }
     }
 
+    @Test fun subscriberAfterReconnectNeverReceivesPreviousSnapshot() = runBlocking {
+        val scope = CoroutineScope(coroutineContext + SupervisorJob())
+        var connected = false
+        val client = ModuleApiClient(object : TestApiTransport() {
+            override suspend fun reconnect(candidate: ModuleConnection) { connected = true }
+            override suspend fun respond(request: ApiTestRequest) = error("Unexpected request")
+            override suspend fun watch(topics: Set<String>, consume: suspend (ModuleEvent) -> Unit) {
+                consume(ModuleEvent("status", apiSuccess(if (connected) "2" else "1").content))
+                awaitCancellation()
+            }
+        }, scope)
+        suspend fun firstStatus() = client.observe(setOf("status")).first().getOrThrow().getValue("status").decode<Int>()
+        try {
+            withTimeout(3_000) {
+                assertEquals(1, firstStatus())
+                client.reconnect(ModuleConnection.Default)
+                assertEquals(2, firstStatus())
+            }
+        } finally { scope.cancel() }
+    }
+
     private val codec = ModuleApiCodec(Json)
 
     @Test fun responseTypesAndHTTPStatusAreStrict() {

@@ -74,12 +74,14 @@ jobs:
             src/android
             src/module/config/singbox
             .github/actions/verify-android
+            .github/actions/setup-wasm
             .github/scripts
 
       - name: 构建并签名管理器，按需执行验证
         uses: ./.github/actions/verify-android
         with:
           build-manager: 'true'
+          build-web: 'true'
           verify: ${{ inputs.verify-android }}
           signing-keystore-base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           signing-store-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -93,6 +95,7 @@ jobs:
           path: |
             src/module/NetProxy.apk
             src/android/module-bridge/build/dex/classes.dex
+            src/android/web/build/dist/wasmJs/productionExecutable/
           if-no-files-found: error
           compression-level: 0
           retention-days: 3
@@ -123,7 +126,10 @@ jobs:
           path: manager
 
       - name: 完成唯一模块包
-        run: sh .github/scripts/complete-module.sh "$MODULE_NAME" manager/module/NetProxy.apk manager/android/module-bridge/build/dex/classes.dex
+        run: |
+          sh .github/scripts/complete-module.sh "$MODULE_NAME" \
+            manager/module/NetProxy.apk manager/android/module-bridge/build/dex/classes.dex \
+            manager/android/web/build/dist/wasmJs/productionExecutable
 
       - name: 保存最终模块包
         uses: actions/upload-artifact@v7

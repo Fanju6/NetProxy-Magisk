@@ -5,6 +5,9 @@ inputs:
   build-manager:
     description: 是否构建并签名当前源码的 CI 管理器
     default: 'false'
+  build-web:
+    description: 是否构建 Web 管理器生产产物
+    default: 'false'
   verify:
     description: 是否执行 Android 单元测试与 Lint
     default: 'true'
@@ -48,6 +51,10 @@ runs:
     - name: 配置 Gradle 缓存
       uses: gradle/actions/setup-gradle@v5
 
+    - name: 配置 Wasm 构建工具
+      if: inputs.build-web == 'true'
+      uses: ./.github/actions/setup-wasm
+
     - name: 确认 Android SDK 组件
       shell: bash
       run: |
@@ -62,6 +69,7 @@ runs:
       working-directory: src/android
       env:
         BUILD_MANAGER: ${{ inputs.build-manager }}
+        BUILD_WEB: ${{ inputs.build-web }}
         VERIFY_ANDROID: ${{ inputs.verify }}
         ASSEMBLE_DEBUG: ${{ inputs.assemble-debug }}
         MANAGER_VERSION: ${{ steps.meta.outputs.manager_version }}
@@ -75,10 +83,13 @@ runs:
             -PnetproxyManagerVersion="$MANAGER_VERSION"
         fi
         if [ "$VERIFY_ANDROID" = true ]; then
-          set -- "$@" testDebugUnitTest lintDebug
+          set -- "$@" testDebugUnitTest :shared:testAndroidHostTest :web:compileKotlinWasmJs lintDebug
           if [ "$BUILD_MANAGER" != true ]; then
             set -- "$@" :module-bridge:assembleDex
           fi
+        fi
+        if [ "$BUILD_WEB" = true ]; then
+          set -- "$@" :web:wasmJsBrowserDistribution -Pkotlin.daemon.jvmargs=-Xmx4g --max-workers=2
         fi
         if [ "$ASSEMBLE_DEBUG" = true ]; then
           set -- "$@" :app:assembleDebug

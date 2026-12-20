@@ -219,15 +219,16 @@ class RoutingRulesViewModelTest {
         vm.openEditor(rule, list.file.revision)
         val first = vm.state.value
         assertNotNull(first.draft)
-        vm.closeEditor(first.editor!!.session)
-        vm.dismiss(first.editor.session)
+        val firstSession = requireNotNull(first.editor).session
+        vm.closeEditor(firstSession)
+        vm.dismiss(firstSession)
 
         vm.openEditor(rule, list.file.revision)
         val second = vm.state.value
-        assertNotEquals(first.editor.session, second.editor!!.session)
+        assertNotEquals(firstSession, second.editor!!.session)
         assertFalse(second.isLoading)
         assertEquals(first.draft, second.draft)
-        vm.dismiss(first.editor.session)
+        vm.dismiss(firstSession)
         assertEquals(second, vm.state.value)
         assertEquals(listOf("GET"), transport.calls.map { it.method })
     }
@@ -444,8 +445,9 @@ class RoutingRulesViewModelTest {
         val failed = vm.saved()
         assertTrue(failed.file.requiresReload)
         assertEquals("read-revision", failed.file.revision)
-        assertEquals("new.example", failed.draft!!.text)
-        assertEquals(RuleTarget.Direct, failed.draft.target)
+        val draft = requireNotNull(failed.draft)
+        assertEquals("new.example", draft.text)
+        assertEquals(RuleTarget.Direct, draft.target)
         assertFalse(failed.editable)
         val calls = transport.calls.size
         vm.updateDraft(RuleField.DomainSuffix, "corrected.example")

@@ -5,7 +5,6 @@ import com.fanjv.netproxy.core.api.*
 import com.fanjv.netproxy.core.module.ModuleAvailability
 import com.fanjv.netproxy.core.module.ModuleConnectionState
 import com.fanjv.netproxy.core.module.ServiceRepository
-import com.fanjv.netproxy.core.ui.UiText
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
@@ -75,7 +74,7 @@ class CatalogDashboardViewModelTest {
 
     private fun model(scope: CoroutineScope, transport: Transport) = CatalogDashboardViewModel(
         ServiceRepository(ModuleApiClient(transport = transport)),
-        1_000L, scope,
+        scope,
     ).apply { setAvailability(ModuleAvailability(ModuleConnectionState.READY)) }
 
     private suspend fun CatalogDashboardViewModel.available() = withTimeout(5_000) {
@@ -99,7 +98,7 @@ class CatalogDashboardViewModelTest {
             }
         }
         val addresses = MutableStateFlow("10.0.0.1")
-        val vm = CatalogDashboardViewModel(ServiceRepository(ModuleApiClient(transport, scope)), 1_000L, scope, addresses)
+        val vm = CatalogDashboardViewModel(ServiceRepository(ModuleApiClient(transport, scope)), scope, addresses)
         try {
             vm.setAvailability(ModuleAvailability(ModuleConnectionState.READY))
             vm.setVisible(true)
@@ -144,7 +143,7 @@ class CatalogDashboardViewModelTest {
             }
         }
         val vm = CatalogDashboardViewModel(
-            ServiceRepository(ModuleApiClient(transport, backgroundScope)), 1_000L, backgroundScope
+            ServiceRepository(ModuleApiClient(transport, backgroundScope)), backgroundScope
         )
         fun send(name: String, data: String) {
             events.trySend(ModuleEvent(name, apiSuccess(data).content)).getOrThrow()
@@ -382,7 +381,7 @@ class CatalogDashboardViewModelTest {
         withTimeout(5_000) { vm.state.first { !it.loading } }
         vm.setMode("Direct")
         settle()
-        assertEquals(UiText.Empty, vm.state.value.notice)
+        assertEquals(null, vm.state.value.notice)
         assertEquals(0L, vm.state.value.noticeId)
         assertEquals("", vm.state.value.serviceError)
     }
@@ -410,7 +409,7 @@ class CatalogDashboardViewModelTest {
             worker.join()
         }
         assertEquals("starting", vm.state.value.serviceState)
-        assertEquals(UiText.Empty, vm.state.value.notice)
+        assertEquals(null, vm.state.value.notice)
         assertEquals(0L, vm.state.value.noticeId)
     }
 }

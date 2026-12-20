@@ -125,7 +125,7 @@
                     "available_outbound_modes": [
                       "Rule"
                     ],
-                    "memory_bytes": 0,
+                    "memory_percent": null,
                     "process_cpu_ticks": 0,
                     "system_cpu_ticks": 0,
                     "cpu_count": 0,
@@ -196,7 +196,7 @@
                       "available_outbound_modes": [
                         "Rule"
                       ],
-                      "memory_bytes": 0,
+                      "memory_percent": null,
                       "process_cpu_ticks": 0,
                       "system_cpu_ticks": 0,
                       "cpu_count": 0,
@@ -268,7 +268,7 @@
                       "available_outbound_modes": [
                         "Rule"
                       ],
-                      "memory_bytes": 0,
+                      "memory_percent": null,
                       "process_cpu_ticks": 0,
                       "system_cpu_ticks": 0,
                       "cpu_count": 0,
@@ -340,7 +340,7 @@
                       "available_outbound_modes": [
                         "Rule"
                       ],
-                      "memory_bytes": 0,
+                      "memory_percent": null,
                       "process_cpu_ticks": 0,
                       "system_cpu_ticks": 0,
                       "cpu_count": 0,
@@ -412,7 +412,7 @@
                       "available_outbound_modes": [
                         "Rule"
                       ],
-                      "memory_bytes": 0,
+                      "memory_percent": null,
                       "process_cpu_ticks": 0,
                       "system_cpu_ticks": 0,
                       "cpu_count": 0,
@@ -484,7 +484,7 @@
                       "available_outbound_modes": [
                         "Rule"
                       ],
-                      "memory_bytes": 0,
+                      "memory_percent": null,
                       "process_cpu_ticks": 0,
                       "system_cpu_ticks": 0,
                       "cpu_count": 0,
@@ -2718,7 +2718,7 @@
                 "available_outbound_modes": [
                   "Rule"
                 ],
-                "memory_bytes": 0,
+                "memory_percent": null,
                 "process_cpu_ticks": 0,
                 "system_cpu_ticks": 0,
                 "cpu_count": 0,
@@ -3280,10 +3280,7 @@
             "type": "array",
             "items": { "type": "string" }
           },
-          "memory_bytes": {
-            "type": "integer",
-            "minimum": 0
-          },
+          "memory_percent": { "$ref": "#/components/schemas/CoreMemoryPercent" },
           "process_cpu_ticks": {
             "type": "integer",
             "minimum": 0
@@ -3318,7 +3315,7 @@
           "outbound_mode",
           "configured_outbound_mode",
           "available_outbound_modes",
-          "memory_bytes",
+          "memory_percent",
           "process_cpu_ticks",
           "system_cpu_ticks",
           "cpu_count",
@@ -3330,13 +3327,15 @@
           "worker_pid"
         ]
       },
+      "CoreMemoryPercent": {
+        "type": ["number", "null"],
+        "minimum": 0,
+        "description": "sing-box 已用内存占设备总内存的百分比，不是整机已用内存。缺少有效采样或总内存时为 null。"
+      },
       "TrafficStats": {
         "type": "object",
         "properties": {
-          "memory": {
-            "type": "integer",
-            "minimum": 0
-          },
+          "memory_percent": { "$ref": "#/components/schemas/CoreMemoryPercent" },
           "goroutines": { "type": "integer" },
           "connections_in": { "type": "integer" },
           "connections_out": { "type": "integer" },
@@ -3347,7 +3346,7 @@
           "downlink_total": { "type": "integer" }
         },
         "required": [
-          "memory",
+          "memory_percent",
           "goroutines",
           "connections_in",
           "connections_out",
@@ -3471,6 +3470,11 @@
           "instance_id": { "type": "string" },
           "pid": { "type": "integer" },
           "platform": { "type": "string" },
+          "device_ipv4": {
+            "type": "string",
+            "format": "ipv4",
+            "description": "此次 HTTP 连接到达的设备私网或链路本地 IPv4。回环或无法确定时省略。"
+          },
           "capabilities": {
             "type": "array",
             "items": { "type": "string" }

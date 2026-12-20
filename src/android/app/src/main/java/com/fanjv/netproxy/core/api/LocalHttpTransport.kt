@@ -73,12 +73,7 @@ internal class LocalHttpTransport internal constructor(
         decode: (Int, InputStream) -> T,
     ): T {
         val credentials = connection()
-        val timeout = when {
-            path == "/android/apps" -> 60_000L
-            !mutation -> 30_000L
-            path.startsWith("/catalog/groups") -> 615_000L
-            else -> 135_000L
-        }
+        val timeout = moduleRequestTimeout(path, mutation).toLong()
         val request = requestBuilder(credentials, path, query)
             .method(method, body?.toString()?.toRequestBody(JSON_MEDIA_TYPE)).build()
         return execute(httpClient, request, timeout) { response ->

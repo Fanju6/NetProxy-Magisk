@@ -29,3 +29,5 @@ rootProject.name = "NetProxyManager"
 
 include(":app")
 include(":module-bridge")
+include(":shared")
+include(":web")

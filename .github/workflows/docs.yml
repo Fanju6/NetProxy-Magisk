@@ -1,11 +1,18 @@
-# 构建 VitePress 站点并部署到 GitHub Pages
-name: 部署文档站到 Pages
+# 构建文档与管理面板并部署到 GitHub Pages
+name: 部署文档与管理面板到 Pages
 
 on:
   push:
     branches: [main]
     paths:
       - 'docs/**'
+      - 'src/android/**'
+      - 'src/module/module.prop'
+      - 'LICENSE'
+      - 'NOTICE'
+      - '.github/actions/verify-android/**'
+      - '.github/actions/setup-wasm/**'
+      - '.github/scripts/stage-web-panel.sh'
       - '.github/workflows/docs.yml'
   workflow_dispatch:
 
@@ -21,9 +28,9 @@ concurrency:
 
 jobs:
   build:
-    name: 构建文档
+    name: 构建文档与管理面板
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - name: 拉取代码
         uses: actions/checkout@v7
@@ -33,6 +40,10 @@ jobs:
             docs
             src/netproxyd
             src/module/config
+            src/android
+            .github/actions/verify-android
+            .github/actions/setup-wasm
+            .github/scripts
 
       - uses: actions/setup-go@v7
         with:
@@ -59,6 +70,17 @@ jobs:
       - name: 用 VitePress 构建
         run: npm run build
         working-directory: docs
+
+      - name: 构建 Web 管理面板
+        uses: ./.github/actions/verify-android
+        with:
+          verify: 'false'
+          build-web: 'true'
+
+      - name: 安装面板静态资源
+        run: |
+          sh .github/scripts/stage-web-panel.sh \
+            src/android/web/build/dist/wasmJs/productionExecutable docs/.vitepress/dist/panel
 
       - name: 上传站点产物
         uses: actions/upload-pages-artifact@v5

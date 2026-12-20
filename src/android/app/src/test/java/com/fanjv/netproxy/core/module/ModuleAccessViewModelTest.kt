@@ -13,7 +13,6 @@ class ModuleAccessViewModelTest {
         val cancelled = CompletableDeferred<Unit>()
         val connected = CompletableDeferred<Unit>()
         val vm = ModuleAccessViewModel(object : ModuleEnvironment {
-            override val totalMemoryBytes = 0L
             override suspend fun availability(): ModuleAvailability {
                 entered.complete(Unit)
                 try { awaitCancellation() } finally { cancelled.complete(Unit) }
@@ -29,9 +28,32 @@ class ModuleAccessViewModelTest {
         assertTrue(vm.state.value!!.available)
     }
 
+    @Test fun resumeDuringReconnectDoesNotStartCompetingProbe() = runBlocking {
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        var probes = 0
+        val vm = ModuleAccessViewModel(object : ModuleEnvironment {
+            override suspend fun availability(): ModuleAvailability {
+                probes++
+                return ModuleAvailability(ModuleConnectionState.UNAVAILABLE)
+            }
+            override suspend fun reconnect(candidate: ModuleConnection) {
+                entered.complete(Unit)
+                release.await()
+            }
+        }, this)
+        val reconnect = launch { vm.reconnect(ModuleConnection.Default) }
+        entered.await()
+        vm.refresh()
+        yield()
+        release.complete(Unit)
+        reconnect.join()
+        assertEquals(0, probes)
+        assertTrue(vm.state.value!!.available)
+    }
+
     private fun model(scope: CoroutineScope, query: suspend () -> ModuleAvailability) =
         ModuleAccessViewModel(object : ModuleEnvironment {
-            override val totalMemoryBytes = 0L
             override suspend fun availability() = query()
             override suspend fun reconnect(candidate: ModuleConnection) { query() }
         }, scope)

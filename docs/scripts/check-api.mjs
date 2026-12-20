@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { isIPv4 } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,6 +12,7 @@ assert.match(spec.openapi, /^3\.1\.\d+$/)
 assert.deepEqual(spec.security, [{ bearerAuth: [] }, {}])
 assert.equal(spec.components.securitySchemes.bearerAuth.scheme, 'bearer')
 const ajv = new Ajv({ strictTypes: false, strictRequired: false })
+ajv.addFormat('ipv4', isIPv4)
 const validators = new Map()
 function validate(schema, example, name) {
   let check = validators.get(schema)

@@ -14,8 +14,9 @@ function type(schema) {
   if (schema.anyOf) return schema.anyOf.map(type).join(' 或 ')
   if (schema.enum) return schema.enum.map(code).join(' / ')
   if ('const' in schema) return code(schema.const)
-  return [schema.type ?? 'JSON', schema.minimum != null ? '≥ ' + schema.minimum : '',
-    schema.maximum != null ? '≤ ' + schema.maximum : '', schema.pattern ? code(schema.pattern) : ''].join(' ')
+  const valueType = Array.isArray(schema.type) ? schema.type.join(' 或 ') : schema.type
+  return [valueType ?? 'JSON', schema.minimum != null ? '≥ ' + schema.minimum : '',
+    schema.maximum != null ? '≤ ' + schema.maximum : '', schema.pattern ? code(schema.pattern) : ''].filter(Boolean).join(' ')
 }
 
 function operation(path, method, op) {
@@ -60,11 +61,13 @@ function reference() {
 }
 
 function modelTables() {
-  return Object.entries(models).sort(([a],[b]) => a.localeCompare(b)).map(([name, schema]) => [
-    '## ' + name, '', '| 字段 | 类型 | 必填 | 说明 |', '|---|---|---|---|',
-    ...Object.entries(schema.properties).map(([key, field]) =>
-      '| ' + [code(key), type(field), schema.required.includes(key) ? '是' : '否', field.description || ''].join(' | ') + ' |')
-  ].join('\n')).join('\n\n')
+  return Object.entries(models).sort(([a],[b]) => a.localeCompare(b)).map(([name, schema]) => {
+    const title = '## ' + name + '\n\n'
+    if (!schema.properties) return title + [type(schema), schema.description].filter(Boolean).join('\n\n')
+    const rows = Object.entries(schema.properties).map(([key, field]) =>
+      '| ' + [code(key), type(field), schema.required?.includes(key) ? '是' : '否', field.description || ''].join(' | ') + ' |')
+    return title + ['| 字段 | 类型 | 必填 | 说明 |', '|---|---|---|---|', ...rows].join('\n')
+  }).join('\n\n')
 }
 
 const sections = {

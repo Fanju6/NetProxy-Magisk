@@ -437,11 +437,15 @@ func (s *Server) info(_ context.Context, r *http.Request) (contract.Result, erro
 	memory := []metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}, {Name: "/memory/classes/heap/unused:bytes"},
 		{Name: "/memory/classes/heap/released:bytes"}, {Name: "/memory/classes/heap/stacks:bytes"}}
 	metrics.Read(memory)
-	return contract.Success("api.info", "模块管理接口", map[string]any{"api_version": 1, "version": s.version,
+	data := map[string]any{"api_version": 1, "version": s.version,
 		"memory": map[string]uint64{"heap_alloc_bytes": memory[0].Value.Uint64(), "heap_inuse_bytes": memory[0].Value.Uint64() + memory[1].Value.Uint64(),
 			"heap_released_bytes": memory[2].Value.Uint64(), "stack_inuse_bytes": memory[3].Value.Uint64()},
 		"version_code": s.versionCode, "instance_id": s.instance, "pid": os.Getpid(), "platform": runtime.GOOS,
-		"capabilities": []string{"module", "catalog", "subscriptions", "offline_delay", "events"}}), nil
+		"capabilities": []string{"module", "catalog", "subscriptions", "offline_delay", "events"}}
+	if ip := deviceIPv4(r.Context()); ip != "" {
+		data["device_ipv4"] = ip
+	}
+	return contract.Success("api.info", "模块管理接口", data), nil
 }
 
 func readModuleVersion(path string) (string, string) {
