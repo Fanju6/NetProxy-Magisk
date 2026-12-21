@@ -410,6 +410,7 @@ launch_detached_root_shell() {
 # 参数: $1 级别，$2 结果，$3 错误码，$4 固定消息。
 # 返回: 0=完成。
 write_log() {
+  [ ! -L "$USER_HOME" ] && [ ! -L "$LIVE_DIR" ] || return 0
   local logs="$USER_HOME/logs"
   [ ! -d "$LIVE_DIR/.home" ] || logs="$LIVE_DIR/.home/logs"
   [ -d "$(dirname "$logs")" ] || return 0
@@ -452,7 +453,7 @@ apply_hot_update() {
   done
   # 管理器在 customize.sh 返回后仍会复制 module.prop 并写入 update。
   sleep 3
-  validate_stage && [ -f "$LIVE_DIR/update" ] || return 1
+  check_install_dirs && [ -f "$LIVE_DIR/update" ] && validate_stage || return 1
   stop_proxy_if_running || return 1
   commit_hot_update || return 1
   write_log INFO success - "后台热更新已完成，无需重启设备"
@@ -544,12 +545,11 @@ fi
 
 finish_install
 INSTALL_TMP=
-if [ "${BOOTMODE:-false}" = true ] && [ -d "$LIVE_DIR" ] && schedule_hot_update; then
-  print_title "安装完成"
-  ui_print "  正在后台应用新版本，无需重启设备"
-  ui_print "  接下来约 3 秒请不要重启；若立即重启，"
-  ui_print "  模块管理器将按标准流程应用暂存模块"
+print_title "安装完成"
+# 首装时框架可能在本脚本返回后才创建正式目录，由后台等待 update 标记。
+if [ "${BOOTMODE:-false}" = true ] && schedule_hot_update; then
+  ui_print "  正在后台应用新版本，请稍候，无需立即重启"
+  ui_print "  若未生效，重启设备后由模块管理器应用"
 else
-  print_title "安装完成"
   ui_print "  请重启设备应用新版本"
 fi

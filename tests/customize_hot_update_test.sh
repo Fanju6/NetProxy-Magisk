@@ -498,7 +498,14 @@ test_hot_update_guards() (
   rm "$LIVE/update"
   if apply_hot_update; then exit 1; fi
   assert_value "$LIVE/module.prop" version=current
-  : > "$LIVE/update"
+  # 首装等待期间出现的链接不能被当作框架创建的占位目录。
+  mv "$LIVE" "$LIVE.target"
+  : > "$LIVE.target/update"
+  ln -s "$LIVE.target" "$LIVE"
+  if apply_hot_update; then exit 1; fi
+  [ ! -s "$CALL_LOG" ]
+  rm "$LIVE"
+  mv "$LIVE.target" "$LIVE"
   chmod -x "$LIVE/bin/netproxyd"
   if apply_hot_update; then exit 1; fi
   assert_value "$LIVE/module.prop" version=current
@@ -697,6 +704,7 @@ test_installer_entrypoints() (
   [ ! -e "$STAGE/NetProxy.apk" ]
   [ -z "$(find "$STAGE/tmp" -name 'install-*' -print)" ]
   grep -Fq '管理器安装成功' "$WORKDIR/install-output"
+  grep -Fq '请重启设备应用新版本' "$WORKDIR/install-output"
   assert_inbound "$STAGE/.home/config/singbox/inbound.json" package
   [ ! -s "$CALL_LOG" ]
   original_stage="$STAGE"
@@ -712,6 +720,22 @@ test_installer_entrypoints() (
   run_foreground
   assert_inbound "$USER_HOME/config/singbox/inbound.json" current
   assert_value "$LIVE/module.prop" version=current
+
+  # 已开机首装时，框架在 customize.sh 返回后才创建正式目录和 update 标记。
+  reset_modules
+  rm -rf "$LIVE" "$USER_HOME"
+  BOOTMODE=true
+  run_foreground
+  [ ! -e "$LIVE" ]
+  grep -Fq '正在后台应用新版本' "$WORKDIR/install-output"
+  assert_value "$CALL_LOG" check
+  mkdir -p "$LIVE"
+  cp "$STAGE/module.prop" "$LIVE/"
+  : > "$LIVE/update"
+  sh -s -- --apply-update 99999999 "$STAGE" "$LIVE" fresh < "$script"
+  [ ! -e "$STAGE" ] && [ ! -e "$LIVE/update" ]
+  assert_inbound "$LIVE/.home/config/singbox/inbound.json" package
+  [ "$(grep -vx check "$CALL_LOG")" = idle ]
 
   reset_modules
   BOOTMODE=true TEST_CONFIG_CHECK=1 TEST_PIDOF=0
