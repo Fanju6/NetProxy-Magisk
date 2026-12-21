@@ -20,9 +20,12 @@ import (
 	"time"
 
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/androidplatform"
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/apiconfig"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/catalog"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/contract"
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/host"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/paths"
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/platform"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/subscription"
 )
 
@@ -68,10 +71,23 @@ func TestPreflightRejectsUnknownCapabilities(t *testing.T) {
 	}
 }
 
-func TestLANAccess(t *testing.T) {
-	s := resourceFixture(t)
-	s.config.Listen = "0.0.0.0:9090"
-	s.config.AllowOrigins = []string{"https://example.org"}
+func TestPlatformAccess(t *testing.T) {
+	for _, target := range []platform.OS{platform.Android, platform.Windows, platform.Linux} {
+		t.Run(string(target), func(t *testing.T) {
+			options := host.NewOptions(t.TempDir())
+			options.Platform = target
+			testLANAccess(t, options)
+			testOriginAndOptionalBearer(t, options)
+		})
+	}
+}
+
+func testLANAccess(t *testing.T, options host.Options) {
+	s, err := New(options, apiconfig.Config{Listen: "0.0.0.0:9090", Secret: apiconfig.DefaultSecret, AllowOrigins: []string{"https://example.org"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.stopEvents()
 	for _, tc := range []struct {
 		peer, host, path string
 		code             int
@@ -103,8 +119,7 @@ func TestCredentialProvisioningRouteRemoved(t *testing.T) {
 	}
 }
 
-func TestOriginAndOptionalBearer(t *testing.T) {
-	s := resourceFixture(t)
+func testOriginAndOptionalBearer(t *testing.T, options host.Options) {
 	for _, tc := range []struct {
 		origins       []string
 		secret, allow string
@@ -116,7 +131,11 @@ func TestOriginAndOptionalBearer(t *testing.T) {
 		{[]string{"https://*.example.org"}, "", "https://panel.example.org", 200},
 		{[]string{"https://*.example.com"}, "", "", 403},
 	} {
-		s.config.AllowOrigins, s.config.Secret = tc.origins, tc.secret
+		s, err := New(options, apiconfig.Config{Listen: apiconfig.DefaultListen, Secret: tc.secret, AllowOrigins: tc.origins})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer s.stopEvents()
 		req := httptest.NewRequest("GET", "/api/v1/info", nil)
 		req.Host = s.config.Listen
 		req.Header.Set("Origin", "https://panel.example.org")

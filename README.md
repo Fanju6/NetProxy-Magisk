@@ -56,6 +56,8 @@ Android、Windows、Linux 和 [Web 面板](https://www.netproxy.store/panel/) �
 
 ## 安装与开始使用
 
+管理 API 默认仅监听本机，使用公开密钥 `NETPROXY` 并允许任意网页来源。建议更换独立密钥并限制[允许的来源](https://www.netproxy.store/config/http-api)，尤其是在多用户设备上。
+
 **V8 和 V9 Alpha 1–3 用户请先备份并卸载旧版，再全新安装。** Android 卸载模块后请重启。Windows 从用户级后台切换到系统服务也需全新安装，不迁移旧数据。
 
 ### Windows 11 x64
@@ -64,7 +66,7 @@ Android、Windows、Linux 和 [Web 面板](https://www.netproxy.store/panel/) �
 
 ### Linux x64（实验性）
 
-Debian / Ubuntu 使用 `_linux_amd64.deb`，内置运行时、管理器及 TUN 后台。安装后将可信用户加入 `netproxy` 组并重新登录，详见[安装与授权](https://www.netproxy.store/guide/installation)。
+Debian / Ubuntu 使用 `_linux_amd64.deb`，内置运行时、管理器及 TUN 后台。安装后可直接打开管理器，详见[安装说明](https://www.netproxy.store/guide/installation)。
 
 ### Android
 

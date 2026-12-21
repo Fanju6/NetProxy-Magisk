@@ -5,7 +5,7 @@ import com.fanjv.netproxy.core.api.androidConnectionStore
 import com.fanjv.netproxy.core.api.LocalHttpTransport
 import com.fanjv.netproxy.core.api.NetProxyApiClient
 import com.fanjv.netproxy.core.api.ApiConnection
-import com.fanjv.netproxy.core.module.AndroidHostEnvironment
+import com.fanjv.netproxy.core.module.LocalHostEnvironment
 import com.fanjv.netproxy.feature.catalog.data.NodeImportStore
 import com.fanjv.netproxy.feature.logs.data.LogRepository
 import com.fanjv.netproxy.feature.proxy.data.PolicyDelayStore
@@ -19,7 +19,7 @@ internal class AppContainer(context: Context) {
     private val appContext = context.applicationContext
     private val connections = androidConnectionStore(appContext)
     private val api = NetProxyApiClient(LocalHttpTransport(connections))
-    val moduleEnvironment = AndroidHostEnvironment(api)
+    val moduleEnvironment = LocalHostEnvironment(api)
     val logRepository = LogRepository(api, appContext)
     val nodeImportStore = NodeImportStore(appContext)
     val appearance = ThemePreferenceStore(preferences("settings")).controls()

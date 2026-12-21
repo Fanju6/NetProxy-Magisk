@@ -59,7 +59,7 @@ Manage everyday tasks with the bundled Android Manager. Nodes and subscriptions 
 
 ### Desktop
 
-Download the Windows x64 MSI or the experimental Debian/Ubuntu amd64 DEB. Both include a system service, optional TUN auto-start, tray support and local web panel access. See [desktop setup](src/manager/desktop/README.md) for service management and access permissions.
+Download the Windows x64 MSI or the experimental Debian/Ubuntu amd64 DEB. Both include a system service, optional TUN auto-start, tray support and local web panel access. See [desktop setup](src/manager/desktop/README.md) for service management. The local API uses the public default key `NETPROXY` and allows any web origin. Set a unique key and restrict allowed origins, especially on shared devices.
 
 ### Android
 

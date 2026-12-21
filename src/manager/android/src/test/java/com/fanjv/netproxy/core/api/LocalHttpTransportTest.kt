@@ -9,7 +9,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
-import com.fanjv.netproxy.core.module.AndroidHostEnvironment
+import com.fanjv.netproxy.core.module.LocalHostEnvironment
 import kotlinx.serialization.json.JsonObject
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -152,7 +152,7 @@ class LocalHttpTransportTest {
         val defaults = ApiConnection.Default.copy(address = credentials.address)
         server.enqueue(info("""{"device_ipv4":"192.168.50.2"}"""))
         val client = NetProxyApiClient(LocalHttpTransport(missing, defaults))
-        val environment = AndroidHostEnvironment(client)
+        val environment = LocalHostEnvironment(client)
         assertEquals("192.168.50.2", environment.availability().deviceIpv4)
         val request = recorded()
         assertEquals("/api/v1/info", request.target)
@@ -175,7 +175,7 @@ class LocalHttpTransportTest {
                 return info("""{"device_ipv4":"10.0.0.2"}""")
             }
         }
-        val environment = AndroidHostEnvironment(NetProxyApiClient(LocalHttpTransport(pending)))
+        val environment = LocalHostEnvironment(NetProxyApiClient(LocalHttpTransport(pending)))
         assertEquals("10.0.0.2", environment.reconnect(candidate).deviceIpv4)
         assertEquals(candidate, pending.read())
         assertEquals(candidate, ConnectionStore({ saved }, {}).read())

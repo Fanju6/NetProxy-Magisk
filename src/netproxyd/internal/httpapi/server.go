@@ -15,7 +15,6 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
-	"path/filepath"
 	"runtime/metrics"
 	"slices"
 	"strconv"
@@ -75,16 +74,6 @@ func newServer(options host.Options, config apiconfig.Config, onRoute func(strin
 	if err := config.Validate(); err != nil {
 		return nil, err
 	}
-	if options.Platform.Desktop() {
-		if config.Secret == "" || config.Secret == apiconfig.DefaultSecret || strings.HasPrefix(config.Listen, "0.0.0.0:") {
-			return nil, errors.New("桌面管理 API 必须仅监听本机并使用独立密钥")
-		}
-		for _, origin := range config.AllowOrigins {
-			if strings.Contains(origin, "*") {
-				return nil, errors.New("桌面管理 API 仅允许明确的网页来源")
-			}
-		}
-	}
 	var identity [16]byte
 	if _, err := rand.Read(identity[:]); err != nil {
 		return nil, err
@@ -125,14 +114,6 @@ func (s *Server) unmatched(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) Serve(ctx context.Context) error {
-	var connection string
-	if s.options.Platform.Desktop() && s.options.WorkerPIDFile != "" {
-		connection = filepath.Join(filepath.Dir(s.options.WorkerPIDFile), "connection.json")
-		// 异常退出可能留下凭据，即使本次绑定失败，也不能继续交给客户端。
-		if err := os.Remove(connection); err != nil && !os.IsNotExist(err) {
-			return err
-		}
-	}
 	network := "tcp4"
 	if strings.HasPrefix(s.config.Listen, "[") {
 		network = "tcp6"
@@ -142,18 +123,6 @@ func (s *Server) Serve(ctx context.Context) error {
 		return err
 	}
 	if s.options.WorkerPIDFile != "" {
-		// 仅在成功绑定端口后发布连接信息，避免管理器向占用端口的其他进程发送密钥。
-		if connection != "" {
-			defer os.Remove(connection)
-			content, err := json.Marshal(s.config)
-			if err == nil {
-				err = publishConnection(connection, content)
-			}
-			if err != nil {
-				listener.Close()
-				return err
-			}
-		}
 		ready := s.options.WorkerPIDFile + ".ready"
 		if err := os.WriteFile(ready, []byte(strconv.Itoa(os.Getpid())), 0600); err != nil {
 			listener.Close()
@@ -208,7 +177,7 @@ func (s *Server) allowBrowser(w http.ResponseWriter, r *http.Request) bool {
 		return true
 	}
 	allowed := s.config.AllowedOrigin(origins[0])
-	if len(origins) != 1 || allowed == "" || (s.options.Platform.Desktop() && allowed == "*") {
+	if len(origins) != 1 || allowed == "" {
 		writeResult(w, http.StatusForbidden, contract.Result{Schema: 1, Code: "api.origin_invalid", Message: "此网页不能访问管理接口"})
 		return false
 	}

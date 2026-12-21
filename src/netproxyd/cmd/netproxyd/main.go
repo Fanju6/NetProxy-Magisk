@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"fmt"
 	"os"
@@ -90,12 +89,7 @@ func run(ctx context.Context, args []string) error {
 		if err := initializeHome(layout, m.Platform); err != nil {
 			return err
 		}
-		defaults := apiconfig.Config{Listen: apiconfig.DefaultListen, Secret: apiconfig.DefaultSecret}
-		if m.Platform.Desktop() {
-			defaults.Secret = rand.Text()
-			defaults.AllowOrigins = []string{apiconfig.PanelOrigin}
-		}
-		if _, err := apiconfig.InitializeWithDefault(ctx, opts.APIConfig, defaults); err != nil {
+		if _, err := apiconfig.Initialize(ctx, opts.APIConfig); err != nil {
 			report("api", "api.initialize", err)
 			return err
 		}

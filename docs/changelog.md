@@ -4,9 +4,10 @@
 
 ## 版本 9.0.0-alpha.5（预发布）
 
-- 新增 Linux x64 实验性支持，Debian / Ubuntu 可使用 DEB 安装共享桌面管理器和 systemd 后台。首次安装请按[安装说明](https://www.netproxy.store/guide/installation)授权用户并重新登录。
+- 新增 Linux x64 实验性支持，Debian / Ubuntu 可使用 DEB 安装共享桌面管理器和 systemd 后台。
 - Windows 改用系统服务，支持开机自启，不再由管理器请求提权。旧版 Windows 用户请先备份并卸载；新目录 `%ProgramData%\NetProxy` 不迁移旧数据。
 - Windows 和 Linux 支持托盘驻留及同机在线面板，退出管理器不停止代理。
+- 三端管理 API 默认使用本机 `9090`、公开密钥 `NETPROXY` 和任意网页来源。建议更换密钥并限制来源。桌面端不再读取宿主凭据，旧配置用户请在「重新连接」中填写原密钥。
 - Linux 支持 TUN 和开机自启。应用代理、Wi-Fi 策略和 eBPF 仅在 Android 提供。
 - 从 V8 或 V9 Alpha 1–3 切换时仍需备份并卸载旧版，执行全新安装。
 

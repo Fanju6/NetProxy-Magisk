@@ -34,12 +34,12 @@ JS
 pid=$!
 for i in {1..100}; do [ ! -s state/daemon.pid.ready ] || break; sleep .1; done
 test "$(cat state/daemon.pid.ready)" = "$pid"
-test "$(stat -c %a state/connection.json)" = 640
+test ! -e state/connection.json
 test "$(stat -c %a home/config/api.json)" = 600
 node --input-type=module <<'JS'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-const {listen,secret} = JSON.parse(readFileSync('state/connection.json'))
+const {listen,secret} = JSON.parse(readFileSync('home/config/api.json'))
 const get = (path, headers = {Authorization:'Bearer '+secret}) => fetch('http://'+listen+'/api/v1/'+path,{headers})
 assert.equal((await get('info', {})).status, 401)
 const {data} = await (await get('info')).json()

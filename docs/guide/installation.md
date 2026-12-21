@@ -25,7 +25,13 @@ description: NetProxy 的设备要求、模块安装、数据保留方式、管�
 
 ## Windows
 
-下载 Release 的 `_windows_x64.msi` 并安装。使用同一账户批准后台提权，管理器本身无需管理员权限。导入节点后手动启用 TUN；不提供 Android 分应用、eBPF 和 Wi-Fi 策略。覆盖安装前先停服，退出管理器并在后台控制台按 Ctrl+C。
+安装 Release 的 `_windows_x64.msi`，按系统提示授权。安装器注册并启动 NetProxy 系统服务，管理器无需提权。首次安装后导入节点并手动启用 TUN。升级或卸载前请从托盘退出管理器，安装器会自动停止服务。可在管理员 PowerShell 中用 `Get-Service NetProxy` 检查后台。
+
+## 桌面管理连接
+
+Windows 和 Linux 管理器默认连接 `http://127.0.0.1:9090`，密钥为 `NETPROXY`。升级不会覆盖已有 `config/api.json`。原先使用随机密钥的用户需要以管理员权限查看该文件，在「重新连接」中填写回环地址和现有密钥，验证成功后自动保存。
+
+**默认密钥公开，默认允许所有网页来源。** 能访问 API 的本机程序或网页可以管理整机代理、读取节点和订阅。建议使用独立密钥并配置来源白名单，详见 [HTTP API](/config/http-api)。
 
 ## 桌面托盘
 
@@ -37,14 +43,13 @@ Windows 和支持系统托盘的 Linux 桌面中，最小化或关闭窗口会�
 
 ```sh
 sudo apt install ./NetProxy_*_linux_amd64.deb
-sudo adduser "$USER" netproxy
 ```
 
-**注销桌面会话并重新登录**，从应用菜单打开 NetProxy。不要用 sudo 启动图形界面。仅授权可信用户加入 `netproxy` 组：成员可以读取管理密钥、访问节点和订阅、改变整机网络。撤销授权后应同时轮换密钥并重启后台。
+安装后直接从应用菜单打开 NetProxy，不需要加入服务组。不要用 sudo 启动图形界面。
 
 - systemd 启动 `netproxyd.service`，管理器自动连接。首次安装不接管流量，导入节点后从仪表盘启动。设置中的开机启动决定后台启动时是否同时启动内核，关闭窗口不会停止代理。
 - 仅支持 TUN，要求 `auto_route` 和 `auto_redirect`。不支持 Android 应用、eBPF 或 Wi-Fi 策略。避免与其他透明代理同时运行。
-- 连接失败时用 `systemctl status netproxyd`、`id -nG` 检查后台及组权限。管理 API 仅监听本机，默认允许同机浏览器访问[在线面板](https://www.netproxy.store/panel/)。授权用户可在 `/run/netproxy/connection.json` 查看地址与密钥，请勿分享文件或截图。
+- 连接失败时用 `systemctl status netproxyd` 检查后台，并核对 `/var/lib/netproxy/config/api.json` 中的地址和密钥。
 - 升级或卸载前请先停止代理。用 `sudo apt remove netproxy` 卸载，独立数据目录和系统账户保留。
 
 ## Android 安装前准备

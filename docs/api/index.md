@@ -8,7 +8,9 @@
 
 ## 首次连接
 
-Android 默认允许任何网页来源，仅当设备显式配置空密钥时可省略 Authorization。Windows 和 Linux 均要求回环地址与独立 Bearer 密钥。两个桌面宿主默认允许同机浏览器从 `https://www.netproxy.store` 访问，来源须精确匹配；空列表禁止浏览器跨域访问。Windows 安装账户通过 `%ProgramData%\NetProxy\runtime\state\connection.json`、Linux 授权用户通过 `/run/netproxy/connection.json` 获取连接信息。Linux 的 `platform` 为 `linux`，仅支持 TUN，启用 `auto_start` 和 `tun_auto_redirect` 能力，不开放 Android 专属接口。
+三端默认使用 `http://127.0.0.1:9090` 和公开密钥 `NETPROXY`。仅显式设置空密钥时可省略 Authorization。`allow_origins` 省略、为空数组或包含 `*` 均允许任意来源。即使只监听本机，能访问此接口的网页也可能管理代理，建议更换密钥并限制来源。详见[连接与安全](/config/http-api)。
+
+Linux 的 `platform` 为 `linux`，仅支持 TUN，启用 `auto_start` 和 `tun_auto_redirect` 能力，不开放 Android 专属接口。
 
 在可信终端把密钥放入环境变量 `NETPROXY_TOKEN`，不要写进命令历史、查询参数、前端构建产物或公开日志。
 
@@ -17,7 +19,7 @@ export NETPROXY_API=http://127.0.0.1:9090/api/v1
 curl "$NETPROXY_API/info" -H "Authorization: Bearer $NETPROXY_TOKEN"
 ```
 
-网页应用应使用用户当次提供的密钥，并限制目标地址。跨设备请先设置监听地址和来源白名单。HTTP 不能验证服务端身份或保护传输内容，局域网中的第三方可能获取全部管理权限。Android 的本机私有交付不向外部客户端提供密钥。
+网页应用应使用用户当次提供的密钥，并限制目标地址。跨设备请先设置监听地址和来源白名单。HTTP 不能验证服务端身份或保护传输内容，局域网中的第三方可能获取全部管理权限。宿主不向客户端交付密钥。
 
 ## 调用约定
 

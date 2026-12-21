@@ -46,7 +46,7 @@ func TestInitializeIsAtomicAndKeepsIdentity(t *testing.T) {
 		t.Fatal("凭据权限不是0600", info.Mode())
 	}
 	next, err := Initialize(t.Context(), filepath.Join(t.TempDir(), "api.json"))
-	if err != nil || !next.Equal(previous) || next.Secret != "NETPROXY" || next.Listen != "127.0.0.1:9090" {
+	if err != nil || !next.Equal(previous) || next.Secret != "NETPROXY" || next.Listen != "127.0.0.1:9090" || next.AllowOrigins == nil || len(next.AllowOrigins) != 0 {
 		t.Fatal("首次初始化未使用默认配置", err)
 	}
 }
