@@ -41,8 +41,8 @@
       "ref": "sing",
       "sourcePath": "geo/geosite/category-ai-!cn.srs",
       "metadataPath": "geo/geosite/category-ai-!cn.json",
-      "currentCommit": "e8d060f450946d36059a865cb75cbf7e20f19c10",
-      "currentSha256": "70398797caa79fc390121de3c03786af8e7a898dbcc0b279a2006d3f1266ad3c"
+      "currentCommit": "0dfdb563a0a358a2aae7d899de99fd7a560c23ae",
+      "currentSha256": "82c3a67b2919fbb88362ddeb7203e379b9f059a99e49a0b5f3a726c53cf7e02f"
     },
     {
       "name": "geosite/google",
@@ -63,8 +63,8 @@
       "ref": "sing",
       "sourcePath": "geo/geosite/geolocation-!cn.srs",
       "metadataPath": "geo/geosite/geolocation-!cn.json",
-      "currentCommit": "e8d060f450946d36059a865cb75cbf7e20f19c10",
-      "currentSha256": "005c815869b1bfa829be02687082a135405cb9188c9c3658c187194a39c7453c"
+      "currentCommit": "0dfdb563a0a358a2aae7d899de99fd7a560c23ae",
+      "currentSha256": "a964ee381852112f536fbb037ca8a2ee8a5fb88f4fc904c9c1fcd28f8d17ddb1"
     },
     {
       "name": "geosite/cn",
