@@ -2,6 +2,10 @@
 
 本页收录 GitHub Releases 中发布的正式版本，按发布时间倒序排列；不包含持续更新的 `nightly Pre-release`。
 
+## 版本 8.9.4
+
+- 修复真我（realme）设备在 ColorOS 16 和 17 上跳过 Google 联网兼容处理的问题（#333）。
+
 ## 版本 8.9.3（发布准备）
 
 ### Android 管理器
