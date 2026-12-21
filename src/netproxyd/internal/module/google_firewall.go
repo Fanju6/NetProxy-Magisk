@@ -77,7 +77,7 @@ func RepairGoogleConnectivity(ctx context.Context, options Options, delay time.D
 func colorOSGoogleFirewall(brand, rom string) bool {
 	brand = strings.ToLower(strings.TrimSpace(brand))
 	major, _, _ := strings.Cut(strings.TrimSpace(rom), ".")
-	return (brand == "oneplus" || brand == "oppo") && (major == "V16" || major == "V17")
+	return (brand == "oneplus" || brand == "oppo" || brand == "realme") && (major == "V16" || major == "V17")
 }
 
 func canRepairColorOSGoogle(ctx context.Context) bool {
