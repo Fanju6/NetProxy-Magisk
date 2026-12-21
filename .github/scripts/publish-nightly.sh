@@ -20,9 +20,8 @@ if assets=$(gh api "repos/$repo/releases/tags/$tag" --jq '
   if .immutable or .draft or (.prerelease | not) then error("不是可更新的 nightly 预发布")
   else .assets[] | select(.state == "uploaded") | .name end' 2>&1); then
   # nightly 标签只用作固定下载入口，不随构建推送；实际源码由发布说明标明。
-  if ! printf '%s\n' "$assets" | grep -Fxq "$module"; then
-    gh release upload "$tag" "$module" --repo "$repo"
-  fi
+  # 模块文件名按版本和提交计数生成，但同一次提交重试时可能与旧附件同名；必须覆盖，不能只更新说明。
+  gh release upload "$tag" "$module" --clobber --repo "$repo"
   gh release edit "$tag" --title "$title" --notes-file "$notes" --repo "$repo"
 
   # 保留其他资产，只移除由构建流程生成的旧模块 ZIP。

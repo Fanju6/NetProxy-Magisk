@@ -27,6 +27,8 @@ sing-box Service API 默认位于 9091，负责核心运行时；模块 HTTP API
 - 显式设置 `"secret": ""` 会关闭 REST 和 SSE 的鉴权，缺失或 null 则拒绝加载。空密钥或公开默认密钥配合通配 CORS 时，能访问接口的网页可以控制模块，即使只监听本机也有风险。
 - 允许匹配来源的 OPTIONS 预检和私网访问预检。浏览器仍可能要求本地网络权限，或因 HTTPS 页面访问 HTTP 的混合内容策略阻止请求。授权来源不能绕过浏览器限制。
 
+在线管理面板位于 [www.netproxy.store/panel/](https://www.netproxy.store/panel/)，KernelSU 也可从模块内置 WebUI 打开。两者都直连设备，不经网站服务器转发。使用来源白名单时填完整 Origin，不带路径：在线面板为 `https://www.netproxy.store`，官方 KernelSU WebUI 为 `https://mui.kernelsu.org`（其他管理器请核对实际来源）。文档与在线面板共用 Origin，白名单不能只授权 `/panel/`。只在可信网络使用非默认密钥，不将管理 API 映射到公网。
+
 ## REST 与事件流
 
 密钥非空时，业务请求使用 `Authorization: Bearer <secret>`，不用 Cookie，不在 URL、日志或公开脚本保存密钥。模块不会向客户端返回连接密钥。
@@ -42,5 +44,9 @@ if (!stream.ok) throw new Error(String(stream.status))
 ```
 
 浏览器原生 EventSource 不能附加 Bearer，请用 fetch 流。重连后等待完整快照；写入结果未知时回读核对，不自动重发。配置保存沿用 revision。
+
+`GET /api/v1/info` 会在可用时返回 `device_ipv4`，表示模块宿主网卡的私网或链路本地 IPv4，优先选系统默认网络接口。通过回环地址或局域网地址连接使用同一规则；没有可用地址时省略。
+
+`GET /api/v1/service` 和 SSE `traffic` 的 `status` 直接返回 `memory_percent`，表示 sing-box 已用内存占设备总内存的百分比，缺少采样时为 `null`。这与 `/info` 中的 netproxyd 自身运行时内存诊断指标无关。
 
 `service` 与 `status` 事件中的 `core_started_at_millis` 是已验证核心身份；未确认时为 `0`。合并实时流量时须与 `traffic.started_at_millis` 一致，不能把旧核心的流量带到新实例。

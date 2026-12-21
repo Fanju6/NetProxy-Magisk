@@ -42,17 +42,21 @@ describe('页面元数据', () => {
 })
 
 describe('文档导航', () => {
-  it('顶部包含开发者 API 入口与一个 GitHub 图标', () => {
-    expect(config.themeConfig.nav.map(item => item.text)).toEqual(['开始使用', '配置参考', '开发者 API', '更新日志', '更多'])
+  it('顶部包含开发者 API、独立静态面板入口与一个 GitHub 图标', () => {
+    expect(config.themeConfig.nav.map(item => item.text)).toEqual(['开始使用', '配置参考', '开发者 API', '管理面板', '更新日志', '更多'])
+    expect(config.themeConfig.nav.find(item => item.text === '管理面板')).toEqual({
+      text: '管理面板', link: '/panel/', target: '_self',
+    })
     expect(config.themeConfig.socialLinks).toEqual([{ icon: 'github', link: 'https://github.com/Fanju6/NetProxy-Magisk' }])
   })
 
-  it('更多菜单按三组组织，所有导航指向已有页面', () => {
+  it('更多菜单按三组组织，文档导航指向已有 Markdown 页面', () => {
     expect(config.themeConfig.nav.at(-1).items.map(item => item.text)).toEqual(['项目', '奶屁伙伴', '互动工具'])
     function check(items) {
       for (const item of items) {
         if (item.items) check(item.items)
-        if (!item.link) continue
+        // /panel/ 由 Pages 工作流追加，不是 VitePress 路由。
+        if (!item.link || item.link === '/panel/') continue
         const path = resolve(import.meta.dirname, '..', item.link.slice(1))
         expect(existsSync(`${path}.md`) || existsSync(resolve(path, 'index.md')), item.link).toBe(true)
       }

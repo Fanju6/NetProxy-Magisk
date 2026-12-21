@@ -11,7 +11,7 @@ test('Android 自动更新进入标题、概览与详情', () => {
         from: '2.0.1',
         to: '2.0.4',
         latest: '3.0.6',
-        files: ['src/android/gradle/libs.versions.toml'],
+        files: ['src/manager/gradle/libs.versions.toml'],
         sourceUrl: 'https://example.com/releases',
       }],
       manual: [{

@@ -6,8 +6,10 @@ on:
     paths:
       - 'src/module/**'
       - 'src/netproxyd/**'
-      - 'src/android/**'
+      - 'src/manager/**'
       - 'docs/**'
+      - 'LICENSE'
+      - 'NOTICE'
       - 'tests/**'
       - '.github/actions/**'
       - '.github/scripts/**'
@@ -39,6 +41,7 @@ jobs:
     outputs:
       core: ${{ steps.detect.outputs.core }}
       android: ${{ steps.detect.outputs.android }}
+      web: ${{ steps.detect.outputs.web }}
       docs: ${{ steps.detect.outputs.docs }}
     steps:
       - name: 拉取代码
@@ -69,28 +72,9 @@ jobs:
           fetch-depth: 0
           filter: blob:none
 
-      - name: 配置 Go
-        uses: actions/setup-go@v7
+      - uses: ./.github/actions/build-module
         with:
-          go-version-file: src/netproxyd/go.mod
-          cache: true
-          cache-dependency-path: src/netproxyd/go.sum
-
-      - name: 配置 Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: docs/package-lock.json
-
-      - name: 验证 HTTP 与 SSE 契约
-        shell: bash
-        run: |
-          npm ci --prefix docs --ignore-scripts --no-audit --no-fund
-          node docs/scripts/check-api.mjs --go
-
-      - name: 执行核心验证
-        run: sh tests/verify.sh quick
+          verify-only: 'true'
 
       - name: 准备 KernelSU 校验 fixture
         run: |
@@ -115,16 +99,34 @@ jobs:
         with:
           filter: blob:none
           sparse-checkout: |
-            src/android
+            src/manager
+            src/netproxyd/android-platform
             src/module/config/singbox
-            .github/actions/verify-android
+            .github/actions/build-manager
 
       - name: 执行 Android 单测、Lint 与 Debug 构建
-        uses: ./.github/actions/verify-android
+        uses: ./.github/actions/build-manager
         with:
           build-manager: 'false'
           verify: 'true'
           assemble-debug: 'true'
+
+  web:
+    name: 验证 Web 生产构建
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            src/manager
+            src/netproxyd/android-platform
+            src/module/config/singbox
+            .github/actions
+            .github/scripts
+      - uses: ./.github/actions/build-web
 
   docs:
     name: 验证文档站
@@ -138,7 +140,7 @@ jobs:
         with:
           sparse-checkout: |
             docs
-            tests/verify.sh
+            tests
 
       - name: 配置 Node
         uses: actions/setup-node@v7
@@ -152,39 +154,21 @@ jobs:
 
   summary:
     name: 汇总验证结果
-    needs: [changes, core, android, docs]
+    needs: [changes, core, android, web, docs]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: 输出验证摘要
         env:
-          CORE_ENABLED: ${{ needs.changes.outputs.core }}
-          ANDROID_ENABLED: ${{ needs.changes.outputs.android }}
-          DOCS_ENABLED: ${{ needs.changes.outputs.docs }}
-          CHANGES_RESULT: ${{ needs.changes.result }}
-          CORE_RESULT: ${{ needs.core.result }}
-          ANDROID_RESULT: ${{ needs.android.result }}
-          DOCS_RESULT: ${{ needs.docs.result }}
+          RESULTS: ${{ toJSON(needs) }}
         run: |
-          set -eu
           {
             echo '## 验证范围'
-            echo
-            echo "范围判断任务：${CHANGES_RESULT:-unknown}"
-            echo
-            echo '| 范围 | 是否执行 | 结果 |'
-            echo '| --- | --- | --- |'
-            echo "| Native / 模块 | ${CORE_ENABLED:-false} | ${CORE_RESULT:-skipped} |"
-            echo "| Android | ${ANDROID_ENABLED:-false} | ${ANDROID_RESULT:-skipped} |"
-            echo "| 文档站 | ${DOCS_ENABLED:-false} | ${DOCS_RESULT:-skipped} |"
+            echo '| 范围 | 结果 |'
+            echo '| --- | --- |'
+            jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"' <<< "$RESULTS"
           } >> "$GITHUB_STEP_SUMMARY"
-
-          for result in "$CHANGES_RESULT" "$CORE_RESULT" "$ANDROID_RESULT" "$DOCS_RESULT"; do
-            case "$result" in
-              failure|cancelled)
-                printf '%s\n' "验证任务失败或被取消: $result" >&2
-                exit 1
-                ;;
-            esac
-          done
+          jq -e '.changes.result == "success" and
+            (.changes.outputs as $enabled | all(to_entries[];
+              .value.result == "success" or (.value.result == "skipped" and $enabled[.key] == "false")))' <<< "$RESULTS"

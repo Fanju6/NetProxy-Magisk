@@ -96,7 +96,7 @@ function renderRules(lines, rules) {
       lines.push(`  - 最新提交：${[message, date].filter(Boolean).join('，')}`)
     }
 
-    if (Number.isFinite(Number(item.oldRuleCount)) && Number.isFinite(Number(item.newRuleCount))) {
+    if (Number.isFinite(item.oldRuleCount) && Number.isFinite(item.newRuleCount)) {
       lines.push(`  - 规则条目：${item.oldRuleCount} → ${item.newRuleCount}`)
     }
 

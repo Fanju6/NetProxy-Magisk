@@ -1,0 +1,10 @@
+package com.fanjv.netproxy.core.editor.render
+
+import androidx.compose.ui.graphics.RenderEffect
+
+actual fun magnifierGlassRenderEffect(
+    left: Float, top: Float, width: Float, height: Float, cornerRadius: Float,
+    refractionHeight: Float, refractionAmount: Float, depthEffect: Float, chromaticAberration: Float,
+): RenderEffect? = null
+
+actual fun isMagnifierGlassSupported(): Boolean = false

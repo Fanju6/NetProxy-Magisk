@@ -2,8 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const MAIN_CATALOG = 'src/android/gradle/libs.versions.toml'
-const GRADLE_WRAPPER = 'src/android/gradle/wrapper/gradle-wrapper.properties'
+const MAIN_CATALOG = 'src/manager/gradle/libs.versions.toml'
+const GRADLE_WRAPPER = 'src/manager/gradle/wrapper/gradle-wrapper.properties'
 
 const REPOSITORIES = {
   google: 'https://dl.google.com/dl/android/maven2',

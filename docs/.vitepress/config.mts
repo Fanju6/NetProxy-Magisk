@@ -52,6 +52,7 @@ export default defineConfig({
       { text: '开始使用', link: '/guide/introduction' },
       { text: '配置参考', link: '/config/module' },
       { text: '开发者 API', link: '/api/' },
+      { text: '管理面板', link: '/panel/', target: '_self' },
       { text: '更新日志', link: '/changelog' },
       {
         text: '更多',

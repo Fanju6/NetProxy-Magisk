@@ -11,8 +11,8 @@ import (
 	"github.com/sagernet/netlink"
 )
 
-// readActiveNetworkInterface 按 Android policy routing 选择实际默认出口。
-func readActiveNetworkInterface(ctx context.Context) (string, error) {
+// ReadActiveNetworkInterface 按 Android policy routing 选择实际默认出口。
+func ReadActiveNetworkInterface(ctx context.Context) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
@@ -69,7 +69,7 @@ func readActiveNetworkInterface(ctx context.Context) (string, error) {
 				continue
 			}
 			attributes := link.Attrs()
-			if attributes == nil || attributes.Name == "" || attributes.Flags&net.FlagUp == 0 || link.Type() == "tun" || attributes.Name == "lo" {
+			if attributes == nil || attributes.Name == "" || attributes.Flags&net.FlagUp == 0 || link.Type() == "tun" || link.Type() == "tuntap" || link.Type() == "wireguard" || attributes.Flags&net.FlagLoopback != 0 {
 				continue
 			}
 			return attributes.Name, nil

@@ -28,7 +28,7 @@ case "$1" in
   release)
     printf '%s\n' "$2:$3" >> "$CALLS"
     case "$2" in
-      upload) test "$SCENARIO" != upload_failed ;;
+      upload) test "$4" = NetProxy_v8.9.0_1195.zip && test "$5" = --clobber && test "$SCENARIO" != upload_failed ;;
       delete-asset) test "$4" = NetProxy_v8.9.0_1192.zip ;;
       edit) test "$SCENARIO" != edit_failed ;;
       create) test "$4" = --target && test "$5" = "$GITHUB_SHA" && test "$6" = --prerelease ;;
@@ -72,7 +72,7 @@ delete-asset:nightly'
 
 check_publish existing 0 "$upload
 $finish"
-check_publish same_commit 0 "lookup
+check_publish same_commit 0 "$upload
 $finish"
 check_publish upload_failed 1 "$upload"
 check_publish edit_failed 1 "$upload

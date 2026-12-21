@@ -22,7 +22,7 @@
 <p align="center">
   <a href="https://github.com/Fanju6/NetProxy-Magisk/releases">Download Module & Manager</a> ·
   <a href="https://www.netproxy.store/">Documentation</a> ·
-  <a href="src/android/">Manager Source</a> ·
+  <a href="src/manager/">Manager Source</a> ·
   <a href="https://t.me/NetProxy_Magisk">Telegram</a>
 </p>
 
@@ -97,13 +97,15 @@ The service starts manually by default. Enable **Start on boot** in **Settings**
 ```text
 src/module/          Module installation and runtime files
 src/netproxyd/        Go daemon
-src/android/app/     Android Manager
-src/android/module-bridge/  Android platform DEX invoked by the module
+src/netproxyd/android-platform/  Android platform DEX invoked by the module
+src/manager/shared/   Shared manager UI, state, and API client
+src/manager/android/  Android entry point and platform integration
+src/manager/web/      Web entry point and browser integration
 docs/                User documentation
 tests/               Contract and regression tests
 ```
 
-See the [Contributing Guide](CONTRIBUTING.md) for development and verification, [ARCHITECTURE.md](ARCHITECTURE.md) for architecture and cross-component contracts, and the [Android README](src/android/README.md) for manager builds.
+See the [Contributing Guide](CONTRIBUTING.md) for development and verification, [ARCHITECTURE.md](ARCHITECTURE.md) for architecture and cross-component contracts, and the [Manager README](src/manager/README.md) for manager builds.
 
 ## Acknowledgments
 

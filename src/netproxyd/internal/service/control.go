@@ -51,7 +51,7 @@ type Status struct {
 	OutboundMode           string   `json:"outbound_mode"`
 	ConfiguredOutboundMode string   `json:"configured_outbound_mode"`
 	AvailableOutboundModes []string `json:"available_outbound_modes"`
-	MemoryBytes            uint64   `json:"memory_bytes"`
+	MemoryPercent          *float64 `json:"memory_percent"`
 	ProcessCPUTicks        uint64   `json:"process_cpu_ticks"`
 	SystemCPUTicks         uint64   `json:"system_cpu_ticks"`
 	CPUCount               int      `json:"cpu_count"`
@@ -319,7 +319,7 @@ func mergeRuntimeStatus(ctx context.Context, options Options, status *Status, st
 	if statusErr != nil {
 		return
 	}
-	status.MemoryBytes = apiStatus.Memory
+	status.MemoryPercent = CoreMemoryPercent(apiStatus.Memory)
 	status.ConnectionsIn = apiStatus.ConnectionsIn
 	status.ConnectionsOut = apiStatus.ConnectionsOut
 	status.UploadTotal = apiStatus.UplinkTotal

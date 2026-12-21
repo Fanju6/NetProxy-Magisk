@@ -283,7 +283,8 @@ func (f *coreFeed) refresh(topics int) {
 				// 领域快照可读到尚未校准的 API，不能把旧实例的实时字段带入新身份。
 				f.status.ActiveBackend = nil
 				f.status.CoreStartedAtMillis = 0
-				f.status.MemoryBytes, f.status.ConnectionsIn, f.status.ConnectionsOut = 0, 0, 0
+				f.status.MemoryPercent = nil
+				f.status.ConnectionsIn, f.status.ConnectionsOut = 0, 0
 				f.status.UploadTotal, f.status.DownloadTotal = 0, 0
 				if f.status.State != "stopped" {
 					f.status.OutboundMode = "unknown"
@@ -362,12 +363,17 @@ func (f *coreFeed) consume(event coreEvent) bool {
 	}
 	if event.status != nil {
 		value := *event.status
-		f.status.MemoryBytes, f.status.ConnectionsIn, f.status.ConnectionsOut = value.Memory, value.ConnectionsIn, value.ConnectionsOut
+		f.status.MemoryPercent = service.CoreMemoryPercent(value.Memory)
+		f.status.ConnectionsIn, f.status.ConnectionsOut = value.ConnectionsIn, value.ConnectionsOut
 		f.status.UploadTotal, f.status.DownloadTotal = value.UplinkTotal, value.DownlinkTotal
 		process, system, count := service.CPUUsage(int(f.saved.PID))
 		f.status.ProcessCPUTicks, f.status.SystemCPUTicks, f.status.CPUCount = process, system, count
+		traffic := struct {
+			serviceapi.Status
+			MemoryPercent *float64 `json:"memory_percent"`
+		}{value, f.status.MemoryPercent}
 		f.h.emit(topicStatus, "traffic", contract.Success("api.runtime_status", "核心实时状态", map[string]any{
-			"available": true, "started_at_millis": f.identity, "status": value,
+			"available": true, "started_at_millis": f.identity, "status": traffic,
 			"process_cpu_ticks": process, "system_cpu_ticks": system, "cpu_count": count,
 		}))
 	}

@@ -274,7 +274,7 @@ func evaluateNetworkState(parent context.Context, options Options, state Network
 type activeNetworkReader func(context.Context) (string, error)
 
 func ReadNetworkState(ctx context.Context) (NetworkState, error) {
-	return getNetworkStateWith(ctx, readWiFiNetwork, readActiveNetworkInterface)
+	return getNetworkStateWith(ctx, readWiFiNetwork, ReadActiveNetworkInterface)
 }
 
 func getNetworkStateWith(

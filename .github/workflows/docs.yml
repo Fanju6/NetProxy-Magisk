@@ -1,18 +1,17 @@
-# 构建 VitePress 站点并部署到 GitHub Pages
-name: 部署文档站到 Pages
+# 构建文档与管理面板并部署到 GitHub Pages
+name: 部署文档与管理面板到 Pages
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'docs/**'
-      - '.github/workflows/docs.yml'
+  workflow_call:
+    inputs:
+      use-panel-artifact:
+        type: boolean
+        default: false
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
+  pages: read
 
 # 同一时间只允许一个 Pages 部署，且不取消进行中的部署
 concurrency:
@@ -21,20 +20,23 @@ concurrency:
 
 jobs:
   build:
-    name: 构建文档
+    name: 构建文档与管理面板
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - name: 拉取代码
         uses: actions/checkout@v7
         with:
-          fetch-depth: 0
           sparse-checkout: |
             docs
             src/netproxyd
             src/module/config
+            src/manager
+            .github/actions
+            .github/scripts
 
       - uses: actions/setup-go@v7
+        if: ${{ !inputs.use-panel-artifact }}
         with:
           go-version-file: src/netproxyd/go.mod
           cache-dependency-path: src/netproxyd/go.sum
@@ -53,12 +55,27 @@ jobs:
         run: npm ci --no-audit --no-fund
         working-directory: docs
 
-      - name: 验证 HTTP 与 SSE 契约
+      - name: 独立部署时验证 HTTP 与 SSE 契约
+        if: ${{ !inputs.use-panel-artifact }}
         run: node docs/scripts/check-api.mjs --go
 
       - name: 用 VitePress 构建
         run: npm run build
         working-directory: docs
+
+      - name: 获取同次模块构建的 Web 面板
+        if: inputs.use-panel-artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: web-panel
+          path: web-panel
+
+      - name: 单独部署时准备 Web 面板
+        if: ${{ !inputs.use-panel-artifact }}
+        uses: ./.github/actions/build-web
+
+      - name: 安装面板静态资源
+        run: sh .github/scripts/stage-web-panel.sh web-panel docs/.vitepress/dist/panel
 
       - name: 上传站点产物
         uses: actions/upload-pages-artifact@v5
@@ -66,6 +83,9 @@ jobs:
           path: docs/.vitepress/dist
 
   deploy:
+    permissions:
+      pages: write
+      id-token: write
     name: 部署
     environment:
       name: github-pages

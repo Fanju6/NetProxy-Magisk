@@ -17,7 +17,7 @@ usage() {
 
 范围:
   quick    Go、Shell 契约与工作流脚本检查
-  android  Android 单测（含编辑器）、Lint、Debug 与 DEX 构建
+  android  共享层与 Android 单测、Web 编译、Lint、Debug 与 DEX 构建
   docs     文档内容检查、单测与构建
   full     执行全部范围
 
@@ -32,8 +32,8 @@ run_quick() {
 run_android() {
   printf '%s\n' '==> 验证 Android 管理器'
   (
-    cd "$ROOT/src/android"
-    ./gradlew testDebugUnitTest lintDebug :app:assembleDebug :module-bridge:assembleDex --build-cache --parallel --no-daemon
+    cd "$ROOT/src/manager"
+    ./gradlew :android:testDebugUnitTest :shared:testAndroidHostTest :web:compileKotlinWasmJs :android:lintDebug :android:assembleDebug :android-platform:assembleDex --build-cache --parallel --no-daemon
   )
 }
 

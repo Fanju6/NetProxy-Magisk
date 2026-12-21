@@ -31,11 +31,17 @@ jobs:
       - name: 拉取代码
         uses: actions/checkout@v7
 
+      - name: 配置 Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+
       - name: 初始化更新报告
         shell: bash
         run: |
           report_dir="$RUNNER_TEMP/netproxy-update-report"
-          rm -rf "$report_dir"
           mkdir -p "$report_dir"
           echo "UPDATE_REPORT_DIR=$report_dir" >> "$GITHUB_ENV"
 
@@ -72,7 +78,6 @@ jobs:
 
           echo "changed=$changed" >> "$GITHUB_OUTPUT"
           echo "repo=$repo" >> "$GITHUB_OUTPUT"
-          echo "current_version=$current" >> "$GITHUB_OUTPUT"
           echo "latest_version=$latest" >> "$GITHUB_OUTPUT"
           echo "target=$target" >> "$GITHUB_OUTPUT"
           echo "build_tags=$build_tags" >> "$GITHUB_OUTPUT"
@@ -97,7 +102,6 @@ jobs:
 
       - name: 更新 sing-box 内核
         if: steps.singbox_check.outputs.changed == 'true'
-        id: singbox
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAGS: ${{ steps.singbox_check.outputs.build_tags }}
@@ -106,7 +110,6 @@ jobs:
           GOOS: android
           GOARCH: arm64
           SING_BOX_TARGET: ${{ steps.singbox_check.outputs.target }}
-          CURRENT_VERSION: ${{ steps.singbox_check.outputs.current_version }}
           LATEST_VERSION: ${{ steps.singbox_check.outputs.latest_version }}
         shell: bash
         run: |
@@ -136,66 +139,10 @@ jobs:
 
           install -m 0755 .sing-box-source/sing-box "$SING_BOX_TARGET"
           install -m 0644 .sing-box-source/docs/schema.json \
-            src/android/app/src/main/assets/sing-box.schema.json
+            src/manager/android/src/main/assets/sing-box.schema.json
           # 外部编辑器读取发布标签下的 Schema，不能指向滚动开发分支。
           git -C .sing-box-source cat-file -e HEAD:docs/schema.json
-          node <<'NODE'
-          const fs = require('node:fs')
-          const { singBox } = require('./.github/resources.json')
-          const path = 'src/module/config/singbox/config.json'
-          const text = fs.readFileSync(path, 'utf8')
-          const url = `https://raw.githubusercontent.com/${singBox.repo}/${process.env.LATEST_VERSION}/docs/schema.json`
-          const updated = text.replace(JSON.stringify(JSON.parse(text).$schema), () => JSON.stringify(url))
-          if (JSON.parse(updated).$schema !== url) throw new Error('默认配置 Schema 更新失败')
-          fs.writeFileSync(path, updated)
-          NODE
-          tmpjson="$(mktemp)"
-          jq --arg version "$LATEST_VERSION" \
-            '.singBox.currentVersion = $version' \
-            .github/resources.json > "$tmpjson"
-          mv "$tmpjson" .github/resources.json
-          new_size="$(stat -c '%s' "$SING_BOX_TARGET")"
-          binary_sha256="$(sha256sum "$SING_BOX_TARGET" | cut -d ' ' -f 1)"
-          release_json="$(gh api "repos/${{ steps.singbox_check.outputs.repo }}/releases/tags/${LATEST_VERSION}" 2>/dev/null || printf '{}')"
-          release_url="$(jq -r '.html_url // empty' <<< "$release_json")"
-          release_notes="$(jq -r '.body // empty' <<< "$release_json")"
-          published_at="$(jq -r '.published_at // empty' <<< "$release_json")"
-          current_ref="${CURRENT_VERSION##*-next.}"
-          compare_url="https://github.com/${{ steps.singbox_check.outputs.repo }}/compare/${current_ref}...${LATEST_VERSION}"
-          build_tags="$(jq -c '.singBox.buildTags' .github/resources.json)"
-
-          jq -n \
-            --arg name "sing-box 内核" \
-            --arg repo "${{ steps.singbox_check.outputs.repo }}" \
-            --arg path "$SING_BOX_TARGET" \
-            --arg currentVersion "$CURRENT_VERSION" \
-            --arg latestVersion "$LATEST_VERSION" \
-            --arg releaseUrl "$release_url" \
-            --arg compareUrl "$compare_url" \
-            --arg releaseNotes "$release_notes" \
-            --arg publishedAt "$published_at" \
-            --arg sha256 "$binary_sha256" \
-            --argjson oldSize "$old_size" \
-            --argjson newSize "$new_size" \
-            --argjson buildTags "$build_tags" \
-            '{
-              name: $name,
-              repo: $repo,
-              path: $path,
-              currentVersion: $currentVersion,
-              latestVersion: $latestVersion,
-              releaseUrl: $releaseUrl,
-              compareUrl: $compareUrl,
-              releaseNotes: $releaseNotes,
-              publishedAt: $publishedAt,
-              oldSize: $oldSize,
-              newSize: $newSize,
-              sha256: $sha256,
-              buildTags: $buildTags,
-              checks: ["ARM64 架构", "版本信息匹配", "构建标签匹配", "Go 版本匹配", "CGO 已启用", "已同步 JSON Schema"]
-            }' > "$UPDATE_REPORT_DIR/sing-box.json"
-
-          echo "sing-box SHA-256: $binary_sha256"
+          OLD_SIZE="$old_size" node .github/scripts/update-resources.mjs kernel
           rm -rf .sing-box-source
 
       - name: 同步 NetProxy 原生组件依赖
@@ -211,234 +158,18 @@ jobs:
           go mod tidy
           go test ./...
 
-      - name: 配置 Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: |
-            docs/package-lock.json
-
-      - name: 更新原始资源文件
-        id: raw
+      - name: 更新规则与检查 GitHub Actions
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
         run: |
-          set -euo pipefail
+          node .github/scripts/update-resources.mjs rules
+          node .github/scripts/update-resources.mjs actions
 
-          report='[]'
-
-          count_rules() {
-            repo="$1"
-            commit="$2"
-            metadata_path="$3"
-
-            [ -n "$repo" ] && [ -n "$commit" ] && [ -n "$metadata_path" ] || return 0
-            curl -fsSL --retry 2 --connect-timeout 10 \
-              "https://raw.githubusercontent.com/${repo}/${commit}/${metadata_path}" 2>/dev/null |
-              jq '[.rules[]? | to_entries[] | select(.value | type == "array") | (.value | length)] | add // 0' 2>/dev/null || true
-          }
-
-          while IFS= read -r encoded; do
-            [ -n "$encoded" ] || continue
-            item="$(base64 -d <<< "$encoded")"
-            name="$(jq -r '.name' <<< "$item")"
-            path="$(jq -r '.path' <<< "$item")"
-            url="$(jq -r '.url' <<< "$item")"
-            repo="$(jq -r '.repo' <<< "$item")"
-            ref="$(jq -r '.ref' <<< "$item")"
-            source_path="$(jq -r '.sourcePath' <<< "$item")"
-            metadata_path="$(jq -r '.metadataPath // empty' <<< "$item")"
-            kind="$(jq -r '.kind // "data"' <<< "$item")"
-            current_commit="$(jq -r '.currentCommit // empty' <<< "$item")"
-
-            echo "检查: $path ← $url"
-            tmp="$(mktemp)"
-            if ! curl -fsSL --retry 3 --connect-timeout 15 "$url" -o "$tmp"; then
-              echo "::warning::下载失败，跳过: $url"
-              rm -f "$tmp"
-              continue
-            fi
-            if [ ! -s "$tmp" ]; then
-              echo "::warning::内容为空，跳过: $url"
-              rm -f "$tmp"
-              continue
-            fi
-            if [ "$kind" = "android-arm64-executable" ]; then
-              if ! file "$tmp" | grep -q 'ELF 64-bit.*ARM aarch64'; then
-                echo "::warning::目标不是 Android arm64 ELF，跳过: $url"
-                rm -f "$tmp"
-                continue
-              fi
-              chmod 0755 "$tmp"
-            fi
-
-            if [ ! -f "$path" ] || ! cmp -s "$tmp" "$path"; then
-              old_size=0
-              old_sha256=""
-              if [ -f "$path" ]; then
-                old_size="$(stat -c '%s' "$path")"
-                old_sha256="$(sha256sum "$path" | cut -d ' ' -f 1)"
-              fi
-
-              commit_json="$(gh api "repos/${repo}/commits?path=${source_path}&sha=${ref}&per_page=1" 2>/dev/null || printf '[]')"
-              latest_commit="$(jq -r '.[0].sha // empty' <<< "$commit_json")"
-              commit_message="$(jq -r '.[0].commit.message // empty' <<< "$commit_json")"
-              commit_date="$(jq -r '.[0].commit.committer.date // empty' <<< "$commit_json")"
-              commit_url="$(jq -r '.[0].html_url // empty' <<< "$commit_json")"
-
-              mkdir -p "$(dirname "$path")"
-              mv "$tmp" "$path"
-              [ "$kind" != "android-arm64-executable" ] || chmod 0755 "$path"
-              new_size="$(stat -c '%s' "$path")"
-              new_sha256="$(sha256sum "$path" | cut -d ' ' -f 1)"
-              old_rule_count="$(count_rules "$repo" "$current_commit" "$metadata_path")"
-              new_rule_count="$(count_rules "$repo" "$latest_commit" "$metadata_path")"
-              compare_url=""
-              if [ -n "$current_commit" ] && [ -n "$latest_commit" ] && [ "$current_commit" != "$latest_commit" ]; then
-                compare_url="https://github.com/${repo}/compare/${current_commit}...${latest_commit}"
-              fi
-
-              entry="$(jq -n \
-                --arg name "$name" \
-                --arg path "$path" \
-                --arg kind "$kind" \
-                --arg repo "$repo" \
-                --arg currentCommit "$current_commit" \
-                --arg latestCommit "$latest_commit" \
-                --arg commitMessage "$commit_message" \
-                --arg commitDate "$commit_date" \
-                --arg commitUrl "$commit_url" \
-                --arg compareUrl "$compare_url" \
-                --arg oldSha256 "$old_sha256" \
-                --arg newSha256 "$new_sha256" \
-                --arg oldRuleCount "$old_rule_count" \
-                --arg newRuleCount "$new_rule_count" \
-                --argjson oldSize "$old_size" \
-                --argjson newSize "$new_size" \
-                '{
-                  name: $name,
-                  path: $path,
-                  kind: $kind,
-                  repo: $repo,
-                  currentCommit: $currentCommit,
-                  latestCommit: $latestCommit,
-                  commitMessage: $commitMessage,
-                  commitDate: $commitDate,
-                  commitUrl: $commitUrl,
-                  compareUrl: $compareUrl,
-                  oldSize: $oldSize,
-                  newSize: $newSize,
-                  oldSha256: $oldSha256,
-                  newSha256: $newSha256,
-                  oldRuleCount: (if $oldRuleCount == "" then null else ($oldRuleCount | tonumber) end),
-                  newRuleCount: (if $newRuleCount == "" then null else ($newRuleCount | tonumber) end)
-                }')"
-              report="$(jq --argjson entry "$entry" '. + [$entry]' <<< "$report")"
-
-              if [ -n "$latest_commit" ]; then
-                tmpjson="$(mktemp)"
-                jq --arg path "$path" --arg commit "$latest_commit" --arg sha256 "$new_sha256" \
-                  '(.raw[] | select(.path == $path).currentCommit) = $commit
-                   | (.raw[] | select(.path == $path).currentSha256) = $sha256' \
-                  .github/resources.json > "$tmpjson"
-                mv "$tmpjson" .github/resources.json
-              fi
-
-              echo "  → 已更新"
-            else
-              rm -f "$tmp"
-              echo "  → 无变化"
-            fi
-          done < <(jq -r '.raw[] | @base64' .github/resources.json)
-
-          jq . <<< "$report" > "$UPDATE_REPORT_DIR/rules.json"
-
-      - name: 更新 npm 依赖
-        id: npm
-        shell: bash
+      - name: 更新文档站依赖
         run: |
-          set -euo pipefail
-
-          report='[]'
-
-          update_npm_project() {
-            project="$1"
-            label="$2"
-            before_package="$(mktemp)"
-            before_lock="$(mktemp)"
-            cp "$project/package.json" "$before_package"
-            cp "$project/package-lock.json" "$before_lock"
-
-            echo "更新 ${label}: ${project}"
-            (
-              cd "$project"
-              npx --yes npm-check-updates@latest --upgrade --target minor
-              npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-            )
-
-            if ! git diff --quiet -- "$project/package.json" "$project/package-lock.json"; then
-              direct_changes="$(jq -n \
-                --slurpfile before "$before_package" \
-                --slurpfile after "$project/package.json" '
-                  [
-                    ("dependencies", "devDependencies") as $type |
-                    (((($before[0][$type] // {}) + ($after[0][$type] // {})) | keys[])) as $name |
-                    select(($before[0][$type][$name] // null) != ($after[0][$type][$name] // null)) |
-                    {
-                      name: $name,
-                      from: ($before[0][$type][$name] // "未安装"),
-                      to: ($after[0][$type][$name] // "已移除"),
-                      type: $type
-                    }
-                  ]')"
-
-              lock_changes="$(jq -n \
-                --slurpfile before "$before_lock" \
-                --slurpfile after "$project/package-lock.json" '
-                  def versions($document):
-                    reduce (($document.packages // {}) | to_entries[]) as $item ({};
-                      if ($item.value.version // null) != null
-                      then .[$item.key] = $item.value.version
-                      else .
-                      end
-                    );
-                  (versions($before[0])) as $old |
-                  (versions($after[0])) as $new |
-                  [
-                    (($old + $new) | keys[]) as $key |
-                    select(($old[$key] // null) != ($new[$key] // null)) |
-                    {
-                      path: $key,
-                      from: ($old[$key] // "未安装"),
-                      to: ($new[$key] // "已移除")
-                    }
-                  ]')"
-              lock_change_count="$(jq 'length' <<< "$lock_changes")"
-              lock_preview="$(jq '.[0:20]' <<< "$lock_changes")"
-              project_report="$(jq -n \
-                --arg path "$project" \
-                --arg label "$label" \
-                --argjson changes "$direct_changes" \
-                --argjson lockfileChanges "$lock_preview" \
-                --argjson lockfileChangeCount "$lock_change_count" \
-                '{
-                  path: $path,
-                  label: $label,
-                  changes: $changes,
-                  lockfileChanges: $lockfileChanges,
-                  lockfileChangeCount: $lockfileChangeCount
-                }')"
-              report="$(jq --argjson project "$project_report" '. + [$project]' <<< "$report")"
-            fi
-
-            rm -f "$before_package" "$before_lock"
-          }
-
-          update_npm_project "docs" "文档站"
-
-          jq . <<< "$report" > "$UPDATE_REPORT_DIR/npm.json"
+          (cd docs && npx --yes npm-check-updates@latest --upgrade --target minor)
+          npm install --prefix docs --package-lock-only --ignore-scripts --no-audit --no-fund
+          node .github/scripts/update-resources.mjs npm
 
       - name: 更新 Android 依赖
         id: android
@@ -451,84 +182,9 @@ jobs:
 
       - name: 验证 Android 依赖与内核 Schema 更新
         if: steps.android.outputs.changed == 'true' || steps.singbox_check.outputs.changed == 'true'
-        uses: ./.github/actions/verify-android
-
-      - name: 检查 GitHub Actions 更新
-        id: actions
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          report='[]'
-          specs="$(
-            grep -RhoE \
-              --include='*.yml' \
-              --include='*.yaml' \
-              'uses:[[:space:]]+[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@v[0-9]+' \
-              .github | sed -E 's/^uses:[[:space:]]+//' | sort -u || true
-          )"
-
-          while IFS= read -r spec; do
-            [ -n "$spec" ] || continue
-
-            action="${spec%@*}"
-            current="${spec##*@}"
-            current_number="${current#v}"
-
-            release_json="$(gh api "repos/${action}/releases/latest" 2>/dev/null || printf '{}')"
-            latest="$(jq -r '.tag_name // empty' <<< "$release_json")"
-            if [ -z "$latest" ]; then
-              latest="$(gh api --paginate "repos/${action}/tags?per_page=100" --jq '.[].name' 2>/dev/null |
-                grep -E '^v[0-9]+([.][0-9]+){0,2}$' |
-                sort -V |
-                tail -n 1 ||
-                true)"
-            fi
-            latest_major="$(printf '%s\n' "$latest" | sed -nE 's/^(v[0-9]+).*/\1/p')"
-
-            if [ -z "$latest_major" ]; then
-              echo "::warning::无法确定 ${action} 的最新版本，跳过"
-              continue
-            fi
-
-            latest_number="${latest_major#v}"
-            if [ "$latest_number" -le "$current_number" ]; then
-              continue
-            fi
-
-            echo "发现 ${action} 可升级: ${current} → ${latest_major}（待人工验证）"
-
-            release_url="$(jq -r '.html_url // empty' <<< "$release_json")"
-            if [ -z "$release_url" ]; then
-              release_url="https://github.com/${action}/releases/tag/${latest}"
-            fi
-            entry="$(jq -n \
-              --arg name "$action" \
-              --arg current "$current" \
-              --arg latestMajor "$latest_major" \
-              --arg latestRelease "$latest" \
-              --arg releaseName "$(jq -r '.name // empty' <<< "$release_json")" \
-              --arg publishedAt "$(jq -r '.published_at // empty' <<< "$release_json")" \
-              --arg releaseUrl "$release_url" \
-              --arg repositoryUrl "https://github.com/${action}" \
-              --arg reason "工具链升级需人工验证" \
-              '{
-                name: $name,
-                current: $current,
-                latestMajor: $latestMajor,
-                latestRelease: $latestRelease,
-                releaseName: $releaseName,
-                publishedAt: $publishedAt,
-                releaseUrl: $releaseUrl,
-                repositoryUrl: $repositoryUrl,
-                reason: $reason
-              }')"
-            report="$(jq --argjson entry "$entry" '. + [$entry]' <<< "$report")"
-          done <<< "$specs"
-
-          jq . <<< "$report" > "$UPDATE_REPORT_DIR/actions.json"
+        uses: ./.github/actions/build-manager
+        with:
+          compile-web: 'true'
 
       - name: 验证项目与更新脚本
         env:
@@ -537,15 +193,11 @@ jobs:
           set -euo pipefail
 
           checks='[]'
-          for project in docs; do
-            if ! git diff --quiet -- "$project"; then
-              npm ci --prefix "$project" --no-audit --no-fund
-              npm run build --prefix "$project"
-              checks="$(jq --arg check "$project 构建通过" '. + [$check]' <<< "$checks")"
-            else
-              echo "$project 无变更，跳过重复构建"
-            fi
-          done
+          if ! git diff --quiet -- docs; then
+            npm ci --prefix docs --no-audit --no-fund
+            npm run build --prefix docs
+            checks='["docs 构建通过"]'
+          fi
           git diff --check
           node --check .github/scripts/render-update-report.mjs
           node --check .github/scripts/update-android-dependencies.mjs
@@ -557,7 +209,7 @@ jobs:
               "依赖与 PR 报告脚本检查通过"
             ] + (
               if $android
-              then ["Android 单元测试与 Lint 通过（未构建或发布 APK）"]
+              then ["Android 单元测试、Lint 与 Web 编译通过（未构建或发布 APK）"]
               else []
               end
             )

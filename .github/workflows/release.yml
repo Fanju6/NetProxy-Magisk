@@ -64,6 +64,7 @@ jobs:
     permissions:
       contents: write
     env:
+      PRERELEASE: ${{ contains(github.ref_name, '-') }}
       VERSION: ${{ needs.build.outputs.version }}
       COMMIT_COUNT: ${{ needs.build.outputs.commit_count }}
       MODULE_NAME: ${{ needs.build.outputs.module_name }}
@@ -92,6 +93,7 @@ jobs:
         run: node .github/scripts/prepare-kernelsu.mjs check "$TAG" "$MODULE_NAME" "$COMMIT_COUNT"
 
       - name: KernelSU 分发预检
+        if: env.PRERELEASE == 'false'
         uses: KernelSU-Modules/tools/actions/module-release@ca1187c92135b3c31e48d37e008d61153120a08b
         with:
           zip: ${{ env.MODULE_NAME }}
@@ -102,6 +104,7 @@ jobs:
           dry-run: true
 
       - name: 生成模块自更新清单
+        if: env.PRERELEASE == 'false'
         env:
           REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
@@ -125,14 +128,16 @@ jobs:
       - name: 发布 GitHub Release
         uses: softprops/action-gh-release@v3
         with:
+          prerelease: ${{ env.PRERELEASE }}
           body_path: ${{ runner.temp }}/release-notes.md
           files: |
             ${{ env.MODULE_NAME }}
-            update.json
+            ${{ env.PRERELEASE == 'false' && 'update.json' || '' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: 发布通知到 Telegram
+        if: env.PRERELEASE == 'false'
         continue-on-error: true
         uses: cbrgm/telegram-github-action@v1
         with:
@@ -149,6 +154,7 @@ jobs:
 
   kernelsu:
     name: 分发至 KernelSU Modules
+    if: ${{ !contains(github.ref_name, '-') }}
     needs: release
     uses: ./.github/workflows/publish-kernelsu.yml
     with:

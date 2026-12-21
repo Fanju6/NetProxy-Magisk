@@ -41,8 +41,8 @@ Android 管理器是 NetProxy 的日常图形化入口，随每个 Release 与 C
 仓库开发者可使用 JDK 25、Android SDK 37.2 和 Build Tools 37.0.0 构建：
 
 ```bash
-cd src/android
-./gradlew testDebugUnitTest lintDebug assembleDebug :module-bridge:assembleDex
+cd src/manager
+./gradlew :android:testDebugUnitTest :android:lintDebug :android:assembleDebug :android-platform:assembleDex
 ```
 
 模块包中的 APK 由 CI 根据当前源码构建，并使用固定密钥签名；后续同签名版本可以直接覆盖升级。CI 版本名保留提交短哈希，管理器不显示安装来源或签名警告。如果设备上安装的是不同签名的旧版本，需要先卸载再安装；卸载会清除管理器本地数据，不影响模块保存的配置、节点和订阅。
