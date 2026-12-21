@@ -1,9 +1,12 @@
-name: 构建与验证 Android 管理器
-description: 共用 Android 环境与 Gradle 调用，按需验证并用固定密钥签名管理器
+name: 构建与验证管理器
+description: 共用管理器环境与 Gradle 调用，按需验证并用固定密钥签名管理器
 
 inputs:
   build-manager:
     description: 是否构建并签名当前源码的 CI 管理器
+    default: 'false'
+  compile-web:
+    description: 仅编译 Web 源码以验证依赖更新
     default: 'false'
   build-web:
     description: 是否构建 Web 管理器生产产物
@@ -51,10 +54,6 @@ runs:
     - name: 配置 Gradle 缓存
       uses: gradle/actions/setup-gradle@v5
 
-    - name: 配置 Wasm 构建工具
-      if: inputs.build-web == 'true'
-      uses: ./.github/actions/setup-wasm
-
     - name: 确认 Android SDK 组件
       shell: bash
       run: |
@@ -69,6 +68,7 @@ runs:
       working-directory: src/manager
       env:
         BUILD_MANAGER: ${{ inputs.build-manager }}
+        COMPILE_WEB: ${{ inputs.compile-web }}
         BUILD_WEB: ${{ inputs.build-web }}
         VERIFY_ANDROID: ${{ inputs.verify }}
         ASSEMBLE_DEBUG: ${{ inputs.assemble-debug }}
@@ -83,13 +83,16 @@ runs:
             -PnetproxyManagerVersion="$MANAGER_VERSION"
         fi
         if [ "$VERIFY_ANDROID" = true ]; then
-          set -- "$@" testDebugUnitTest :shared:testAndroidHostTest :web:compileKotlinWasmJs lintDebug
+          set -- "$@" :android:testDebugUnitTest :shared:testAndroidHostTest :android:lintDebug
           if [ "$BUILD_MANAGER" != true ]; then
             set -- "$@" :android-platform:assembleDex
           fi
         fi
         if [ "$BUILD_WEB" = true ]; then
           set -- "$@" :web:wasmJsBrowserDistribution -Pkotlin.daemon.jvmargs=-Xmx4g --max-workers=2
+        fi
+        if [ "$COMPILE_WEB" = true ]; then
+          set -- "$@" :web:compileKotlinWasmJs
         fi
         if [ "$ASSEMBLE_DEBUG" = true ]; then
           set -- "$@" :android:assembleDebug

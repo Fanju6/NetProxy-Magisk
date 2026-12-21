@@ -3,45 +3,32 @@ import { appendFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
 function allChecks() {
-  return { module: true, core: true, android: true, docs: true }
-}
-
-function isSharedBuildInput(path) {
-  return path === '.gitattributes' ||
-    path === '.github/resources.json' ||
-    path.startsWith('.github/actions/') ||
-    path.startsWith('.github/scripts/') ||
-    path === '.github/workflows/ci.yml' ||
-    path === '.github/workflows/build-module.yml' ||
-    path === '.github/workflows/release.yml' ||
-    path === '.github/workflows/publish-kernelsu.yml' ||
-    path === '.github/workflows/update-resources.yml' ||
-    path === '.github/workflows/verify.yml'
+  return { module: true, core: true, android: true, web: true, docs: true }
 }
 
 export function classifyChanges(paths) {
-  if (paths.some((path) => [
-    'tests/verify.sh', '.github/scripts/ci-changes.mjs',
-    '.github/workflows/verify.yml', '.gitattributes',
-  ].includes(path))) return allChecks()
-  const shared = paths.some(isSharedBuildInput)
-  const moduleFiles = paths.some((path) => path.startsWith('src/module/'))
-  const native = paths.some((path) => path.startsWith('src/netproxyd/'))
-  const tests = paths.some((path) => path.startsWith('tests/'))
-  const managerSource = paths.some((path) => path.startsWith('src/manager/'))
-  const moduleConfig = paths.some((path) => path.startsWith('src/module/config/'))
-  const docs = paths.some((path) =>
-    path.startsWith('docs/') || path === '.github/workflows/docs.yml')
-  const storeMetadata = paths.some((path) => path === 'module.yaml' || path.startsWith('.github/kernelsu/'))
-  const core = shared || moduleFiles || native || tests || storeMetadata
-  const android = shared || native || managerSource || moduleConfig
+  const touches = (...prefixes) => paths.some(path => prefixes.some(prefix => path.startsWith(prefix)))
+  if (touches('tests/verify.sh', '.gitattributes', '.github/scripts/ci-changes.mjs',
+    '.github/workflows/verify.yml', '.github/actions/detect-changes/')) return allChecks()
 
-  return {
-    module: core || android,
-    core: core || paths.some(path => ['docs/public/openapi.json', 'docs/scripts/check-api.mjs'].includes(path)),
-    android,
-    docs,
-  }
+  // 测试与周更工具只触发验证，不单独发布开发包。
+  const scripts = paths.filter(path => path.startsWith('.github/scripts/'))
+  const build = touches('.github/actions/', '.github/resources.json', '.github/workflows/ci.yml',
+    '.github/workflows/build-module.yml', '.github/workflows/release.yml', '.github/workflows/publish-kernelsu.yml') ||
+    scripts.some(path => !path.endsWith('.test.mjs') && !/^\.github\/scripts\/(update-|render-update-report|check-ebpf-schema)/.test(path))
+  const daemon = touches('src/netproxyd/')
+  const shared = paths.some(path => /^src\/manager\/(?!android\/|web\/)/.test(path))
+  const android = build || daemon || shared || touches('src/manager/android/', 'src/module/config/')
+  // Web 同时打包 Android 提供的 Schema、许可和图标。
+  const web = shared || touches('src/manager/web/', 'src/manager/android/src/main/assets/',
+    'src/manager/android/src/main/res/drawable-nodpi/netproxy_icon_artwork.png',
+    'LICENSE', 'NOTICE', 'src/module/module.prop', '.github/actions/build-manager/',
+    '.github/actions/build-web/', '.github/scripts/stage-web-panel.sh')
+  const module = android || web || touches('src/module/')
+  const core = build || daemon || scripts.length > 0 || touches('src/module/', 'tests/', 'module.yaml',
+    '.github/kernelsu/', '.github/workflows/update-resources.yml', 'docs/public/openapi.json', 'docs/scripts/check-api.mjs')
+  const docs = touches('docs/', '.github/workflows/docs.yml')
+  return { module, core, android, web, docs }
 }
 
 export function lastVerifiedCommit(env, run = execFileSync) {

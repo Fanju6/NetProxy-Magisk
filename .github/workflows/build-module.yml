@@ -74,15 +74,13 @@ jobs:
             src/manager
             src/netproxyd/android-platform
             src/module/config/singbox
-            .github/actions/verify-android
-            .github/actions/setup-wasm
+            .github/actions/build-manager
             .github/scripts
 
       - name: 构建并签名管理器，按需执行验证
-        uses: ./.github/actions/verify-android
+        uses: ./.github/actions/build-manager
         with:
           build-manager: 'true'
-          build-web: 'true'
           verify: ${{ inputs.verify-android }}
           signing-keystore-base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           signing-store-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -96,7 +94,29 @@ jobs:
           path: |
             src/module/NetProxy.apk
             src/netproxyd/android-platform/build/dex/classes.dex
-            src/manager/web/build/dist/wasmJs/productionExecutable/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+          overwrite: true
+
+  web:
+    name: 构建 Web 管理面板
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            src/manager
+            src/netproxyd/android-platform
+            src/module/config/singbox
+            .github/actions
+            .github/scripts
+      - uses: ./.github/actions/build-web
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-panel
+          path: web-panel/
           if-no-files-found: error
           compression-level: 0
           retention-days: 3
@@ -104,7 +124,7 @@ jobs:
 
   package:
     name: 汇合模块与管理器
-    needs: [module, android]
+    needs: [module, android, web]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -126,11 +146,16 @@ jobs:
           name: manager-binaries
           path: artifacts
 
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-panel
+          path: web-panel
+
       - name: 完成唯一模块包
         run: |
           sh .github/scripts/complete-module.sh "$MODULE_NAME" \
             artifacts/module/NetProxy.apk artifacts/netproxyd/android-platform/build/dex/classes.dex \
-            artifacts/manager/web/build/dist/wasmJs/productionExecutable
+            web-panel
 
       - name: 保存最终模块包
         uses: actions/upload-artifact@v7

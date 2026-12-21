@@ -184,7 +184,7 @@ class SingBoxSchemaValidatorTest {
     fun bundledSchemaSelectsLogicalDnsRuleByDiscriminator() = runBlocking {
         val schemaFile = sequenceOf(
             File("src/main/assets/sing-box.schema.json"),
-            File("app/src/main/assets/sing-box.schema.json"),
+            File("android/src/main/assets/sing-box.schema.json"),
         ).first(File::isFile)
         val bundledValidator = validator(schemaFile.readText())
 
@@ -304,7 +304,7 @@ class SingBoxSchemaValidatorTest {
     fun bundledSingBoxSchemaValidatesConfigFragment() = runBlocking {
         val schemaFile = sequenceOf(
             File("src/main/assets/sing-box.schema.json"),
-            File("app/src/main/assets/sing-box.schema.json"),
+            File("android/src/main/assets/sing-box.schema.json"),
         ).first(File::isFile)
         val bundledValidator = validator(schemaFile.readText())
         val result = bundledValidator.validate(
@@ -331,7 +331,7 @@ class SingBoxSchemaValidatorTest {
     fun bundledSchemaScopesEbpfPrivateAddressToDataPlanes() = runBlocking {
         val schemaFile = sequenceOf(
             File("src/main/assets/sing-box.schema.json"),
-            File("app/src/main/assets/sing-box.schema.json"),
+            File("android/src/main/assets/sing-box.schema.json"),
         ).first(File::isFile)
         val bundledValidator = validator(schemaFile.readText())
 
@@ -404,7 +404,7 @@ class SingBoxSchemaValidatorTest {
     fun bundledSchemaSupportsRef1ndExtensions() = runBlocking {
         val schemaFile = sequenceOf(
             File("src/main/assets/sing-box.schema.json"),
-            File("app/src/main/assets/sing-box.schema.json"),
+            File("android/src/main/assets/sing-box.schema.json"),
         ).first(File::isFile)
         val bundledValidator = validator(schemaFile.readText())
         val result = bundledValidator.validate(
@@ -437,7 +437,7 @@ class SingBoxSchemaValidatorTest {
     fun bundledSchemaOnlyUsesSupportedValidationKeywords() {
         val schemaFile = sequenceOf(
             File("src/main/assets/sing-box.schema.json"),
-            File("app/src/main/assets/sing-box.schema.json"),
+            File("android/src/main/assets/sing-box.schema.json"),
         ).first(File::isFile)
         val schema = singBoxSchemaJson.parseToJsonElement(schemaFile.readText()).jsonObject
 
@@ -449,7 +449,7 @@ class SingBoxSchemaValidatorTest {
     fun bundledSchemaValidatesAllStaticModuleDocuments() = runBlocking {
         val schemaFile = sequenceOf(
             File("src/main/assets/sing-box.schema.json"),
-            File("app/src/main/assets/sing-box.schema.json"),
+            File("android/src/main/assets/sing-box.schema.json"),
         ).first(File::isFile)
         val configFile = sequenceOf(
             File("../module/config/singbox/config.json"),

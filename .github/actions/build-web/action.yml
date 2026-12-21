@@ -1,0 +1,51 @@
+name: 构建 Web 管理面板
+description: 主分支按完整输入复用已校验的静态资源，PR 和正式发布始终从源码构建
+runs:
+  using: composite
+  steps:
+    - name: 计算面板构建输入
+      id: source
+      if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+      shell: bash
+      run: |
+        # Git 树包含路径与内容，文件改名或删除也会使缓存失效。
+        git ls-tree -r HEAD -- src/manager src/netproxyd/android-platform src/module/module.prop \
+          LICENSE NOTICE .gitattributes .github/actions/build-web .github/actions/build-manager \
+          .github/scripts/stage-web-panel.sh | sha256sum | cut -d' ' -f1 | sed 's/^/key=/' >> "$GITHUB_OUTPUT"
+
+    - name: 恢复已验证面板
+      id: cache
+      if: steps.source.outputs.key != ''
+      uses: actions/cache@v6
+      with:
+        path: web-panel
+        key: panel-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.source.outputs.key }}
+
+    - uses: actions/setup-node@v7
+      if: steps.cache.outputs.cache-hit != 'true'
+      with:
+        node-version: 24
+
+    - name: 安装 Binaryen
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        cd "$RUNNER_TEMP"
+        asset=binaryen-version_134.a-x86_64-linux.tar.gz
+        curl -fsSL --retry 3 -O "https://github.com/WebAssembly/binaryen/releases/download/version_134.a/$asset"
+        printf '%s  %s\n' '1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd' "$asset" | sha256sum -c -
+        tar -xzf "$asset"
+        echo "$RUNNER_TEMP/binaryen-version_134.a/bin" >> "$GITHUB_PATH"
+
+    - name: 生成 Wasm 生产产物
+      if: steps.cache.outputs.cache-hit != 'true'
+      uses: ./.github/actions/build-manager
+      with:
+        verify: 'false'
+        build-web: 'true'
+
+    - name: 校验并准备分发目录
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: sh .github/scripts/stage-web-panel.sh src/manager/web/build/dist/wasmJs/productionExecutable web-panel

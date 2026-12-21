@@ -13,6 +13,7 @@ test -s "$source_dir/index.html"
 test -s "$source_dir/netproxy.js"
 test -s "$source_dir/licenses/LICENSE"
 test -s "$source_dir/licenses/NOTICE"
+test -s "$source_dir/licenses/Scripta-LICENSE.txt"
 test -d "$source_dir/composeResources"
 for wasm in "$source_dir/"*.wasm; do
   test -s "$wasm"

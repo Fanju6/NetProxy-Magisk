@@ -2,12 +2,15 @@ name: 构建模块内容
 description: 验证并构建原生组件，生成等待追加管理器的 XZ 模块内容
 
 inputs:
+  verify-only:
+    description: 仅验证源码和契约，跳过发行包构建
+    default: 'false'
   posthog-project-token:
     description: 用于构建注入的 PostHog Project Token
-    required: true
+    default: ''
   posthog-host:
     description: 用于构建注入的 PostHog ingestion host
-    required: true
+    default: ''
 
 # 被 ci.yml 与 release.yml 复用的共享打包逻辑（调用前需已 checkout，且 fetch-depth: 0 以便统计提交数）
 outputs:
@@ -55,7 +58,7 @@ runs:
         node docs/scripts/check-api.mjs --go
 
     - name: 构建发布验证用 Linux 核心
-      if: startsWith(github.ref, 'refs/tags/v')
+      if: inputs.verify-only != 'true' && startsWith(github.ref, 'refs/tags/v')
       shell: bash
       working-directory: src/netproxyd
       run: |
@@ -70,7 +73,13 @@ runs:
         "$core" version
         echo "NETPROXY_TEST_SINGBOX=$core" >> "$GITHUB_ENV"
 
+    - name: 仅执行源码验证
+      if: inputs.verify-only == 'true'
+      shell: bash
+      run: sh tests/verify.sh quick
+
     - name: 验证并构建 NetProxy 原生组件
+      if: inputs.verify-only != 'true'
       shell: bash
       env:
         NETPROXY_CI_BUILD_DIR: ${{ runner.temp }}/netproxy-build
@@ -83,11 +92,13 @@ runs:
         install -m 0755 "$NETPROXY_CI_BUILD_DIR/netproxyd-android" src/module/bin/netproxyd
 
     - name: 计算构建元信息
+      if: inputs.verify-only != 'true'
       id: meta
       shell: bash
       run: sh .github/scripts/build-metadata.sh >> "$GITHUB_OUTPUT"
 
     - name: 压缩模块内容（ZIP + XZ 9）
+      if: inputs.verify-only != 'true'
       shell: bash
       env:
         MODULE_NAME: ${{ steps.meta.outputs.module_name }}

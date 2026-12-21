@@ -8,7 +8,8 @@ set -eu
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 BUILD_ACTION="$ROOT/.github/actions/build-module/action.yml"
-ANDROID_ACTION="$ROOT/.github/actions/verify-android/action.yml"
+ANDROID_ACTION="$ROOT/.github/actions/build-manager/action.yml"
+WEB_ACTION="$ROOT/.github/actions/build-web/action.yml"
 METADATA_SCRIPT="$ROOT/.github/scripts/build-metadata.sh"
 RELEASE_WORKFLOW="$ROOT/.github/workflows/release.yml"
 CI_WORKFLOW="$ROOT/.github/workflows/ci.yml"
@@ -40,7 +41,7 @@ assert_contains "$BUILD_ACTION" 'sh tests/ci_verify.sh'
 assert_contains "$BUILD_ACTION" 'install -m 0755 "$NETPROXY_CI_BUILD_DIR/netproxyd-android" src/module/bin/netproxyd'
 assert_not_contains "$BUILD_ACTION" 'gradlew|setup-java|setup-gradle|keytool'
 assert_contains "$ANDROID_ACTION" 'set -- :android:assembleRelease :android-platform:assembleDex'
-assert_contains "$ANDROID_ACTION" 'set -- "$@" testDebugUnitTest :shared:testAndroidHostTest :web:compileKotlinWasmJs lintDebug'
+assert_contains "$ANDROID_ACTION" 'set -- "$@" :android:testDebugUnitTest :shared:testAndroidHostTest :android:lintDebug'
 assert_contains "$ANDROID_ACTION" 'set -- "$@" :web:wasmJsBrowserDistribution'
 assert_contains "$ANDROID_ACTION" './gradlew "$@" --build-cache --parallel --no-daemon'
 assert_contains "$ANDROID_ACTION" '-PnetproxyManagerCi=true'
@@ -57,10 +58,12 @@ assert_contains "$ROOT/.gitignore" 'src/module/NetProxy.apk'
 assert_contains "$VERIFY_SCRIPT" './cmd/netproxyd'
 assert_contains "$DEVELOPER_VERIFY_SCRIPT" 'quick|android|docs|full'
 assert_contains "$PR_VERIFY_WORKFLOW" 'pull_request:'
-assert_contains "$PR_VERIFY_WORKFLOW" 'sh tests/verify.sh quick'
+assert_contains "$BUILD_ACTION" 'sh tests/verify.sh quick'
+assert_contains "$PR_VERIFY_WORKFLOW" "verify-only: 'true'"
+assert_contains "$PR_VERIFY_WORKFLOW" 'uses: ./.github/actions/build-web'
 assert_contains "$PR_VERIFY_WORKFLOW" "build-manager: 'false'"
 assert_contains "$PR_VERIFY_WORKFLOW" "assemble-debug: 'true'"
-assert_contains "$PR_VERIFY_WORKFLOW" 'cache-dependency-path: src/netproxyd/go.sum'
+assert_contains "$BUILD_ACTION" "hashFiles('src/netproxyd/go.sum')"
 assert_not_contains "$PR_VERIFY_WORKFLOW" 'ANDROID_KEYSTORE_BASE64'
 assert_not_contains "$PR_VERIFY_WORKFLOW" 'TG_BOT_TOKEN'
 assert_contains "$VERIFY_SCRIPT" '-ldflags="-s -w -buildid='
@@ -117,15 +120,22 @@ assert_not_contains "$RELEASE_WORKFLOW" 'body_path:[[:space:]]*docs/changelog\.m
 assert_not_contains "$RELEASE_WORKFLOW" 'full_name|lite_name|FULL_NAME|LITE_NAME'
 
 assert_contains "$SHARED_WORKFLOW" '${{ steps.pack.outputs.module_name }}'
-assert_contains "$SHARED_WORKFLOW" 'needs: [module, android]'
+assert_contains "$SHARED_WORKFLOW" 'needs: [module, android, web]'
 assert_contains "$SHARED_WORKFLOW" 'sh .github/scripts/complete-module.sh "$MODULE_NAME"'
 assert_contains "$SHARED_WORKFLOW" 'artifacts/netproxyd/android-platform/build/dex/classes.dex'
-assert_contains "$SHARED_WORKFLOW" 'artifacts/manager/web/build/dist/wasmJs/productionExecutable'
+assert_contains "$SHARED_WORKFLOW" 'name: web-panel'
+assert_not_contains "$SHARED_WORKFLOW" 'artifacts/manager/web/'
 assert_contains "$SHARED_WORKFLOW" 'src/netproxyd/android-platform'
 assert_contains "$PR_VERIFY_WORKFLOW" 'src/netproxyd/android-platform'
-assert_contains "$SHARED_WORKFLOW" "build-web: 'true'"
-assert_contains "$DOCS_WORKFLOW" "build-web: 'true'"
-assert_contains "$DOCS_WORKFLOW" 'src/manager/web/build/dist/wasmJs/productionExecutable docs/.vitepress/dist/panel'
+assert_contains "$SHARED_WORKFLOW" 'uses: ./.github/actions/build-web'
+assert_contains "$WEB_ACTION" "build-web: 'true'"
+assert_contains "$WEB_ACTION" 'src/manager/web/build/dist/wasmJs/productionExecutable web-panel'
+assert_contains "$CI_WORKFLOW" 'uses: ./.github/workflows/docs.yml'
+assert_contains "$DOCS_WORKFLOW" 'name: web-panel'
+assert_contains "$DOCS_WORKFLOW" 'if: ${{ !inputs.use-panel-artifact }}'
+assert_contains "$DOCS_WORKFLOW" 'stage-web-panel.sh web-panel docs/.vitepress/dist/panel'
+assert_not_contains "$DOCS_WORKFLOW" '^  push:'
+assert_not_contains "$WEB_ACTION" 'restore-keys:|signing-keystore|ANDROID_KEYSTORE'
 assert_contains "$SHARED_WORKFLOW" 'name: module-content'
 assert_contains "$SHARED_WORKFLOW" 'name: manager-binaries'
 assert_contains "$SHARED_WORKFLOW" 'name: module-package'
@@ -204,6 +214,11 @@ printf '%s\n' 'anonymous source map fixture' > "$web/netproxy.js.map"
 printf '%s\n' 'anonymous Wasm fixture' > "$web/panel.wasm"
 printf '%s\n' 'anonymous Compose resource fixture' > "$web/composeResources/catalog/strings.cvr"
 cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$web/licenses/"
+if sh "$ROOT/.github/scripts/stage-web-panel.sh" "$web" "$TEMP/unlicensed"; then
+  printf '%s\n' '缺少编辑器许可证时不能分发面板' >&2
+  exit 1
+fi
+cp "$ROOT/src/manager/android/src/main/assets/licenses/Scripta-LICENSE.txt" "$web/licenses/"
 
 sh "$ROOT/.github/scripts/stage-web-panel.sh" "$web" "$TEMP/panel"
 test ! -e "$TEMP/panel/netproxy.js.map"
@@ -248,7 +263,7 @@ assert_not_contains "$TEMP/module.list" 'Path = config/ebpf/ebpf.conf'
 assert_contains "$TEMP/module.list" 'Path = runtime/.gitkeep'
 assert_contains "$TEMP/module.list" 'Path = NetProxy.apk'
 assert_not_contains "$TEMP/module.list" 'Path = webroot/.*\.map$'
-for file in index.html netproxy.js panel.wasm licenses/LICENSE licenses/NOTICE composeResources/catalog/strings.cvr; do
+for file in index.html netproxy.js panel.wasm licenses/LICENSE licenses/NOTICE licenses/Scripta-LICENSE.txt composeResources/catalog/strings.cvr; do
   assert_contains "$TEMP/module.list" "Path = webroot/$file"
   7z x -so "$TEMP/output/module.zip" "webroot/$file" > "$TEMP/extracted"
   cmp "$web/$file" "$TEMP/extracted"

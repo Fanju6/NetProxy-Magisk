@@ -5,6 +5,8 @@ on:
   push:
     branches: [main]
     paths:
+      - 'docs/**'
+      - '.github/workflows/docs.yml'
       - 'src/module/**'
       - 'src/netproxyd/**'
       - 'src/manager/**'
@@ -42,6 +44,8 @@ jobs:
       actions: read
     outputs:
       module: ${{ steps.detect.outputs.module }}
+      core: ${{ steps.detect.outputs.core }}
+      pages: ${{ steps.detect.outputs.docs == 'true' || steps.detect.outputs.web == 'true' }}
       android: ${{ steps.detect.outputs.android }}
     steps:
       - name: 拉取代码
@@ -56,6 +60,21 @@ jobs:
         id: detect
         uses: ./.github/actions/detect-changes
 
+  check:
+    name: 验证非发行变更
+    needs: changes
+    if: needs.changes.outputs.core == 'true' && needs.changes.outputs.module != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/build-module
+        with:
+          verify-only: 'true'
+
   build:
     name: 并行构建模块与管理器
     needs: changes
@@ -68,6 +87,20 @@ jobs:
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     with:
       verify-android: ${{ needs.changes.outputs.android == 'true' }}
+
+  pages:
+    needs: [changes, build]
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' &&
+      needs.changes.outputs.pages == 'true' &&
+      (needs.build.result == 'success' || needs.changes.outputs.module == 'false') }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/docs.yml
+    with:
+      use-panel-artifact: ${{ needs.build.result == 'success' }}
 
   publish:
     name: 发布已验证的开发包
@@ -149,7 +182,7 @@ jobs:
 
   failure:
     name: 通知验证或发布失败
-    needs: [changes, build, publish]
+    needs: [changes, check, build, publish]
     if: always() && contains(needs.*.result, 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 5

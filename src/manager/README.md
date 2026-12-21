@@ -97,7 +97,7 @@ Web 预览的内置字体为 [Noto Sans SC](https://github.com/google/fonts/tree
 
 ## 第三方源码
 
-`core/editor` 由 [Scripta](https://github.com/YuKongA/scripta) 改编，作为共享编辑器维护。来源见 [NOTICE](../../NOTICE)，[Apache-2.0 许可证](app/src/main/assets/licenses/Scripta-LICENSE.txt) 随 APK 与 Web 产物分发。
+`core/editor` 由 [Scripta](https://github.com/YuKongA/scripta) 改编，作为共享编辑器维护。来源见 [NOTICE](../../NOTICE)，[Apache-2.0 许可证](android/src/main/assets/licenses/Scripta-LICENSE.txt) 随 APK 与 Web 产物分发。
 
 ## 参与贡献
 
