@@ -441,15 +441,25 @@ func (s *Server) info(ctx context.Context, r *http.Request) (contract.Result, er
 	metrics.Read(memory)
 	android := s.options.Platform == platform.Android
 	backends := []string{"tun"}
+	capabilities := map[string]any{"app_proxy": android, "network_matching": android, "auto_start": true,
+		"tun_auto_redirect": s.options.Platform.AutoRedirect()}
 	if android {
 		backends = []string{"ebpf", "tun"}
+	} else {
+		capabilities["tun_fields"] = inbound.TUNFields(s.options.Platform)
 	}
+	capabilities["inbound_backends"] = backends
 	data := map[string]any{"api_version": 1, "version": s.version,
 		"memory": map[string]uint64{"heap_alloc_bytes": memory[0].Value.Uint64(), "heap_inuse_bytes": memory[0].Value.Uint64() + memory[1].Value.Uint64(),
 			"heap_released_bytes": memory[2].Value.Uint64(), "stack_inuse_bytes": memory[3].Value.Uint64()},
 		"version_code": s.versionCode, "instance_id": s.instance, "pid": os.Getpid(), "platform": s.options.Platform,
-		"capabilities": map[string]any{"inbound_backends": backends, "app_proxy": android, "network_matching": android, "auto_start": true, "tun_auto_redirect": s.options.Platform.AutoRedirect()}}
-	if ip := deviceIPv4(ctx); ip != "" {
+		"capabilities": capabilities}
+	ip, interfaces := deviceNetwork(ctx)
+	if android && len(interfaces) != 0 {
+		slices.Sort(interfaces)
+		data["interfaces"] = interfaces
+	}
+	if ip != "" {
 		data["device_ipv4"] = ip
 	}
 	return contract.Success("api.info", "NetProxy 管理接口", data), nil

@@ -1,9 +1,36 @@
 package com.fanjv.netproxy.feature.theme.presentation
 
+import com.fanjv.netproxy.core.ui.theme.keyColorOptions
 import kotlin.test.Test
+import kotlin.test.assertTrue
+import top.yukonga.miuix.kmp.theme.ThemeColorSpec
+import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import kotlin.test.assertEquals
 
 class ThemeControlsTest {
+    @Test fun emptyOrBrokenStorageUsesTheSameDefaults() {
+        val defaults = ThemeUiState()
+        assertTrue(defaults.miuixMonet)
+        assertEquals(0xFF00BCD4.toInt(), defaults.keyColor)
+        assertTrue(defaults.keyColor in keyColorOptions)
+        assertEquals(ThemePaletteStyle.TonalSpot.name, defaults.colorStyle)
+        assertEquals(ThemeColorSpec.Spec2025.name, defaults.colorSpec)
+        for (raw in listOf(null, "{}", "{", """{"pageScale":"bad"}""")) {
+            assertEquals(defaults, storedTheme(raw) { error("unexpected write") }.state.value)
+        }
+    }
+
+    @Test fun settingsRoundTripAndIgnoreUnknownKeys() {
+        var saved = ""
+        val controls = storedTheme("""{"miuixMonet":false,"unknown":42}""") { saved = it }
+        assertEquals(ThemeUiState(miuixMonet = false), controls.state.value)
+        controls.setKeyColor(0)
+        controls.setColorStyle(ThemePaletteStyle.Neutral.name)
+        controls.setColorSpec(ThemeColorSpec.Spec2021.name)
+        controls.setPageScale(0.9f)
+        assertEquals(controls.state.value, storedTheme(saved) {}.state.value)
+    }
+
     @Test
     fun invalidScaleCannotBreakLayoutOrCauseRedundantWrites() {
         val writes = mutableListOf<ThemeUiState>()

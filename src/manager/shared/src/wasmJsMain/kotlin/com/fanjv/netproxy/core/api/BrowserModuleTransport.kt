@@ -51,8 +51,8 @@ class BrowserModuleTransport : ModuleApiTransport {
         val target = activeConnection()
         val url = endpoint(target, "/events", mapOf("topics" to topics.sorted().joinToString(",")))
         callbackFlow {
-            val handle = watchBrowser(url, target.secret,
-                { name, content -> trySend(ModuleEvent(name, content)).isSuccess },
+            val handle = watchBrowser(url, target.secret, RESPONSE_LIMIT,
+                { name, content -> name in topics && trySend(ModuleEvent(name, content)).isSuccess },
                 { close(ModuleApiException("api.disconnected", "The event stream disconnected")) })
             awaitClose { abort(handle) }
         }.buffer(8).collect { consume(it) }
@@ -65,7 +65,12 @@ class BrowserModuleTransport : ModuleApiTransport {
         target: ApiConnection, path: String, query: Map<String, String> = emptyMap(), method: String = "GET",
         body: JsonObject? = null, kind: String = "json", filename: String = "", timeout: Int = 5_000,
     ): BrowserResponse = suspendCancellableCoroutine { continuation ->
-        val handle = requestBrowser(endpoint(target, path, query), target.secret, method, body?.toString(), kind, filename, timeout,
+        val limit = when (kind) {
+            "download" -> DIAGNOSTIC_LIMIT
+            "image" -> ICON_LIMIT
+            else -> RESPONSE_LIMIT
+        }
+        val handle = requestBrowser(endpoint(target, path, query), target.secret, method, body?.toString(), kind, filename, timeout, limit,
             { status, content, bytes -> continuation.resume(BrowserResponse(status, content, bytes)) },
             { continuation.resumeWithException(ModuleApiException("api.connection_failed", "Cannot connect to the NetProxy API")) })
         continuation.invokeOnCancellation { abort(handle) }
@@ -92,7 +97,7 @@ private external fun byteLength(bytes: JsAny): Int
 @JsFun("(bytes, index) => bytes[index]")
 private external fun byteAt(bytes: JsAny, index: Int): Int
 
-@JsFun("""(url, secret, method, body, kind, filename, timeout, receive, fail) => {
+@JsFun("""(url, secret, method, body, kind, filename, timeout, limit, receive, fail) => {
     const controller = new AbortController();
     const headers = {};
     if (secret) headers.Authorization = 'Bearer ' + secret;
@@ -106,7 +111,7 @@ private external fun byteAt(bytes: JsAny, index: Int): Int
         const mime = (response.headers.get('Content-Type') || '').split(';')[0].trim();
         if ((output === 'image' && mime !== 'image/png') ||
             (output === 'download' && mime !== 'application/gzip')) throw new Error('Invalid response type');
-        const limit = output === 'image' ? 262144 : output === 'download' ? 67108864 : 8388608;
+        if (!response.ok) limit = Math.min(limit, 65536);
         if (!response.body || Number(response.headers.get('Content-Length')) > limit) throw new Error('Invalid length');
         const reader = response.body.getReader();
         const chunks = [];
@@ -138,11 +143,11 @@ private external fun byteAt(bytes: JsAny, index: Int): Int
     return controller;
 }""")
 private external fun requestBrowser(
-    url: String, secret: String, method: String, body: String?, kind: String, filename: String, timeout: Int,
+    url: String, secret: String, method: String, body: String?, kind: String, filename: String, timeout: Int, limit: Int,
     receive: (Int, String, JsAny?) -> Unit, fail: () -> Unit,
 ): JsAny
 
-@JsFun("""(url, secret, receive, finish) => {
+@JsFun("""(url, secret, limit, receive, finish) => {
     const controller = new AbortController();
     const headers = secret ? {Authorization: 'Bearer ' + secret} : {};
     let timer;
@@ -157,8 +162,6 @@ private external fun requestBrowser(
         const decoder = new TextDecoder('utf-8', {fatal: true});
         const encoder = new TextEncoder();
         const reader = response.body.getReader();
-        const limit = 4194304;
-        const topics = ['status', 'traffic', 'groups', 'subscriptions'];
         let pending = '', name = '', data = '';
         try {
             for (;;) {
@@ -172,7 +175,7 @@ private external fun requestBrowser(
                     start = end + 1;
                     if (line.length > limit) return;
                     if (line === '') {
-                        if (data && (!topics.includes(name) || encoder.encode(data).length > limit || !receive(name, data))) return;
+                        if (data && (encoder.encode(data).length > limit || !receive(name, data))) return;
                         name = data = '';
                     } else if (line.startsWith('event:')) {
                         name = line.slice(6).replace(/^ /, '');
@@ -188,4 +191,4 @@ private external fun requestBrowser(
     })().catch(() => {}).finally(() => { clearTimeout(timer); controller.abort(); finish(); });
     return controller;
 }""")
-private external fun watchBrowser(url: String, secret: String, receive: (String, String) -> Boolean, finish: () -> Unit): JsAny
+private external fun watchBrowser(url: String, secret: String, limit: Int, receive: (String, String) -> Boolean, finish: () -> Unit): JsAny

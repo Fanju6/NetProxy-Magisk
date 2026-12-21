@@ -30,6 +30,10 @@ jobs:
           java-version: 25
       - uses: gradle/actions/setup-gradle@v5
       - name: 构建并验证 Linux 安装包
+        env:
+          NETPROXY_TELEMETRY_REQUIRED: ${{ inputs.upload && '1' || '0' }}
+          POSTHOG_PROJECT_TOKEN: ${{ inputs.upload && vars.POSTHOG_PROJECT_TOKEN || '' }}
+          POSTHOG_HOST: ${{ vars.POSTHOG_HOST }}
         run: bash src/packaging/linux/package.sh linux-package
       - uses: actions/upload-artifact@v7
         if: inputs.upload

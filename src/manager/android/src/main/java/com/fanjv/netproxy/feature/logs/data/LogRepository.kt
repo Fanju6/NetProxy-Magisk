@@ -10,17 +10,11 @@ import java.io.IOException
 
 /** 日志读取、清理和诊断包导出的模块数据入口。 */
 internal class LogRepository(
-    private val client: NetProxyApiClient,
+    client: NetProxyApiClient,
     private val reportsDir: File
 ) : ModuleLogRepository(client) {
     constructor(client: NetProxyApiClient, context: Context) :
         this(client, File(context.applicationContext.cacheDir, "reports"))
-
-    suspend fun export(outputPath: String): String {
-        client.download("/diagnostics/export", mapOf("manager_version" to BuildConfig.VERSION_NAME,
-            "manager_version_code" to BuildConfig.VERSION_CODE.toString()), File(outputPath))
-        return outputPath
-    }
 
     suspend fun createReport(): File {
         var target: File? = null
@@ -40,7 +34,7 @@ internal class LogRepository(
             ?.forEach(File::delete)
         val target = File.createTempFile("NetProxy_Logs_", ".tar.gz", reportsDir)
         try {
-            export(target.absolutePath)
+            downloadReport(target, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
             if (!target.isFile || target.length() == 0L) {
                 throw IOException("诊断包导出后为空")
             }

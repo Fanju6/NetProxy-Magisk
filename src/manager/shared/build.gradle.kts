@@ -65,14 +65,11 @@ val androidAppDir = project(":android").layout.projectDirectory
 tasks.withType<Test>().configureEach {
     workingDir(androidAppDir)
     inputs.files(fileTree("src/commonMain/composeResources") { include("values*/strings.xml") },
-        androidAppDir.file("src/main/assets/sing-box.schema.json"), androidAppDir.file("src/main/res/resources.properties"),
+        layout.projectDirectory.file("src/commonMain/composeResources/files/sing-box.schema.json"), androidAppDir.file("src/main/res/resources.properties"),
         rootProject.file("../defaults/config/singbox/config.json")).withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
-val copyPanelResources = tasks.register<Sync>("copyPanelResources") {
-    from(androidAppDir.file("src/main/assets/sing-box.schema.json")) {
-        into("files")
-    }
+val copySharedArtwork = tasks.register<Sync>("copySharedArtwork") {
     from(androidAppDir.file("src/main/res/drawable-nodpi/netproxy_icon_artwork.png")) {
         into("drawable")
     }
@@ -82,5 +79,5 @@ val copyPanelResources = tasks.register<Sync>("copyPanelResources") {
 compose.resources {
     packageOfResClass = "com.fanjv.netproxy.shared.resources"
     publicResClass = true
-    customDirectory("skikoMain", layout.dir(copyPanelResources.map { it.destinationDir }))
+    customDirectory("skikoMain", layout.dir(copySharedArtwork.map { it.destinationDir }))
 }

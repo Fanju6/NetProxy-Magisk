@@ -3,7 +3,9 @@ package com.fanjv.netproxy.feature.catalog.presentation.nodes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fanjv.netproxy.shared.resources.*
+import com.fanjv.netproxy.core.api.ModuleApiException
 import com.fanjv.netproxy.core.ui.UiText
+import com.fanjv.netproxy.core.ui.UiTextException
 import com.fanjv.netproxy.core.ui.toUiText
 import com.fanjv.netproxy.feature.catalog.data.NodeRepository
 import kotlinx.coroutines.CancellationException
@@ -31,7 +33,19 @@ class CatalogNodesViewModel(
     }
 
     fun importFile(groupId: String, read: suspend () -> String) = runOperation("import", UiText.SharedResource(Res.string.node_file_added)) {
-        repository.import(groupId, read())
+        val content = try {
+            read()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            throw UiTextException(UiText.SharedResource(Res.string.node_file_invalid))
+        }
+        try {
+            repository.import(groupId, content)
+        } catch (error: ModuleApiException) {
+            if (error.resultCode != "api.body_too_large") throw error
+            throw UiTextException(UiText.SharedResource(Res.string.node_file_invalid))
+        }
     }
 
     suspend fun loadNodeConfigContent(reference: String): String = repository.get(reference)

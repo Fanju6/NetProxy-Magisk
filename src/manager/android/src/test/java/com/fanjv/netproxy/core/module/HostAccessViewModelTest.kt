@@ -108,9 +108,11 @@ class HostAccessViewModelTest {
 
     @Test fun capabilitiesComeFromHostNotPlatformName() {
         val info = ModuleApiResponse("api.info", "", Json.parseToJsonElement(
-            """{"platform":"desktop","capabilities":{"inbound_backends":["tun"],"app_proxy":false,"network_matching":true,"auto_start":false,"tun_auto_redirect":false}}"""
+            """{"platform":"desktop","interfaces":["eth0","wlan0"],"capabilities":{"inbound_backends":["tun"],"app_proxy":false,"network_matching":true,"auto_start":false,"tun_auto_redirect":false}}"""
         ))
-        val caps = HostAvailability.fromInfo(info).capabilities
+        val host = HostAvailability.fromInfo(info)
+        assertEquals(listOf("eth0", "wlan0"), host.interfaces)
+        val caps = host.capabilities
         assertEquals(true, caps.tunOnly)
         assertEquals(false, caps.appProxy)
         assertEquals(true, caps.networkMatching)

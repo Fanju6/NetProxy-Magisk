@@ -63,7 +63,7 @@ class InboundRepositoryTest {
                 {"tag":["three"," full width，tag "]}
             ]}}""", "main-revision")
         }
-        assertEquals(listOf("private", "corp,lan", "two", "three", " full width，tag "), repo.choices().ruleSets)
+        assertEquals(listOf("private", "corp,lan", "two", "three", " full width，tag "), repo.ruleSets())
         assertEquals(listOf("singbox/config.json"), calls.map { it.target })
     }
 

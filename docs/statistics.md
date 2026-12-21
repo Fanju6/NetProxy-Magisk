@@ -1,13 +1,17 @@
 ---
 title: 设备统计
-description: NetProxy 设备活跃、版本分布与核心启动统计。
+description: NetProxy 设备活跃、系统分布、核心稳定性与功能使用统计。
 aside: false
 pageClass: statistics-page
 ---
 
 # 设备统计
 
-NetProxy 的设备活跃、版本分布与核心启动统计。数据按设备去重，不等同于用户人数；每日统计采用北京时间，离线上报可能延迟。
+按运行后台的系统去重，不代表用户人数。北京时间每日结算，离线事件最长可能延迟 7 天。
+
+<div class="statistics-platforms"><span>Android</span><span>Windows</span><span>Linux</span></div>
+
+V8 仅统计 Android。桌面端、意外退出与功能使用从 V9 开始采集，未采集的时期或尚未接入公开仪表盘的指标不代表零。
 
 [独立查看仪表盘](https://us.posthog.com/embedded/O53VZa49pZDWV1hpGWOrQvgWPw81cA) · [统计与隐私](/privacy#设备与活跃统计)
 

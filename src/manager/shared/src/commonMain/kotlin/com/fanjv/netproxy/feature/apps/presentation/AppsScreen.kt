@@ -2,7 +2,7 @@ package com.fanjv.netproxy.feature.apps.presentation
 
 import com.fanjv.netproxy.core.ui.component.PlatformBackHandler
 import com.fanjv.netproxy.core.ui.component.platformUiActions
-import com.fanjv.netproxy.core.ui.component.platformLocaleKey
+import androidx.compose.ui.platform.LocalLocale
 import com.fanjv.netproxy.core.ui.component.platformAppIcon
 import com.fanjv.netproxy.core.ui.component.AppSnackbarHost
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
@@ -171,7 +171,7 @@ fun AppsScreen(
                 }
         }
     }
-    LaunchedEffect(platformLocaleKey()) { viewModel.load(force = apps.hasLoadedApps) }
+    LaunchedEffect(LocalLocale.current) { viewModel.load(force = apps.hasLoadedApps) }
     LaunchedEffect(searching) { if (!searching) viewModel.updateSearch("") }
     val commitOnLeave = rememberCommitOnLeave(viewModel::requestPolicyFlush)
     val leave: () -> Unit = { commitOnLeave { onBack?.invoke() } }

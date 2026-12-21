@@ -4,6 +4,7 @@ import (
 	json "encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/apiconfig"
@@ -38,6 +39,8 @@ func testDesktopHostScope(t *testing.T, target platform.OS) {
 	var info struct {
 		Capabilities struct {
 			Backends []string `json:"inbound_backends"`
+			Fields   []string `json:"tun_fields"`
+			Redirect bool     `json:"tun_auto_redirect"`
 			Apps     bool     `json:"app_proxy"`
 			Network  bool     `json:"network_matching"`
 			Start    bool     `json:"auto_start"`
@@ -47,6 +50,11 @@ func testDesktopHostScope(t *testing.T, target platform.OS) {
 		t.Fatal(err)
 	}
 	c := info.Capabilities
+	if !slices.Contains(c.Fields, "address") || slices.Contains(c.Fields, "route_address_set") ||
+		slices.Contains(c.Fields, "include_mac_address") || c.Redirect != (target == platform.Linux) ||
+		slices.Contains(c.Fields, "auto_redirect") != c.Redirect {
+		t.Fatal("受管 TUN 字段与平台不一致", c)
+	}
 	if len(c.Backends) != 1 || c.Backends[0] != "tun" || c.Apps || c.Network || !c.Start {
 		t.Fatal("桌面端能力声明与路由不一致", c)
 	}
@@ -72,7 +80,7 @@ func testDesktopHostScope(t *testing.T, target platform.OS) {
 }
 
 func TestPanelPreflight(t *testing.T) {
-	const panel = "https://www.netproxy.store"
+	const panel = "https://panel.example.org"
 	server := resourceFixture(t)
 	server.config.AllowOrigins = []string{panel}
 	config := server.config
@@ -95,7 +103,7 @@ func TestPanelPreflight(t *testing.T) {
 	if w.Code != http.StatusUnauthorized {
 		t.Fatalf("面板不能绕过鉴权: %d", w.Code)
 	}
-	for origin, want := range map[string]int{"https://www.netproxy.store": http.StatusOK, "https://example.test": http.StatusForbidden} {
+	for origin, want := range map[string]int{panel: http.StatusOK, "https://example.test": http.StatusForbidden} {
 		req := httptest.NewRequest("GET", "http://"+config.Listen+"/api/v1/info", nil)
 		req.Header.Set("Authorization", "Bearer "+config.Secret)
 		req.Header.Set("Origin", origin)

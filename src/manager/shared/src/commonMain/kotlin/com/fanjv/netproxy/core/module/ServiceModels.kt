@@ -17,6 +17,7 @@ data class HostCapabilities(
     @SerialName("app_proxy") val appProxy: Boolean = false,
     @SerialName("network_matching") val networkMatching: Boolean = false,
     @SerialName("auto_start") val autoStart: Boolean = false,
+    @SerialName("tun_fields") val tunFields: Set<String>? = null,
     @SerialName("tun_auto_redirect") val tunAutoRedirect: Boolean = false,
 ) {
     val tunOnly get() = inboundBackends.singleOrNull() == "tun"
@@ -26,6 +27,7 @@ data class HostAvailability(
     val state: ApiConnectionState,
     val deviceIpv4: String? = null,
     val capabilities: HostCapabilities = HostCapabilities(),
+    val interfaces: List<String> = emptyList(),
 ) {
     val available: Boolean get() = state == ApiConnectionState.READY
 
@@ -37,7 +39,8 @@ data class HostAvailability(
             val data = info.data as? JsonObject
             val ip = (data?.get("device_ipv4") as? JsonPrimitive)?.takeIf { it.isString }?.content
             val caps = (data?.get("capabilities") as? JsonObject)?.let { json.decodeFromJsonElement<HostCapabilities>(it) }
-            return HostAvailability(ApiConnectionState.READY, ip, caps ?: HostCapabilities())
+            val interfaces = data?.get("interfaces")?.let { json.decodeFromJsonElement<List<String>>(it) }.orEmpty()
+            return HostAvailability(ApiConnectionState.READY, ip, caps ?: HostCapabilities(), interfaces)
         }
     }
 }

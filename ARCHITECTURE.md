@@ -68,7 +68,7 @@ Android 不建立另一份节点数据库，也不直接修改这些文件。核
 - 只有宿主持有 PID 和生命周期锁、开放 HTTP 前才能回收遗留的 `check-*`、`diagnostics-*`。安装器使用暂存模块的 `tmp/install-*`，切换目录前释放。原子写入在目标同目录创建临时文件；不要将事务、锁、安装备份移入可清理工作区。
 - 不迁移旧事务。升级前须在原版本完成所有事务恢复，不可带未完成的 journal 直接替换模块。
 - Worker 关停只取消 HTTP 订阅的网络下载阶段；下载完成后的持久事务继续按原有有界上下文收尾，不能以缩短关停时间为由中断提交。Android Worker 默认使用 64 MiB 的 Go 软内存目标，显式 GOMEMLIMIT 优先；目标不包含文件映射或 Java 子进程，不在请求后强制 GC。
-- 设备统计只从 管理 API与真实核心启动采集 `module_active`、`service_start_result`，不增加 Android SDK。Worker 以 Root 查询用户 0 的 `ANDROID_ID`，用固定 NetProxy 命名空间的 SHA-256 派生设备身份，每个 Worker 成功读取后只缓存在内存；读取失败不得回退随机身份。CLI 不查询设备标识，`data/telemetry/state.json` 只保存每日去重和有界队列，不进入编辑器、日志或诊断包；原始标识不得落盘或上传，Token 只由构建注入。损坏状态不得静默覆盖，系统查询和网络请求不得持有状态锁，上传不得阻塞业务命令。停服入口不得为统计重新启动 Worker，以免停服操作产生后台启动副作用。
+- 只有分发构建的 Worker 发送 `device_active`、`core_start`、`core_unexpected_exit`，管理器不接统计 SDK。Android 用户 0 的 Android ID 使用应用命名空间 SHA-256，Windows MachineGuid 和 Linux machine-id 使用分平台的应用专用 HMAC-SHA-256。只在内存缓存派生摘要，失败不回退随机身份。队列不含身份、密钥、名单、节点、日志或错误原文，损坏时不覆盖，上传与系统查询不持锁。设备活跃按北京时间和构建去重，同日重复请求不读盘。仅统计就绪且 PID 一致的受管子进程意外退出，不额外轮询。详见[采集范围](docs/privacy.md#设备与活跃统计)。
 - Native JSON 编解码统一使用 Go 标准库 `encoding/json/v2` 与 `encoding/json/jsontext`，依赖严格字段匹配、重复键拒绝和 UTF-8 校验；持久文件与 `schema=1` 输出必须显式传入 `json.Deterministic(true)`，不要回退到 v1 或设置 `GOEXPERIMENT=nojsonv2`。
 - `cmd/netproxyd/default.pgo` 只使用真实 Android 上的只读工作负载生成；正式构建保持 `-pgo=auto`，更新 profile 前必须确认不含订阅、节点或设备数据，并对比非 PGO 产物。
 

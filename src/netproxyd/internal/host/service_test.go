@@ -73,6 +73,19 @@ func TestCheckServiceRejectsMissingBinary(t *testing.T) {
 	}
 }
 
+func TestUnexpectedExitRequiresReadyChild(t *testing.T) {
+	for _, state := range []string{"preparing", "starting", "ready", "stopping", "stopped", "failed"} {
+		s := ServiceState{State: state, PID: 41, ReadyAt: 100}
+		if unexpectedExit(s, 41) != (state == "ready") || unexpectedExit(s, 42) {
+			t.Fatalf("错误判断退出状态: %s", state)
+		}
+		s.ReadyAt = 0
+		if unexpectedExit(s, 41) {
+			t.Fatal("未就绪退出不应计入运行时异常")
+		}
+	}
+}
+
 func TestLifecycleLockRejectsConcurrentOperation(t *testing.T) {
 	stateFile := filepath.Join(t.TempDir(), "service.json")
 	first, err := acquireLifecycleLock(stateFile)
@@ -314,7 +327,7 @@ func TestStartServiceDoesNotReachReadyAfterStateWriteFailure(t *testing.T) {
 	}
 	t.Cleanup(func() { writeServiceState = original })
 
-	if err := StartService(context.Background(), options); !errors.Is(err, stateErr) {
+	if err := startService(context.Background(), options, "manual"); !errors.Is(err, stateErr) {
 		t.Fatalf("state write failure was not returned: %v", err)
 	}
 	if readySeen {

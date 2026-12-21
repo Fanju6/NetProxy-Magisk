@@ -1,5 +1,6 @@
 package com.fanjv.netproxy.feature.catalog.presentation.subscriptions
 
+import com.fanjv.netproxy.core.ui.formatInterval
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.symbol.toImageVector
@@ -157,17 +158,10 @@ fun SubscriptionEditorScreen(
                 item {
                     AppContentCard(modifier = Modifier.fillMaxWidth()) {
                         val intervals = subscriptionIntervalOptions(draft.updateIntervalSeconds)
-                        val intervalLabels = listOf(
-                            stringResource(Res.string.subscription_duration_minutes, 15),
-                            stringResource(Res.string.subscription_duration_hours, 1),
-                            stringResource(Res.string.subscription_duration_hours, 6),
-                            stringResource(Res.string.subscription_duration_hours, 12),
-                            stringResource(Res.string.subscription_duration_hours, 24),
-                            stringResource(Res.string.subscription_duration_days, 3),
-                            stringResource(Res.string.subscription_duration_days, 7)
-                        ) + if (intervals.size > 7) {
-                            listOf(stringResource(Res.string.subscription_interval_custom_seconds, draft.updateIntervalSeconds))
-                        } else emptyList()
+                        val intervalLabels = intervals.mapIndexed { index, interval ->
+                            if (index < subscriptionPresets.size) formatInterval(interval)
+                            else stringResource(Res.string.subscription_interval_custom_seconds, interval)
+                        }
                         OverlayDropdownPreference(
                             title = stringResource(Res.string.subscription_editor_update_interval),
                             items = intervalLabels,

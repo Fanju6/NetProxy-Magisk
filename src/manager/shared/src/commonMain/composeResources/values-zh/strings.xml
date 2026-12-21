@@ -47,9 +47,8 @@
 
     <!-- 通用 -->
     <string name="app_name">NetProxy</string>
-    <string name="tray_show">显示 NetProxy</string>
-    <string name="tray_panel">打开在线面板</string>
-    <string name="tray_exit">退出管理器</string>
+    <string name="tray_show">打开 NetProxy</string>
+    <string name="tray_exit">退出 NetProxy</string>
     <string name="settings">设置</string>
     <string name="about">关于</string>
     <string name="save_text">保存</string>
@@ -146,6 +145,7 @@
     <string name="node_link_empty">节点链接不能为空</string>
     <string name="node_added">节点已加入本地配置</string>
     <string name="node_file_added">文件节点已加入本地配置</string>
+    <string name="node_file_invalid">请使用 UTF-8 文件，导入请求总大小不能超过 4 MiB。</string>
     <string name="node_deleted">节点已删除</string>
     <string name="node_updated">节点已更新</string>
     <string name="node_delay">节点延迟：%1$d ms</string>
@@ -191,9 +191,18 @@
     <string name="resource_deleted">资源已删除</string>
     <string name="subscription_update_sheet_all">正在依次更新全部订阅…</string>
     <string name="subscription_update_sheet_single">正在下载、转换并应用订阅…</string>
-    <string name="subscription_duration_days">%1$d 天</string>
-    <string name="subscription_duration_hours">%1$d 小时</string>
-    <string name="subscription_duration_minutes">%1$d 分钟</string>
+    <plurals name="duration_days">
+        <item quantity="other">%1$d 天</item>
+    </plurals>
+    <plurals name="duration_hours">
+        <item quantity="other">%1$d 小时</item>
+    </plurals>
+    <plurals name="duration_minutes">
+        <item quantity="other">%1$d 分钟</item>
+    </plurals>
+    <plurals name="duration_seconds">
+        <item quantity="other">%1$d 秒</item>
+    </plurals>
     <string name="subscription_interval_custom_seconds">自定义：%1$d 秒</string>
     <string name="subscription_editor_add_title">添加 URL 订阅</string>
     <string name="subscription_editor_edit_title">编辑订阅</string>

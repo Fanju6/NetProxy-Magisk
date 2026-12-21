@@ -10,7 +10,7 @@ for (const [enabled, paths] of [
   ['module android', ['src/manager/android/src/main/MainActivity.kt']],
   ['module web', ['src/manager/web/build.gradle.kts', 'LICENSE', 'NOTICE']],
   ['module android web', ['src/manager/shared/build.gradle.kts', 'src/manager/shared/src/skikoMain/Input.kt', 'src/manager/gradle/libs.versions.toml',
-    'src/manager/android/src/main/assets/sing-box.schema.json', 'src/manager/android/src/main/res/drawable-nodpi/netproxy_icon_artwork.png']],
+    'src/manager/shared/src/commonMain/composeResources/files/sing-box.schema.json', 'src/manager/android/src/main/res/drawable-nodpi/netproxy_icon_artwork.png']],
   ['module core android', ['src/netproxyd/internal/host/app.go', 'src/netproxyd/android-platform/build.gradle.kts',
     'src/defaults/config/singbox/config.json', 'src/defaults/inbound/android.json',
     '.github/workflows/ci.yml', '.github/workflows/build-windows.yml', '.github/workflows/build-linux.yml', '.github/actions/build-module/action.yml', '.github/workflows/publish-kernelsu.yml']],

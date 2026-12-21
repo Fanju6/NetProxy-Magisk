@@ -45,9 +45,8 @@
     <string name="subscriptions_read_failed">Não é possível ler as assinaturas</string>
     <string name="apps_read_failed">Não é possível ler a configuração de proxy de apps</string>
     <string name="app_name">NetProxy</string>
-    <string name="tray_show">Mostrar NetProxy</string>
-    <string name="tray_panel">Abrir painel web</string>
-    <string name="tray_exit">Sair do gerenciador</string>
+    <string name="tray_show">Abrir NetProxy</string>
+    <string name="tray_exit">Sair do NetProxy</string>
     <string name="settings">Configurações</string>
     <string name="about">Sobre</string>
     <string name="save_text">Salvar</string>
@@ -138,6 +137,7 @@
     <string name="node_link_empty">O link do nó não pode ficar vazio</string>
     <string name="node_added">Nó adicionado à configuração local</string>
     <string name="node_file_added">Nós do arquivo adicionados à configuração local</string>
+    <string name="node_file_invalid">Use um arquivo UTF-8. O pedido de importação não pode exceder 4 MiB.</string>
     <string name="node_deleted">Nó excluído</string>
     <string name="node_updated">Nó atualizado</string>
     <string name="node_delay">Latência do nó: %1$d ms</string>
@@ -181,9 +181,22 @@
     <string name="resource_deleted">Recurso excluído</string>
     <string name="subscription_update_sheet_all">Atualizando todas as assinaturas em sequência…</string>
     <string name="subscription_update_sheet_single">Baixando, convertendo e aplicando a assinatura…</string>
-    <string name="subscription_duration_days">%1$d dias</string>
-    <string name="subscription_duration_hours">%1$d horas</string>
-    <string name="subscription_duration_minutes">%1$d minutos</string>
+    <plurals name="duration_days">
+        <item quantity="one">%1$d dia</item>
+        <item quantity="other">%1$d dias</item>
+    </plurals>
+    <plurals name="duration_hours">
+        <item quantity="one">%1$d hora</item>
+        <item quantity="other">%1$d horas</item>
+    </plurals>
+    <plurals name="duration_minutes">
+        <item quantity="one">%1$d minuto</item>
+        <item quantity="other">%1$d minutos</item>
+    </plurals>
+    <plurals name="duration_seconds">
+        <item quantity="one">%1$d segundo</item>
+        <item quantity="other">%1$d segundos</item>
+    </plurals>
     <string name="subscription_interval_custom_seconds">Personalizado: %1$d s</string>
     <string name="subscription_editor_add_title">Adicionar assinatura por URL</string>
     <string name="subscription_editor_edit_title">Editar assinatura</string>

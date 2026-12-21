@@ -8,10 +8,10 @@ import (
 	"golang.zx2c4.com/wireguard/windows/tunnel/winipcfg"
 )
 
-func deviceIPv4(ctx context.Context) string {
+func deviceNetwork(ctx context.Context) (string, []string) {
 	adapters, err := winipcfg.GetAdaptersAddresses(windows.AF_INET, winipcfg.GAAFlagIncludeGateways)
 	if err != nil || ctx.Err() != nil {
-		return ""
+		return "", nil
 	}
 	var best lanIPv4
 	for _, a := range adapters {
@@ -23,7 +23,7 @@ func deviceIPv4(ctx context.Context) string {
 			best.considerAdapter(ip.Unmap(), len(a.PhysicalAddress()) > 0, a.FirstGatewayAddress != nil, a.Ipv4Metric)
 		}
 	}
-	return best.address
+	return best.address, nil
 }
 
 func (best *lanIPv4) considerAdapter(ip netip.Addr, hasMAC, gateway bool, metric uint32) {

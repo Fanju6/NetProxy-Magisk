@@ -11,6 +11,8 @@ import org.junit.Test
 import java.io.File
 
 class SingBoxSchemaValidatorTest {
+    private val schemaFile = File("../shared/src/commonMain/composeResources/files/sing-box.schema.json")
+
     private fun validator(schema: String) = SingBoxSchemaValidator(testEditorSchema(schema), localizedSchemaText("zh"))
 
     private val validator = validator(TEST_SCHEMA)
@@ -182,10 +184,6 @@ class SingBoxSchemaValidatorTest {
 
     @Test
     fun bundledSchemaSelectsLogicalDnsRuleByDiscriminator() = runBlocking {
-        val schemaFile = sequenceOf(
-            File("src/main/assets/sing-box.schema.json"),
-            File("android/src/main/assets/sing-box.schema.json"),
-        ).first(File::isFile)
         val bundledValidator = validator(schemaFile.readText())
 
         assertEquals(
@@ -302,10 +300,6 @@ class SingBoxSchemaValidatorTest {
 
     @Test
     fun bundledSingBoxSchemaValidatesConfigFragment() = runBlocking {
-        val schemaFile = sequenceOf(
-            File("src/main/assets/sing-box.schema.json"),
-            File("android/src/main/assets/sing-box.schema.json"),
-        ).first(File::isFile)
         val bundledValidator = validator(schemaFile.readText())
         val result = bundledValidator.validate(
             """
@@ -329,10 +323,6 @@ class SingBoxSchemaValidatorTest {
 
     @Test
     fun bundledSchemaScopesEbpfPrivateAddressToDataPlanes() = runBlocking {
-        val schemaFile = sequenceOf(
-            File("src/main/assets/sing-box.schema.json"),
-            File("android/src/main/assets/sing-box.schema.json"),
-        ).first(File::isFile)
         val bundledValidator = validator(schemaFile.readText())
 
         assertEquals(
@@ -402,10 +392,6 @@ class SingBoxSchemaValidatorTest {
 
     @Test
     fun bundledSchemaSupportsRef1ndExtensions() = runBlocking {
-        val schemaFile = sequenceOf(
-            File("src/main/assets/sing-box.schema.json"),
-            File("android/src/main/assets/sing-box.schema.json"),
-        ).first(File::isFile)
         val bundledValidator = validator(schemaFile.readText())
         val result = bundledValidator.validate(
             """
@@ -435,10 +421,6 @@ class SingBoxSchemaValidatorTest {
 
     @Test
     fun bundledSchemaOnlyUsesSupportedValidationKeywords() {
-        val schemaFile = sequenceOf(
-            File("src/main/assets/sing-box.schema.json"),
-            File("android/src/main/assets/sing-box.schema.json"),
-        ).first(File::isFile)
         val schema = singBoxSchemaJson.parseToJsonElement(schemaFile.readText()).jsonObject
 
         val unsupported = schema.validationKeywords() - SUPPORTED_SCHEMA_KEYWORDS
@@ -447,10 +429,6 @@ class SingBoxSchemaValidatorTest {
 
     @Test
     fun bundledSchemaValidatesAllStaticModuleDocuments() = runBlocking {
-        val schemaFile = sequenceOf(
-            File("src/main/assets/sing-box.schema.json"),
-            File("android/src/main/assets/sing-box.schema.json"),
-        ).first(File::isFile)
         val configFile = sequenceOf(
             File("../defaults/config/singbox/config.json"),
             File("../../defaults/config/singbox/config.json"),

@@ -3,7 +3,6 @@ package com.fanjv.netproxy.core.ui.component
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.text.intl.Locale
 import com.fanjv.netproxy.core.editor.input.plainText
 import com.fanjv.netproxy.core.editor.input.plainTextClipEntry
 import com.fanjv.netproxy.shared.resources.*
@@ -29,9 +28,6 @@ internal actual fun platformUiActions(): PlatformUiActions {
         )
     }
 }
-
-@Composable
-internal actual fun platformLocaleKey(): String = Locale.current.toLanguageTag()
 
 @Composable
 internal actual fun platformSystemLabel(action: String): String = stringResource(when (action) {

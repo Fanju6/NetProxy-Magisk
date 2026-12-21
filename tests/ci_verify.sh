@@ -21,12 +21,7 @@ mkdir -p "$BUILD_DIR"
 #######################################
 build_binaries() {
   printf '%s\n' '开始构建 netproxyd'
-  if [ "${NETPROXY_TELEMETRY_REQUIRED:-0}" = 1 ]; then
-    case "${POSTHOG_PROJECT_TOKEN:-}" in phc_*) ;; *) printf '%s\n' '缺少 PostHog Project Token' >&2; return 1 ;; esac
-    case "$POSTHOG_PROJECT_TOKEN" in *[!A-Za-z0-9_]*) printf '%s\n' '无效的 PostHog Project Token' >&2; return 1 ;; esac
-    [ "${#POSTHOG_PROJECT_TOKEN}" -gt 4 ] && [ "${#POSTHOG_PROJECT_TOKEN}" -le 256 ] || return 1
-    case "${POSTHOG_HOST:-}" in https://us.i.posthog.com|https://eu.i.posthog.com) ;; *) printf '%s\n' '无效的 PostHog ingestion host' >&2; return 1 ;; esac
-  fi
+  telemetry=$(node "$ROOT/.github/scripts/telemetry-flags.mjs")
   (
     cd "$NATIVE_DIR"
     go test ./...
@@ -37,7 +32,7 @@ build_binaries() {
     version="go$(awk '/^go / { sub(/\r$/, "", $2); print $2; exit }' go.mod)"
     GOTOOLCHAIN="$version" CC="$cc" CGO_ENABLED=1 GOOS=android GOARCH=arm64 go build \
       -trimpath -buildvcs=false -pgo=auto \
-      -ldflags="-s -w -buildid= -X main.version=v$(cat "$ROOT/VERSION") -X main.build=$(git rev-list --count HEAD) -X github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/telemetry.ProjectToken=${POSTHOG_PROJECT_TOKEN:-} -X github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/telemetry.IngestionHost=${POSTHOG_HOST:-}" \
+      -ldflags="-s -w -buildid= -X main.version=v$(cat "$ROOT/VERSION") -X main.build=$(git rev-list --count HEAD) $telemetry" \
       -o "$BUILD_DIR/netproxyd-android" \
       ./cmd/netproxyd
     info="$(go version -m "$BUILD_DIR/netproxyd-android")"

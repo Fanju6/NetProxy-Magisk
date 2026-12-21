@@ -25,7 +25,7 @@ data class InboundDraft(val partition: String, val snapshot: ConfigSnapshot)
 
 data class InboundUiState(
     val snapshot: InboundSnapshot? = null,
-    val choices: InboundChoices = InboundChoices(emptyList(), emptyList()),
+    val ruleSets: List<String> = emptyList(),
     val choicesError: Boolean = false,
     val isLoading: Boolean = false,
     val applyingField: String? = null,
@@ -74,13 +74,13 @@ class InboundViewModel(
             try {
                 val snapshot = repository.load()
                 val choices = try {
-                    repository.choices()
+                    repository.ruleSets()
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error
                     null
                 }
                 mutableState.update {
-                    it.copy(snapshot = snapshot, choices = choices ?: it.choices, choicesError = choices == null,
+                    it.copy(snapshot = snapshot, ruleSets = choices ?: it.ruleSets, choicesError = choices == null,
                         requiresReload = false, isLoading = false, failedDraft = null)
                 }
             } catch (error: Exception) {

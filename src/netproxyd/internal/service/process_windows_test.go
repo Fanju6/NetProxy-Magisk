@@ -21,7 +21,7 @@ func TestWindowsTracksAndStopsOnlyOwnedCore(t *testing.T) {
 	}
 	command := exec.Command(executable, "-test.run=^TestWindowsTracksAndStopsOnlyOwnedCore$")
 	command.Env = append(os.Environ(), "NETPROXY_TEST_CORE_CHILD=1")
-	if err := startOwnedCore(command); err != nil {
+	if err := startOwnedCore(command, func(*os.ProcessState) { t.Error("主动停止不应触发异常退出回调") }); err != nil {
 		t.Fatal(err)
 	}
 	pid := command.Process.Pid

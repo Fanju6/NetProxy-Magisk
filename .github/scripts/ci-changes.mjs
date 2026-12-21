@@ -15,11 +15,11 @@ export function classifyChanges(paths) {
   const scripts = paths.filter(path => path.startsWith('.github/scripts/'))
   const build = touches('.github/actions/', '.github/resources.json', '.github/workflows/ci.yml',
     '.github/workflows/build-windows.yml', '.github/workflows/build-linux.yml', '.github/workflows/build-module.yml', '.github/workflows/release.yml', '.github/workflows/publish-kernelsu.yml') ||
-    scripts.some(path => !path.endsWith('.test.mjs') && !/^\.github\/scripts\/(update-|render-update-report|check-ebpf-schema)/.test(path))
+    scripts.some(path => !path.endsWith('.test.mjs') && !/^\.github\/scripts\/(update-|render-update-report|check-ebpf-schema|telemetry-dashboard)/.test(path))
   const daemon = touches('src/netproxyd/')
   const shared = paths.some(path => /^src\/manager\/(?!android\/|web\/|desktop\/|shared\/src\/desktop)/.test(path))
   const android = build || daemon || shared || touches('src/manager/android/', 'src/defaults/config/', 'src/defaults/inbound/')
-  // Web 同时打包 Android 提供的 Schema、许可和图标。
+  // Web 同时打包 Android 提供的许可和图标。
   const web = shared || touches('src/manager/web/', 'src/manager/android/src/main/assets/',
     'src/manager/android/src/main/res/drawable-nodpi/netproxy_icon_artwork.png',
     'LICENSE', 'NOTICE', 'VERSION', '.github/actions/build-manager/',

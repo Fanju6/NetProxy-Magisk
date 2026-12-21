@@ -3,6 +3,7 @@ package com.fanjv.netproxy.core.module
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fanjv.netproxy.core.api.ApiConnection
+import com.fanjv.netproxy.core.api.ModuleApiException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,6 +47,8 @@ class HostAccessViewModel(
                 environment.availability()
             } catch (error: CancellationException) {
                 throw error
+            } catch (error: ModuleApiException) {
+                HostAvailability(if (error.resultCode == "api.unauthorized") ApiConnectionState.UNAUTHORIZED else ApiConnectionState.UNAVAILABLE)
             } catch (_: Exception) {
                 HostAvailability(ApiConnectionState.UNAVAILABLE)
             }

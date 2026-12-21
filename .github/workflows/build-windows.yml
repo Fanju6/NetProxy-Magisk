@@ -46,6 +46,10 @@ jobs:
 
       - name: 构建并检查 Windows 安装包
         if: inputs.installer
+        env:
+          NETPROXY_TELEMETRY_REQUIRED: '1'
+          POSTHOG_PROJECT_TOKEN: ${{ vars.POSTHOG_PROJECT_TOKEN }}
+          POSTHOG_HOST: ${{ vars.POSTHOG_HOST }}
         run: .\src\packaging\windows\package.ps1 -OutputDirectory windows-package
 
       - uses: actions/upload-artifact@v7

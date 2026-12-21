@@ -44,7 +44,8 @@ const get = (path, headers = {Authorization:'Bearer '+secret}) => fetch('http://
 assert.equal((await get('info', {})).status, 401)
 const {data} = await (await get('info')).json()
 assert.equal(data.platform,'linux')
-assert.deepEqual(data.capabilities, {inbound_backends:['tun'],app_proxy:false,network_matching:false,auto_start:true,tun_auto_redirect:true})
+assert.deepEqual(data.capabilities, {inbound_backends:['tun'],app_proxy:false,network_matching:false,auto_start:true,tun_auto_redirect:true,
+  tun_fields:['type','tag','auto_route','strict_route','address','interface_name','mtu','dns_mode','dns_address','udp_timeout','route_address','route_exclude_address','auto_redirect']})
 assert.equal((await get('app-policy')).status,404)
 assert.equal((await get('service')).status,200)
 assert.equal((await get('configs/inbound%2Ftun')).status,200)
@@ -54,6 +55,7 @@ const tun = JSON.parse(readFileSync('home/config/singbox/inbound.json')).tun
 assert.ok(tun.auto_route && tun.auto_redirect)
 JS
 "$host/bin/netproxyd" check
+test ! -e "$NETPROXY_HOME/data/telemetry/state.json"
 kill "$pid"
 wait "$pid"
 pid=

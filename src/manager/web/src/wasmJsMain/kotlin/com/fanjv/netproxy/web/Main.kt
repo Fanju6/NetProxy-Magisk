@@ -14,26 +14,20 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.window.ComposeViewport
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.fanjv.netproxy.ManagerSession
+import com.fanjv.netproxy.reportActions
+import com.fanjv.netproxy.feature.theme.presentation.storedTheme
 import com.fanjv.netproxy.NetProxyApp
 import com.fanjv.netproxy.core.api.BrowserModuleTransport
 import com.fanjv.netproxy.core.api.NetProxyApiClient
-import com.fanjv.netproxy.core.api.ModuleApiException
 import com.fanjv.netproxy.core.api.ApiConnection
 import com.fanjv.netproxy.core.api.ModuleDownloadTarget
 import com.fanjv.netproxy.core.module.HostAccessViewModel
 import com.fanjv.netproxy.core.module.HostAvailability
-import com.fanjv.netproxy.core.module.ApiConnectionState
 import com.fanjv.netproxy.core.module.HostEnvironment
-import com.fanjv.netproxy.core.ui.userMessage
-import com.fanjv.netproxy.feature.logs.presentation.LogReportActions
 import com.fanjv.netproxy.feature.proxy.presentation.PolicyDisplayPreferences
-import com.fanjv.netproxy.shared.resources.*
 import com.fanjv.netproxy.web.resources.Res as WebRes
 import com.fanjv.netproxy.web.resources.netproxy_ui
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.Font
-import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -42,8 +36,12 @@ fun main() {
         viewportContainerId = "netproxy",
         configure = { enableBrowserWindowInsets = true },
     ) {
-        val appearance = remember { browserThemeControls() }
-        val display = remember { PolicyDisplayPreferences(::readPolicyPreference, ::writePolicyPreference) }
+        val version = remember { clientVersion() }
+        val appearance = remember { storedTheme(readPreference("appearance")) { writePreference("appearance", it) } }
+        val display = remember { PolicyDisplayPreferences(
+            { key, fallback -> readPreference("node-display-$key")?.toIntOrNull() ?: fallback },
+            { key, value -> writePreference("node-display-$key", value.toString()) },
+        ) }
         val environment = remember { BrowserHostEnvironment() }
         val scope = rememberCoroutineScope()
         val access = remember { HostAccessViewModel(environment, scope) }
@@ -64,12 +62,12 @@ fun main() {
                     access = access,
                     appearance = appearance,
                     display = display,
-                    version = clientVersion(),
+                    version = version,
                     readConnection = { environment.connection },
                     filePicker = { nodes ->
                         { group -> chooseNodeFile { file -> nodes.importFile(group) { readNodeFile(file) } } }
                     },
-                    reportActions = { browserReportActions(api, it) },
+                    reportActions = { models.reportActions(session, version, it, ::ModuleDownloadTarget) },
                     textStyles = browserTextStyles(),
                     remote = true,
                 )
@@ -82,42 +80,20 @@ private class BrowserHostEnvironment : HostEnvironment {
     var transport by mutableStateOf(BrowserModuleTransport())
         private set
     var connection = ApiConnection.Default.let { default ->
-        runCatching { default.copy(address = readApiAddress() ?: default.address).validate() }.getOrDefault(default)
+        runCatching { default.copy(address = readPreference("api-address") ?: default.address).validate() }.getOrDefault(default)
     }
         private set
 
-    override suspend fun availability(): HostAvailability = try {
-        HostAvailability.fromInfo(transport.reconnect(connection))
-    } catch (error: ModuleApiException) {
-        HostAvailability(if (error.resultCode == "api.unauthorized") ApiConnectionState.UNAUTHORIZED else ApiConnectionState.UNAVAILABLE)
-    }
+    override suspend fun availability() = HostAvailability.fromInfo(transport.reconnect(connection))
 
     override suspend fun reconnect(candidate: ApiConnection): HostAvailability {
         val next = if (candidate == connection) transport else BrowserModuleTransport()
         val availability = HostAvailability.fromInfo(next.reconnect(candidate))
         connection = candidate
         transport = next
-        saveApiAddress(connection.address)
+        writePreference("api-address", connection.address)
         return availability
     }
-}
-
-@Composable
-private fun browserReportActions(api: NetProxyApiClient, feedback: (String, Boolean) -> Unit): LogReportActions {
-    val scope = rememberCoroutineScope()
-    val saved = stringResource(Res.string.log_saved)
-    return LogReportActions(save = {
-        scope.launch {
-            try {
-                api.download("/diagnostics/export", mapOf("manager_version" to clientVersion()), ModuleDownloadTarget("NetProxy_Logs.tar.gz"))
-                feedback(saved, false)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                feedback(error.userMessage(), true)
-            }
-        }
-    })
 }
 
 @Composable
@@ -143,22 +119,11 @@ private fun browserTextStyles(): top.yukonga.miuix.kmp.theme.TextStyles {
     }
 }
 
-@JsFun("""() => { try { return localStorage.getItem('netproxy-api-address'); } catch (_) { return null; } }""")
-private external fun readApiAddress(): String?
+@JsFun("""(key) => { try { return localStorage.getItem('netproxy-' + key); } catch (_) { return null; } }""")
+private external fun readPreference(key: String): String?
 
-@JsFun("""(address) => { try { localStorage.setItem('netproxy-api-address', address); } catch (_) {} }""")
-private external fun saveApiAddress(address: String)
-
-@JsFun("""(key, fallback) => {
-    try {
-        const value = localStorage.getItem('netproxy-node-display-' + key);
-        return value === null || !Number.isInteger(Number(value)) ? fallback : Number(value);
-    } catch (_) { return fallback; }
-}""")
-private external fun readPolicyPreference(key: String, fallback: Int): Int
-
-@JsFun("""(key, value) => { try { localStorage.setItem('netproxy-node-display-' + key, String(value)); } catch (_) {} }""")
-private external fun writePolicyPreference(key: String, value: Int)
+@JsFun("""(key, value) => { try { localStorage.setItem('netproxy-' + key, value); } catch (_) {} }""")
+private external fun writePreference(key: String, value: String)
 
 @JsFun("""() => document.querySelector('meta[name="netproxy-version"]')?.content ?? ''""")
 private external fun clientVersion(): String

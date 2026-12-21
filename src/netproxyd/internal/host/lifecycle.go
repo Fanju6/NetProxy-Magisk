@@ -84,7 +84,7 @@ func ManageService(ctx context.Context, options Options, action string) (Service
 
 	switch action {
 	case "start":
-		err = StartService(ctx, options)
+		err = startService(ctx, options, "manual")
 	case "stop":
 		transaction, markErr := markConfigApplyStopped(options)
 		err = StopService(ctx, options)
@@ -100,7 +100,7 @@ func ManageService(ctx context.Context, options Options, action string) (Service
 		}
 	case "restart":
 		if err = StopService(ctx, options); err == nil {
-			err = StartService(ctx, options)
+			err = startService(ctx, options, "restart")
 		}
 	case "reload":
 		err = ReloadService(ctx, options)
@@ -111,8 +111,8 @@ func ManageService(ctx context.Context, options Options, action string) (Service
 	return serviceResult(ctx, options, action)
 }
 
-// StartService 生成运行时配置，启动 sing-box，并在控制面及入站就绪后记录实例身份。
-func StartService(ctx context.Context, options Options) (err error) {
+// startService 生成运行时配置，启动 sing-box，并在控制面及入站就绪后记录实例身份。
+func startService(ctx context.Context, options Options, trigger string) error {
 	if err := validateLifecycleOptions(options); err != nil {
 		return err
 	}
@@ -166,43 +166,72 @@ func StartService(ctx context.Context, options Options) (err error) {
 	}
 
 	logService(options, "INFO", "service.start", "started", "启动 sing-box 服务")
-	if err := writeServiceState(options.StateFile, "preparing", 0, 0, 0, ""); err != nil {
-		return err
-	}
-	prepared, err := Prepare(ctx, options)
-	if err != nil {
-		return failServiceStart(options, 0, 0, "service.prepare_failed", "运行时配置生成失败", err)
-	}
-	if err := checkPreparedConfiguration(ctx, options, prepared); err != nil {
-		return failServiceStart(options, 0, 0, "service.config_invalid", "", err)
-	}
-	return startPreparedService(ctx, options, prepared)
+	return startCore(ctx, options, trigger, PrepareResult{})
 }
 
-// 事务内只启动已经准备好的快照，不恢复或重建正在应用的 journal。
-func startPreparedService(ctx context.Context, options Options, prepared PrepareResult) (err error) {
+// 恢复或重载已有快照时，不能重新生成配置或重入事务。
+func startCore(ctx context.Context, options Options, trigger string, prepared PrepareResult) (err error) {
+	attemptedAt := time.Now()
+	stage := "state"
+	defer func() {
+		if ctx.Err() == nil {
+			_ = options.Telemetry.RecordStart(time.Now(), time.Since(attemptedAt), trigger, prepared.Backend, stage, err == nil)
+		}
+	}()
+	if prepared.Config == "" {
+		if trigger != "config" {
+			if err := writeServiceState(options.StateFile, "preparing", 0, 0, 0, ""); err != nil {
+				return err
+			}
+		}
+		stage = "prepare"
+		prepared, err = Prepare(ctx, options)
+		if err != nil {
+			if trigger == "config" {
+				return err
+			}
+			return failServiceStart(options, 0, 0, "service.prepare_failed", "运行时配置生成失败", err)
+		}
+		stage = "check"
+		if err := checkPreparedConfiguration(ctx, options, prepared); err != nil {
+			if trigger == "config" {
+				return err
+			}
+			return failServiceStart(options, 0, 0, "service.config_invalid", "", err)
+		}
+	}
 	options.networkEvaluation = prepared.Network
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	stage = "launch"
 	command, logFile, err := newSingBoxCommand(options, prepared)
 	if err != nil {
 		return failServiceStart(options, 0, 0, "service.launch_failed", "无法打开内核日志", err)
 	}
 	checkpoint := checkpointCoreLog(logFile.Name())
-	attemptedAt := time.Now()
-	stage := "launch"
-	defer func() {
-		if ctx.Err() == nil {
-			_ = options.Telemetry.RecordStart(time.Now(), time.Since(attemptedAt), stage, err == nil)
+	stateFile, reporter, launchedAt := options.StateFile, options.Telemetry, time.Now()
+	if err := startServiceCommand(command, func(status *os.ProcessState) {
+		if reporter == nil || status == nil {
+			return
 		}
-	}()
-	if err := startServiceCommand(command); err != nil {
+		state, err := ReadServiceState(stateFile)
+		if err != nil || !unexpectedExit(state, status.Pid()) {
+			return
+		}
+		kind := "error"
+		if status.Success() {
+			kind = "clean"
+		} else if !status.Exited() {
+			kind = "signal"
+		}
+		now := time.Now()
+		_ = reporter.RecordExit(now, now.Sub(launchedAt), state.ActiveBackend, kind)
+	}); err != nil {
 		_ = logFile.Close()
 		return failServiceStart(options, 0, 0, "service.launch_failed", "sing-box 进程启动失败", err)
 	}
 	pid := command.Process.Pid
-	releaseServiceCommand(command)
 	stage = "cgroup"
 	if err := ensureSingBoxRootCgroup(pid); err != nil {
 		_ = logFile.Close()
@@ -233,6 +262,11 @@ func startPreparedService(ctx context.Context, options Options, prepared Prepare
 	}
 	logService(options, "INFO", "service.start", "success", "sing-box 已就绪，后端 %s，PID %d，耗时 %d ms", prepared.Backend, pid, time.Since(attemptedAt).Milliseconds())
 	return nil
+}
+
+// 只认已就绪的当前子进程。准备、停止、重载和状态缺失不算异常退出。
+func unexpectedExit(state ServiceState, pid int) bool {
+	return pid > 0 && state.PID == int64(pid) && state.State == "ready" && state.ReadyAt > 0
 }
 
 // StopService 终止 sing-box 并清理所有可重建运行时配置。
@@ -322,7 +356,7 @@ func reloadWithTransaction(ctx context.Context, options Options) error {
 	if err != nil {
 		return errors.Join(err, transaction.rollback())
 	}
-	if err := reloadPreparedService(ctx, options, prepared, previous); err != nil {
+	if err := reloadPreparedService(ctx, options, prepared, previous, "config"); err != nil {
 		return rollbackConfigApply(options, transaction, err)
 	}
 	if err := transaction.commit(); err != nil {
@@ -336,7 +370,7 @@ func reloadAppliedConfig(ctx context.Context, options Options) error {
 	if err != nil {
 		return err
 	}
-	return reloadPreparedService(ctx, options, prepared, previous)
+	return reloadPreparedService(ctx, options, prepared, previous, "config")
 }
 
 func prepareReload(ctx context.Context, options Options) (PrepareResult, int64, error) {
@@ -353,14 +387,7 @@ func prepareReload(ctx context.Context, options Options) (PrepareResult, int64, 
 }
 
 func startAppliedConfig(ctx context.Context, options Options) error {
-	prepared, err := Prepare(ctx, options)
-	if err != nil {
-		return err
-	}
-	if err := checkPreparedConfiguration(ctx, options, prepared); err != nil {
-		return err
-	}
-	return startPreparedService(ctx, options, prepared)
+	return startCore(ctx, options, "config", PrepareResult{})
 }
 
 func reloadConfigSnapshot(ctx context.Context, options Options, journal configApplyJournal) error {
@@ -369,16 +396,16 @@ func reloadConfigSnapshot(ctx context.Context, options Options, journal configAp
 		return fmt.Errorf("旧运行时配置快照不可用: %w", err)
 	}
 	if !service.ProcessRunning(options.SingBoxPath) {
-		return startPreparedService(ctx, options, prepared)
+		return startCore(ctx, options, "recovery", prepared)
 	}
 	previous, err := serviceStartedAtMillis(ctx, options)
 	if err != nil {
 		return readyFailure(err)
 	}
-	return reloadPreparedService(ctx, options, prepared, previous)
+	return reloadPreparedService(ctx, options, prepared, previous, "recovery")
 }
 
-func reloadPreparedService(ctx context.Context, options Options, prepared PrepareResult, oldStartedAtMillis int64) error {
+func reloadPreparedService(ctx context.Context, options Options, prepared PrepareResult, oldStartedAtMillis int64, trigger string) error {
 	options.networkEvaluation = prepared.Network
 	state, _ := ReadServiceState(options.StateFile)
 	pid := service.FindProcess(options.SingBoxPath, int(state.PID))
@@ -389,7 +416,7 @@ func reloadPreparedService(ctx context.Context, options Options, prepared Prepar
 		if err := terminateService(options, pid); err != nil {
 			return err
 		}
-		return startPreparedService(ctx, options, prepared)
+		return startCore(ctx, options, trigger, prepared)
 	}
 	oldStartedAt := oldStartedAtMillis / 1000
 	if err := writeServiceState(options.StateFile, "starting", int64(pid), oldStartedAt, 0, ""); err != nil {
@@ -491,7 +518,10 @@ func InitializeHost(ctx context.Context, options Options, reason string) error {
 		start = config.AutoStart
 	}
 	if start && !service.ProcessRunning(options.SingBoxPath) {
-		return StartService(ctx, options)
+		if reason == "resume" {
+			reason = "recovery"
+		}
+		return startService(ctx, options, reason)
 	}
 	return nil
 }

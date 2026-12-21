@@ -83,6 +83,16 @@ JavaScript 脚本必须配备 `*.test.mjs`，在 `npm run check` 中执行。
 
 CI 并行构建模块内容、Android 管理器和 Web 面板。Android 按变更范围在同一次 Gradle 调用中执行 Android 单元测试、Lint 和 Release 构建，并启用构建缓存。管理器任务同时构建框架辅助 DEX；模块汇合 APK、DEX 和 Web 面板，文档站 `/panel/` 复用同次构建的面板。管理器 APK 使用 GitHub Secrets 提供的固定密钥签名，发布阶段仅将其追加到标准包，不重复编译或压缩；该 APK 和签名材料不提交到仓库。Android 源码改动会同时触发模块重打包。CI 管理器版本带提交短哈希，不显示安装来源或签名警告；使用同一固定密钥的后续构建可以覆盖升级。构建需要 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS` 和 `ANDROID_KEY_PASSWORD`，纯验证任务不需要签名材料。修改 Android 源码仍需在提交前完成本地构建；涉及 Root、模块命令、快捷设置磁贴、多用户与应用分身、Navigation 动画或 eBPF 时还需真机验证。
 
+## 设备统计与面板
+
+官方构建通过 `.github/scripts/telemetry-flags.mjs` 统一注入项目写入令牌、采集地址、分发渠道与内置 sing-box 版本。只使用仓库变量 `POSTHOG_PROJECT_TOKEN` 和 `POSTHOG_HOST`，不使用个人管理密钥。普通本地构建和 PR 不接收正式参数。测试只使用本机模拟服务和匿名样本。
+
+运行 `node .github/scripts/telemetry-dashboard.mjs` 输出 PostHog 的 `create_from_template_json` 请求体，不执行网络操作。维护者可在授权后向项目的 `POST /api/projects/{project_id}/dashboards/create_from_template_json/` 提交一次，创建新的非公开仪表盘，不覆盖旧版。导入模板编辑器时仅取其中的 `template` 对象。
+
+- 项目时区使用 Asia/Shanghai。四个固定窗口按活跃事件去重，其他图表默认 30 天，使用仪表盘时间和事件属性筛选器（`platform`、`version`）。仅旧活跃事件按 Android、`module_version` 解释；筛选 V9 属性会排除旧数据。
+- 旧版不参加启动指标。比较启动耗时须区分触发方式：常规启动包含配置生成、校验；使用已准备快照的重载与恢复从启动快照计时。功能按设备最近一次有效日活快照计数，并非实时状态。
+- 逐项验证查询与样本，再检查公开分享仅含汇总结果。经授权后将 `docs/statistics.md` 中的独立链接和 iframe 一起切到新的公开地址。不要把项目管理密钥、事件明细或设备标识写入文档站。
+
 ## KernelSU 分发
 
 源码和 nightly 保留在本仓库；正式模块通过 [NetProxy-Releases](https://github.com/Fanju6/NetProxy-Releases) 的不可变 Release 提供给 KernelSU Modules。展示信息维护在根目录 `module.yaml`、`.github/kernelsu/README.md` 和图标中；官方发布 Action 只同步这些文件，不同步源码。

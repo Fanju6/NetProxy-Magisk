@@ -21,6 +21,7 @@ $env:GOARCH = 'amd64'
 $env:GOAMD64 = 'v1'
 $env:CGO_ENABLED = '0'
 $resources = Get-Content "$root/.github/resources.json" -Raw | ConvertFrom-Json
+$telemetry = Invoke-Build node @("$root/.github/scripts/telemetry-flags.mjs")
 $coreVersion = $resources.singBox.currentVersion
 $version = (Get-Content "$root/VERSION" -Raw).Trim()
 if ($version -notmatch '^\d+\.\d+\.\d+(-[A-Za-z0-9.-]+)?$') { throw "Invalid package version: $version" }
@@ -65,7 +66,7 @@ New-Item -Path $bin -ItemType Directory -Force | Out-Null
 Copy-Item -LiteralPath "$root/src/defaults" -Destination $defaults -Recurse
 Remove-Item -LiteralPath "$defaults/inbound/android.json", "$defaults/inbound/linux.json"
 
-Invoke-Build go @('-C', $daemon, 'build', '-mod=readonly', '-trimpath', '-ldflags', "-s -w -X main.version=v$version -X main.build=$build", '-o', "$bin/netproxyd.exe", './cmd/netproxyd')
+Invoke-Build go @('-C', $daemon, 'build', '-mod=readonly', '-trimpath', '-ldflags', "-s -w -X main.version=v$version -X main.build=$build $telemetry", '-o', "$bin/netproxyd.exe", './cmd/netproxyd')
 $coreModule = Invoke-Build go @('-C', $daemon, 'mod', 'download', '-json', "github.com/$($resources.singBox.repo)@$coreVersion") | ConvertFrom-Json
 $core = $coreModule.Dir
 $tags = ($resources.singBox.buildTags | Where-Object { $_ -ne 'with_ebpf' }) -join ','

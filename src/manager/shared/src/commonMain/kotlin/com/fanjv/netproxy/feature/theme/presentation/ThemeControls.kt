@@ -2,6 +2,14 @@ package com.fanjv.netproxy.feature.theme.presentation
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.json.Json
+
+private val themeJson = Json { ignoreUnknownKeys = true }
+
+fun storedTheme(saved: String?, write: (String) -> Unit): ThemeControls {
+    val initial = saved?.let { runCatching { themeJson.decodeFromString<ThemeUiState>(it) }.getOrNull() }
+    return ThemeControls(initial ?: ThemeUiState()) { write(themeJson.encodeToString(it)) }
+}
 
 class ThemeControls(initial: ThemeUiState, private val save: (ThemeUiState) -> Unit) {
     private val current = MutableStateFlow(initial.copy(pageScale = initial.pageScale.validScale()))

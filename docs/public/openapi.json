@@ -3470,6 +3470,7 @@
           "instance_id": { "type": "string" },
           "pid": { "type": "integer" },
           "platform": { "type": "string" },
+          "interfaces": { "type": "array", "items": { "type": "string" }, "description": "Android 宿主入站过滤可选的网络接口名称；不可用时省略。" },
           "device_ipv4": {
             "type": "string",
             "format": "ipv4",
@@ -3484,7 +3485,8 @@
               "app_proxy": { "type": "boolean" },
               "network_matching": { "type": "boolean" },
               "auto_start": { "type": "boolean" },
-              "tun_auto_redirect": { "type": "boolean" }
+              "tun_auto_redirect": { "type": "boolean" },
+              "tun_fields": { "type": "array", "items": { "type": "string" }, "uniqueItems": true, "minItems": 1, "description": "受管 TUN 允许的字段。省略表示不额外限制内核原生字段。" }
             }
           },
           "memory": { "$ref": "#/components/schemas/Memory" }

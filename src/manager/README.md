@@ -5,7 +5,7 @@
 ## 获取应用
 
 - Debian / Ubuntu x64 使用 [DEB 安装包](desktop/README.md)，由 systemd 管理后台。
-- Windows 11 x64 使用 [MSI 安装包](desktop/README.md)，内置运行时和核心。浏览器访问[管理面板](https://www.netproxy.store/panel/)连接 Android 模块或同机 Windows / Linux 服务。
+- Windows 11 x64 使用 [MSI 安装包](desktop/README.md)，内置运行时和核心。
 - 从 [Releases](https://github.com/Fanju6/NetProxy-Magisk/releases) 下载模块包获取管理器。
 - 每个 Release 与 CI 模块包都包含管理器 APK；刷入时可选择安装或更新，也可跳过。
 
@@ -84,7 +84,7 @@ cd src/manager
 
 ## Web 管理器
 
-模块包的 `webroot/index.html` 是 KernelSU 的内置入口；联网浏览器可打开[在线管理面板](https://www.netproxy.store/panel/)。两处均使用下述 Wasm 生产构建，通过同一 REST API 和 SSE 连接模块，不通过 Root Shell 转发。
+模块包的 `webroot/index.html` 是 KernelSU 的内置入口；浏览器也可使用独立部署的在线管理面板。两处均使用下述 Wasm 生产构建，通过同一 REST API 和 SSE 连接模块，不通过 Root Shell 转发。
 
 Web 和 Android 共用仪表盘、代理、资源、设置、入站、应用代理、代理规则、外观、日志、关于和 JSON 编辑器。Web 的应用清单及图标来自所连接的模块；入站接口名可手动输入，不读取浏览器所在设备的网卡。外观偏好各平台独立保存。Web 下载脱敏诊断包，Android 继续提供系统保存和分享。
 

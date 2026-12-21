@@ -67,8 +67,15 @@ assert_contains "$BUILD_ACTION" "hashFiles('src/netproxyd/go.sum')"
 assert_not_contains "$PR_VERIFY_WORKFLOW" 'ANDROID_KEYSTORE_BASE64'
 assert_not_contains "$PR_VERIFY_WORKFLOW" 'TG_BOT_TOKEN'
 assert_contains "$VERIFY_SCRIPT" '-ldflags="-s -w -buildid='
-assert_contains "$VERIFY_SCRIPT" 'internal/telemetry.ProjectToken=${POSTHOG_PROJECT_TOKEN:-}'
-assert_contains "$VERIFY_SCRIPT" 'internal/telemetry.IngestionHost=${POSTHOG_HOST:-}'
+for script in "$VERIFY_SCRIPT" "$ROOT/src/packaging/linux/package.sh" "$ROOT/src/packaging/windows/package.ps1"; do
+  assert_contains "$script" 'telemetry-flags.mjs'
+  assert_contains "$script" 'main.build='
+  assert_contains "$script" ' $telemetry"'
+done
+for target in linux windows; do
+  assert_contains "$ROOT/.github/workflows/build-$target.yml" 'vars.POSTHOG_PROJECT_TOKEN'
+  assert_contains "$ROOT/.github/workflows/build-$target.yml" 'vars.POSTHOG_HOST'
+done
 assert_contains "$BUILD_ACTION" "NETPROXY_TELEMETRY_REQUIRED: '1'"
 assert_contains "$BUILD_ACTION" 'POSTHOG_PROJECT_TOKEN: ${{ inputs.posthog-project-token }}'
 assert_contains "$BUILD_ACTION" 'POSTHOG_HOST: ${{ inputs.posthog-host }}'

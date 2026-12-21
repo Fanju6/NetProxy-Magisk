@@ -34,7 +34,7 @@ class NetProxyViewModelFactory(
     api: NetProxyApiClient,
     scope: CoroutineScope,
     private val delays: PolicyDelayStore? = null,
-    private val logs: ModuleLogRepository = ModuleLogRepository(api),
+    internal val logs: ModuleLogRepository = ModuleLogRepository(api),
 ) {
     private val failures = Channel<Exception>(Channel.CONFLATED)
     internal val saveFailures = failures.receiveAsFlow()

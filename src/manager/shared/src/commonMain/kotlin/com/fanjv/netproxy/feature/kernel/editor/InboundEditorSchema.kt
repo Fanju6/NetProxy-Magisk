@@ -18,9 +18,15 @@ fun editorSchema(root: JsonObject, documentId: String, capabilities: HostCapabil
             it.jsonObject["properties"]?.jsonObject?.get("type")?.jsonObject?.get("const") == JsonPrimitive(type)
         }
         check(index >= 0) { "内置 Schema 缺少 $type 入站" }
+        val allowed = capabilities?.tunFields
+        val native = if (type == "tun" && allowed != null) {
+            val variant = variants[index].jsonObject
+            val fields = variant.getValue("properties").jsonObject.filterKeys { it in allowed }
+            JsonObject(variant + ("properties" to JsonObject(fields)))
+        } else buildJsonObject { put("\$ref", "#/\$defs/Inbound/oneOf/$index") }
         return buildJsonObject {
             put("allOf", JsonArray(listOf(
-                buildJsonObject { put("\$ref", "#/\$defs/Inbound/oneOf/$index") },
+                native,
                 buildJsonObject {
                     put("type", "object")
                     put("properties", buildJsonObject {
@@ -30,8 +36,16 @@ fun editorSchema(root: JsonObject, documentId: String, capabilities: HostCapabil
                             if (capabilities?.tunAutoRedirect != false) put("auto_redirect", buildJsonObject { put("const", true) })
                         }
                     })
-                    put("required", JsonArray((if (type == "tun") listOf("type", "tag", "auto_route", "address") + if (capabilities?.tunAutoRedirect == false) emptyList() else listOf("auto_redirect")
-                        else listOf("type", "tag")).map(::JsonPrimitive)))
+                    val required = buildList {
+                        add("type")
+                        add("tag")
+                        if (type == "tun") {
+                            add("auto_route")
+                            add("address")
+                            if (capabilities?.tunAutoRedirect != false) add("auto_redirect")
+                        }
+                    }
+                    put("required", JsonArray(required.map(::JsonPrimitive)))
                 }
             )))
         }

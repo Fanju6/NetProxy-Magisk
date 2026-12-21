@@ -56,9 +56,11 @@ Android、Windows、Linux 和 [Web 面板](https://www.netproxy.store/panel/) �
 
 ## 安装与开始使用
 
+官方发布包和 nightly 的三端后台默认发送假名化设备活跃、功能设置和核心稳定性统计，不提供关闭开关。安装前请阅读[采集范围与隐私政策](https://www.netproxy.store/privacy)。
+
 管理 API 默认仅监听本机，使用公开密钥 `NETPROXY` 并允许任意网页来源。建议更换独立密钥并限制[允许的来源](https://www.netproxy.store/config/http-api)，尤其是在多用户设备上。
 
-**V8 和 V9 Alpha 1–3 用户请先备份并卸载旧版，再全新安装。** Android 卸载模块后请重启。Windows 从用户级后台切换到系统服务也需全新安装，不迁移旧数据。
+**从 V8 升级到 V9 需要全新安装。** 请先备份节点和订阅，卸载旧模块与管理器，重启 Android 设备后再安装新版。
 
 ### Windows 11 x64
 

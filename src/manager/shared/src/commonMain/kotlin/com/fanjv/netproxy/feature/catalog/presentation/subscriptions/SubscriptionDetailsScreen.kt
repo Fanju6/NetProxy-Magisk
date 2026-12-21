@@ -1,5 +1,6 @@
 package com.fanjv.netproxy.feature.catalog.presentation.subscriptions
 
+import com.fanjv.netproxy.core.ui.formatInterval
 import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.Share
 import androidx.compose.ui.platform.LocalClipboard
@@ -262,7 +263,7 @@ private fun ResourceSummaryCard(group: CatalogGroupSummary) {
             }
             Text(
                 text = if (isSubscription && group.autoUpdate) {
-                    stringResource(Res.string.subscription_summary, group.nodeCount, formatDuration(group.updateInterval))
+                    stringResource(Res.string.subscription_summary, group.nodeCount, formatInterval(group.updateInterval))
                 } else {
                     stringResource(Res.string.subscription_node_count, group.nodeCount)
                 },
@@ -285,15 +286,4 @@ private fun ResourceSummaryCard(group: CatalogGroupSummary) {
             }
         }
     }
-}
-
-@Composable
-private fun formatDuration(seconds: Long): String = when {
-    seconds % 86400L == 0L ->
-        stringResource(Res.string.subscription_duration_days, seconds / 86400L)
-
-    seconds % 3600L == 0L ->
-        stringResource(Res.string.subscription_duration_hours, seconds / 3600L)
-
-    else -> stringResource(Res.string.subscription_duration_minutes, seconds / 60L)
 }

@@ -4,43 +4,16 @@
 
 ## 版本 9.0.0-alpha.5（预发布）
 
-- 新增 Linux x64 实验性支持，Debian / Ubuntu 可使用 DEB 安装共享桌面管理器和 systemd 后台。
-- Windows 改用系统服务，支持开机自启，不再由管理器请求提权。旧版 Windows 用户请先备份并卸载；新目录 `%ProgramData%\NetProxy` 不迁移旧数据。
-- Windows 和 Linux 支持托盘驻留及同机在线面板，退出管理器不停止代理。
-- 三端管理 API 默认使用本机 `9090`、公开密钥 `NETPROXY` 和任意网页来源。建议更换密钥并限制来源。桌面端不再读取宿主凭据，旧配置用户请在「重新连接」中填写原密钥。
-- Linux 支持 TUN 和开机自启。应用代理、Wi-Fi 策略和 eBPF 仅在 Android 提供。
-- 从 V8 或 V9 Alpha 1–3 切换时仍需备份并卸载旧版，执行全新安装。
+**从 V8 升级到 V9 需要[全新安装](https://www.netproxy.store/guide/installation)。** 请先备份节点和订阅，卸载旧模块与管理器，重启 Android 设备后再安装新版。
 
-## 版本 9.0.0-alpha.4（预发布）
-
-**破坏性更新：请先备份、卸载旧版，再[全新安装](https://www.netproxy.store/guide/installation)。** 不迁移 V8 和 V9 Alpha 1–3 数据。Android 卸载后重启，Windows 需移走残留的 `%LOCALAPPDATA%\NetProxy`。
-
-- 程序与用户数据分离。Android 数据改存于 `/data/adb/netproxy`，Windows 继续使用 `%LOCALAPPDATA%\NetProxy`。
-- 统一默认配置、首次初始化与规则资源。宿主设置改为 `config/netproxy.json`；删除默认本地分组后，重启或升级不会重建。
-- 管理器按宿主报告的能力显示功能。配置目标由 `module` 改为 `netproxy`，`/info` 的 `capabilities` 改为对象，请同步升级客户端。
-
-## 版本 9.0.0-alpha.3（预发布）
-
-- Windows 启动器、窗口与快捷方式统一使用 NetProxy 名称和图标。取消管理员授权后可在管理器中重试连接。
-- 修复首次连接时短暂误报服务已停止，以及 Windows 仪表盘将 TUN 地址显示为内网 IP 的问题。
-- Android、Web 与 Windows 统一使用 Miuix 图标，移除冗余图标依赖，缩小 Windows 安装包。
-- 测试版和正式版同步提供 Android 模块 ZIP 与 Windows x64 安装包 MSI。
-
-## 版本 9.0.0-alpha.2（预发布）
-
-- 新增 Windows 11 x64 管理器，复用 Android 与 Web 的 MIUIX 页面、业务逻辑和 JSON 编辑器。MSI 内置 Java 运行时、netproxyd、锁定版 sing-box 与默认规则。
-- Windows 只使用 TUN 接管流量，不提供 eBPF、Android 应用代理或系统代理。主配置保留独立的本机 mixed 入站；TUN 由用户在仪表盘开启。
-- 管理器通过回环 REST 与 SSE 连接 Windows 宿主，仅宿主需要管理员权限。修复重启宿主后残留的旧启动失败提示，以及核心运行时被 SSE 误报为已退出的问题。
-
-## 版本 9.0.0-alpha.1（预发布）
-
-- Android 与 Web 共用 MIUIX 界面、导航、业务逻辑和 JSON 编辑器。宽屏适配平板和桌面，子页保留玻璃侧栏。
-- KernelSU 可从模块内置 WebUI 打开管理面板；浏览器可访问[在线管理面板](https://www.netproxy.store/panel/)。Web 记住已验证的 API 地址，自定义密钥仅保留在页面会话内。
-- 管理 API 的服务状态与流量事件使用可空的 `memory_percent`，不再返回旧的核心内存字节字段；`/info` 可提供设备内网 IPv4。建议同步升级模块和客户端。
-- 统一 Android 与 Web 的本地分组和订阅详情页。外观预览随窗口宽度展示底部导航或侧栏和顶部导航。
-- 仪表盘统一从模块读取设备内网 IPv4。修复 KernelSU 内嵌 WebUI 首次打开时需要点击页面才加载数据和导航的问题。
-- 修复 JSON 编辑器弹窗的圆角描边，协调日志跳转与顶栏折叠动画。
-- 本版仅供尝鲜。Web 需要支持 WasmGC 的浏览器或 WebView。跨设备仅在可信网络使用 HTTP API，配置明确的来源和独立密钥，不开放公网访问。
+- 新增 Windows 11 x64 安装包（MSI）与实验性 Linux x64 安装包（Debian / Ubuntu DEB），内置管理器、运行时、netproxyd、sing-box 和默认规则。
+- Windows 系统服务和 Linux systemd 负责运行后台。桌面端支持 TUN、开机自启和托盘驻留。退出管理器不会停止代理。eBPF、分应用代理和 Wi-Fi 策略仅在 Android 提供。
+- Android、Windows、Linux 和 Web 共用 Miuix 界面、导航与 JSON 编辑器，支持宽屏侧栏和顶部导航。统一订阅和本地分组的资源详情页，优化日志跳转和顶栏折叠动画。
+- KernelSU 可打开模块内置 WebUI；支持 WasmGC 的浏览器可访问[在线管理面板](https://www.netproxy.store/panel/)。浏览器记住已验证的地址，自定义密钥仅保留在当前页面会话。
+- 程序与用户数据分离，Android 数据目录为 `/data/adb/netproxy`。统一默认配置、规则资源与首次初始化，删除默认本地分组后不会自动重建。
+- 三端管理 API 默认监听 `127.0.0.1:9090`，使用公开密钥 `NETPROXY` 并允许任意网页来源。建议更换独立密钥并限制来源，不开放公网访问。
+- 宿主配置目标由 `module` 改为 `netproxy`，`/info` 提供平台能力对象和内网 IPv4。服务状态及流量事件改用可空的 `memory_percent`，不再返回旧的核心内存字节字段。请同步升级客户端。
+- 设备统计扩展到 Windows、Linux，增加功能设置、启动阶段和意外退出统计。官方构建默认开启，不提供关闭开关，详见[隐私政策](https://www.netproxy.store/privacy)。
 
 ## 版本 8.9.4
 

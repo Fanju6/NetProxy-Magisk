@@ -15,20 +15,21 @@ import (
 
 var ownedCore struct {
 	sync.Mutex
-	process *os.Process
-	path    string
-	job     windows.Handle
+	process  *os.Process
+	path     string
+	job      windows.Handle
+	stopping bool
 }
 
 // StartOwnedCore keeps the process handle and couples the adapter's lifetime to netproxyd.
-func StartOwnedCore(command *exec.Cmd) error {
+func StartOwnedCore(command *exec.Cmd, exited func(*os.ProcessState)) error {
 	if !windows.GetCurrentProcessToken().IsElevated() {
 		return errors.New("Windows TUN 需要由 NetProxy 系统服务运行")
 	}
-	return startOwnedCore(command)
+	return startOwnedCore(command, exited)
 }
 
-func startOwnedCore(command *exec.Cmd) error {
+func startOwnedCore(command *exec.Cmd, exited func(*os.ProcessState)) error {
 	ownedCore.Lock()
 	defer ownedCore.Unlock()
 	if ownedCore.process != nil {
@@ -67,7 +68,12 @@ func startOwnedCore(command *exec.Cmd) error {
 		ownedCore.Lock()
 		_ = windows.CloseHandle(job)
 		ownedCore.process, ownedCore.path, ownedCore.job = nil, "", 0
+		stopping := ownedCore.stopping
+		ownedCore.stopping = false
 		ownedCore.Unlock()
+		if !stopping && exited != nil {
+			exited(command.ProcessState)
+		}
 	}()
 	return nil
 }
@@ -88,8 +94,14 @@ func SignalOwnedCore(pid int, force bool) error {
 	if ownedCore.process == nil || ownedCore.process.Pid != pid {
 		return nil
 	}
+	var err error
 	if force {
-		return windows.TerminateJobObject(ownedCore.job, 1)
+		err = windows.TerminateJobObject(ownedCore.job, 1)
+	} else {
+		err = windows.GenerateConsoleCtrlEvent(windows.CTRL_BREAK_EVENT, uint32(pid))
 	}
-	return windows.GenerateConsoleCtrlEvent(windows.CTRL_BREAK_EVENT, uint32(pid))
+	if err == nil {
+		ownedCore.stopping = true
+	}
+	return err
 }

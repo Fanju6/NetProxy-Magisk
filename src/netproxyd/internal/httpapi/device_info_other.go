@@ -9,14 +9,18 @@ import (
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/worker"
 )
 
-func deviceIPv4(ctx context.Context) string {
+func deviceNetwork(ctx context.Context) (string, []string) {
 	active, _ := worker.ReadActiveNetworkInterface(ctx)
 	if ctx.Err() != nil {
-		return ""
+		return "", nil
 	}
 	interfaces, err := net.Interfaces()
 	if err != nil {
-		return ""
+		return "", nil
 	}
-	return selectDeviceIPv4(interfaces, active, (*net.Interface).Addrs)
+	names := make([]string, 0, len(interfaces))
+	for _, iface := range interfaces {
+		names = append(names, iface.Name)
+	}
+	return selectDeviceIPv4(interfaces, active, (*net.Interface).Addrs), names
 }

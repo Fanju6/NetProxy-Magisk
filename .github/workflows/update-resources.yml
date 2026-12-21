@@ -139,7 +139,7 @@ jobs:
 
           install -m 0755 .sing-box-source/sing-box "$SING_BOX_TARGET"
           install -m 0644 .sing-box-source/docs/schema.json \
-            src/manager/android/src/main/assets/sing-box.schema.json
+            src/manager/shared/src/commonMain/composeResources/files/sing-box.schema.json
           # 外部编辑器读取发布标签下的 Schema，不能指向滚动开发分支。
           git -C .sing-box-source cat-file -e HEAD:docs/schema.json
           OLD_SIZE="$old_size" node .github/scripts/update-resources.mjs kernel

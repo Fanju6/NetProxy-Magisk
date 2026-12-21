@@ -433,7 +433,7 @@ class InboundViewModelTest {
         choicesGate!!.countDown()
         vm.loaded()
         assertFalse(vm.state.value.isInitialLoading)
-        assertEquals(listOf("private"), vm.state.value.choices.ruleSets)
+        assertEquals(listOf("private"), vm.state.value.ruleSets)
         assertTrue(vm.state.value.editable)
     }
 

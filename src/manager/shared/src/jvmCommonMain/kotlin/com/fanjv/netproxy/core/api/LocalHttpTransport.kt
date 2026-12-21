@@ -87,7 +87,7 @@ class LocalHttpTransport(
             15_000) { response ->
             if (response.code != 200) fail(response, "api.image_failed", "无法读取应用图标")
             require(response.body.contentType()?.toString() == "image/png")
-            LimitedInputStream(response.body.byteStream(), 256 * 1024).readBytes()
+            LimitedInputStream(response.body.byteStream(), ICON_LIMIT).readBytes()
         }
     }
 
@@ -145,7 +145,7 @@ class LocalHttpTransport(
                                 when {
                                     line.isEmpty() -> {
                                         if (data.isNotEmpty()) {
-                                            require(name in EVENT_NAMES)
+                                            require(name in topics)
                                             if (trySendBlocking(ModuleEvent(name, data.toString())).isFailure) return
                                         }
                                         name = ""
@@ -242,9 +242,6 @@ class LocalHttpTransport(
 
     private companion object {
         val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
-        const val RESPONSE_LIMIT = 8 * 1024 * 1024
-        val EVENT_NAMES = setOf("status", "traffic", "groups", "subscriptions")
-        const val DIAGNOSTIC_LIMIT = 64 * 1024 * 1024
     }
 
     private data class RequestPolicy(val readTimeout: Int, val retryRead: Boolean)

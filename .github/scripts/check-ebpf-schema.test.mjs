@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { checkEbpfSchema } from './check-ebpf-schema.mjs'
 
-const source = JSON.parse(readFileSync(new URL('../../src/manager/android/src/main/assets/sing-box.schema.json', import.meta.url)))
+const source = JSON.parse(readFileSync(new URL('../../src/manager/shared/src/commonMain/composeResources/files/sing-box.schema.json', import.meta.url)))
 test('校验真正的 eBPF/TUN 分支，缺失、重复和旧结构均失败', () => {
   checkEbpfSchema(source)
   for (const mutate of [

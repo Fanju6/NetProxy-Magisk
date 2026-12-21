@@ -6,7 +6,6 @@ import android.os.Build
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 
@@ -25,9 +24,6 @@ internal actual fun platformUiActions(): PlatformUiActions {
         )
     }
 }
-
-@Composable
-internal actual fun platformLocaleKey(): String = LocalConfiguration.current.locales.toLanguageTags()
 
 @Composable
 internal actual fun platformSystemLabel(action: String): String = stringResource(when (action) {

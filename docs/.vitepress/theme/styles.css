@@ -150,6 +150,21 @@ html {
   max-width: none !important;
 }
 
+.statistics-platforms {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+  font-weight: 600;
+}
+
+.statistics-platforms span {
+  border-left: 4px solid #169765;
+  padding-left: 8px;
+}
+
+.statistics-platforms span:nth-child(2) { border-color: #2675db; }
+.statistics-platforms span:nth-child(3) { border-color: #d97706; }
+
 .statistics-dashboard {
   display: block;
   width: 100%;

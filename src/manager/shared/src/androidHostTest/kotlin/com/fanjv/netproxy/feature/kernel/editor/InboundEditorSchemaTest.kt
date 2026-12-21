@@ -1,5 +1,6 @@
 package com.fanjv.netproxy.feature.kernel.editor
 
+import com.fanjv.netproxy.core.module.HostCapabilities
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -12,7 +13,7 @@ import com.fanjv.netproxy.core.editor.text.TextPosition
 import java.io.File
 
 class InboundEditorSchemaTest {
-    private val source = File("src/main/assets/sing-box.schema.json").readText()
+    private val source = File("../shared/src/commonMain/composeResources/files/sing-box.schema.json").readText()
     private val ebpf = """{"type":"ebpf","tag":"netproxy-in","local":{"enabled":true,"dns_mode":"respect_policy"},"shared":{"enabled":false}}"""
     private val tun = """{"type":"tun","tag":"netproxy-in","address":["172.19.0.1/30","fdfe:dcba:9876::1/126"],"auto_route":true,"auto_redirect":true,"dns_mode":"hijack"}"""
     private val app = """{"enabled":true,"mode":"blacklist","proxy_apps":["0:com.example.client","10:com.example.client"],"bypass_apps":[]}"""
@@ -46,6 +47,26 @@ class InboundEditorSchemaTest {
         assertTrue(validator("inbound/ebpf").validate("""{"ebpf":{"type":"tun","tag":"netproxy-in"}}""") is SingBoxSchemaValidationResult.Invalid)
         assertTrue(validator("inbound/tun").validate("""{"tun":$tun}""".replace("netproxy-in", "wrong-tag")) is SingBoxSchemaValidationResult.Invalid)
         assertTrue(validator("inbound/tun").validate("""{"tun":$tun}""".replace("\"auto_redirect\":true", "\"auto_redirect\":false")) is SingBoxSchemaValidationResult.Invalid)
+    }
+
+    @Test fun managedTunUsesHostFieldsForValidationAndCompletion() = runBlocking {
+        val fields = setOf("type", "tag", "auto_route", "address", "dns_mode", "route_address")
+        for (redirect in listOf(false, true)) {
+            val caps = HostCapabilities(inboundBackends = listOf("tun"), tunAutoRedirect = redirect,
+                tunFields = if (redirect) fields + "auto_redirect" else fields)
+            val managed = schema.forDocument("inbound", caps)
+            val validator = SingBoxSchemaValidator(managed, localizedSchemaText(""))
+            val value = """{"backend":"tun","tun":$tun}"""
+            val windows = value.replace("\"auto_redirect\":true,", "")
+            assertEquals(redirect, validator.validate(value) == SingBoxSchemaValidationResult.Valid)
+            assertEquals(!redirect, validator.validate(windows) == SingBoxSchemaValidationResult.Valid)
+            val text = """{"tun":{"rou"""
+            val result = SingBoxSchemaCompletionProvider(managed, localizedSchemaText("")).complete(
+                CompletionRequest(text = text, caret = TextPosition(0, text.length), explicit = true))
+            val names = result?.items.orEmpty().map { it.label }
+            assertTrue("route_address" in names)
+            assertFalse("route_address_set" in names)
+        }
     }
 
     @Test fun originalDefinitionsAreReferencedWithoutNativeFieldCopies() {

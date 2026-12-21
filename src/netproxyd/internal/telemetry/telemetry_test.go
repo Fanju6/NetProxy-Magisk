@@ -25,7 +25,7 @@ import (
 func testReporter(t testing.TB) *Reporter {
 	t.Helper()
 	root := t.TempDir()
-	return &Reporter{statePath: filepath.Join(root, "config", "telemetry", "state.json"),
+	return &Reporter{platform: "android", statePath: filepath.Join(root, "config", "telemetry", "state.json"),
 		lockPath: filepath.Join(root, "dev", "telemetry.lock.flock"), version: "v8.2.1", versionCode: "42",
 		identify: func(context.Context) (string, error) { return hashDeviceID("0123456789abcdef") },
 		inspect: func(context.Context, compatibility) compatibility {
@@ -35,10 +35,10 @@ func testReporter(t testing.TB) *Reporter {
 }
 
 func TestStartFailureStages(t *testing.T) {
-	for _, stage := range []string{"launch", "cgroup", "state", "ready", "mode"} {
+	for _, stage := range []string{"prepare", "check", "launch", "cgroup", "state", "ready", "mode"} {
 		t.Run(stage, func(t *testing.T) {
 			r := testReporter(t)
-			if err := r.RecordStart(time.Now(), time.Second, stage, false); err != nil {
+			if err := r.RecordStart(time.Now(), time.Second, "manual", "tun", stage, false); err != nil {
 				t.Fatal(err)
 			}
 			pending := loadState(t, r).Pending
@@ -131,7 +131,7 @@ func TestCompatibilityNormalization(t *testing.T) {
 		t.Fatal("未知 Root 方案未正确归类")
 	}
 	for input, want := range map[string]string{"36\n": "36", "0": "unknown", "x": "unknown"} {
-		if got := androidAPI(input); got != want {
+		if got := versionNumber(input); got != want {
 			t.Fatalf("Android API 归类错误: %q = %q", input, got)
 		}
 	}
@@ -152,22 +152,22 @@ func TestBoundedQueueTTLAndStartProperties(t *testing.T) {
 	now := time.Now()
 	_, _ = r.RecordActive(now)
 	for range 80 {
-		if err := r.RecordStart(now, 2*time.Second, "ready", false); err != nil {
+		if err := r.RecordStart(now, 2*time.Second, "manual", "tun", "ready", false); err != nil {
 			t.Fatal(err)
 		}
 	}
 	s := loadState(t, r)
-	if len(s.Pending) != maxEvents || s.Pending[0].Name != "module_active" {
+	if len(s.Pending) != maxEvents || s.Pending[0].Name != "device_active" {
 		t.Fatal("队列未优先保留活跃事件")
 	}
 	e := s.Pending[1]
-	if e.Properties.FailureStage != "ready" || e.Properties.DurationMillis != 2000 || e.Properties.Result != "failure" {
+	if e.Properties.FailureStage != "ready" || e.Properties.DurationMillis == nil || *e.Properties.DurationMillis != 2000 || e.Properties.Result != "failure" {
 		t.Fatalf("启动失败属性错误: %+v", e)
 	}
-	if err := r.RecordStart(now, time.Second, "raw secret error", false); err == nil {
+	if err := r.RecordStart(now, time.Second, "manual", "tun", "raw secret error", false); err == nil {
 		t.Fatal("接受了任意错误文本")
 	}
-	if err := r.RecordStart(now.Add(retention+time.Hour), time.Second, "state", true); err != nil {
+	if err := r.RecordStart(now.Add(retention+time.Hour), time.Second, "manual", "tun", "state", true); err != nil {
 		t.Fatal(err)
 	}
 	s = loadState(t, r)
@@ -183,6 +183,7 @@ func TestBoundedQueueTTLAndStartProperties(t *testing.T) {
 func TestCorruptStateAndBusyLockNeverOverwriteQueue(t *testing.T) {
 	r := testReporter(t)
 	_, _ = r.RecordActive(time.Now())
+	r.active.Store(nil)
 	for _, content := range []string{`{"unknown":true}`, `{`, strings.Repeat("x", maxBytes+1)} {
 		if err := os.WriteFile(r.statePath, []byte(content), 0o600); err != nil {
 			t.Fatal(err)
@@ -216,11 +217,11 @@ func TestStartDoesNotEvictActiveEventsWhenQueueFull(t *testing.T) {
 		}
 	}
 	before := loadState(t, r).Pending
-	if err := r.RecordStart(now, time.Second, "ready", false); err != nil {
+	if err := r.RecordStart(now, time.Second, "manual", "tun", "ready", false); err != nil {
 		t.Fatal(err)
 	}
 	after := loadState(t, r).Pending
-	if len(after) != maxEvents || before[0].UUID != after[0].UUID || after[maxEvents-1].Name != "module_active" {
+	if len(after) != maxEvents || before[0].UUID != after[0].UUID || after[maxEvents-1].Name != "device_active" {
 		t.Fatal("满队列的活跃事件被启动结果挤出")
 	}
 }
@@ -242,7 +243,7 @@ func TestUploadSnapshotDoesNotOverwriteConcurrentCLI(t *testing.T) {
 		if err := json.Unmarshal(content, &batch); err != nil || batch.Token != r.token || len(batch.Batch) != 1 || batch.Batch[0].UUID != original.UUID || batch.Batch[0].Properties.DistinctID == "" || batch.Batch[0].Properties.RootFramework != "kernelsu" || batch.Batch[0].Properties.AndroidAPI != "36" || batch.Batch[0].Properties.KernelSeries != "6.6" || batch.Batch[0].Properties.Manufacturer != "oneplus" {
 			t.Errorf("事件快照或 UUID 改变: %v", err)
 		}
-		if err := r.RecordStart(now, time.Second, "ready", true); err != nil {
+		if err := r.RecordStart(now, time.Second, "manual", "tun", "ready", true); err != nil {
 			t.Error(err)
 		}
 		w.WriteHeader(http.StatusOK)
@@ -256,7 +257,7 @@ func TestUploadSnapshotDoesNotOverwriteConcurrentCLI(t *testing.T) {
 		t.Fatal("Worker 设备身份错误或被写回本地队列")
 	}
 	s := loadState(t, r)
-	if len(s.Pending) != 1 || s.Pending[0].Name != "service_start_result" || s.Pending[0].UUID == original.UUID {
+	if len(s.Pending) != 1 || s.Pending[0].Name != "core_start" || s.Pending[0].UUID == original.UUID {
 		t.Fatal("HTTP 期间的并发事件被确认删除")
 	}
 }
@@ -462,7 +463,7 @@ func TestCanceledUploadDoesNotCacheCompatibility(t *testing.T) {
 	}))
 	defer server.Close()
 	r.endpoint, r.client = server.URL, server.Client()
-	events := []event{{UUID: "fixture", Name: "module_active", Timestamp: time.Now()}}
+	events := []event{{UUID: "fixture", Name: "device_active", Timestamp: time.Now()}}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if _, err := r.send(ctx, events, time.Now()); err == nil || inspected.Load() != 0 {
@@ -488,7 +489,7 @@ func TestCompatibilityRetriesFailedFieldsAndCachesSuccessfulUnknown(t *testing.T
 		if current.RootFramework != "kernelsu" || current.Manufacturer != "unknown" || current.AndroidAPI != "" {
 			t.Fatalf("成功字段未缓存或失败字段被缓存: %+v", current)
 		}
-		current.AndroidAPI, current.KernelSeries = "36", "6.6"
+		current.AndroidAPI, current.KernelSeries, current.OSVersion = "36", "6.6", "16"
 		return current
 	}
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -497,7 +498,7 @@ func TestCompatibilityRetriesFailedFieldsAndCachesSuccessfulUnknown(t *testing.T
 	defer server.Close()
 	r.endpoint, r.client = server.URL, server.Client()
 	for index := range 3 {
-		events := []event{{UUID: "fixture", Name: "module_active", Timestamp: time.Now()}}
+		events := []event{{UUID: "fixture", Name: "device_active", Timestamp: time.Now()}}
 		if _, err := r.send(context.Background(), events, time.Now()); err != nil {
 			t.Fatal(err)
 		}
@@ -552,6 +553,8 @@ func TestProductionCredentialsAndHostIsolation(t *testing.T) {
 			t.Fatalf("接受无效接入参数: %q", pair)
 		}
 	}
+	ProjectToken, IngestionHost, Channel, CoreVersion = "phc_fixture", "https://us.i.posthog.com", "nightly", "v1"
+	t.Cleanup(func() { ProjectToken, IngestionHost, Channel, CoreVersion = "", "", "", "" })
 	if New(paths.New(t.TempDir()), "v9.0.0", "1") != nil || New(paths.New("/data/adb/modules_update/netproxy"), "v9.0.0", "1") != nil {
 		t.Fatal("测试或暂存模块启用了真实上报")
 	}
@@ -585,6 +588,107 @@ func TestRunCancellationAndDailyRunningObservation(t *testing.T) {
 	}
 	if len(loadState(t, r).Pending) != 1 {
 		t.Fatal("取消丢失待上传队列")
+	}
+	if err := r.RecordExit(time.Now(), time.Minute, "tun", "signal"); err != nil || len(loadState(t, r).Pending) != 1 {
+		t.Fatal("宿主退出后误记异常退出")
+	}
+}
+
+func TestDesktopIDs(t *testing.T) {
+	const raw = "0123456789abcdef0123456789abcdef"
+	w, err := desktopID("windows", "01234567-89AB-CDEF-0123-456789ABCDEF")
+	same, _ := desktopID("windows", raw)
+	l, linuxErr := desktopID("linux", raw+"\n")
+	if err != nil || linuxErr != nil || w != same || w == l || len(w) != 64 || len(l) != 64 || strings.Contains(w+l, raw) {
+		t.Fatal("桌面标识未规范化或未隔离平台")
+	}
+	for _, bad := range []string{"", "uninitialized", strings.Repeat("0", 32), raw + "0", "user@example.com", raw[:31] + "z", "01234567-89ab-cdef-0123-456789abcdef"} {
+		if _, err := desktopID("linux", bad); err == nil {
+			t.Fatal("无效 machine-id 被接受")
+		}
+	}
+}
+
+func TestDeviceSnapshot(t *testing.T) {
+	for _, target := range []string{"android", "windows", "linux"} {
+		t.Run(target, func(t *testing.T) {
+			r := testReporter(t)
+			r.platform = target
+			r.layout = paths.New(t.TempDir())
+			if err := os.MkdirAll(r.layout.SingBoxDir(), 0700); err != nil {
+				t.Fatal(err)
+			}
+			for file, source := range map[string]string{r.layout.HostConfig(): "config/netproxy.json", r.layout.InboundConfig(): "inbound/" + target + ".json"} {
+				b, err := os.ReadFile(filepath.Join("../../../defaults", source))
+				if err != nil {
+					t.Fatal(err)
+				}
+				data := string(b)
+				if target == "android" {
+					data = strings.Replace(data, `"backend": "tun"`, `"backend": "ebpf"`, 1)
+					data = strings.Replace(data, `"bypass_apps": []`, `"bypass_apps": ["0:private.example"]`, 1)
+				}
+				if err := os.WriteFile(file, []byte(data), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			now := time.Now()
+			if added, err := r.RecordActive(now); err != nil || !added {
+				t.Fatal("未写入活跃", err)
+			}
+			p := loadState(t, r).Pending[0].Properties
+			if p.Platform != target || p.Arch == "" || p.AutoStart == nil || *p.AutoStart {
+				t.Fatal("通用字段错误", p)
+			}
+			if target == "android" {
+				if p.Backend != "ebpf" || p.AppProxy == nil || *p.AppProxy || p.SharedNetwork == nil || *p.SharedNetwork {
+					t.Fatal("Android 开关错误", p)
+				}
+			} else if p.Backend != "tun" || p.AppProxy != nil || p.SharedNetwork != nil {
+				t.Fatal("桌面事件误带 Android 字段", p)
+			}
+			raw, err := os.ReadFile(r.statePath)
+			if err != nil || strings.Contains(string(raw), "private.example") || strings.Contains(string(raw), "172.19.") {
+				t.Fatal("队列不应保存应用或地址")
+			}
+		})
+	}
+}
+
+func TestCoreEvents(t *testing.T) {
+	r := testReporter(t)
+	now := time.Now()
+	for _, trigger := range []string{"manual", "restart", "boot", "config", "recovery"} {
+		if err := r.RecordStart(now, 0, trigger, "tun", "state", true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, kind := range []string{"error", "signal", "clean"} {
+		if err := r.RecordExit(now, 3900*time.Millisecond, "ebpf", kind); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if r.RecordExit(now, 0, "tun", "raw error") == nil || r.RecordStart(now, 0, "file path", "tun", "mode", false) == nil || r.RecordExit(now, 0, "node name", "signal") == nil {
+		t.Fatal("接受了非枚举值")
+	}
+	events := loadState(t, r).Pending
+	if len(events) != 8 || len(r.wake) != 1 {
+		t.Fatal("队列或调度唤醒错误")
+	}
+	for _, e := range events {
+		p := e.Properties
+		switch e.Name {
+		case "core_start":
+			if p.DurationMillis == nil || *p.DurationMillis != 0 || p.FailureStage != "" || p.Trigger == "" || p.UptimeSeconds != nil {
+				t.Fatal("启动字段错误", p)
+			}
+		case "core_unexpected_exit":
+			if p.UptimeSeconds == nil || *p.UptimeSeconds != 3 || p.ExitKind == "" || p.DurationMillis != nil {
+				t.Fatal("退出字段错误", p)
+			}
+		default:
+			t.Fatal(e.Name)
+		}
 	}
 }
 

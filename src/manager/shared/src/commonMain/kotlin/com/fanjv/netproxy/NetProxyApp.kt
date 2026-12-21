@@ -208,7 +208,7 @@ fun NetProxyApp(
                             }
                             entry<Route.InboundSettings> {
                                 HostPage(Res.string.inbound_settings, Res.string.inbound_read_failed, back) {
-                                    InboundSettingsScreen(onBack = back, tunOnly = tunOnly, appProxy = availability?.capabilities?.appProxy == true,
+                                    InboundSettingsScreen(onBack = back,
                                         viewModel = viewModel(key = "inbound-$tunOnly") { models.inbound(tunOnly) })
                                 }
                             }

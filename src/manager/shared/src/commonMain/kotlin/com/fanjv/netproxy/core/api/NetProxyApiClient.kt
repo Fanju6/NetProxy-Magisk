@@ -16,11 +16,16 @@ class ModuleApiException(
     val persisted: Boolean get() = ((data as? JsonObject)?.get("persisted") as? JsonPrimitive)?.let { !it.isString && it.booleanOrNull == true } == true
 }
 
+internal const val RESPONSE_LIMIT = 8 * 1024 * 1024
+internal const val ICON_LIMIT = 256 * 1024
+internal const val DIAGNOSTIC_LIMIT = 64 * 1024 * 1024
+private val eventNames = setOf("status", "traffic", "groups", "subscriptions")
+
 fun moduleRequestTimeout(path: String, mutation: Boolean): Int = when {
     path == "/info" -> 5_000
     path == "/android/apps" -> 60_000
     !mutation -> 30_000
-    path.startsWith("/catalog/groups") -> 615_000
+    path == "/catalog/update" || path.startsWith("/catalog/groups") -> 615_000
     else -> 135_000
 }
 
@@ -69,7 +74,7 @@ class NetProxyApiClient(
     }.stateIn(eventScope, SharingStarted.WhileSubscribed(2_000, 0), ModuleEventSnapshot())
 
     fun observe(names: Set<String>): Flow<Result<Map<String, ModuleEventFrame>>> = flow {
-        require(names.isNotEmpty() && names.all { it in setOf("status", "traffic", "groups", "subscriptions") })
+        require(names.isNotEmpty() && eventNames.containsAll(names))
         updateInterests(names, 1)
         try {
             snapshots.distinctUntilChanged { before, after ->

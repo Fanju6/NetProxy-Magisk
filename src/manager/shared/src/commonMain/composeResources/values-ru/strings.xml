@@ -45,9 +45,8 @@
     <string name="subscriptions_read_failed">Не удалось прочитать подписки</string>
     <string name="apps_read_failed">Не удалось прочитать настройки прокси для приложений</string>
     <string name="app_name">NetProxy</string>
-    <string name="tray_show">Показать NetProxy</string>
-    <string name="tray_panel">Открыть веб-панель</string>
-    <string name="tray_exit">Выйти из менеджера</string>
+    <string name="tray_show">Открыть NetProxy</string>
+    <string name="tray_exit">Выйти из NetProxy</string>
     <string name="settings">Настройки</string>
     <string name="about">О приложении</string>
     <string name="save_text">Сохранить</string>
@@ -138,6 +137,7 @@
     <string name="node_link_empty">Ссылка на узел не может быть пустой</string>
     <string name="node_added">Узел добавлен в локальную конфигурацию</string>
     <string name="node_file_added">Узлы из файла добавлены в локальную конфигурацию</string>
+    <string name="node_file_invalid">Используйте файл UTF-8. Размер запроса на импорт не должен превышать 4 МиБ.</string>
     <string name="node_deleted">Узел удалён</string>
     <string name="node_updated">Узел обновлён</string>
     <string name="node_delay">Задержка узла: %1$d мс</string>
@@ -181,9 +181,18 @@
     <string name="resource_deleted">Ресурс удалён</string>
     <string name="subscription_update_sheet_all">Последовательное обновление всех подписок…</string>
     <string name="subscription_update_sheet_single">Загрузка, преобразование и применение подписки…</string>
-    <string name="subscription_duration_days">%1$d дн.</string>
-    <string name="subscription_duration_hours">%1$d ч.</string>
-    <string name="subscription_duration_minutes">%1$d мин.</string>
+    <plurals name="duration_days">
+        <item quantity="other">%1$d дн.</item>
+    </plurals>
+    <plurals name="duration_hours">
+        <item quantity="other">%1$d ч.</item>
+    </plurals>
+    <plurals name="duration_minutes">
+        <item quantity="other">%1$d мин.</item>
+    </plurals>
+    <plurals name="duration_seconds">
+        <item quantity="other">%1$d сек.</item>
+    </plurals>
     <string name="subscription_interval_custom_seconds">Другой: %1$d сек.</string>
     <string name="subscription_editor_add_title">Добавить подписку по URL</string>
     <string name="subscription_editor_edit_title">Изменить подписку</string>

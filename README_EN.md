@@ -55,7 +55,9 @@ Manage everyday tasks with the bundled Android Manager. Nodes and subscriptions 
 
 ## Installation and Getting Started
 
-**V8 and V9 Alpha 1–3 require a clean install.** Back up your data and uninstall the previous version. Reboot Android after removing the module. Switching from the per-user Windows host to the system service also requires a fresh install. Data is not migrated.
+Official releases and nightly builds on all three platforms send pseudonymous device activity, feature settings and core reliability metrics by default. There is no opt-out. Review the [privacy policy](https://www.netproxy.store/privacy) before installing.
+
+**Upgrading from V8 to V9 requires a clean install.** Back up your nodes and subscriptions, uninstall the old module and manager, then reboot your Android device before installing V9.
 
 ### Desktop
 

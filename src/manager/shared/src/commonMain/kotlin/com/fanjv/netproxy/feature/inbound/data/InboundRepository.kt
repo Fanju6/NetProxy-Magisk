@@ -22,7 +22,6 @@ data class InboundSnapshot(
     val rootPolicy: String get() = inboundJson.parseToJsonElement(partitions.getValue("root_policy").content).jsonObject.textAt("root_policy")
 }
 
-data class InboundChoices(val interfaces: List<String>, val ruleSets: List<String>)
 data class InboundApplyResult(val revision: String, val status: ServiceStatusSnapshot)
 class InboundSwitchConfirmationRequired : IllegalStateException()
 
@@ -50,12 +49,11 @@ class InboundRepository(
         }
     }
 
-    suspend fun choices(): InboundChoices {
+    suspend fun ruleSets(): List<String> {
+        if (tunOnly) return emptyList()
         val main = inboundJson.parseToJsonElement(config.read("singbox/config.json")).jsonObject
-        val ruleSets = (main.objectAt("route")["rule_set"] as? JsonArray).orEmpty()
+        return (main.objectAt("route")["rule_set"] as? JsonArray).orEmpty()
             .flatMap { (it as? JsonObject)?.listAt("tag").orEmpty() }.filter(String::isNotEmpty).distinct()
-        val interfaces = localInterfaceNames()
-        return InboundChoices(interfaces, ruleSets)
     }
 
     suspend fun requiresSwitchConfirmation(target: String, content: String): Boolean {
@@ -90,5 +88,3 @@ class InboundRepository(
     suspend fun restart() = service.action("restart")
     suspend fun diagnose() = config.ebpfStatus()
 }
-
-internal expect suspend fun localInterfaceNames(): List<String>

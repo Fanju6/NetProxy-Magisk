@@ -1,4 +1,4 @@
-// Package telemetry 记录模块设备的活跃与核心启动结果，不接收配置或节点数据。
+// Package telemetry 记录活跃设备与受管核心的运行结果，不接收配置或节点数据。
 package telemetry
 
 import (
@@ -6,30 +6,32 @@ import (
 	"cmp"
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"hash/fnv"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
-	"os/exec"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/config"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/fetch"
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/inbound"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/paths"
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/platform"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/processlock"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/provider"
 )
 
 // ProjectToken 与 IngestionHost 由正式构建注入；Host 测试不连接真实项目。
-var ProjectToken, IngestionHost string
+var ProjectToken, IngestionHost, Channel, CoreVersion string
 
 const (
 	maxEvents = 64
@@ -40,18 +42,26 @@ const (
 var beijing = time.FixedZone("Asia/Shanghai", 8*60*60)
 
 type properties struct {
+	compatibility
 	DistinctID     string `json:"distinct_id,omitzero"`
-	Version        string `json:"module_version"`
-	VersionCode    string `json:"module_version_code"`
-	RootFramework  string `json:"root_framework,omitzero"`
-	AndroidAPI     string `json:"android_api,omitzero"`
-	KernelSeries   string `json:"kernel_series,omitzero"`
-	Manufacturer   string `json:"manufacturer,omitzero"`
+	Platform       string `json:"platform"`
+	Arch           string `json:"arch"`
+	Version        string `json:"version"`
+	VersionCode    string `json:"build"`
+	Channel        string `json:"channel"`
+	CoreVersion    string `json:"core_version"`
+	Backend        string `json:"backend,omitzero"`
 	PersonProfile  bool   `json:"$process_person_profile"`
 	DisableGeoIP   bool   `json:"$geoip_disable"`
+	AutoStart      *bool  `json:"auto_start,omitzero"`
+	AppProxy       *bool  `json:"app_proxy,omitzero"`
+	SharedNetwork  *bool  `json:"shared_network,omitzero"`
+	Trigger        string `json:"trigger,omitzero"`
 	Result         string `json:"result,omitzero"`
 	FailureStage   string `json:"failure_stage,omitzero"`
-	DurationMillis int64  `json:"duration_ms,omitzero"`
+	DurationMillis *int64 `json:"duration_ms,omitzero"`
+	UptimeSeconds  *int64 `json:"uptime_seconds,omitzero"`
+	ExitKind       string `json:"exit_kind,omitzero"`
 }
 
 type event struct {
@@ -70,16 +80,18 @@ type state struct {
 	NextAttempt time.Time `json:"next_attempt"`
 }
 
-// compatibility 是有限桶的设备兼容性摘要，不保存或上传机型、完整内核版本等可识别信息。
-type compatibility struct {
-	RootFramework string
-	AndroidAPI    string
-	KernelSeries  string
-	Manufacturer  string
+type activityKey struct {
+	day            int
+	version, build string
 }
 
-// Reporter 由 管理 API 与调度任务 共用同一状态文件；HTTP 只在 Worker 中执行。
+// Reporter 只在 Worker 上传时查询设备身份并发起网络请求。
 type Reporter struct {
+	layout                               paths.Layout
+	platform                             string
+	active                               atomic.Pointer[activityKey]
+	stopped                              atomic.Bool
+	mu                                   sync.Mutex
 	statePath, lockPath, token, endpoint string
 	version, versionCode                 string
 	client                               *http.Client
@@ -90,9 +102,10 @@ type Reporter struct {
 	compatibility                        compatibility
 }
 
-// New 只为当前 live 模块的 Android 正式构建创建上报器，排除安装暂存与 Host 测试。
+// New 排除安装暂存、隔离测试和未注入统计参数的构建。
 func New(layout paths.Layout, version, code string) *Reporter {
-	if runtime.GOOS != "android" || !layout.IsLive() || !ValidCredentials(ProjectToken, IngestionHost) {
+	if !ValidCredentials(ProjectToken, IngestionHost) || !validVersion(CoreVersion) || (Channel != "nightly" && Channel != "release") ||
+		layout != paths.Default() || (runtime.GOOS == "android" && !layout.IsLive()) || os.Getenv("NETPROXY_HOME") != "" || os.Getenv("NETPROXY_STATE_DIR") != "" {
 		return nil
 	}
 	if !validVersion(version) {
@@ -102,8 +115,9 @@ func New(layout paths.Layout, version, code string) *Reporter {
 		code = "unknown"
 	}
 	return &Reporter{
+		layout: layout, platform: runtime.GOOS,
 		statePath: layout.TelemetryState(), lockPath: layout.TelemetryLock(),
-		token: ProjectToken, endpoint: strings.TrimRight(IngestionHost, "/") + "/batch/",
+		token: ProjectToken, endpoint: IngestionHost + "/batch/",
 		version: version, versionCode: code, wake: make(chan struct{}, 1),
 		identify: readDeviceID,
 		inspect:  readCompatibility,
@@ -119,145 +133,12 @@ func newUploadClient() *http.Client {
 	}}
 }
 
-func readDeviceID(ctx context.Context) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	if err := ctx.Err(); err != nil {
-		return "", err
-	}
-	// 固定用户 0 并从 Root 查询，避免应用签名或当前用户改变统计身份。
-	output, err := exec.CommandContext(ctx, "/system/bin/settings", "--user", "0", "get", "secure", "android_id").Output()
-	if ctx.Err() != nil {
-		return "", ctx.Err()
-	}
-	if err != nil {
-		return "", errors.New("统计设备标识暂不可读取")
-	}
-	return hashDeviceID(string(output))
-}
-
-func hashDeviceID(value string) (string, error) {
-	value = strings.TrimSpace(value)
-	if value == "" || len(value) > 16 || strings.IndexFunc(value, func(c rune) bool {
-		return !strings.ContainsRune("0123456789abcdefABCDEF", c)
-	}) >= 0 {
-		return "", errors.New("统计设备标识无效")
-	}
-	id, err := strconv.ParseUint(value, 16, 64)
-	if err != nil || id == 0 {
-		return "", errors.New("统计设备标识无效")
-	}
-	hash := sha256.Sum256(fmt.Appendf(nil, "NetProxy:telemetry:%016x", id))
-	return fmt.Sprintf("%x", hash), nil
-}
-
-func readCompatibility(ctx context.Context, current compatibility) compatibility {
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	if current.RootFramework == "" {
-		current.RootFramework = rootFramework(func(path string) bool {
-			_, err := os.Stat(path)
-			return err == nil
-		})
-	}
-	if current.AndroidAPI == "" {
-		current.AndroidAPI = readSystemValue(ctx, androidAPI, "/system/bin/getprop", "ro.build.version.sdk")
-	}
-	if current.KernelSeries == "" {
-		current.KernelSeries = readSystemValue(ctx, kernelSeries, "/system/bin/uname", "-r")
-	}
-	if current.Manufacturer == "" {
-		current.Manufacturer = readSystemValue(ctx, manufacturer, "/system/bin/getprop", "ro.product.manufacturer")
-	}
-	return current
-}
-
-func readSystemValue(ctx context.Context, normalize func(string) string, command string, args ...string) string {
-	if ctx.Err() != nil {
-		return ""
-	}
-	output, err := exec.CommandContext(ctx, command, args...).Output()
-	if err != nil || ctx.Err() != nil {
-		return ""
-	}
-	return normalize(string(output))
-}
-
-func rootFramework(exists func(string) bool) string {
-	detected := ""
-	for _, candidate := range []struct{ name, path string }{
-		{"kernelsu", "/data/adb/ksud"},
-		{"apatch", "/data/adb/apd"},
-		{"magisk", "/data/adb/magisk/busybox"},
-	} {
-		if !exists(candidate.path) {
-			continue
-		}
-		if detected != "" {
-			return "multiple"
-		}
-		detected = candidate.name
-	}
-	if detected == "" {
-		return "unknown"
-	}
-	return detected
-}
-
-func androidAPI(value string) string {
-	api, err := strconv.ParseUint(strings.TrimSpace(value), 10, 8)
-	if err != nil || api == 0 {
-		return "unknown"
-	}
-	return strconv.FormatUint(api, 10)
-}
-
-func kernelSeries(value string) string {
-	major, minor, _ := strings.Cut(strings.TrimSpace(value), ".")
-	minor, _, _ = strings.Cut(minor, ".")
-	if _, err := strconv.ParseUint(major, 10, 8); err != nil {
-		return "unknown"
-	}
-	if _, err := strconv.ParseUint(minor, 10, 8); err != nil {
-		return "unknown"
-	}
-	return major + "." + minor
-}
-
-func manufacturer(value string) string {
-	value = strings.ToLower(strings.TrimSpace(value))
-	switch {
-	case value == "":
-		return "unknown"
-	case strings.Contains(value, "oneplus"):
-		return "oneplus"
-	case strings.Contains(value, "xiaomi"), strings.Contains(value, "redmi"), strings.Contains(value, "poco"):
-		return "xiaomi"
-	case strings.Contains(value, "samsung"):
-		return "samsung"
-	case strings.Contains(value, "google"):
-		return "google"
-	case strings.Contains(value, "huawei"):
-		return "huawei"
-	case strings.Contains(value, "honor"):
-		return "honor"
-	case strings.Contains(value, "oppo"):
-		return "oppo"
-	case strings.Contains(value, "vivo"):
-		return "vivo"
-	case strings.Contains(value, "realme"):
-		return "realme"
-	default:
-		return "other"
-	}
-}
-
 // ValidCredentials 验证构建接入参数，不允许 Personal API Key 或非 HTTPS 地址。
 func ValidCredentials(token, host string) bool {
-	parsed, err := url.Parse(host)
-	return strings.HasPrefix(token, "phc_") && len(token) <= 256 && !strings.ContainsAny(token, " \t\r\n\"'\\") &&
-		err == nil && parsed.Scheme == "https" && parsed.Hostname() != "" && parsed.User == nil &&
-		(parsed.Path == "" || parsed.Path == "/") && parsed.RawQuery == "" && parsed.Fragment == ""
+	return (host == "https://us.i.posthog.com" || host == "https://eu.i.posthog.com") &&
+		strings.HasPrefix(token, "phc_") && len(token) > 4 && len(token) <= 256 && strings.IndexFunc(token, func(c rune) bool {
+		return !strings.ContainsRune("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_", c)
+	}) == -1
 }
 
 func validVersion(value string) bool {
@@ -266,45 +147,99 @@ func validVersion(value string) bool {
 	}) == -1
 }
 
-// RecordActive 按北京时间日期和模块版本去重，只写本地文件，不发起网络请求。
+// RecordActive 按北京时间日期和构建去重，只写本地文件，不发起网络请求。
 func (r *Reporter) RecordActive(now time.Time) (bool, error) {
 	if r == nil {
 		return false, nil
 	}
+	local := now.In(beijing)
+	key := activityKey{local.Year()*1000 + local.YearDay(), r.version, r.versionCode}
+	if last := r.active.Load(); last != nil && *last == key {
+		return false, nil
+	}
 	added := false
 	err := r.modify(func(s *state) (bool, error) {
-		day := now.In(beijing).Format(time.DateOnly)
+		day := local.Format(time.DateOnly)
 		if s.ActiveDay == day && s.Version == r.version && s.VersionCode == r.versionCode {
 			return false, nil
 		}
-		r.append(s, "module_active", now, properties{})
+		r.append(s, "device_active", now, r.features())
 		s.ActiveDay, s.Version, s.VersionCode = day, r.version, r.versionCode
 		added = true
 		return true, nil
 	})
+	if err == nil {
+		r.active.Store(new(key))
+	}
 	return added && err == nil, err
 }
 
+// 仅在新增日活时读取一次配置，未成功读取的字段不计入分母。
+func (r *Reporter) features() (p properties) {
+	if r.layout.Home == "" {
+		return
+	}
+	if c, err := config.LoadModule(r.layout.HostConfig()); err == nil {
+		p.AutoStart = &c.AutoStart
+	}
+	if c, err := inbound.LoadFor(r.layout.InboundConfig(), platform.OS(r.platform)); err == nil {
+		p.Backend = c.Backend
+		if r.platform == "android" {
+			p.AppProxy = &c.App.Enabled
+			if c.Backend == "ebpf" {
+				if native, err := c.EBPFOptions(); err == nil {
+					_, shared := native.EffectiveEnablement()
+					p.SharedNetwork = &shared
+				}
+			}
+		}
+	}
+	return
+}
+
 // RecordStart 仅接收真实启动尝试的结果和固定阶段，不接收错误文本。
-func (r *Reporter) RecordStart(now time.Time, duration time.Duration, stage string, success bool) error {
+func (r *Reporter) RecordStart(now time.Time, duration time.Duration, trigger, backend, stage string, success bool) error {
 	if r == nil {
 		return nil
 	}
-	if !slices.Contains([]string{"launch", "cgroup", "state", "ready", "mode"}, stage) {
-		return errors.New("无效的统计启动阶段")
+	if !slices.Contains([]string{"manual", "boot", "restart", "config", "recovery"}, trigger) ||
+		!slices.Contains([]string{"prepare", "check", "launch", "cgroup", "state", "ready", "mode"}, stage) {
+		return errors.New("无效的统计启动参数")
 	}
 	result := "failure"
 	if success {
 		result, stage = "success", ""
 	}
-	return r.modify(func(s *state) (bool, error) {
-		r.append(s, "service_start_result", now, properties{Result: result, FailureStage: stage, DurationMillis: max(0, duration.Milliseconds())})
+	return r.record(now, "core_start", properties{Trigger: trigger, Backend: backend, Result: result, FailureStage: stage, DurationMillis: new(max(0, duration.Milliseconds()))})
+}
+
+func (r *Reporter) RecordExit(now time.Time, uptime time.Duration, backend, kind string) error {
+	if r == nil || r.stopped.Load() {
+		return nil
+	}
+	if kind != "clean" && kind != "signal" && kind != "error" {
+		return errors.New("无效的统计退出类型")
+	}
+	return r.record(now, "core_unexpected_exit", properties{Backend: backend, ExitKind: kind, UptimeSeconds: new(max(0, int64(uptime/time.Second)))})
+}
+
+func (r *Reporter) record(now time.Time, name string, p properties) error {
+	if p.Backend != "" && p.Backend != "tun" && p.Backend != "ebpf" {
+		return errors.New("无效的统计入站类型")
+	}
+	err := r.modify(func(s *state) (bool, error) {
+		r.append(s, name, now, p)
 		return true, nil
 	})
+	if err == nil {
+		r.Notify()
+	}
+	return err
 }
 
 func (r *Reporter) append(s *state, name string, now time.Time, p properties) {
 	p.Version, p.VersionCode = r.version, r.versionCode
+	p.Platform, p.Arch, p.Channel, p.CoreVersion = r.platform, runtime.GOARCH, Channel, CoreVersion
 	p.DisableGeoIP = true
 	bytes := [16]byte{}
 	_, _ = rand.Read(bytes[:])
@@ -312,9 +247,9 @@ func (r *Reporter) append(s *state, name string, now time.Time, p properties) {
 	id := fmt.Sprintf("%x-%x-%x-%x-%x", bytes[:4], bytes[4:6], bytes[6:8], bytes[8:10], bytes[10:])
 	s.Pending = slices.DeleteFunc(s.Pending, func(e event) bool { return now.Sub(e.Timestamp) > retention })
 	for len(s.Pending) >= maxEvents {
-		index := slices.IndexFunc(s.Pending, func(e event) bool { return e.Name != "module_active" })
+		index := slices.IndexFunc(s.Pending, func(e event) bool { return e.Name != "device_active" })
 		if index < 0 {
-			if name != "module_active" {
+			if name != "device_active" {
 				return
 			}
 			index = 0
@@ -345,6 +280,8 @@ func (r *Reporter) read() (state, error) {
 }
 
 func (r *Reporter) modify(change func(*state) (bool, error)) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	lock, err := processlock.TryAcquire(r.lockPath)
 	if err != nil {
 		return err
@@ -377,6 +314,7 @@ func (r *Reporter) Notify() {
 
 // Run 复用 Worker 生命周期，核心运行时每日记录活跃，离线队列按独立退避上传。
 func (r *Reporter) Run(ctx context.Context, running func() bool, warn func()) {
+	defer r.stopped.Store(true)
 	for ctx.Err() == nil {
 		now := time.Now()
 		var recordErr error
@@ -452,7 +390,7 @@ func (r *Reporter) flush(ctx context.Context, now time.Time) (time.Time, error) 
 			delays := [...]time.Duration{15 * time.Minute, time.Hour, 6 * time.Hour}
 			s.NextAttempt = now.Add(max(wait, delays[s.RetryCount-1]))
 		} else {
-			// 仅确认本次快照，HTTP 期间其他请求 新增的事件不得丢失。
+			// 仅确认本次快照，HTTP 期间其他请求新增的事件不得丢失。
 			s.Pending = slices.DeleteFunc(s.Pending, func(e event) bool {
 				return slices.ContainsFunc(snapshot, func(sent event) bool { return sent.UUID == e.UUID })
 			})
@@ -479,18 +417,30 @@ func (r *Reporter) send(ctx context.Context, events []event, now time.Time) (tim
 		}
 		r.deviceID = id
 	}
-	if ctx.Err() == nil && r.inspect != nil && (r.compatibility.RootFramework == "" ||
-		r.compatibility.AndroidAPI == "" || r.compatibility.KernelSeries == "" || r.compatibility.Manufacturer == "") {
-		// 查询失败保留空值，下次既有上传机会只重试缺失字段；成功的 unknown 也可缓存。
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	if r.inspect != nil {
 		r.compatibility = r.inspect(ctx, r.compatibility)
 	}
-	// 身份只在 Worker 中派生，客户端和离线队列均不保存设备标识。
+	c := r.compatibility
+	switch r.platform {
+	case "android":
+		if c.RootFramework != "" && c.AndroidAPI != "" && c.KernelSeries != "" && c.Manufacturer != "" && c.OSVersion != "" {
+			r.inspect = nil
+		}
+		c.RootFramework = cmp.Or(c.RootFramework, "unknown")
+		c.AndroidAPI = cmp.Or(c.AndroidAPI, "unknown")
+		c.Manufacturer = cmp.Or(c.Manufacturer, "unknown")
+	case "windows", "linux":
+		if c.OSVersion != "" && (r.platform == "windows" || c.KernelSeries != "") {
+			r.inspect = nil
+		}
+	}
+	// 身份只附加到发送快照，离线队列不保存设备标识。
 	for i := range events {
 		events[i].Properties.DistinctID = r.deviceID
-		events[i].Properties.RootFramework = cmp.Or(r.compatibility.RootFramework, "unknown")
-		events[i].Properties.AndroidAPI = cmp.Or(r.compatibility.AndroidAPI, "unknown")
-		events[i].Properties.KernelSeries = cmp.Or(r.compatibility.KernelSeries, "unknown")
-		events[i].Properties.Manufacturer = cmp.Or(r.compatibility.Manufacturer, "unknown")
+		events[i].Properties.compatibility = c
 	}
 	content, err := json.Marshal(struct {
 		Token string  `json:"token"`

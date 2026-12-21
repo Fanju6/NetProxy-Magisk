@@ -15,10 +15,12 @@ func detachServiceCommand(command *exec.Cmd) {
 	command.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 }
 
-func startServiceCommand(command *exec.Cmd) error { return command.Start() }
-func releaseServiceCommand(command *exec.Cmd) {
-	// 常驻宿主负责回收已退出的子进程。
-	go func() { _ = command.Wait() }()
+func startServiceCommand(command *exec.Cmd, exited func(*os.ProcessState)) error {
+	if err := command.Start(); err != nil {
+		return err
+	}
+	go func() { _ = command.Wait(); exited(command.ProcessState) }()
+	return nil
 }
 
 func signalServiceReload(pid int) error {

@@ -4,14 +4,16 @@ package host
 
 import (
 	"errors"
+	"os"
 	"os/exec"
 
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/service"
 )
 
-func detachServiceCommand(_ *exec.Cmd)            {}
-func startServiceCommand(command *exec.Cmd) error { return service.StartOwnedCore(command) }
-func releaseServiceCommand(_ *exec.Cmd)           {}
+func detachServiceCommand(_ *exec.Cmd) {}
+func startServiceCommand(command *exec.Cmd, exited func(*os.ProcessState)) error {
+	return service.StartOwnedCore(command, exited)
+}
 
 func signalServiceReload(_ int) error {
 	return errors.New("Windows 不支持 SIGHUP，必须重启受管内核以重新加载")

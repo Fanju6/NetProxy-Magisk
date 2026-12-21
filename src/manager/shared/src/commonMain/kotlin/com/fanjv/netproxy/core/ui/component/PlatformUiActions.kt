@@ -12,6 +12,5 @@ internal class PlatformUiActions(
 )
 
 @Composable internal expect fun platformUiActions(): PlatformUiActions
-@Composable internal expect fun platformLocaleKey(): String
 @Composable internal expect fun platformSystemLabel(action: String): String
 internal fun platformAppIcon() = MiuixIcons.Symbol.AppSettings.toImageVector()

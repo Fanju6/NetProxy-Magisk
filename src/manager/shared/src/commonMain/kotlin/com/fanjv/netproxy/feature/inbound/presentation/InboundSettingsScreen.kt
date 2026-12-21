@@ -66,12 +66,12 @@ private data class FieldEdit(
 
 @Composable
 fun InboundSettingsScreen(
-    tunOnly: Boolean = false,
-    appProxy: Boolean = false,
     onBack: () -> Unit,
     bottomPadding: Dp = 0.dp,
     viewModel: InboundViewModel
 ) {
+    val capabilities = LocalHostAvailability.current?.capabilities
+    val tunOnly = capabilities?.tunOnly == true
     val state by viewModel.state.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
     val platform = platformUiActions()
@@ -193,7 +193,7 @@ fun InboundSettingsScreen(
                                 onSelectedIndexChange = { viewModel.setRootPolicy(policies[it]) }
                             )
                         },
-                        if (!appProxy) null else CardItem("apps") {
+                        if (capabilities?.appProxy != true) null else CardItem("apps") {
                             ArrowPreference(
                                 title = stringResource(Res.string.proxy_apps),
                                 enabled = enabled,
@@ -213,7 +213,7 @@ fun InboundSettingsScreen(
                     if (!tunOnly && state.backend == "ebpf") {
                         ebpfForm(state.native, enabled, applyingField, viewModel, ::openField)
                     } else {
-                        tunForm(state.native, enabled, applyingField, tunOnly, viewModel, ::openField)
+                        tunForm(state.native, enabled, applyingField, capabilities?.tunFields, viewModel, ::openField)
                     }
                     if (state.choicesError) item("choices_error") {
                         Text(stringResource(Res.string.inbound_choices_failed), Modifier.padding(14.dp))
@@ -358,10 +358,11 @@ private fun LazyListScope.ebpfForm(
 }
 
 private fun LazyListScope.tunForm(
-    native: JsonObject, enabled: Boolean, applyingField: String?, tunOnly: Boolean,
+    native: JsonObject, enabled: Boolean, applyingField: String?, fields: Set<String>?,
     vm: InboundViewModel, edit: (FieldEdit) -> Unit
 ) {
-    groupedCardSection("tun", { stringResource(Res.string.tun_settings) }, listOfNotNull(
+    fun supported(item: CardItem) = fields == null || (if (item.key == "ipv6") "address" else item.key) in fields
+    groupedCardSection("tun", { stringResource(Res.string.tun_settings) }, listOf(
         CardItem("dns_mode") {
             NativeDropdown(Res.string.tun_dns, native.tunDnsMode(),
                 listOf("hijack", "disabled", "native"),
@@ -372,15 +373,15 @@ private fun LazyListScope.tunForm(
             SwitchPreference(title = stringResource(Res.string.tun_ipv6), summary = stringResource(Res.string.tun_ipv6_hint),
                 checked = native.listAt("address").any { ':' in it }, enabled = enabled, onCheckedChange = vm::setTunIpv6)
         },
-        if (tunOnly) null else filterItem("include_interface", "exclude_interface", Res.string.tun_interfaces, native, enabled, InputKind.Interface, edit),
+        filterItem("include_interface", "exclude_interface", Res.string.tun_interfaces, native, enabled, InputKind.Interface, edit),
         textItem("route_exclude_address", Res.string.tun_exclude_addresses, native, enabled, InputKind.Cidr, edit),
-        if (tunOnly) null else textItem("route_exclude_address_set", Res.string.tun_exclude_rule_sets, native, enabled, InputKind.RuleSet, edit),
+        textItem("route_exclude_address_set", Res.string.tun_exclude_rule_sets, native, enabled, InputKind.RuleSet, edit),
         CardItem("strict_route") {
             SwitchPreference(title = stringResource(Res.string.tun_strict_route), summary = stringResource(Res.string.tun_strict_route_hint),
                 checked = native.flagAt("strict_route"), enabled = enabled,
                 onCheckedChange = { vm.setField("strict_route", JsonPrimitive(it)) })
         }
-    ).withProgress(applyingField))
+    ).filter(::supported).withProgress(applyingField))
     groupedCardSection("tun_advanced", { stringResource(Res.string.inbound_advanced) }, listOf(
         textItem("address", Res.string.tun_address, native, enabled, InputKind.Cidr, edit),
         textItem("interface_name", Res.string.tun_interface_name, native, enabled, InputKind.Text, edit),
@@ -389,7 +390,7 @@ private fun LazyListScope.tunForm(
         textItem("route_address", Res.string.tun_route_address, native, enabled, InputKind.Cidr, edit),
         textItem("route_address_set", Res.string.tun_route_rule_sets, native, enabled, InputKind.RuleSet, edit),
         filterItem("include_mac_address", "exclude_mac_address", Res.string.tun_mac, native, enabled, InputKind.Mac, edit)
-    ).withProgress(applyingField))
+    ).filter(::supported).withProgress(applyingField))
 }
 
 private fun List<CardItem>.withProgress(applyingField: String?) = map { preference ->
@@ -458,8 +459,8 @@ private fun FieldDialog(field: FieldEdit, state: InboundUiState, show: Boolean, 
     var mode by remember(field) { mutableStateOf(field.mode) }
     var invalid by remember(field) { mutableStateOf(false) }
     val candidates = when (field.kind) {
-        InputKind.Interface -> state.choices.interfaces
-        InputKind.RuleSet -> state.choices.ruleSets
+        InputKind.Interface -> LocalHostAvailability.current?.interfaces.orEmpty()
+        InputKind.RuleSet -> state.ruleSets
         else -> emptyList()
     }
     val hint = when {
@@ -528,7 +529,7 @@ private fun FieldDialog(field: FieldEdit, state: InboundUiState, show: Boolean, 
                         field.excludeKey != null && mode != "all" && entries.isEmpty() -> true
                         field.kind == InputKind.Number -> scalarValue.isNotBlank() && scalarValue.toLongOrNull()?.let { it in 0..4294967295L } != true
                         field.kind == InputKind.Ports -> entries.any { it.toIntOrNull()?.let { number -> number in 0..65535 } != true }
-                        field.kind == InputKind.RuleSet && !state.choicesError -> entries.any { it !in state.choices.ruleSets }
+                        field.kind == InputKind.RuleSet && !state.choicesError -> entries.any { it !in state.ruleSets }
                         else -> false
                     }
                     if (!invalid) onSave(scalarValue, entries, mode)

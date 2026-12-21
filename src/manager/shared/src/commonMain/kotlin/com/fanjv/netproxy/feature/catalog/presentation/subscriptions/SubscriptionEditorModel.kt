@@ -99,7 +99,7 @@ internal fun JsonElement?.subscriptionOutcome(): SubscriptionRuntimeOutcome {
 internal fun Throwable.subscriptionPersisted(): Boolean =
     (this as? ModuleApiException)?.data.subscriptionOutcome().persisted
 
-internal fun subscriptionIntervalOptions(current: Long): List<Long> {
-    val presets = listOf(900L, 3600L, 21600L, 43200L, 86400L, 259200L, 604800L)
-    return if (current in presets) presets else presets + current
-}
+internal val subscriptionPresets = listOf(900L, 3600L, 21600L, 43200L, 86400L, 259200L, 604800L)
+
+internal fun subscriptionIntervalOptions(current: Long): List<Long> =
+    if (current in subscriptionPresets) subscriptionPresets else subscriptionPresets + current

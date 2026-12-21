@@ -1,6 +1,7 @@
 package com.fanjv.netproxy.feature.dashboard.presentation
 
 
+import com.fanjv.netproxy.core.ui.formatUptime
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -258,6 +259,3 @@ private fun DashboardWarning(message: String, onClick: (() -> Unit)? = null) {
 }
 
 private fun formatRate(bytes: Long): String = "${formatBytes(bytes)}/s"
-
-@Composable
-internal expect fun formatUptime(seconds: Long): String

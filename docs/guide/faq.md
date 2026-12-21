@@ -25,7 +25,7 @@ eBPF 的 `local.bypass_rule_set`、`shared.bypass_rule_set`、私网绕过和应
 
 ## 升级提示缺少 netproxy.json 或 inbound.json
 
-保留数据要求宿主设置、`config/singbox/inbound.json`、主配置与 Catalog 完整。请先检查备份。V8 和 V9 Alpha 1–3 用户需卸载旧版并[全新安装](/guide/installation)，不支持保留配置升级。
+保留数据要求宿主设置、`config/singbox/inbound.json`、主配置与 Catalog 完整。请先检查备份。从 V8 升级到 V9 需卸载旧版并[全新安装](/guide/installation)，不支持保留配置升级。
 
 ## DNS 泄漏是什么
 

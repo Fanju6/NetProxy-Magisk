@@ -2,6 +2,7 @@
 
 package com.fanjv.netproxy.web
 
+import com.fanjv.netproxy.feature.catalog.data.NODE_FILE_LIMIT
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -14,13 +15,13 @@ import kotlin.coroutines.resumeWithException
 }""")
 internal external fun chooseNodeFile(selected: (JsAny) -> Unit)
 
-@JsFun("""(file, read, fail) => {
-    if (file.size > 33554432) { fail('Import file exceeds 32 MiB'); return; }
+@JsFun("""(file, limit, read, fail) => {
+    if (file.size > limit) { fail(); return; }
     file.arrayBuffer().then(bytes => read(new TextDecoder('utf-8', {fatal: true}).decode(bytes)))
-        .catch(() => fail('Could not read the selected UTF-8 file'));
+        .catch(() => fail());
 }""")
-private external fun readFile(file: JsAny, read: (String) -> Unit, fail: (String) -> Unit)
+private external fun readFile(file: JsAny, limit: Int, read: (String) -> Unit, fail: () -> Unit)
 
 internal suspend fun readNodeFile(file: JsAny): String = suspendCancellableCoroutine { continuation ->
-    readFile(file, { continuation.resume(it) }, { continuation.resumeWithException(IllegalArgumentException(it)) })
+    readFile(file, NODE_FILE_LIMIT, { continuation.resume(it) }, { continuation.resumeWithException(IllegalArgumentException()) })
 }

@@ -4,6 +4,7 @@ import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"os"
+	"slices"
 
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/platform"
 )
@@ -41,15 +42,23 @@ func ParseFor(content []byte, target platform.OS) (Config, error) {
 	return config, nil
 }
 
+// TUNFields 是受管 TUN 的附加白名单；nil 表示直接使用内核原生字段。
+func TUNFields(target platform.OS) []string {
+	if !target.Desktop() {
+		return nil
+	}
+	fields := []string{"type", "tag", "auto_route", "strict_route", "address", "interface_name", "mtu",
+		"dns_mode", "dns_address", "udp_timeout", "route_address", "route_exclude_address"}
+	if target.AutoRedirect() {
+		fields = append(fields, "auto_redirect")
+	}
+	return fields
+}
+
 func validateDesktopFields(target platform.OS, fields map[string]jsontext.Value) error {
+	allowed := TUNFields(target)
 	for field := range fields {
-		if field == "auto_redirect" && target.AutoRedirect() {
-			continue
-		}
-		switch field {
-		case "type", "tag", "auto_route", "strict_route", "address", "interface_name", "mtu",
-			"dns_mode", "dns_address", "udp_timeout", "route_address", "route_exclude_address":
-		default:
+		if !slices.Contains(allowed, field) {
 			return validationError("tun.unsupported_field", "tun."+field, "桌面端 TUN 暂不支持字段: "+field)
 		}
 	}
