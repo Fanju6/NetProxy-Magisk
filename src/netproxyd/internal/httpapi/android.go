@@ -29,7 +29,7 @@ func (s *Server) registerAndroid() {
 		if query.Has("smart") && query.Get("smart") != "true" && query.Get("smart") != "false" {
 			return contract.Result{}, invalid("smart 必须为 true 或 false")
 		}
-		cache := paths.New(s.options.ModuleDir).AndroidIcons()
+		cache := paths.New(s.options.Home).AndroidIcons()
 		if err := os.MkdirAll(cache, 0o700); err != nil {
 			return contract.Result{}, err
 		}
@@ -45,7 +45,7 @@ func (s *Server) readAndroidIcon(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r.Context(), invalid("图标资源标识无效"))
 		return
 	}
-	file, err := os.Open(filepath.Join(paths.New(s.options.ModuleDir).AndroidIcons(), key+".png"))
+	file, err := os.Open(filepath.Join(paths.New(s.options.Home).AndroidIcons(), key+".png"))
 	if err != nil {
 		if os.IsNotExist(err) {
 			err = &contract.Error{Code: "android.icon.not_found", Message: "图标缓存不存在，请刷新应用清单", HTTPStatus: http.StatusNotFound}

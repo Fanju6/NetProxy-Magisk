@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=NetProxy
+Exec=/opt/netproxy/bin/NetProxy
+Icon=/opt/netproxy/lib/NetProxy.png
+Terminal=false
+Categories=Network;Settings;

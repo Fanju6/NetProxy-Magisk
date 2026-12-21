@@ -1,0 +1,14 @@
+#!/bin/sh
+# 文件: prerm
+# 功能: 替换二进制文件前停止后台和受管内核。
+# 用法: 由 dpkg 升级或移除安装包时调用。
+# 依赖: init-system-helpers、systemd
+set -eu
+case "$1" in
+  remove|upgrade|deconfigure)
+    if [ -d /run/systemd/system ]; then
+      deb-systemd-invoke stop netproxyd.service
+      if systemctl is-active --quiet netproxyd.service; then exit 1; fi
+    fi
+    ;;
+esac

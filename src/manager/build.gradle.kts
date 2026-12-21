@@ -10,7 +10,4 @@ plugins {
 }
 
 extra["netproxyClientVersion"] = providers.gradleProperty("netproxyManagerVersion").orNull
-    ?: file("../module/module.prop").takeIf { it.isFile }?.useLines { lines ->
-        lines.firstOrNull { it.startsWith("version=") }?.substringAfter('=')?.removePrefix("v")
-    }
-    ?: "8.2.0"
+    ?: providers.fileContents(layout.projectDirectory.file("../../VERSION")).asText.get().trim()

@@ -143,7 +143,7 @@ func recordExchange(t *testing.T, pattern string, query map[string][]string, sta
 
 func TestPublicExamples(t *testing.T) {
 	s := resourceFixture(t)
-	for _, path := range []string{"info", "service", "catalog/groups", "policy-groups?source=config", "nodes", "configs", "configs/module%2Fauto_start", "mode", "app-policy", "logs"} {
+	for _, path := range []string{"info", "service", "catalog/groups", "policy-groups?source=config", "nodes", "configs", "configs/netproxy%2Fauto_start", "mode", "app-policy", "logs"} {
 		w, result := resourceRequest(t, s, "GET", "/api/v1/"+path, "")
 		if !result.OK {
 			t.Errorf("%s: %d %s", path, w.Code, result.Code)

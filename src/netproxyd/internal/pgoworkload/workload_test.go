@@ -12,20 +12,21 @@ import (
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/serviceapi"
 )
 
-const moduleRootEnvironment = "NETPROXY_PGO_MODULE_DIR"
+const homeEnvironment = "NETPROXY_PGO_HOME"
 
 func BenchmarkAndroidPGO(b *testing.B) {
-	moduleRoot := os.Getenv(moduleRootEnvironment)
-	if moduleRoot == "" {
-		b.Skipf("仅用于 Android PGO 采样；请设置 %s", moduleRootEnvironment)
+	home := os.Getenv(homeEnvironment)
+	if home == "" {
+		b.Skipf("仅用于 Android PGO 采样；请设置 %s", homeEnvironment)
 	}
-	layout := paths.New(moduleRoot)
-	if _, err := os.Stat(layout.ModuleConfig()); err != nil {
+	layout := paths.New(home)
+	layout.InstallRoot = "/data/adb/modules/netproxy"
+	if _, err := os.Stat(layout.HostConfig()); err != nil {
 		b.Fatalf("模块配置不可用: %v", err)
 	}
 	options := service.Options{
 		CatalogRoot:    layout.Catalog(),
-		ModuleConfig:   layout.ModuleConfig(),
+		HostConfig:     layout.HostConfig(),
 		SingBoxConfig:  paths.SingBoxConfig(layout.SingBoxDir()),
 		StateFile:      layout.ServiceState(),
 		ProgressDir:    layout.ProgressDir(),

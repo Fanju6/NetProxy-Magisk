@@ -4,7 +4,9 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - 'src/module/**'
+      - 'VERSION'
+      - 'src/defaults/**'
+      - 'src/packaging/**'
       - 'src/netproxyd/**'
       - 'src/manager/**'
       - 'docs/**'
@@ -16,6 +18,8 @@ on:
       - '.github/resources.json'
       - '.github/workflows/ci.yml'
       - '.github/workflows/build-module.yml'
+      - '.github/workflows/build-windows.yml'
+      - '.github/workflows/build-linux.yml'
       - '.github/workflows/release.yml'
       - '.github/workflows/publish-kernelsu.yml'
       - '.github/workflows/update-resources.yml'
@@ -39,6 +43,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     outputs:
+      windows: ${{ steps.detect.outputs.module }}
+      linux: ${{ steps.detect.outputs.module }}
       core: ${{ steps.detect.outputs.core }}
       android: ${{ steps.detect.outputs.android }}
       web: ${{ steps.detect.outputs.web }}
@@ -79,7 +85,7 @@ jobs:
       - name: 准备 KernelSU 校验 fixture
         run: |
           mkdir -p "$RUNNER_TEMP/module-fixture"
-          cp src/module/module.prop "$RUNNER_TEMP/module-fixture/module.prop"
+          sed "s/^version=.*/version=v$(cat VERSION)/;s/^versionCode=.*/versionCode=$(git rev-list --count HEAD)/" src/packaging/android/module.prop > "$RUNNER_TEMP/module-fixture/module.prop"
 
       - name: 验证 KernelSU 展示元数据
         uses: KernelSU-Modules/tools/actions/module-release@ca1187c92135b3c31e48d37e008d61153120a08b
@@ -101,7 +107,7 @@ jobs:
           sparse-checkout: |
             src/manager
             src/netproxyd/android-platform
-            src/module/config/singbox
+            src/defaults/config/singbox
             .github/actions/build-manager
 
       - name: 执行 Android 单测、Lint 与 Debug 构建
@@ -123,10 +129,20 @@ jobs:
           sparse-checkout: |
             src/manager
             src/netproxyd/android-platform
-            src/module/config/singbox
+            src/defaults/config/singbox
             .github/actions
             .github/scripts
       - uses: ./.github/actions/build-web
+
+  linux:
+    needs: changes
+    if: needs.changes.outputs.linux == 'true'
+    uses: ./.github/workflows/build-linux.yml
+
+  windows:
+    needs: changes
+    if: needs.changes.outputs.windows == 'true'
+    uses: ./.github/workflows/build-windows.yml
 
   docs:
     name: 验证文档站
@@ -154,7 +170,7 @@ jobs:
 
   summary:
     name: 汇总验证结果
-    needs: [changes, core, android, web, docs]
+    needs: [changes, core, android, web, windows, linux, docs]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

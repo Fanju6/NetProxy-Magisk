@@ -14,14 +14,14 @@ func newTestOptions(root string) Options {
 	options.ProgressDir = filepath.Join(testDevRoot, "subscriptions")
 	options.PIDFile = filepath.Join(testDevRoot, "daemon.pid")
 	options.LogFile = filepath.Join(testDevRoot, "worker.log")
-	options.ModuleConfig = filepath.Join(root, "module.json")
+	options.HostConfig = filepath.Join(root, "netproxy.json")
 	options.SyncCatalog = func(ctx context.Context, groupID string, _ bool) (string, bool, error) {
-		editor, err := moduleconfig.Lock(ctx, options.ModuleConfig)
+		editor, err := moduleconfig.Lock(ctx, options.HostConfig)
 		if err != nil {
 			return subscription.RuntimeSyncNotRunning, false, err
 		}
 		defer editor.Release()
-		_, err = moduleconfig.LoadModule(options.ModuleConfig)
+		_, err = moduleconfig.LoadModule(options.HostConfig)
 		return subscription.RuntimeSyncNotRunning, false, err
 	}
 	return options

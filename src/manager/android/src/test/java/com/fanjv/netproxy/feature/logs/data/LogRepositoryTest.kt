@@ -14,7 +14,7 @@ import java.io.File
 class LogRepositoryTest {
     @get:Rule val folder = TemporaryFolder()
 
-    private fun client(write: suspend (File) -> Unit) = ModuleApiClient(object : TestApiTransport() {
+    private fun client(write: suspend (File) -> Unit) = NetProxyApiClient(object : TestApiTransport() {
         override suspend fun respond(request: ApiTestRequest): ModuleHttpResponse = error("Unexpected JSON request")
         override suspend fun download(path: String, query: Map<String, String>, destination: File) {
             assertEquals("/diagnostics/export", path)

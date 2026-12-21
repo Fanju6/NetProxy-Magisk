@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/contract"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/module"
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/host"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/service"
 )
 
@@ -17,7 +17,7 @@ func (s *Server) readPolicyGroups(ctx context.Context, r *http.Request) (contrac
 	var groups service.PolicySnapshot
 	switch {
 	case !query.Has("source"):
-		groups, err = module.ReadPolicyGroups(ctx, s.options)
+		groups, err = host.ReadPolicyGroups(ctx, s.options)
 	case query.Get("source") == "config":
 		groups, err = service.ReadConfiguredPolicyGroups(ctx, s.controlOptions())
 	default:
@@ -39,7 +39,7 @@ func (s *Server) selectPolicyGroup(ctx context.Context, r *http.Request) (contra
 		return contract.Result{}, &service.Error{Code: "policy.invalid", Message: "必须提供核心实例标识，停服时为 0"}
 	}
 	target := service.PolicyTarget{CoreStartedAtMillis: *input.CoreStartedAtMillis, GroupTag: input.GroupTag}
-	groups, err := module.SelectPolicyGroup(ctx, s.options, target, input.MemberTag)
+	groups, err := host.SelectPolicyGroup(ctx, s.options, target, input.MemberTag)
 	return contract.Success("policy.selected", "策略组选择已确认", groups), err
 }
 
@@ -48,6 +48,6 @@ func (s *Server) requestPolicyDelay(ctx context.Context, r *http.Request) (contr
 	if err := resourceDecode(r, &target); err != nil {
 		return contract.Result{}, err
 	}
-	err := module.RequestPolicyDelay(ctx, s.options, target)
+	err := host.RequestPolicyDelay(ctx, s.options, target)
 	return contract.Success("policy.delay_requested", "核心已接受策略组测速请求", target), err
 }

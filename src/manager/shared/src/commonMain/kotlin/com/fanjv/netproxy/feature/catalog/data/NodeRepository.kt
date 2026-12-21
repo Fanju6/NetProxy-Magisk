@@ -1,13 +1,13 @@
 package com.fanjv.netproxy.feature.catalog.data
 
-import com.fanjv.netproxy.core.api.ModuleApiClient
+import com.fanjv.netproxy.core.api.NetProxyApiClient
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 
 @Serializable
 data class ExportedNodeLink(val tag: String, val protocol: String, val link: String)
 
-class NodeRepository(private val client: ModuleApiClient) {
+class NodeRepository(private val client: NetProxyApiClient) {
     suspend fun add(groupId: String, link: String) {
         client.post("/nodes", buildJsonObject { put("group_id", groupId); put("content", link) })
     }

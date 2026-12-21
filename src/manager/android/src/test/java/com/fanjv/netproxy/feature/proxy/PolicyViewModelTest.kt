@@ -1,7 +1,7 @@
 package com.fanjv.netproxy.feature.proxy
 
 import com.fanjv.netproxy.core.api.ApiTestRequest
-import com.fanjv.netproxy.core.api.ModuleApiClient
+import com.fanjv.netproxy.core.api.NetProxyApiClient
 import com.fanjv.netproxy.core.api.ModuleEvent
 import com.fanjv.netproxy.core.api.ModuleHttpResponse
 import com.fanjv.netproxy.core.api.TestApiTransport
@@ -73,7 +73,7 @@ class PolicyViewModelTest {
                 for (event in events) consume(event)
             }
         }
-        val vm = PolicyViewModel(PolicyRepository(ModuleApiClient(transport, scope)), scope)
+        val vm = PolicyViewModel(PolicyRepository(NetProxyApiClient(transport, scope)), scope)
         try {
             vm.setVisible(true)
             withTimeout(5_000) { vm.state.first { it.stopped && !it.loading } }
@@ -112,7 +112,7 @@ class PolicyViewModelTest {
                 for (event in updates) consume(event)
             }
         }
-        val vm = PolicyViewModel(PolicyRepository(ModuleApiClient(transport, scope)), scope)
+        val vm = PolicyViewModel(PolicyRepository(NetProxyApiClient(transport, scope)), scope)
         suspend fun publish(revision: String, selected: String) {
             val payload = snapshot(selected = selected).replaceFirst("{", "{\"config_revision\":\"$revision\",")
             updates.send(ModuleEvent("groups", apiSuccess(payload).content))
@@ -148,7 +148,7 @@ class PolicyViewModelTest {
                 for (event in updates) consume(event)
             }
         }
-        val vm = PolicyViewModel(PolicyRepository(ModuleApiClient(transport, scope)), scope)
+        val vm = PolicyViewModel(PolicyRepository(NetProxyApiClient(transport, scope)), scope)
         fun PolicyState.selected() = snapshot?.groups?.first()?.selected.orEmpty()
         try {
             vm.setVisible(true)
@@ -184,7 +184,7 @@ class PolicyViewModelTest {
 
             override suspend fun watch(topics: Set<String>, consume: suspend (ModuleEvent) -> Unit) = awaitCancellation()
         }
-        val vm = PolicyViewModel(PolicyRepository(ModuleApiClient(transport, scope)), scope)
+        val vm = PolicyViewModel(PolicyRepository(NetProxyApiClient(transport, scope)), scope)
         fun PolicyState.selected() = snapshot?.groups?.first()?.selected.orEmpty()
         try {
             vm.setVisible(true)
@@ -248,7 +248,7 @@ class PolicyViewModelTest {
             }
         }
         fun open() = PolicyViewModel(
-            PolicyRepository(ModuleApiClient(transport, scope)), scope, PolicyDelayStore({ stored }, { stored = it }),
+            PolicyRepository(NetProxyApiClient(transport, scope)), scope, PolicyDelayStore({ stored }, { stored = it }),
         ).also { it.setVisible(true) }
         fun PolicyState.delaysByGroup() = snapshot?.groups?.map { group -> group.items.map { it.delay } }
         suspend fun publish(snapshot: String) {
@@ -311,7 +311,7 @@ class PolicyViewModelTest {
                 apiSuccess(snapshot(selected = "Example/日本", live = false))
             }
         }
-        val vm = PolicyViewModel(PolicyRepository(ModuleApiClient(transport, scope)), scope)
+        val vm = PolicyViewModel(PolicyRepository(NetProxyApiClient(transport, scope)), scope)
         try {
             vm.setVisible(true)
             assertTrue(vm.state.value.loading)
@@ -406,7 +406,7 @@ class PolicyViewModelTest {
                 else -> error("Unexpected request ${request.path}")
             }
         }
-        val vm = PolicyViewModel(PolicyRepository(ModuleApiClient(transport, scope)), scope)
+        val vm = PolicyViewModel(PolicyRepository(NetProxyApiClient(transport, scope)), scope)
         try {
             vm.setVisible(true)
             withTimeout(5_000) { vm.state.first { it.live } }
@@ -455,7 +455,7 @@ class PolicyViewModelTest {
                 error("offline")
             }
         }
-        val vm = PolicyViewModel(PolicyRepository(ModuleApiClient(transport, scope)), scope)
+        val vm = PolicyViewModel(PolicyRepository(NetProxyApiClient(transport, scope)), scope)
         try {
             vm.setVisible(true)
             withTimeout(5_000) {
@@ -501,7 +501,7 @@ class PolicyViewModelTest {
                 else -> error("Unexpected request ${request.path}")
             }
         }
-        val vm = PolicyViewModel(PolicyRepository(ModuleApiClient(transport, scope)), scope)
+        val vm = PolicyViewModel(PolicyRepository(NetProxyApiClient(transport, scope)), scope)
         try {
             vm.setVisible(true)
             val stopped = withTimeout(5_000) { vm.state.first { it.stopped && !it.loading } }

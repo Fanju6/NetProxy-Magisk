@@ -1,0 +1,12 @@
+#!/bin/sh
+# 文件: postrm
+# 功能: 清理服务注册，保留独立用户数据。
+# 用法: 由 dpkg 移除安装包时调用。
+# 依赖: init-system-helpers、systemd
+set -eu
+case "$1" in
+  remove|purge)
+    deb-systemd-helper purge netproxyd.service
+    [ ! -d /run/systemd/system ] || systemctl daemon-reload
+    ;;
+esac

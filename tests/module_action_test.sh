@@ -8,24 +8,25 @@ set -eu
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 WORKDIR="$(mktemp -d)"
-export NETPROXY_MODULE_DIR="$WORKDIR/module" NETPROXY_DEV_ROOT="$WORKDIR/state"
-DAEMON="$NETPROXY_MODULE_DIR/bin/netproxyd"
-CORE="$NETPROXY_MODULE_DIR/bin/sing-box"
-PID_FILE="$NETPROXY_DEV_ROOT/daemon.pid"
+export NETPROXY_HOME="$WORKDIR/module" NETPROXY_STATE_DIR="$WORKDIR/state"
+DAEMON="$NETPROXY_HOME/bin/netproxyd"
+CORE="$NETPROXY_HOME/bin/sing-box"
+PID_FILE="$NETPROXY_STATE_DIR/daemon.pid"
 CORE_PID=
 trap 'if [ -n "$CORE_PID" ]; then kill "$CORE_PID" 2>/dev/null || true; fi; if [ -s "$PID_FILE" ]; then "$DAEMON" stop >/dev/null 2>&1 || true; fi; rm -rf "$WORKDIR"' EXIT
 trap 'exit 1' HUP INT TERM
 
-mkdir -p "$NETPROXY_MODULE_DIR/bin" "$NETPROXY_MODULE_DIR/config/singbox" "$NETPROXY_MODULE_DIR/data/catalog"
+mkdir -p "$NETPROXY_HOME/bin" "$NETPROXY_HOME/config/singbox" "$NETPROXY_HOME/data/catalog"
 cp "$1" "$DAEMON"
-cp "$ROOT/src/module/action.sh" "$NETPROXY_MODULE_DIR/"
-cp "$ROOT/src/module/config/singbox/"*.json "$NETPROXY_MODULE_DIR/config/singbox/"
-printf '%s\n' '{"auto_start":false}' > "$NETPROXY_MODULE_DIR/config/module.json"
+cp "$ROOT/src/packaging/android/action.sh" "$NETPROXY_HOME/"
+cp "$ROOT/src/defaults/config/singbox/config.json" "$NETPROXY_HOME/config/singbox/"
+cp "$ROOT/src/defaults/inbound/android.json" "$NETPROXY_HOME/config/singbox/inbound.json"
+printf '%s\n' '{"auto_start":false}' > "$NETPROXY_HOME/config/netproxy.json"
 PORT="$(node -e 'const s = require("node:net").createServer().listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close() })')"
-(umask 077; printf '{"listen":"127.0.0.1:%s","secret":"test-local-only","allow_origins":[]}\n' "$PORT" > "$NETPROXY_MODULE_DIR/config/api.json")
+(umask 077; printf '{"listen":"127.0.0.1:%s","secret":"test-local-only","allow_origins":[]}\n' "$PORT" > "$NETPROXY_HOME/config/api.json")
 
 # 核心缺失时应真正请求启动、报告失败，并保留用于修复配置的宿主。
-if sh "$NETPROXY_MODULE_DIR/action.sh" > "$WORKDIR/cold" 2>&1; then exit 1; fi
+if sh "$NETPROXY_HOME/action.sh" > "$WORKDIR/cold" 2>&1; then exit 1; fi
 grep -q '启动模块与核心' "$WORKDIR/cold"
 grep -q 'sing-box' "$WORKDIR/cold"
 HOST_PID="$(cat "$PID_FILE")"
@@ -33,7 +34,7 @@ HOST_PID="$(cat "$PID_FILE")"
 curl -fsS -H 'Authorization: Bearer test-local-only' "http://127.0.0.1:$PORT/api/v1/info" >/dev/null
 
 # 宿主已在运行但核心未启动时，再次请求启动，不更换宿主。
-if sh "$NETPROXY_MODULE_DIR/action.sh" > "$WORKDIR/warm" 2>&1; then exit 1; fi
+if sh "$NETPROXY_HOME/action.sh" > "$WORKDIR/warm" 2>&1; then exit 1; fi
 grep -q 'sing-box' "$WORKDIR/warm"
 [ "$(cat "$PID_FILE")" = "$HOST_PID" ]
 
@@ -45,7 +46,7 @@ for _ in 1 2 3 4 5; do
   [ "$(readlink "/proc/$CORE_PID/exe")" != "$CORE" ] || break
   sleep 0.05
 done
-sh "$NETPROXY_MODULE_DIR/action.sh" > "$WORKDIR/stop" 2>&1
+sh "$NETPROXY_HOME/action.sh" > "$WORKDIR/stop" 2>&1
 grep -q '后台继续运行' "$WORKDIR/stop"
 if kill -0 "$CORE_PID" 2>/dev/null; then exit 1; fi
 wait "$CORE_PID" 2>/dev/null || true

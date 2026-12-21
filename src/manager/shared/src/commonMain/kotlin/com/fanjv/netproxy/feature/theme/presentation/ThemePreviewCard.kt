@@ -23,8 +23,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
-import com.fanjv.netproxy.core.module.ModuleAvailability
-import com.fanjv.netproxy.core.module.ModuleConnectionState
+import com.fanjv.netproxy.core.module.HostAvailability
+import com.fanjv.netproxy.core.module.ApiConnectionState
 import com.fanjv.netproxy.core.ui.component.LocalManagerWindow
 import com.fanjv.netproxy.core.ui.component.LocalPrimaryTitleAlpha
 import com.fanjv.netproxy.core.ui.component.ManagerPageFrame
@@ -46,7 +46,7 @@ import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.stringResource
 
 private val previewDashboard = CatalogDashboardUiState(
-    connection = ModuleAvailability(ModuleConnectionState.READY, deviceIpv4 = "192.0.2.10"),
+    connection = HostAvailability(ApiConnectionState.READY, deviceIpv4 = "192.0.2.10"),
     loading = false,
     serviceStatusKnown = true,
     serviceState = "ready",

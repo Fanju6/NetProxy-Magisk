@@ -1,5 +1,7 @@
 package com.fanjv.netproxy.feature.kernel.editor
 
+import com.fanjv.netproxy.core.module.HostCapabilities
+
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -7,7 +9,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
-fun editorSchema(root: JsonObject, documentId: String): JsonObject {
+fun editorSchema(root: JsonObject, documentId: String, capabilities: HostCapabilities? = null): JsonObject {
     if (documentId != "inbound" && !documentId.startsWith("inbound/")) return root
     val definitions = root.getValue("\$defs").jsonObject
     val variants = definitions.getValue("Inbound").jsonObject.getValue("oneOf") as JsonArray
@@ -25,10 +27,10 @@ fun editorSchema(root: JsonObject, documentId: String): JsonObject {
                         put("tag", buildJsonObject { put("const", "netproxy-in") })
                         if (type == "tun") {
                             put("auto_route", buildJsonObject { put("const", true) })
-                            put("auto_redirect", buildJsonObject { put("const", true) })
+                            if (capabilities?.tunAutoRedirect != false) put("auto_redirect", buildJsonObject { put("const", true) })
                         }
                     })
-                    put("required", JsonArray((if (type == "tun") listOf("type", "tag", "auto_route", "auto_redirect", "address")
+                    put("required", JsonArray((if (type == "tun") listOf("type", "tag", "auto_route", "address") + if (capabilities?.tunAutoRedirect == false) emptyList() else listOf("auto_redirect")
                         else listOf("type", "tag")).map(::JsonPrimitive)))
                 }
             )))
@@ -37,7 +39,7 @@ fun editorSchema(root: JsonObject, documentId: String): JsonObject {
     val properties = buildJsonObject {
         put("backend", buildJsonObject {
             put("type", "string")
-            put("enum", JsonArray(listOf("ebpf", "tun").map(::JsonPrimitive)))
+            put("enum", JsonArray((capabilities?.inboundBackends ?: listOf("ebpf", "tun")).map(::JsonPrimitive)))
         })
         put("root_policy", buildJsonObject {
             put("type", "string")
@@ -65,7 +67,7 @@ fun editorSchema(root: JsonObject, documentId: String): JsonObject {
         put("ebpf", nativeReference("ebpf"))
         put("tun", nativeReference("tun"))
     }
-    val fields = if (documentId == "inbound") properties.keys.toList() else listOf(documentId.substringAfter('/'))
+    val fields = if (documentId == "inbound") if (capabilities?.tunOnly == true) listOf("backend", "tun") else properties.keys.toList() else listOf(documentId.substringAfter('/'))
     require(fields.all { it in properties })
     return buildJsonObject {
         put("\$defs", definitions)

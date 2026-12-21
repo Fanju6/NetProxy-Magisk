@@ -552,7 +552,7 @@ func TestProductionCredentialsAndHostIsolation(t *testing.T) {
 			t.Fatalf("接受无效接入参数: %q", pair)
 		}
 	}
-	if New(paths.New(t.TempDir())) != nil || New(paths.New("/data/adb/modules_update/netproxy")) != nil {
+	if New(paths.New(t.TempDir()), "v9.0.0", "1") != nil || New(paths.New("/data/adb/modules_update/netproxy"), "v9.0.0", "1") != nil {
 		t.Fatal("测试或暂存模块启用了真实上报")
 	}
 }

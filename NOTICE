@@ -12,7 +12,7 @@ Third-party components and adapted code include:
 
 - Scripta
   https://github.com/YuKongA/scripta
-  Adapted for the NetProxy Android and Web editor (core/editor), including mobile
+  Adapted for the NetProxy Android, Web and Windows editor (core/editor), including mobile
   completion, Android input, Glass UI and viewport changes.
   Upstream base: e9c3da3d8ff077a286568f5faba926a15c525370
   NetProxy snapshot: f16f424603cdba0233d2e04a80e483fcc0f7568b

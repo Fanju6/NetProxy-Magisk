@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/host"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/inbound"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/module"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/service"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/subscription"
 )
@@ -42,9 +42,9 @@ func Failure(ctx context.Context, err error) Result {
 		} else if errors.Is(err, context.Canceled) {
 			code, message = "api.canceled", "操作已取消"
 		}
-	case errors.Is(err, module.ErrConfigConflict):
+	case errors.Is(err, host.ErrConfigConflict):
 		code = "config.conflict"
-	case errors.Is(err, module.ErrForcedTermination):
+	case errors.Is(err, host.ErrForcedTermination):
 		code = "inbound.cleanup_unconfirmed"
 	}
 	if value, ok := errors.AsType[*Error](err); ok {

@@ -2,7 +2,7 @@ package com.fanjv.netproxy.feature.dashboard.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.fanjv.netproxy.core.module.ModuleAvailability
+import com.fanjv.netproxy.core.module.HostAvailability
 import com.fanjv.netproxy.core.module.ServiceControl
 import com.fanjv.netproxy.core.module.ServiceStatusSnapshot
 import com.fanjv.netproxy.core.ui.userMessage
@@ -33,7 +33,7 @@ sealed interface DashboardNotice {
 }
 
 data class CatalogDashboardUiState(
-    val connection: ModuleAvailability? = null,
+    val connection: HostAvailability? = null,
     val loading: Boolean = true,
     val serviceStatusKnown: Boolean = false,
     val serviceState: String = "stopped",
@@ -86,7 +86,7 @@ class CatalogDashboardViewModel(
     private val snapshotReducer = DashboardSnapshotReducer()
     private val trafficReducer = TrafficTimelineReducer()
 
-    fun setAvailability(availability: ModuleAvailability?) {
+    fun setAvailability(availability: HostAvailability?) {
         val previous = _state.value
         val available = availability?.available == true
         _state.update {

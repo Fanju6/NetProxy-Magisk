@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/platform"
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing/common/json/badoption"
 )
@@ -16,6 +17,7 @@ import (
 const Tag = "netproxy-in"
 
 type Config struct {
+	target     platform.OS
 	Backend    string         `json:"backend"`
 	RootPolicy string         `json:"root_policy"`
 	App        AppPolicy      `json:"app"`
@@ -109,7 +111,7 @@ func parseOuter(content []byte) (Config, error) {
 			return Config{}, validationError("inbound.field_required", "app."+field, "应用策略缺少必需字段: "+field)
 		}
 	}
-	var config Config
+	config := Config{target: platform.Android}
 	if err := json.Unmarshal(content, &config, json.RejectUnknownMembers(true)); err != nil {
 		return Config{}, validationError("inbound.config_invalid", "", "入站 JSON 配置无效: "+err.Error())
 	}
@@ -131,6 +133,12 @@ func objectFields(content []byte, field string) (map[string]jsontext.Value, erro
 }
 
 func (c Config) validateOuter() error {
+	if c.target.Desktop() {
+		if c.Backend != "tun" {
+			return validationError("inbound.backend_invalid", "backend", "桌面端仅支持 TUN")
+		}
+		return nil
+	}
 	if c.Backend != "ebpf" && c.Backend != "tun" {
 		return validationError("inbound.backend_invalid", "backend", "入站后端只能是 ebpf 或 tun")
 	}
@@ -211,6 +219,11 @@ func (c Config) TUNOptions() (option.TunInboundOptions, error) {
 	if err != nil {
 		return option.TunInboundOptions{}, err
 	}
+	if c.target.Desktop() {
+		if err := validateDesktopFields(c.target, fields); err != nil {
+			return option.TunInboundOptions{}, err
+		}
+	}
 	// 上游结构仍留有已移除字段，不能因具体 options 能解码就重新接受旧别名。
 	for _, field := range []string{"stack", "gso", "inet4_address", "inet6_address", "inet4_route_address", "inet6_route_address", "inet4_route_exclude_address", "inet6_route_exclude_address", "endpoint_independent_nat", "sniff", "sniff_override_destination", "sniff_timeout", "domain_strategy", "udp_disable_domain_unmapping"} {
 		if _, exists := fields[field]; exists {
@@ -224,7 +237,7 @@ func (c Config) TUNOptions() (option.TunInboundOptions, error) {
 	if err := validateIdentity(native.Type, native.Tag, "tun"); err != nil {
 		return option.TunInboundOptions{}, err
 	}
-	if err := validateTUN(native.TunInboundOptions); err != nil {
+	if err := validateTUN(native.TunInboundOptions, c.target.AutoRedirect()); err != nil {
 		return option.TunInboundOptions{}, err
 	}
 	return native.TunInboundOptions, nil

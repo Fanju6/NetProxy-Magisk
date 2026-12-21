@@ -6,14 +6,14 @@ import (
 	"strings"
 
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/contract"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/module"
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/host"
 )
 
 func (s *Server) listConfigs(_ context.Context, r *http.Request) (contract.Result, error) {
 	if _, err := resourceQuery(r); err != nil {
 		return contract.Result{}, err
 	}
-	data, err := module.ListConfigs(s.options)
+	data, err := host.ListConfigs(s.options)
 	return contract.Success("config.list", "sing-box 配置列表", data), err
 }
 
@@ -26,7 +26,7 @@ func (s *Server) configTarget(r *http.Request) (string, error) {
 	if target == "" {
 		return "", invalid("配置目标不能为空")
 	}
-	if _, err := module.ResolveConfig(s.options, target); err != nil {
+	if _, err := host.ResolveConfig(s.options, target); err != nil {
 		return "", invalid("配置目标无效")
 	}
 	return target, nil
@@ -37,7 +37,7 @@ func (s *Server) readConfig(_ context.Context, r *http.Request) (contract.Result
 	if err != nil {
 		return contract.Result{}, err
 	}
-	data, err := module.ReadConfig(s.options, target)
+	data, err := host.ReadConfig(s.options, target)
 	return contract.Success("config.read", "配置内容", data), err
 }
 
@@ -64,7 +64,7 @@ func (s *Server) applyConfigContent(ctx context.Context, r *http.Request, valida
 	if strings.TrimSpace(input.Revision) == "" || input.Content == nil {
 		return contract.Result{}, invalid("必须提供读取时的 revision 与 content 字符串")
 	}
-	revision, err := module.ApplyConfigContent(ctx, s.options, target, []byte(*input.Content), validateOnly, input.Revision)
+	revision, err := host.ApplyConfigContent(ctx, s.options, target, []byte(*input.Content), validateOnly, input.Revision)
 	action := "apply"
 	if validateOnly {
 		action = "validate"

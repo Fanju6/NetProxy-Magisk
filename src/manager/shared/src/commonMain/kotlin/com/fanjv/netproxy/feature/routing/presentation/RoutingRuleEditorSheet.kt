@@ -42,6 +42,7 @@ import com.fanjv.netproxy.core.ui.component.groupedCardSection
 import com.fanjv.netproxy.core.ui.component.dialogTextFieldColors
 import com.fanjv.netproxy.feature.routing.model.RuleTarget
 import com.fanjv.netproxy.feature.routing.model.RuleDns
+import com.fanjv.netproxy.core.ui.component.LocalHostAvailability
 import com.fanjv.netproxy.feature.routing.model.RuleField
 import com.fanjv.netproxy.feature.routing.model.simpleRule
 import kotlinx.serialization.json.JsonArray
@@ -73,6 +74,8 @@ internal fun RoutingRuleEditorSheet(
     val draft = state.draft
     val identity = requested?.takeIf { draft?.index == it.index }
     val field = draft?.field
+    val appProxy = LocalHostAvailability.current?.capabilities?.appProxy == true
+    val fields = RuleField.entries.filter { appProxy || it != RuleField.PackageName || field == it }
     val values = if (draft != null && field != null) rememberTextFieldState(draft.text) else null
     LaunchedEffect(values, field, editor.visible) {
         if (values != null && field != null && editor.visible) {
@@ -165,13 +168,13 @@ internal fun RoutingRuleEditorSheet(
                         add(CardItem("kind") {
                             AppDropdown(
                                 title = stringResource(Res.string.routing_match),
-                                items = RuleField.entries.map { stringResource(it.title()) },
-                                selectedIndex = field.ordinal,
+                                items = fields.map { stringResource(it.title()) },
+                                selectedIndex = fields.indexOf(field),
                                 enabled = !state.isSaving,
-                                onSelectedIndexChange = { viewModel.updateDraft(RuleField.entries[it], values.text.toString()) },
+                                onSelectedIndexChange = { viewModel.updateDraft(fields[it], values.text.toString()) },
                             )
                         })
-                        if (field == RuleField.PackageName) add(CardItem("choose_apps") {
+                        if (appProxy && field == RuleField.PackageName) add(CardItem("choose_apps") {
                             val count = remember(draft.text) { field.values(draft.text).size }
                             ArrowPreference(
                                 title = stringResource(Res.string.routing_pick_apps),
@@ -318,7 +321,7 @@ internal fun RoutingRuleEditorSheet(
         }
     }
 
-    if (field == RuleField.PackageName) AppDialog(
+    if (appProxy && field == RuleField.PackageName) AppDialog(
         show = pickingApps,
         title = stringResource(Res.string.routing_pick_apps),
         onDismissRequest = { pickingApps = false },

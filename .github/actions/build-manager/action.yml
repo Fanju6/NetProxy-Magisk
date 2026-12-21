@@ -136,4 +136,4 @@ runs:
         "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$SIGNED_APK"
         EXPECTED_SIGNER="723e324ffc0564c20f51557fde05287d3b8695fa84a53da60b69154fa8458813"
         "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$SIGNED_APK" | grep -F "certificate SHA-256 digest: $EXPECTED_SIGNER"
-        install -m 0644 "$SIGNED_APK" src/module/NetProxy.apk
+        install -D -m 0644 "$SIGNED_APK" src/packaging/android/NetProxy.apk

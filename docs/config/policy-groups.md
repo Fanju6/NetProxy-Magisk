@@ -193,7 +193,7 @@ Catalog Provider
 修改前先备份，备份可能包含敏感配置，不要公开分享：
 
 ```sh
-su -c 'mkdir -p /sdcard/Download/NetProxy-backup && cp /data/adb/modules/netproxy/config/singbox/config.json /sdcard/Download/NetProxy-backup/config.json'
+su -c 'mkdir -p /sdcard/Download/NetProxy-backup && cp /data/adb/netproxy/config/singbox/config.json /sdcard/Download/NetProxy-backup/config.json'
 ```
 
 如果主配置已经有自定义 `outbounds`，先在“设置 → 内核配置 → 主配置 → 自定义出站”中取出原内容，把上述分组追加到已有数组后再保存，不要覆盖原有出站。后续路由也应在现有规则上扩展。

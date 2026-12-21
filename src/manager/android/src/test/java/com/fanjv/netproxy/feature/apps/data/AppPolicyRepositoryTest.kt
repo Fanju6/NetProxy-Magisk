@@ -18,7 +18,7 @@ class AppPolicyRepositoryTest {
 
     @Test fun appPartitionUsesArraysAndReadRevisionWithoutSeparateServiceCommand() = runBlocking {
         val calls = mutableListOf<ApiTestRequest>()
-        val repository = AppPolicyRepository(ConfigRepository(ModuleApiClient(transport = TestApiTransport { args ->
+        val repository = AppPolicyRepository(ConfigRepository(NetProxyApiClient(transport = TestApiTransport { args ->
             calls += args
             if (args.method == "PUT") {
                 args.assertConfig("PUT", "inbound/app", "read-version")

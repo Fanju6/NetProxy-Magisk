@@ -2,8 +2,8 @@ package com.fanjv.netproxy.feature.dashboard.presentation
 
 import com.fanjv.netproxy.core.api.*
 
-import com.fanjv.netproxy.core.module.ModuleAvailability
-import com.fanjv.netproxy.core.module.ModuleConnectionState
+import com.fanjv.netproxy.core.module.HostAvailability
+import com.fanjv.netproxy.core.module.ApiConnectionState
 import com.fanjv.netproxy.core.module.ServiceRepository
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
@@ -72,9 +72,9 @@ class CatalogDashboardViewModelTest {
         """{"state":"$state","outbound_mode":"$mode","available_outbound_modes":["Rule","Direct"],"download_total":$total}"""
 
     private fun model(scope: CoroutineScope, transport: Transport) = CatalogDashboardViewModel(
-        ServiceRepository(ModuleApiClient(transport = transport)),
+        ServiceRepository(NetProxyApiClient(transport = transport)),
         scope,
-    ).apply { setAvailability(ModuleAvailability(ModuleConnectionState.READY)) }
+    ).apply { setAvailability(HostAvailability(ApiConnectionState.READY)) }
 
     private suspend fun CatalogDashboardViewModel.available() = withTimeout(5_000) {
         state.first { it.connected }
@@ -96,22 +96,22 @@ class CatalogDashboardViewModelTest {
                 for (event in events) consume(event)
             }
         }
-        val vm = CatalogDashboardViewModel(ServiceRepository(ModuleApiClient(transport, scope)), scope)
+        val vm = CatalogDashboardViewModel(ServiceRepository(NetProxyApiClient(transport, scope)), scope)
         try {
-            vm.setAvailability(ModuleAvailability(ModuleConnectionState.READY, "10.0.0.1"))
+            vm.setAvailability(HostAvailability(ApiConnectionState.READY, "10.0.0.1"))
             vm.setVisible(true)
             withTimeout(5_000) { vm.state.first { it.isReady && it.serviceStatusKnown } }
             assertTrue(vm.state.value.canToggleService)
 
             withTimeout(5_000) { vm.state.first { it.internalIp == "10.0.0.1" } }
-            vm.setAvailability(ModuleAvailability(ModuleConnectionState.READY, "10.0.0.2"))
+            vm.setAvailability(HostAvailability(ApiConnectionState.READY, "10.0.0.2"))
             withTimeout(5_000) { vm.state.first { it.internalIp == "10.0.0.2" } }
             events.send(ModuleEvent("status", apiSuccess(snapshot("Rule", "stopped")).content))
             events.send(ModuleEvent("traffic", apiSuccess("""{"available":false}""").content))
             val stopped = withTimeout(5_000) { vm.state.first { it.serviceStatusKnown && it.serviceState == "stopped" } }
             assertFalse(stopped.isReady)
             assertEquals("10.0.0.2", stopped.internalIp)
-            vm.setAvailability(ModuleAvailability(ModuleConnectionState.UNAVAILABLE))
+            vm.setAvailability(HostAvailability(ApiConnectionState.UNAVAILABLE))
             assertEquals("", vm.state.value.internalIp)
 
             vm.setVisible(false)
@@ -141,14 +141,14 @@ class CatalogDashboardViewModelTest {
             }
         }
         val vm = CatalogDashboardViewModel(
-            ServiceRepository(ModuleApiClient(transport, backgroundScope)), backgroundScope
+            ServiceRepository(NetProxyApiClient(transport, backgroundScope)), backgroundScope
         )
         fun send(name: String, data: String) {
             events.trySend(ModuleEvent(name, apiSuccess(data).content)).getOrThrow()
             runCurrent()
         }
 
-        vm.setAvailability(ModuleAvailability(ModuleConnectionState.READY))
+        vm.setAvailability(HostAvailability(ApiConnectionState.READY))
         vm.setVisible(true)
         vm.state.first { it.canToggleService }
         send("status", snapshot("Rule"))
@@ -222,7 +222,7 @@ class CatalogDashboardViewModelTest {
         withTimeout(5_000) { vm.state.first { !it.loading } }
         vm.setMode("Direct")
         withTimeout(5_000) { entered.await() }
-        vm.setAvailability(ModuleAvailability(ModuleConnectionState.UNAVAILABLE))
+        vm.setAvailability(HostAvailability(ApiConnectionState.UNAVAILABLE))
         vm.refresh()
         vm.toggleService()
         release.complete(Unit)

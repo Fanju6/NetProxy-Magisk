@@ -1,6 +1,6 @@
 package com.fanjv.netproxy.feature.proxy
 
-import com.fanjv.netproxy.core.api.ModuleApiClient
+import com.fanjv.netproxy.core.api.NetProxyApiClient
 import com.fanjv.netproxy.core.api.ModuleApiException
 import com.fanjv.netproxy.core.api.ModuleHttpResponse
 import com.fanjv.netproxy.core.api.TestApiTransport
@@ -30,7 +30,7 @@ class PolicyGroupEditorTest {
     @Test fun localMembersSurviveRepeatedPickerOpensAfterReadFailure() = runBlocking {
         val scope = CoroutineScope(coroutineContext + SupervisorJob(coroutineContext.job))
         var reads = 0
-        val client = ModuleApiClient(TestApiTransport { request ->
+        val client = NetProxyApiClient(TestApiTransport { request ->
             when {
                 request.path == "/policy-groups" -> {
                     if (++reads == 1) throw java.io.IOException("offline")
@@ -103,7 +103,7 @@ class PolicyGroupEditorTest {
     @Test fun deletesOnlyTheConfirmedGroupWithTheCurrentRevision() = runBlocking {
         var writes = 0
         val original = parsePolicySection(source, "outbounds")
-        val client = ModuleApiClient(TestApiTransport { request ->
+        val client = NetProxyApiClient(TestApiTransport { request ->
             if (request.mutation) {
                 writes++
                 request.assertConfig("PUT", "singbox/outbounds", "r1")
@@ -119,7 +119,7 @@ class PolicyGroupEditorTest {
     }
 
     @Test fun refusesToDeleteAnOutboundThatNoLongerMatchesTheConfirmedType() = runBlocking {
-        val client = ModuleApiClient(TestApiTransport { request ->
+        val client = NetProxyApiClient(TestApiTransport { request ->
             check(!request.mutation)
             configResponse(source)
         })
@@ -166,7 +166,7 @@ class PolicyGroupEditorTest {
 
     @Test fun failedCandidateReadNeverWritesOrReturnsAnIncompleteDocument() = runBlocking {
         var writes = 0
-        val client = ModuleApiClient(TestApiTransport { request ->
+        val client = NetProxyApiClient(TestApiTransport { request ->
             if (request.mutation) writes++
             when {
                 request.path == "/catalog/groups" -> apiSuccess("[]")
@@ -181,7 +181,7 @@ class PolicyGroupEditorTest {
 
     @Test fun createsAGroupThroughTheRevisionCheckedOutboundSection() = runBlocking {
         var writes = 0
-        val client = ModuleApiClient(TestApiTransport { request ->
+        val client = NetProxyApiClient(TestApiTransport { request ->
             if (request.mutation) {
                 writes++
                 request.assertConfig("PUT", "singbox/outbounds", "r1")
@@ -220,7 +220,7 @@ class PolicyGroupEditorTest {
         """.trimIndent(), "outbounds")
         var content = """{"outbounds":${JsonArray(existing)}}"""
         var writes = 0
-        val client = ModuleApiClient(TestApiTransport { request ->
+        val client = NetProxyApiClient(TestApiTransport { request ->
             if (request.mutation) {
                 writes++
                 request.assertConfig("PUT", "singbox/outbounds", "r1")
@@ -263,7 +263,7 @@ class PolicyGroupEditorTest {
 
     @Test fun doesNotReplaySubscriptionGroupCreationOnRevisionConflict() = runBlocking {
         var writes = 0
-        val client = ModuleApiClient(TestApiTransport { request ->
+        val client = NetProxyApiClient(TestApiTransport { request ->
             when {
                 request.mutation -> {
                     writes++
@@ -286,7 +286,7 @@ class PolicyGroupEditorTest {
         val scope = CoroutineScope(coroutineContext + SupervisorJob(coroutineContext.job))
         val original = parsePolicySection(source, "outbounds")
         var writes = 0
-        val client = ModuleApiClient(TestApiTransport { request ->
+        val client = NetProxyApiClient(TestApiTransport { request ->
             when {
                 request.mutation -> {
                     writes++
@@ -343,7 +343,7 @@ class PolicyGroupEditorTest {
     @Test fun aRevisionConflictKeepsTheDraftAndDoesNotReplayTheWrite() = runBlocking {
         val scope = CoroutineScope(coroutineContext + SupervisorJob(coroutineContext.job))
         var writes = 0
-        val client = ModuleApiClient(TestApiTransport { request ->
+        val client = NetProxyApiClient(TestApiTransport { request ->
             when {
                 request.mutation -> {
                     writes++

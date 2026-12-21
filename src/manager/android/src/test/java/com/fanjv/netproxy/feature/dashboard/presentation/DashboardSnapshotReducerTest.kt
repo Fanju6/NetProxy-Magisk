@@ -1,7 +1,7 @@
 package com.fanjv.netproxy.feature.dashboard.presentation
 
-import com.fanjv.netproxy.core.module.ModuleAvailability
-import com.fanjv.netproxy.core.module.ModuleConnectionState
+import com.fanjv.netproxy.core.module.HostAvailability
+import com.fanjv.netproxy.core.module.ApiConnectionState
 import com.fanjv.netproxy.core.module.ServiceStatusSnapshot
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -10,7 +10,7 @@ class DashboardSnapshotReducerTest {
     @Test
     fun `computes resource usage from a service snapshot`() {
         val reducer = DashboardSnapshotReducer()
-        val initial = CatalogDashboardUiState(connection = ModuleAvailability(ModuleConnectionState.READY, "10.0.0.2"))
+        val initial = CatalogDashboardUiState(connection = HostAvailability(ApiConnectionState.READY, "10.0.0.2"))
         reducer.reduce(initial, service(download = 1_000, upload = 500), 1_000)
 
         val state = reducer.reduce(

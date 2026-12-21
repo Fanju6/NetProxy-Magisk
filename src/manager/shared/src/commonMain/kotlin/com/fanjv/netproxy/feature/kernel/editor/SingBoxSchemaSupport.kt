@@ -1,5 +1,7 @@
 package com.fanjv.netproxy.feature.kernel.editor
 
+import com.fanjv.netproxy.core.module.HostCapabilities
+
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonArray
@@ -17,9 +19,9 @@ class SingBoxEditorSchema(private val load: () -> JsonObject) {
         SingBoxSchemaReferenceResolver(root.getOrThrow())
     }
 
-    fun forDocument(documentId: String): SingBoxEditorSchema =
+    fun forDocument(documentId: String, capabilities: HostCapabilities? = null): SingBoxEditorSchema =
         if (documentId == "inbound" || documentId.startsWith("inbound/")) {
-            SingBoxEditorSchema { editorSchema(root.getOrThrow(), documentId) }
+            SingBoxEditorSchema { editorSchema(root.getOrThrow(), documentId, capabilities) }
         } else this
 }
 

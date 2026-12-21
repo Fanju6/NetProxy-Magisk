@@ -17,6 +17,9 @@ kotlin {
         withHostTestBuilder {}
     }
     wasmJs { browser() }
+    jvm("desktop")
+
+    applyDefaultHierarchyTemplate()
 
     sourceSets {
         commonMain.dependencies {
@@ -25,7 +28,6 @@ kotlin {
             api(libs.compose.lifecycle.viewmodel)
             api(libs.compose.lifecycle.runtime)
             api(libs.compose.resources)
-            implementation("org.jetbrains.compose.material:material-icons-extended:1.7.3")
             api(libs.miuix.ui)
             api(libs.miuix.preference)
             api(libs.miuix.glass)
@@ -35,10 +37,20 @@ kotlin {
             api(libs.miuix.squircle)
             api(libs.kotlinx.serialization.json)
         }
+        val jvmCommonMain = create("jvmCommonMain") {
+            dependsOn(commonMain.get())
+            dependencies { implementation(libs.okhttp) }
+        }
+        androidMain.get().dependsOn(jvmCommonMain)
+        val skikoMain = create("skikoMain") { dependsOn(commonMain.get()) }
+        wasmJsMain.get().dependsOn(skikoMain)
+        named("desktopMain") {
+            dependsOn(jvmCommonMain)
+            dependsOn(skikoMain)
+        }
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
             implementation(project.dependencies.platform(libs.androidx.compose.bom))
-            implementation(libs.androidx.compose.material.icons.extended)
         }
         commonTest.dependencies { implementation(kotlin("test")) }
         getByName("androidHostTest").dependencies {
@@ -54,21 +66,21 @@ tasks.withType<Test>().configureEach {
     workingDir(androidAppDir)
     inputs.files(fileTree("src/commonMain/composeResources") { include("values*/strings.xml") },
         androidAppDir.file("src/main/assets/sing-box.schema.json"), androidAppDir.file("src/main/res/resources.properties"),
-        rootProject.file("../module/config/singbox/config.json")).withPathSensitivity(PathSensitivity.RELATIVE)
+        rootProject.file("../defaults/config/singbox/config.json")).withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
-val copyBrowserSchema = tasks.register<Sync>("copyBrowserSchema") {
+val copyPanelResources = tasks.register<Sync>("copyPanelResources") {
     from(androidAppDir.file("src/main/assets/sing-box.schema.json")) {
         into("files")
     }
     from(androidAppDir.file("src/main/res/drawable-nodpi/netproxy_icon_artwork.png")) {
         into("drawable")
     }
-    into(layout.buildDirectory.dir("browserSchema"))
+    into(layout.buildDirectory.dir("panelResources"))
 }
 
 compose.resources {
     packageOfResClass = "com.fanjv.netproxy.shared.resources"
     publicResClass = true
-    customDirectory("wasmJsMain", layout.dir(copyBrowserSchema.map { it.destinationDir }))
+    customDirectory("skikoMain", layout.dir(copyPanelResources.map { it.destinationDir }))
 }

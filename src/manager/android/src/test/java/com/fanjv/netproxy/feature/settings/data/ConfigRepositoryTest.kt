@@ -36,19 +36,19 @@ class ConfigRepositoryTest {
     )).toString())
 
     private suspend fun assertModuleReadRejected(target: String, content: String) {
-        val client = ModuleApiClient(transport = TestApiTransport { args ->
+        val client = NetProxyApiClient(transport = TestApiTransport { args ->
             args.assertConfig("GET", target)
             snapshot(content, "read")
         })
         val repository = ConfigRepository(client)
         try {
-            if (target == "module/wifi") repository.readWifi() else repository.readAutoStart()
+            if (target == "netproxy/wifi") repository.readWifi() else repository.readAutoStart()
             fail("应拒绝无效配置: $content")
         } catch (_: IllegalArgumentException) { }
     }
 
     @Test fun savedWifiNamesUseReadonlyNetworkContract() = runBlocking {
-        val client = ModuleApiClient(transport = TestApiTransport { args ->
+        val client = NetProxyApiClient(transport = TestApiTransport { args ->
             assertEquals("/network/wifi", args.path)
             output("""{"ssids":["Home, Wi-Fi","Office"]}""")
         })
@@ -57,10 +57,10 @@ class ConfigRepositoryTest {
     }
 
     @Test fun modulePartitionsDecodeTypedValuesAndIndependentRevisions() = runBlocking {
-        val client = ModuleApiClient(transport = TestApiTransport { args ->
+        val client = NetProxyApiClient(transport = TestApiTransport { args ->
             when (args.target) {
-                "module/wifi" -> snapshot(defaultWifi, "wifi-read")
-                "module/auto_start" -> snapshot("""{"auto_start":false}""", "auto-read")
+                "netproxy/wifi" -> snapshot(defaultWifi, "wifi-read")
+                "netproxy/auto_start" -> snapshot("""{"auto_start":false}""", "auto-read")
                 else -> error("非分区读取: $args")
             }
         })
@@ -75,24 +75,24 @@ class ConfigRepositoryTest {
 
     @Test fun modulePartitionWritesContainOnlyOwnedFieldsIncludingDefaults() = runBlocking {
         val writes = ConfigurationWrites(this)
-        val client = ModuleApiClient(transport = TestApiTransport { args ->
+        val client = NetProxyApiClient(transport = TestApiTransport { args ->
             assertEquals("PUT", args.method)
             org.junit.Assert.assertTrue(args.path.startsWith("/configs/"))
             val target = args.target
-            assertTrue(target in setOf("module/wifi", "module/auto_start"))
-            assertEquals(if (target == "module/wifi") "wifi-read" else "auto-read", args.text("revision"))
-            assertEquals(Json.parseToJsonElement(if (target == "module/wifi") defaultWifi else """{"auto_start":false}"""),
+            assertTrue(target in setOf("netproxy/wifi", "netproxy/auto_start"))
+            assertEquals(if (target == "netproxy/wifi") "wifi-read" else "auto-read", args.text("revision"))
+            assertEquals(Json.parseToJsonElement(if (target == "netproxy/wifi") defaultWifi else """{"auto_start":false}"""),
                 Json.parseToJsonElement(args.text("content")))
             assertEquals(setOf("content", "revision"), args.body.keys)
             output("""{"revision":"$target-saved"}""")
         })
         val repository = ConfigRepository(client, writes::await)
         withTimeout(5_000) {
-            writes.launch("module/wifi", write = {
-                assertEquals("module/wifi-saved", repository.applyWifi(WifiPolicySettings(), "wifi-read"))
+            writes.launch("netproxy/wifi", write = {
+                assertEquals("netproxy/wifi-saved", repository.applyWifi(WifiPolicySettings(), "wifi-read"))
             }).join()
-            writes.launch("module/auto_start", write = {
-                assertEquals("module/auto_start-saved", repository.applyAutoStart(false, "auto-read"))
+            writes.launch("netproxy/auto_start", write = {
+                assertEquals("netproxy/auto_start-saved", repository.applyAutoStart(false, "auto-read"))
             }).join()
         }
         assertTrue(temporaryFolder.root.listFiles()!!.isEmpty())
@@ -108,8 +108,8 @@ class ConfigRepositoryTest {
             """{"wifi":{"proxy_on_non_wifi":false}}""" to WifiPolicySettings(proxyOnNonWifi = false)
         )
         for ((content, expected) in wifiCases) {
-            val client = ModuleApiClient(transport = TestApiTransport { args ->
-                args.assertConfig("GET", "module/wifi")
+            val client = NetProxyApiClient(transport = TestApiTransport { args ->
+                args.assertConfig("GET", "netproxy/wifi")
                 snapshot(content, "sparse-wifi")
             })
             val read = ConfigRepository(client).readWifi()
@@ -118,8 +118,8 @@ class ConfigRepositoryTest {
         }
         for ((content, expected) in listOf("{}" to false, """{"auto_start":false}""" to false,
             """{"auto_start":true}""" to true)) {
-            val client = ModuleApiClient(transport = TestApiTransport { args ->
-                args.assertConfig("GET", "module/auto_start")
+            val client = NetProxyApiClient(transport = TestApiTransport { args ->
+                args.assertConfig("GET", "netproxy/auto_start")
                 snapshot(content, "sparse-auto")
             })
             val read = ConfigRepository(client).readAutoStart()
@@ -137,8 +137,8 @@ class ConfigRepositoryTest {
             defaultWifi.replace("\"enabled\":false", "\"enabled\":0"),
             defaultWifi.replace("\"mode\":\"blacklist\"", "\"mode\":\"off\""),
             defaultWifi.replace("\"blacklist\":[]", "\"blacklist\":[1]"))
-        for ((target, invalid) in listOf("module/wifi" to invalidWifi,
-            "module/auto_start" to listOf("""{"auto_start":null}""", """{"auto_start":1}""",
+        for ((target, invalid) in listOf("netproxy/wifi" to invalidWifi,
+            "netproxy/auto_start" to listOf("""{"auto_start":null}""", """{"auto_start":1}""",
                 """{"unknown":true}"""))) {
             for (content in invalid) assertModuleReadRejected(target, content)
         }
@@ -146,9 +146,9 @@ class ConfigRepositoryTest {
 
     @Test fun quotedModuleBooleansAreRejected() = runBlocking {
         for (value in listOf("true", "false")) {
-            assertModuleReadRejected("module/auto_start", """{"auto_start":"$value"}""")
+            assertModuleReadRejected("netproxy/auto_start", """{"auto_start":"$value"}""")
             for (field in listOf("enabled", "proxy_on_non_wifi")) {
-                assertModuleReadRejected("module/wifi", """{"wifi":{"$field":"$value"}}""")
+                assertModuleReadRejected("netproxy/wifi", """{"wifi":{"$field":"$value"}}""")
             }
         }
     }
@@ -156,10 +156,10 @@ class ConfigRepositoryTest {
     @Test fun numericWifiListElementsAreRejected() = runBlocking {
         for (field in listOf("blacklist", "whitelist")) {
             for (values in listOf("[1]", "[\"Home\",2]", "[1.5]")) {
-                assertModuleReadRejected("module/wifi", """{"wifi":{"$field":$values}}""")
+                assertModuleReadRejected("netproxy/wifi", """{"wifi":{"$field":$values}}""")
             }
         }
-        val client = ModuleApiClient(transport = TestApiTransport { _ ->
+        val client = NetProxyApiClient(transport = TestApiTransport { _ ->
             snapshot("""{"wifi":{"blacklist":["1"],"whitelist":["1.5"]}}""", "read")
         })
         val wifi = ConfigRepository(client).readWifi().wifi
@@ -168,8 +168,8 @@ class ConfigRepositoryTest {
     }
 
     @Test fun strictModuleCodecDoesNotChangeApiResponseUnknownFieldPolicy() = runBlocking {
-        val client = ModuleApiClient(transport = TestApiTransport { args ->
-            args.assertConfig("GET", "module/auto_start")
+        val client = NetProxyApiClient(transport = TestApiTransport { args ->
+            args.assertConfig("GET", "netproxy/auto_start")
             output("""{"content":"{}","revision":"auto-read","extra":true}""")
         })
         assertTrue(client.json.configuration.ignoreUnknownKeys)
@@ -187,14 +187,14 @@ class ConfigRepositoryTest {
         var content = defaultWifi
         var revision = 0
         var reads = 0
-        val client = ModuleApiClient(transport = TestApiTransport { args ->
+        val client = NetProxyApiClient(transport = TestApiTransport { args ->
             if (args.method == "GET") {
                 reads++
-                if (args.target == "module/wifi") snapshot(content, "$revision")
+                if (args.target == "netproxy/wifi") snapshot(content, "$revision")
                 else snapshot("""{"auto_start":false}""", "auto")
             } else {
                 entered.complete(Unit); withTimeout(5_000) { release.await() }
-                args.assertConfig("PUT", "module/wifi", "$revision")
+                args.assertConfig("PUT", "netproxy/wifi", "$revision")
                 content = args.text("content")
                 revision++
                 output("""{"revision":"$revision"}""")
@@ -225,12 +225,12 @@ class ConfigRepositoryTest {
     @Test fun unrelatedConfigurationReadDoesNotWaitForModuleWrite() = runBlocking {
         val release = CompletableDeferred<Unit>()
         val writes = ConfigurationWrites(this)
-        val client = ModuleApiClient(transport = TestApiTransport { args ->
+        val client = NetProxyApiClient(transport = TestApiTransport { args ->
             args.assertConfig("GET", "singbox/config.json")
             snapshot("{}", "main")
         })
         val repository = ConfigRepository(client, writes::await)
-        val writer = writes.launch("module/wifi", write = { release.await() })
+        val writer = writes.launch("netproxy/wifi", write = { release.await() })
         try {
             val snapshot = withTimeout(5_000) { repository.readSnapshot("singbox/config.json") }
             assertEquals("main", snapshot.revision)
@@ -240,13 +240,13 @@ class ConfigRepositoryTest {
 
     @Test fun savesReadPartitionRevisionAndNeverRereadsOrRetriesConflict() = runBlocking {
         val calls = mutableListOf<ApiTestRequest>()
-        val client = ModuleApiClient(transport = TestApiTransport { args ->
+        val client = NetProxyApiClient(transport = TestApiTransport { args ->
             calls.add(args)
             if (args.method == "GET") {
-                args.assertConfig("GET", "module/auto_start")
+                args.assertConfig("GET", "netproxy/auto_start")
                 snapshot("""{"auto_start":false}""", "auto-read")
             } else {
-                args.assertConfig("PUT", "module/auto_start", "auto-read")
+                args.assertConfig("PUT", "netproxy/auto_start", "auto-read")
                 assertEquals("""{"auto_start":true}""", args.text("content"))
                 ModuleHttpResponse(500, """{"schema":1,"ok":false,"code":"config.conflict","message":"配置已被修改，请重新加载后再保存"}""")
             }
@@ -269,7 +269,7 @@ class ConfigRepositoryTest {
             "auto_start" to JsonPrimitive(false),
             "selection" to JsonObject(mapOf("group_id" to JsonPrimitive("default"), "node_tag" to JsonPrimitive("")))
         )).toString()
-        val client = ModuleApiClient(transport = TestApiTransport { args ->
+        val client = NetProxyApiClient(transport = TestApiTransport { args ->
             if (args.method == "GET") {
                 args.assertConfig("GET", "module")
                 snapshot(content, "full-read")
@@ -286,7 +286,7 @@ class ConfigRepositoryTest {
 
     @Test fun nativeInboundValidationCarriesRevisionWithoutCandidateFiles() = runBlocking {
         val content = """{"tun":{"type":"tun","tag":"netproxy-in"}}"""
-        val client = ModuleApiClient(transport = TestApiTransport { args ->
+        val client = NetProxyApiClient(transport = TestApiTransport { args ->
             args.assertConfig("POST", "inbound/tun", "tun-revision")
             assertEquals(content, args.text("content"))
             output("{}")

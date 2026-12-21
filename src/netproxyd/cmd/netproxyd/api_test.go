@@ -13,17 +13,18 @@ import (
 	"time"
 
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/apiconfig"
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/host"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/httpapi"
-	moduleapp "github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/module"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/paths"
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/platform"
 )
 
-func apiHostConfig(t *testing.T) (string, apiconfig.Config, moduleapp.Options, net.Listener) {
+func apiHostConfig(t *testing.T) (string, apiconfig.Config, host.Options, net.Listener) {
 	t.Helper()
 	root := t.TempDir()
-	t.Setenv("NETPROXY_MODULE_DIR", root)
-	t.Setenv("NETPROXY_DEV_ROOT", t.TempDir())
-	path := paths.New(root).APIConfig()
+	layout := paths.New(root)
+	layout.StateRoot = t.TempDir()
+	path := layout.APIConfig()
 	config, err := apiconfig.Initialize(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
@@ -35,7 +36,7 @@ func apiHostConfig(t *testing.T) (string, apiconfig.Config, moduleapp.Options, n
 	t.Cleanup(func() { _ = listener.Close() })
 	config.Listen = listener.Addr().String()
 	writeAPIHostConfig(t, path, config)
-	return path, config, moduleapp.NewOptions(root), listener
+	return path, config, host.FromLayout(layout, platform.Android, "test", "1"), listener
 }
 
 func writeAPIHostConfig(t *testing.T, path string, config apiconfig.Config) {

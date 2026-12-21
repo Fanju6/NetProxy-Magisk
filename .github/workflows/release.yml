@@ -25,7 +25,6 @@ jobs:
           sparse-checkout: |
             .github/scripts
             docs
-            src/module/module.prop
 
       - name: 配置发布脚本 Node
         uses: actions/setup-node@v7
@@ -42,7 +41,7 @@ jobs:
             exit 1
           }
           node .github/scripts/release-preflight.mjs \
-            src/module/module.prop docs/changelog.md "$TAG"
+            VERSION docs/changelog.md "$TAG"
 
   build:
     name: 并行构建模块与管理器
@@ -68,6 +67,8 @@ jobs:
       VERSION: ${{ needs.build.outputs.version }}
       COMMIT_COUNT: ${{ needs.build.outputs.commit_count }}
       MODULE_NAME: ${{ needs.build.outputs.module_name }}
+      WINDOWS_NAME: NetProxy_${{ needs.build.outputs.version }}_${{ needs.build.outputs.commit_count }}_windows_x64.msi
+      LINUX_NAME: NetProxy_${{ needs.build.outputs.version }}_${{ needs.build.outputs.commit_count }}_linux_amd64.deb
     steps:
       - name: 拉取发布脚本与更新日志
         uses: actions/checkout@v7
@@ -86,6 +87,19 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: module-package
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-package
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-package
+
+      - name: 核对桌面安装包版本与构建号
+        run: |
+          test -s "$WINDOWS_NAME"
+          test -s "$LINUX_NAME"
 
       - name: 校验模块包与发布身份
         env:
@@ -130,8 +144,11 @@ jobs:
         with:
           prerelease: ${{ env.PRERELEASE }}
           body_path: ${{ runner.temp }}/release-notes.md
+          fail_on_unmatched_files: true
           files: |
             ${{ env.MODULE_NAME }}
+            ${{ env.WINDOWS_NAME }}
+            ${{ env.LINUX_NAME }}
             ${{ env.PRERELEASE == 'false' && 'update.json' || '' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -151,6 +168,8 @@ jobs:
 
             <a href="${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ github.ref_name }}">查看更新日志并下载</a>
             <a href="${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}/${{ env.MODULE_NAME }}">直接下载模块包</a>
+            <a href="${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}/${{ env.WINDOWS_NAME }}">下载 Windows x64 安装包</a>
+            <a href="${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}/${{ env.LINUX_NAME }}">下载 Linux x64 安装包</a>
 
   kernelsu:
     name: 分发至 KernelSU Modules

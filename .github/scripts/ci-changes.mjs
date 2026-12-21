@@ -14,18 +14,18 @@ export function classifyChanges(paths) {
   // 测试与周更工具只触发验证，不单独发布开发包。
   const scripts = paths.filter(path => path.startsWith('.github/scripts/'))
   const build = touches('.github/actions/', '.github/resources.json', '.github/workflows/ci.yml',
-    '.github/workflows/build-module.yml', '.github/workflows/release.yml', '.github/workflows/publish-kernelsu.yml') ||
+    '.github/workflows/build-windows.yml', '.github/workflows/build-linux.yml', '.github/workflows/build-module.yml', '.github/workflows/release.yml', '.github/workflows/publish-kernelsu.yml') ||
     scripts.some(path => !path.endsWith('.test.mjs') && !/^\.github\/scripts\/(update-|render-update-report|check-ebpf-schema)/.test(path))
   const daemon = touches('src/netproxyd/')
-  const shared = paths.some(path => /^src\/manager\/(?!android\/|web\/)/.test(path))
-  const android = build || daemon || shared || touches('src/manager/android/', 'src/module/config/')
+  const shared = paths.some(path => /^src\/manager\/(?!android\/|web\/|desktop\/|shared\/src\/desktop)/.test(path))
+  const android = build || daemon || shared || touches('src/manager/android/', 'src/defaults/config/', 'src/defaults/inbound/')
   // Web 同时打包 Android 提供的 Schema、许可和图标。
   const web = shared || touches('src/manager/web/', 'src/manager/android/src/main/assets/',
     'src/manager/android/src/main/res/drawable-nodpi/netproxy_icon_artwork.png',
-    'LICENSE', 'NOTICE', 'src/module/module.prop', '.github/actions/build-manager/',
+    'LICENSE', 'NOTICE', 'VERSION', '.github/actions/build-manager/',
     '.github/actions/build-web/', '.github/scripts/stage-web-panel.sh')
-  const module = android || web || touches('src/module/')
-  const core = build || daemon || scripts.length > 0 || touches('src/module/', 'tests/', 'module.yaml',
+  const module = android || web || touches('src/packaging/', 'src/defaults/', 'src/manager/desktop/', 'src/manager/shared/src/desktop')
+  const core = build || daemon || scripts.length > 0 || touches('VERSION', 'src/defaults/', 'src/packaging/android/', 'tests/', 'module.yaml',
     '.github/kernelsu/', '.github/workflows/update-resources.yml', 'docs/public/openapi.json', 'docs/scripts/check-api.mjs')
   const docs = touches('docs/', '.github/workflows/docs.yml')
   return { module, core, android, web, docs }

@@ -8,55 +8,43 @@ import (
 	"strings"
 )
 
-const defaultDevRoot = "/dev/netproxy"
-
-// Layout 描述一个 NetProxy 模块实例的固定目录布局。
+// Layout 将只读程序、用户数据和进程状态分开。测试可注入隔离目录。
 type Layout struct {
-	moduleRoot string
-	devRoot    string
+	InstallRoot string
+	Home        string
+	StateRoot   string
 }
 
-// New 根据模块根目录创建路径布局。
-func New(root string) Layout {
-	if strings.TrimSpace(root) == "" {
-		root = "."
-	}
-	devRoot := os.Getenv("NETPROXY_DEV_ROOT")
-	if devRoot == "" {
-		devRoot = defaultDevRoot
-	}
-	return Layout{moduleRoot: filepath.Clean(root), devRoot: filepath.Clean(devRoot)}
+// New 为指定数据目录派生路径；生产入口通过 Default 定位程序目录。
+func New(home string) Layout {
+	home = filepath.Clean(home)
+	return Layout{InstallRoot: home, Home: home, StateRoot: stateDir(home)}
 }
 
-// Default 返回当前模块的默认路径布局。
-func Default() Layout { return New(Root()) }
-
-// Root 返回模块根目录。
-func Root() string {
-	if root := os.Getenv("NETPROXY_MODULE_DIR"); root != "" {
-		return filepath.Clean(root)
+func Default() Layout {
+	layout := New(homeDir())
+	exe, err := os.Executable()
+	if err == nil {
+		layout.InstallRoot = filepath.Dir(filepath.Dir(exe))
+	} else {
+		layout.InstallRoot = ""
 	}
-	executable, err := os.Executable()
-	if err != nil {
-		return ""
-	}
-	return filepath.Dir(filepath.Dir(executable))
+	return layout
 }
 
-// Root 返回模块根目录。
-func (l Layout) Root() string { return l.moduleRoot }
+func (l Layout) Defaults() string { return filepath.Join(l.InstallRoot, "defaults") }
 
 // Config 返回用户配置目录。
-func (l Layout) Config() string { return filepath.Join(l.moduleRoot, "config") }
+func (l Layout) Config() string { return filepath.Join(l.Home, "config") }
 
 // Data 返回持久化数据目录。
-func (l Layout) Data() string { return filepath.Join(l.moduleRoot, "data") }
+func (l Layout) Data() string { return filepath.Join(l.Home, "data") }
 
 // Catalog 返回 Catalog 持久化目录。
 func (l Layout) Catalog() string { return filepath.Join(l.Data(), "catalog") }
 
-// ModuleConfig 返回模块配置文件路径。
-func (l Layout) ModuleConfig() string { return filepath.Join(l.Config(), "module.json") }
+// HostConfig 返回模块配置文件路径。
+func (l Layout) HostConfig() string { return filepath.Join(l.Config(), "netproxy.json") }
 
 func (l Layout) APIConfig() string { return filepath.Join(l.Config(), "api.json") }
 
@@ -64,7 +52,7 @@ func (l Layout) ConfigTransaction() string { return filepath.Join(l.Data(), "tra
 
 func (l Layout) SingBoxData() string { return filepath.Join(l.Data(), "singbox") }
 
-func (l Layout) Temp() string { return filepath.Join(l.Root(), "tmp") }
+func (l Layout) Temp() string { return filepath.Join(l.Home, "tmp") }
 
 // EnsureTemp 拒绝将含有凭据的临时文件写入链接指向的外部目录。
 func (l Layout) EnsureTemp() (string, error) {
@@ -118,7 +106,7 @@ func (l Layout) CleanTemp() error {
 
 func (l Layout) AndroidPlatformDEX() string { return filepath.Join(l.Bin(), "android-platform.dex") }
 
-func (l Layout) AndroidIcons() string { return filepath.Join(l.moduleRoot, "cache", "android-icons") }
+func (l Layout) AndroidIcons() string { return filepath.Join(l.Home, "cache", "android-icons") }
 
 // InboundConfig 返回受管入站配置文件路径。
 func (l Layout) InboundConfig() string { return filepath.Join(l.Config(), "singbox", "inbound.json") }
@@ -127,49 +115,43 @@ func (l Layout) InboundConfig() string { return filepath.Join(l.Config(), "singb
 func (l Layout) SingBoxDir() string { return filepath.Join(l.Config(), "singbox") }
 
 // Runtime 返回运行时生成目录。
-func (l Layout) Runtime() string { return filepath.Join(l.moduleRoot, "runtime") }
+func (l Layout) Runtime() string { return filepath.Join(l.Home, "runtime") }
 
 // Logs 返回日志目录。
-func (l Layout) Logs() string { return filepath.Join(l.moduleRoot, "logs") }
-
-// ModuleProp 返回模块元信息文件路径。
-func (l Layout) ModuleProp() string { return filepath.Join(l.moduleRoot, "module.prop") }
+func (l Layout) Logs() string { return filepath.Join(l.Home, "logs") }
 
 // IsLive 判断当前目录是否为安装后的正式模块，而非安装器暂存目录。
-func (l Layout) IsLive() bool { return l.moduleRoot == "/data/adb/modules/netproxy" }
+func (l Layout) IsLive() bool { return l.InstallRoot == "/data/adb/modules/netproxy" }
 
 // TelemetryState 返回不参与配置编辑与日志导出的设备统计状态。
 func (l Layout) TelemetryState() string { return filepath.Join(l.Data(), "telemetry", "state.json") }
 
 // TelemetryLock 返回目录热切换期间仍保持同一 inode 的统计锁。
-func (l Layout) TelemetryLock() string { return filepath.Join(l.DevRoot(), "telemetry.lock.flock") }
+func (l Layout) TelemetryLock() string { return filepath.Join(l.StateRoot, "telemetry.lock.flock") }
 
 // Bin 返回原生二进制目录。
-func (l Layout) Bin() string { return filepath.Join(l.moduleRoot, "bin") }
+func (l Layout) Bin() string { return filepath.Join(l.InstallRoot, "bin") }
 
 // SingBox 返回 sing-box 二进制路径。
-func (l Layout) SingBox() string { return filepath.Join(l.Bin(), "sing-box") }
+func (l Layout) SingBox() string { return filepath.Join(l.Bin(), "sing-box"+exeSuffix) }
 
 // Executable 返回模块唯一 Go 可执行文件路径。
-func (l Layout) Executable() string { return filepath.Join(l.Bin(), "netproxyd") }
+func (l Layout) Executable() string { return filepath.Join(l.Bin(), "netproxyd"+exeSuffix) }
 
 // ServiceLog 返回统一服务日志路径。
 func (l Layout) ServiceLog() string { return filepath.Join(l.Logs(), "service.log") }
 
-// DevRoot 返回运行时状态目录。
-func (l Layout) DevRoot() string { return l.devRoot }
-
 // ServiceState 返回服务状态文件路径。
-func (l Layout) ServiceState() string { return filepath.Join(l.DevRoot(), "service.json") }
+func (l Layout) ServiceState() string { return filepath.Join(l.StateRoot, "service.json") }
 
 // WorkerPID 返回后台 Worker PID 文件路径。
-func (l Layout) WorkerPID() string { return filepath.Join(l.DevRoot(), "daemon.pid") }
+func (l Layout) WorkerPID() string { return filepath.Join(l.StateRoot, "daemon.pid") }
 
 // ProgressDir 返回订阅进度目录。
-func (l Layout) ProgressDir() string { return filepath.Join(l.DevRoot(), "subscriptions") }
+func (l Layout) ProgressDir() string { return filepath.Join(l.StateRoot, "subscriptions") }
 
 // WiFiState 返回 Wi-Fi 自动策略状态文件路径。
-func (l Layout) WiFiState() string { return filepath.Join(l.DevRoot(), "wifi_state") }
+func (l Layout) WiFiState() string { return filepath.Join(l.StateRoot, "wifi_state") }
 
 // SingBoxConfig 返回给定 sing-box 配置根目录下的静态主配置。
 func SingBoxConfig(singBoxDir string) string { return filepath.Join(singBoxDir, "config.json") }

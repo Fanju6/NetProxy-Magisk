@@ -5,15 +5,12 @@ import (
 	"errors"
 	"io"
 	"os"
-	"path/filepath"
-	"strconv"
-	"strings"
 	"sync"
 	"time"
 	"uuid"
 
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/contract"
-	moduleapp "github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/module"
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/host"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/service"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/serviceapi"
 )
@@ -22,7 +19,7 @@ import (
 type eventStateCache struct {
 	mu    sync.Mutex
 	info  os.FileInfo
-	state moduleapp.ServiceState
+	state host.ServiceState
 }
 
 func sameEventFile(a, b os.FileInfo) bool {
@@ -30,17 +27,17 @@ func sameEventFile(a, b os.FileInfo) bool {
 		a.ModTime() == b.ModTime() && a.Size() == b.Size() && a.Mode() == b.Mode()
 }
 
-func (c *eventStateCache) read(path string, read func(string) (moduleapp.ServiceState, error)) (moduleapp.ServiceState, error) {
+func (c *eventStateCache) read(path string, read func(string) (host.ServiceState, error)) (host.ServiceState, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	before, err := os.Stat(path)
 	if errors.Is(err, os.ErrNotExist) {
 		c.info = nil
-		return moduleapp.ServiceState{Schema: 1, State: "stopped"}, nil
+		return host.ServiceState{Schema: 1, State: "stopped"}, nil
 	}
 	if err != nil {
 		c.info = nil
-		return moduleapp.ServiceState{}, err
+		return host.ServiceState{}, err
 	}
 	if sameEventFile(before, c.info) {
 		return c.state, nil
@@ -48,7 +45,7 @@ func (c *eventStateCache) read(path string, read func(string) (moduleapp.Service
 	c.info = nil
 	// Windows 的 Stat 延迟读取文件 ID，必须在读内容前固定身份，不能留到后置比较。
 	if !os.SameFile(before, before) {
-		return moduleapp.ServiceState{}, errors.New("无法确认服务状态文件身份")
+		return host.ServiceState{}, errors.New("无法确认服务状态文件身份")
 	}
 	state, err := read(path)
 	if err != nil {
@@ -56,35 +53,18 @@ func (c *eventStateCache) read(path string, read func(string) (moduleapp.Service
 	}
 	after, err := os.Stat(path)
 	if err != nil {
-		return moduleapp.ServiceState{}, err
+		return host.ServiceState{}, err
 	}
 	// 不能把读到的旧 inode 内容绑定到替换后的文件，也不能缓存读取期间的写入。
 	if !sameEventFile(before, after) {
-		return moduleapp.ServiceState{}, errors.New("读取期间服务状态文件已变化")
+		return host.ServiceState{}, errors.New("读取期间服务状态文件已变化")
 	}
 	c.info, c.state = after, state
 	return state, nil
 }
 
-func (h *eventHub) readNative() (moduleapp.ServiceState, error) {
-	return h.stateCache.read(h.server.options.StateFile, moduleapp.ReadServiceState)
-}
-
-// 仅验证记录中的 PID；不能让失败路径扫描 /proc 并误认另一实例。
-func eventProcessMatches(executable string, pid int64) bool {
-	if pid <= 0 || pid == int64(os.Getpid()) || int64(int(pid)) != pid || executable == "" {
-		return false
-	}
-	proc := filepath.Join("/proc", strconv.FormatInt(pid, 10))
-	target, err := os.Readlink(filepath.Join(proc, "exe"))
-	if err != nil {
-		content, err := os.ReadFile(filepath.Join(proc, "cmdline"))
-		if err != nil {
-			return false
-		}
-		target, _, _ = strings.Cut(string(content), "\x00")
-	}
-	return filepath.Clean(strings.TrimSuffix(target, " (deleted)")) == filepath.Clean(executable)
+func (h *eventHub) readNative() (host.ServiceState, error) {
+	return h.stateCache.read(h.server.options.StateFile, host.ReadServiceState)
 }
 
 type coreFeed struct {
@@ -94,7 +74,7 @@ type coreFeed struct {
 	done           chan struct{}
 	identity       int64
 	generation     uint64
-	saved          moduleapp.ServiceState
+	saved          host.ServiceState
 	groups         []serviceapi.Group
 	groupsReady    bool
 	configRevision string
@@ -134,7 +114,7 @@ func (f *coreFeed) close() {
 	f.clearGroupWindow()
 }
 
-func (f *coreFeed) reset(state moduleapp.ServiceState) {
+func (f *coreFeed) reset(state host.ServiceState) {
 	f.stopStream()
 	f.clearGroupWindow()
 	f.generation++
@@ -166,14 +146,14 @@ func (f *coreFeed) sync() bool {
 	state, err := f.h.readNative()
 	if err != nil {
 		// 解析失败也必须撤销旧流门禁，不能用 stopped 默认值掩盖损坏文件。
-		if f.h.native.Load() == nil || f.saved != (moduleapp.ServiceState{}) || f.cancel != nil {
-			f.reset(moduleapp.ServiceState{})
+		if f.h.native.Load() == nil || f.saved != (host.ServiceState{}) || f.cancel != nil {
+			f.reset(host.ServiceState{})
 			return true
 		}
 		return false
 	}
 	next := int64(0)
-	if state.State == "ready" && state.CoreStartedAtMillis > 0 && eventProcessMatches(f.h.server.options.SingBoxPath, state.PID) {
+	if state.State == "ready" && state.CoreStartedAtMillis > 0 && service.MatchesProcess(f.h.server.options.SingBoxPath, int(state.PID)) {
 		next = state.CoreStartedAtMillis
 	}
 	changed := state != f.saved || f.h.native.Load() == nil || (f.identity != 0 && next != f.identity)
@@ -260,25 +240,13 @@ func (f *coreFeed) refresh(topics int) {
 	ctx, cancel := context.WithTimeout(f.h.ctx, 3*time.Second)
 	defer cancel()
 	if topics&topicStatus != 0 {
-		options := f.h.server.controlOptions()
-		// 身份由 feed 验证；领域读取仅检查记录 PID，禁止 FindProcess 兜底扫描。
-		options.SingBoxPath = ""
-		data, err := service.ReadStatus(ctx, options)
+		data, err := service.ReadRecordedStatus(ctx, f.h.server.controlOptions())
 		f.statusReady = err == nil
 		if err != nil {
 			response := contract.Failure(ctx, err)
 			f.h.emitAt(topicStatus, "status", response, epoch)
 		} else {
 			f.status = data
-			if data.PID != nil && !eventProcessMatches(f.h.server.options.SingBoxPath, int64(*data.PID)) {
-				f.status.PID, f.status.ProcessCPUTicks = nil, 0
-				if data.State == "preparing" || data.State == "starting" || data.State == "ready" || data.State == "stopping" {
-					f.status.State = "failed"
-					if f.status.Error == "" {
-						f.status.Error = "sing-box 进程已退出"
-					}
-				}
-			}
 			if f.identity == 0 {
 				// 领域快照可读到尚未校准的 API，不能把旧实例的实时字段带入新身份。
 				f.status.ActiveBackend = nil

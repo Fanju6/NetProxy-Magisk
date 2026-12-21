@@ -87,7 +87,7 @@ fun ManagerWindowLayout(
             GlassNavigationRail(
                 items = destinations.map {
                     val label = stringResource(it.labelRes)
-                    GlassNavigationItem(chromeIcon(it.icon), label, label)
+                    GlassNavigationItem(it.icon, label, label)
                 },
                 selectedIndex = if (onDetail) -1 else pager.selectedPage,
                 onSelect = { index ->

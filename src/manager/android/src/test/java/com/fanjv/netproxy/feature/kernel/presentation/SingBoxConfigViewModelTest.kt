@@ -27,7 +27,7 @@ class SingBoxConfigViewModelTest {
     @get:Rule val folder = TemporaryFolder()
 
     private fun model(scope: CoroutineScope, transport: ModuleApiTransport): SingBoxConfigViewModel {
-        val client = ModuleApiClient(transport = transport)
+        val client = NetProxyApiClient(transport = transport)
         val repository = ConfigRepository(client)
         val service = ServiceRepository(client)
         return SingBoxConfigViewModel(repository, service, InboundRepository(repository, service), scope)

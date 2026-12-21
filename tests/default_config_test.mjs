@@ -5,16 +5,16 @@ import { test } from 'node:test'
 
 const root = new URL('../', import.meta.url)
 const readJSON = path => JSON.parse(readFileSync(new URL(path, root), 'utf8'))
-const config = readJSON('src/module/config/singbox/config.json')
-const managed = readJSON('src/module/config/singbox/inbound.json')
+const config = readJSON('src/defaults/config/singbox/config.json')
+const managed = readJSON('src/defaults/inbound/android.json')
 const upstream = readJSON('tests/fixtures/singbox-upstream.json')
 const { raw: resources, singBox } = readJSON('.github/resources.json')
 const list = value => value === undefined ? [] : Array.isArray(value) ? value : [value]
 const proxyServices = ['geosite/category-ai-!cn', 'geosite/google']
 
-test('模块设置只有 module.json 默认文件，字段使用 JSON 原生类型', () => {
-  assert.equal(existsSync(new URL('src/module/config/module.conf', root)), false)
-  assert.deepEqual(readJSON('src/module/config/module.json'), {
+test('模块设置只有 netproxy.json 默认文件，字段使用 JSON 原生类型', () => {
+  assert.equal(existsSync(new URL('src/defaults/config/module.conf', root)), false)
+  assert.deepEqual(readJSON('src/defaults/config/netproxy.json'), {
     auto_start: false,
     wifi: { enabled: false, mode: 'blacklist', blacklist: [], whitelist: [], proxy_on_non_wifi: true },
   })
@@ -27,7 +27,7 @@ test('默认配置只提供 Proxy 和 Auto 策略组，并保留模式与 DNS �
   expected.log = { level: 'warn', timestamp: true }
   delete expected.experimental.clash_api.default_mode
   delete expected.route.find_process
-  expected.experimental.cache_file.path = '/data/adb/modules/netproxy/data/singbox/cache.db'
+  expected.experimental.cache_file.path = '../../data/singbox/cache.db'
   expected.experimental.clash_api.external_controller = '127.0.0.1:9092'
   delete expected.experimental.clash_api.external_ui
   delete expected.experimental.clash_api.external_ui_download_url
@@ -116,7 +116,7 @@ test('默认远程规则使用内置文件兜底，在线更新独立存入 cach
     assert.equal(Object.hasOwn(rule, 'path'), false, '安装包替换内置规则时不能覆盖核心的下载缓存')
     assert.ok(rule.initial_path)
     for (const tag of list(rule.tag)) {
-      const path = `src/module/config/singbox/${rule.initial_path.replace(/^\.\//, '').replaceAll('{tag}', tag)}`
+      const path = `src/defaults/${rule.initial_path.replace(/^\.\//, '').replaceAll('{tag}', tag)}`
       const resource = resources.find(resource => resource.path === path)
       assert.ok(resource, `${tag} 未登记资源更新来源`)
       assert.equal(decodeURI(resource.url), decodeURI(rule.url.replaceAll('{tag}', tag)))

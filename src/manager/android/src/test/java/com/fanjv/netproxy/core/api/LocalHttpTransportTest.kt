@@ -9,7 +9,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
-import com.fanjv.netproxy.core.module.AndroidModuleEnvironment
+import com.fanjv.netproxy.core.module.AndroidHostEnvironment
 import kotlinx.serialization.json.JsonObject
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -39,7 +39,7 @@ class LocalHttpTransportTest {
     private lateinit var server: MockWebServer
     private lateinit var store: ConnectionStore
     private lateinit var transport: LocalHttpTransport
-    private lateinit var credentials: ModuleConnection
+    private lateinit var credentials: ApiConnection
     private val diskReads = AtomicInteger()
 
     @Before fun setUp() {
@@ -47,7 +47,7 @@ class LocalHttpTransportTest {
             protocols = listOf(Protocol.HTTP_1_1)
             start(InetAddress.getByName("127.0.0.1"), 0)
         }
-        credentials = ModuleConnection("http://127.0.0.1:${server.port}", "a".repeat(64))
+        credentials = ApiConnection("http://127.0.0.1:${server.port}", "a".repeat(64))
         store = ConnectionStore({ diskReads.incrementAndGet(); Json.encodeToString(credentials) }, {})
         transport = LocalHttpTransport(store, credentials)
     }
@@ -149,10 +149,10 @@ class LocalHttpTransportTest {
 
     @Test fun firstUseSendsDefaultBearerDirectlyToApi() = runBlocking {
         val missing = ConnectionStore({ null }, {})
-        val defaults = ModuleConnection.Default.copy(address = credentials.address)
+        val defaults = ApiConnection.Default.copy(address = credentials.address)
         server.enqueue(info("""{"device_ipv4":"192.168.50.2"}"""))
-        val client = ModuleApiClient(LocalHttpTransport(missing, defaults))
-        val environment = AndroidModuleEnvironment(client)
+        val client = NetProxyApiClient(LocalHttpTransport(missing, defaults))
+        val environment = AndroidHostEnvironment(client)
         assertEquals("192.168.50.2", environment.availability().deviceIpv4)
         val request = recorded()
         assertEquals("/api/v1/info", request.target)
@@ -175,7 +175,7 @@ class LocalHttpTransportTest {
                 return info("""{"device_ipv4":"10.0.0.2"}""")
             }
         }
-        val environment = AndroidModuleEnvironment(ModuleApiClient(LocalHttpTransport(pending)))
+        val environment = AndroidHostEnvironment(NetProxyApiClient(LocalHttpTransport(pending)))
         assertEquals("10.0.0.2", environment.reconnect(candidate).deviceIpv4)
         assertEquals(candidate, pending.read())
         assertEquals(candidate, ConnectionStore({ saved }, {}).read())
@@ -447,9 +447,10 @@ class LocalHttpTransportTest {
         assertEquals("api.connection_failed", (runCatching { transport.image("/android/icons/test") }.exceptionOrNull() as ModuleApiException).resultCode)
     }
 
-    @Test fun downloadWritesBinaryBodyAndCancellationRemovesPartialFile() = runBlocking {
+    @Test fun downloadOnlyReplacesDestinationAfterCompleteResponse() = runBlocking {
         val parent = File("build/tmp").apply { mkdirs() }.toPath()
-        val destination = Files.createTempFile(parent, "transport-download-", ".gz").toFile()
+        val directory = Files.createTempDirectory(parent, "transport-download-").toFile()
+        val destination = File(directory, "report.gz")
         try {
             server.enqueue(MockResponse.Builder().addHeader("Content-Type", "application/gzip").body("archive").build())
             transport.download("/logs/export", emptyMap(), destination)
@@ -457,20 +458,21 @@ class LocalHttpTransportTest {
             server.enqueue(MockResponse.Builder().addHeader("Content-Type", "application/gzip")
                 .body("oversized").setHeader("Content-Length", "67108865").build())
             assertTrue(runCatching { transport.download("/logs/export", emptyMap(), destination) }.isFailure)
-            assertFalse(destination.exists())
+            assertEquals("archive", destination.readText())
             server.enqueue(MockResponse.Builder().addHeader("Content-Type", "application/gzip").body("x".repeat(100))
                 .throttleBody(1, 100, TimeUnit.MILLISECONDS).build())
             val downloading = launch(Dispatchers.IO) { transport.download("/logs/export", emptyMap(), destination) }
             withTimeout(3_000) {
-                while (destination.length() != 1L) delay(10)
+                while (directory.listFiles()!!.none { it.extension == "part" && it.length() > 0 }) delay(10)
+                assertEquals("archive", destination.readText())
             }
             downloading.cancelAndJoin()
             withTimeout(2_000) {
-                while (destination.exists()) delay(10)
+                while (directory.listFiles()!!.any { it.extension == "part" }) delay(10)
             }
-            assertFalse(destination.exists())
+            assertEquals("archive", destination.readText())
             assertNotNull(store.read())
-        } finally { destination.delete() }
+        } finally { destination.delete(); directory.delete() }
     }
 
     @Test fun sseCancellationDoesNotInterruptPooledShortRequests() = runBlocking {

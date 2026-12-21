@@ -1,5 +1,6 @@
 package com.fanjv.netproxy
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -24,21 +25,22 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import com.fanjv.netproxy.core.api.ModuleConnection
+import com.fanjv.netproxy.core.api.ApiConnection
 import com.fanjv.netproxy.core.di.NetProxyViewModelFactory
-import com.fanjv.netproxy.core.module.ModuleAccessViewModel
+import com.fanjv.netproxy.core.module.HostAccessViewModel
 import com.fanjv.netproxy.core.ui.component.AppSnackbarHost
+import com.fanjv.netproxy.core.ui.component.ContentStatus
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
 import com.fanjv.netproxy.core.ui.userMessage
 import com.fanjv.netproxy.core.ui.component.LocalManagerBackdrop
 import com.fanjv.netproxy.core.ui.component.LocalManagerWindow
-import com.fanjv.netproxy.core.ui.component.LocalModuleAvailability
+import com.fanjv.netproxy.core.ui.component.LocalHostAvailability
 import com.fanjv.netproxy.core.ui.component.LocalPrimaryTitleAlpha
 import com.fanjv.netproxy.core.ui.component.ManagerPageFrame
 import com.fanjv.netproxy.core.ui.component.ManagerReadablePane
 import com.fanjv.netproxy.core.ui.component.ManagerWindowLayout
-import com.fanjv.netproxy.core.ui.component.ModuleConnectionDialog
-import com.fanjv.netproxy.core.ui.component.ModulePage
+import com.fanjv.netproxy.core.ui.component.ApiConnectionDialog
+import com.fanjv.netproxy.core.ui.component.HostPage
 import com.fanjv.netproxy.core.ui.component.managerWindow
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
 import com.fanjv.netproxy.core.ui.theme.AppThemeDefaults
@@ -87,7 +89,7 @@ import top.yukonga.miuix.kmp.theme.ThemeColorSpec
 import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 
 @Composable
-fun ModuleAccessViewModel.RefreshOnResume() {
+fun HostAccessViewModel.RefreshOnResume() {
     LifecycleResumeEffect(this) {
         refresh()
         onPauseOrDispose { }
@@ -97,11 +99,11 @@ fun ModuleAccessViewModel.RefreshOnResume() {
 @Composable
 fun NetProxyApp(
     models: NetProxyViewModelFactory,
-    access: ModuleAccessViewModel,
+    access: HostAccessViewModel,
     appearance: ThemeControls,
     display: PolicyDisplayPreferences,
     version: String,
-    readConnection: suspend () -> ModuleConnection,
+    readConnection: suspend () -> ApiConnection,
     filePicker: @Composable (CatalogNodesViewModel) -> (String) -> Unit,
     reportActions: @Composable ((String, Boolean) -> Unit) -> LogReportActions,
     textStyles: TextStyles = MiuixTheme.textStyles,
@@ -123,7 +125,7 @@ fun NetProxyApp(
     CompositionLocalProvider(
         LocalDensity provides density,
         LocalManagerWindow provides layout,
-        LocalModuleAvailability provides availability,
+        LocalHostAvailability provides availability,
     ) {
         NetProxyTheme(
             miuixMonet = theme.miuixMonet,
@@ -132,6 +134,7 @@ fun NetProxyApp(
             colorSpec = ThemeColorSpec.entries.firstOrNull { it.name == theme.colorSpec } ?: AppThemeDefaults.colorSpec,
             textStyles = textStyles,
         ) {
+            val tunOnly = availability?.capabilities?.tunOnly == true
             val navigator = rememberNavigator(Route.Main)
             val backdrop = rememberBlurBackdrop()
             val nodes = viewModel { models.nodes() }
@@ -160,7 +163,7 @@ fun NetProxyApp(
                             }
                             entry<Route.PolicyGroupEdit> { route ->
                                 val title = if (route.tag == null) Res.string.policy_add_group else Res.string.policy_edit_group
-                                ModulePage(title, Res.string.nodes_read_failed, back) {
+                                HostPage(title, Res.string.nodes_read_failed, back) {
                                     val editor = viewModel { models.policyEditor() }
                                     EditRoute(navigator, route, busy = { editor.editor.value?.saving == true }) { close ->
                                         PolicyGroupEditorScreen(route.tag, onBack = close, viewModel = editor)
@@ -168,12 +171,12 @@ fun NetProxyApp(
                                 }
                             }
                             entry<Route.SubscriptionDetails> { route ->
-                                ModulePage(Res.string.resource_details, Res.string.subscriptions_read_failed, back) {
+                                HostPage(Res.string.resource_details, Res.string.subscriptions_read_failed, back) {
                                     SubscriptionDetailsScreen(route.id, onBack = back, viewModel = viewModel { models.details() })
                                 }
                             }
                             entry<Route.SubscriptionEdit> { route ->
-                                ModulePage(Res.string.subscriptions, Res.string.subscriptions_read_failed, back) {
+                                HostPage(Res.string.subscriptions, Res.string.subscriptions_read_failed, back) {
                                     val editor = viewModel { models.subscriptionEditor() }
                                     EditRoute(navigator, route, busy = { editor.state.value.saving }) { close ->
                                         SubscriptionEditorScreen(route.id, onBack = close, viewModel = editor)
@@ -181,40 +184,41 @@ fun NetProxyApp(
                                 }
                             }
                             entry<Route.NodeEdit> { route ->
-                                ModulePage(Res.string.node_edit, Res.string.nodes_read_failed, back) {
+                                HostPage(Res.string.node_edit, Res.string.nodes_read_failed, back) {
                                     EditRoute(navigator, route, busy = { nodes.state.value.operation.isNotEmpty() }) { close ->
                                         SingBoxNodeEditScreen(viewModel = nodes, nodeRef = route.nodeRef, onBack = close)
                                     }
                                 }
                             }
                             entry<Route.KernelSettings> {
-                                ModulePage(Res.string.kernel_settings, Res.string.singbox_documents_load_failed, back) {
-                                    SingBoxKernelSettingsScreen(viewModel = viewModel { models.kernel() }, onBack = back)
+                                HostPage(Res.string.kernel_settings, Res.string.singbox_documents_load_failed, back) {
+                                    SingBoxKernelSettingsScreen(viewModel = viewModel(key = "kernel-$tunOnly") { models.kernel(tunOnly) }, onBack = back)
                                 }
                             }
                             entry<Route.JsonEdit> { route ->
-                                ModulePage(Res.string.kernel_settings, Res.string.singbox_documents_load_failed, back, Dp.Infinity) {
-                                    SingBoxJsonEditScreen(viewModel = viewModel { models.kernel() }, route = route,
+                                HostPage(Res.string.kernel_settings, Res.string.singbox_documents_load_failed, back, Dp.Infinity) {
+                                    SingBoxJsonEditScreen(viewModel = viewModel(key = "kernel-$tunOnly") { models.kernel(tunOnly) }, route = route,
                                         onBack = { navigator.popIfCurrent(route) })
                                 }
                             }
                             entry<Route.NetworkMatching> {
-                                ModulePage(Res.string.network_matching, Res.string.network_read_failed, back) {
+                                HostPage(Res.string.network_matching, Res.string.network_read_failed, back) {
                                     NetworkMatchingScreen(viewModel = viewModel { models.settings() }, onBack = back)
                                 }
                             }
                             entry<Route.InboundSettings> {
-                                ModulePage(Res.string.inbound_settings, Res.string.inbound_read_failed, back) {
-                                    InboundSettingsScreen(onBack = back, viewModel = viewModel { models.inbound() })
+                                HostPage(Res.string.inbound_settings, Res.string.inbound_read_failed, back) {
+                                    InboundSettingsScreen(onBack = back, tunOnly = tunOnly, appProxy = availability?.capabilities?.appProxy == true,
+                                        viewModel = viewModel(key = "inbound-$tunOnly") { models.inbound(tunOnly) })
                                 }
                             }
                             entry<Route.Apps> {
-                                ModulePage(Res.string.proxy_apps, Res.string.apps_read_failed, back) {
+                                HostPage(Res.string.proxy_apps, Res.string.apps_read_failed, back) {
                                     AppsScreen(onBack = back, viewModel = viewModel { models.apps() })
                                 }
                             }
                             entry<Route.RoutingRules> {
-                                ModulePage(Res.string.routing_rules, Res.string.routing_read_failed, back) {
+                                HostPage(Res.string.routing_rules, Res.string.routing_read_failed, back) {
                                     RoutingRulesScreen(onBack = back, viewModel = viewModel { models.rules() })
                                 }
                             }
@@ -224,7 +228,7 @@ fun NetProxyApp(
                                 }
                             }
                             entry<Route.Logs> {
-                                ModulePage(Res.string.logs, Res.string.logs_read_failed, back, 1120.dp) {
+                                HostPage(Res.string.logs, Res.string.logs_read_failed, back, 1120.dp) {
                                     LogsScreen(viewModel = viewModel { models.logs() }, onBack = back, reportActions = reportActions)
                                 }
                             }
@@ -235,7 +239,7 @@ fun NetProxyApp(
                             }
                         }
                     }
-                    ModuleConnectionDialog(reconnect, readConnection, access::reconnect, remote) { reconnect = false }
+                    ApiConnectionDialog(reconnect, readConnection, access::reconnect, remote) { reconnect = false }
                 }
             }
         }
@@ -264,12 +268,12 @@ private fun ManagerHome(
     remote: Boolean,
     onReconnect: () -> Unit,
 ) {
-    val availability = LocalModuleAvailability.current
+    val availability = LocalHostAvailability.current
     val dashboard = viewModel { models.dashboard() }
     LaunchedEffect(dashboard, availability) { dashboard.setAvailability(availability) }
     ManagerVisibilityEffect(dashboard, remote, dashboard::setVisible)
     if (availability == null) {
-        Dashboard(dashboard, 0.dp, onReconnect)
+        ContentStatus(PaddingValues(), text = "", loading = true)
         return
     }
     val policy = if (AppDestination.Nodes in pages) {
@@ -318,5 +322,5 @@ private fun ManagerVisibilityEffect(model: Any, remote: Boolean, setVisible: (Bo
 private fun Dashboard(model: CatalogDashboardViewModel, padding: Dp, onReconnect: () -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
     CatalogDashboardContent(state, model::toggleService, model::setMode, model::clearNotice,
-        onReconnect, padding, LocalModuleAvailability.current)
+        onReconnect, padding, LocalHostAvailability.current)
 }

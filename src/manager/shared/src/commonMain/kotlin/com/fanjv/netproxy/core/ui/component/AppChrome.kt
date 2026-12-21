@@ -25,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -110,14 +109,14 @@ fun AppBarButton(onClick: () -> Unit, enabled: Boolean = true, content: @Composa
 
 @Composable
 fun ManagerNavigationBar(items: List<NavigationItem>, selected: Int, onSelect: (Int) -> Unit,
-    backdrop: LayerBackdrop?, modifier: Modifier, iconFor: (ImageVector) -> ImageVector = { it }) {
+    backdrop: LayerBackdrop?, modifier: Modifier) {
     val scene = glassBackdrop(backdrop)
     BoxWithConstraints(
         modifier.fillMaxWidth().padding(top = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         GlassNavigationBar(
-            items.map { GlassNavigationItem(iconFor(it.icon), it.label, it.label) }, selected, onSelect,
+            items.map { GlassNavigationItem(it.icon, it.label, it.label) }, selected, onSelect,
             backdrop = scene,
             modifier = Modifier.padding(horizontal = if (maxWidth < 360.dp) 16.dp else 24.dp)
                 .widthIn(max = 410.dp),

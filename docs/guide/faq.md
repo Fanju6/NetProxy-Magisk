@@ -23,9 +23,9 @@
 
 eBPF 的 `local.bypass_rule_set`、`shared.bypass_rule_set`、私网绕过和应用名单可以在普通路由前放行；TUN 的原生路由范围、接口和地址排除也会影响接管。`Proxy` 模式只处理已进入 sing-box 的流量；测试时检查实际后端的绕过与筛选并重启核心，而不是只修改出站模式。
 
-## 升级提示缺少 module.json 或 inbound.json
+## 升级提示缺少 netproxy.json 或 inbound.json
 
-保留全数据要求当前 `config/module.json`、`config/singbox/inbound.json`、主配置与 Catalog 完整。旧格式用户只能选择“仅保留节点与订阅”或“全新安装”；前者保留 Catalog 与日志、恢复默认配置。安装器不检测版本、不读取或迁移旧格式，也不静默补默认。
+保留数据要求宿主设置、`config/singbox/inbound.json`、主配置与 Catalog 完整。请先检查备份。V8 和 V9 Alpha 1–3 用户需卸载旧版并[全新安装](/guide/installation)，不支持保留配置升级。
 
 ## DNS 泄漏是什么
 

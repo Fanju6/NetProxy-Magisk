@@ -102,7 +102,7 @@ tasks.withType<Test>().configureEach {
     inputs.file(layout.projectDirectory.file("src/main/assets/sing-box.schema.json"))
         .withPropertyName("singBoxSchema")
         .withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.file(rootProject.layout.projectDirectory.file("../module/config/singbox/config.json"))
+    inputs.file(rootProject.layout.projectDirectory.file("../defaults/config/singbox/config.json"))
         .withPropertyName("moduleStaticConfigs")
         .withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.files(fileTree("src/main/res") { include("values*/strings.xml", "resources.properties") })

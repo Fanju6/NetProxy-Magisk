@@ -15,7 +15,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
-	"runtime"
+	"path/filepath"
 	"runtime/metrics"
 	"slices"
 	"strconv"
@@ -27,9 +27,10 @@ import (
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/androidplatform"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/apiconfig"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/contract"
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/host"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/inbound"
-	moduleapp "github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/module"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/paths"
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/platform"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/service"
 )
 
@@ -40,7 +41,7 @@ const (
 
 type Server struct {
 	onRoute     func(string)
-	options     moduleapp.Options
+	options     host.Options
 	config      apiconfig.Config
 	mux         *http.ServeMux
 	instance    string
@@ -66,13 +67,23 @@ func (s *Server) handle(pattern string, handler http.HandlerFunc) {
 	s.mux.HandleFunc(pattern, handler)
 }
 
-func New(options moduleapp.Options, config apiconfig.Config) (*Server, error) {
+func New(options host.Options, config apiconfig.Config) (*Server, error) {
 	return newServer(options, config, nil)
 }
 
-func newServer(options moduleapp.Options, config apiconfig.Config, onRoute func(string)) (*Server, error) {
+func newServer(options host.Options, config apiconfig.Config, onRoute func(string)) (*Server, error) {
 	if err := config.Validate(); err != nil {
 		return nil, err
+	}
+	if options.Platform.Desktop() {
+		if config.Secret == "" || config.Secret == apiconfig.DefaultSecret || strings.HasPrefix(config.Listen, "0.0.0.0:") {
+			return nil, errors.New("桌面管理 API 必须仅监听本机并使用独立密钥")
+		}
+		for _, origin := range config.AllowOrigins {
+			if strings.Contains(origin, "*") {
+				return nil, errors.New("桌面管理 API 仅允许明确的网页来源")
+			}
+		}
 	}
 	var identity [16]byte
 	if _, err := rand.Read(identity[:]); err != nil {
@@ -80,13 +91,15 @@ func newServer(options moduleapp.Options, config apiconfig.Config, onRoute func(
 	}
 	s := &Server{onRoute: onRoute, options: options, config: config, mux: http.NewServeMux(),
 		instance: hex.EncodeToString(identity[:]), expensive: make(chan struct{}, 4), writeSlots: make(chan struct{}, 8),
-		platform: androidplatform.Client{DEX: paths.New(options.ModuleDir).AndroidPlatformDEX()}, appSlots: make(chan struct{}, 1)}
+		platform: androidplatform.Client{DEX: paths.New(options.InstallRoot).AndroidPlatformDEX()}, appSlots: make(chan struct{}, 1)}
 	s.lifetime, s.stopEvents = context.WithCancel(context.Background())
 	s.options.TransferContext = s.lifetime
-	s.version, s.versionCode = readModuleVersion(paths.New(options.ModuleDir).ModuleProp())
+	s.version, s.versionCode = options.Version, options.Build
 	s.route("GET /api/v1/info", 5*time.Second, false, s.info)
 	s.registerResources()
-	s.registerAndroid()
+	if options.Platform == platform.Android {
+		s.registerAndroid()
+	}
 	s.handle("GET /api/v1/events", s.streamEvents)
 	s.handle("GET /api/v1/diagnostics/export", s.exportDiagnostics)
 	s.handle("/", s.unmatched)
@@ -112,6 +125,14 @@ func (s *Server) unmatched(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) Serve(ctx context.Context) error {
+	var connection string
+	if s.options.Platform.Desktop() && s.options.WorkerPIDFile != "" {
+		connection = filepath.Join(filepath.Dir(s.options.WorkerPIDFile), "connection.json")
+		// 异常退出可能留下凭据，即使本次绑定失败，也不能继续交给客户端。
+		if err := os.Remove(connection); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	}
 	network := "tcp4"
 	if strings.HasPrefix(s.config.Listen, "[") {
 		network = "tcp6"
@@ -121,6 +142,18 @@ func (s *Server) Serve(ctx context.Context) error {
 		return err
 	}
 	if s.options.WorkerPIDFile != "" {
+		// 仅在成功绑定端口后发布连接信息，避免管理器向占用端口的其他进程发送密钥。
+		if connection != "" {
+			defer os.Remove(connection)
+			content, err := json.Marshal(s.config)
+			if err == nil {
+				err = publishConnection(connection, content)
+			}
+			if err != nil {
+				listener.Close()
+				return err
+			}
+		}
 		ready := s.options.WorkerPIDFile + ".ready"
 		if err := os.WriteFile(ready, []byte(strconv.Itoa(os.Getpid())), 0600); err != nil {
 			listener.Close()
@@ -175,7 +208,7 @@ func (s *Server) allowBrowser(w http.ResponseWriter, r *http.Request) bool {
 		return true
 	}
 	allowed := s.config.AllowedOrigin(origins[0])
-	if len(origins) != 1 || allowed == "" {
+	if len(origins) != 1 || allowed == "" || (s.options.Platform.Desktop() && allowed == "*") {
 		writeResult(w, http.StatusForbidden, contract.Result{Schema: 1, Code: "api.origin_invalid", Message: "此网页不能访问管理接口"})
 		return false
 	}
@@ -303,7 +336,7 @@ func (s *Server) route(pattern string, budget time.Duration, expensive bool, han
 			return
 		}
 		if pattern != "GET /api/v1/info" && !strings.Contains(pattern, "/android/") {
-			moduleapp.RecordActivity(ctx, s.options)
+			host.RecordActivity(ctx, s.options)
 		}
 		status := http.StatusOK
 		switch pattern {
@@ -423,7 +456,7 @@ func busy() error {
 }
 
 func (s *Server) controlOptions() service.Options {
-	return service.Options{CatalogRoot: s.options.CatalogRoot, ModuleConfig: s.options.ModuleConfig,
+	return service.Options{Platform: s.options.Platform, CatalogRoot: s.options.CatalogRoot, HostConfig: s.options.HostConfig,
 		SingBoxConfig: paths.SingBoxConfig(s.options.SingBoxDir), InboundConfig: s.options.InboundConfig,
 		StateFile: s.options.StateFile, ProgressDir: s.options.ProgressDir,
 		WorkerPIDFile: s.options.WorkerPIDFile, SingBoxPath: s.options.SingBoxPath,
@@ -437,29 +470,18 @@ func (s *Server) info(ctx context.Context, r *http.Request) (contract.Result, er
 	memory := []metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}, {Name: "/memory/classes/heap/unused:bytes"},
 		{Name: "/memory/classes/heap/released:bytes"}, {Name: "/memory/classes/heap/stacks:bytes"}}
 	metrics.Read(memory)
+	android := s.options.Platform == platform.Android
+	backends := []string{"tun"}
+	if android {
+		backends = []string{"ebpf", "tun"}
+	}
 	data := map[string]any{"api_version": 1, "version": s.version,
 		"memory": map[string]uint64{"heap_alloc_bytes": memory[0].Value.Uint64(), "heap_inuse_bytes": memory[0].Value.Uint64() + memory[1].Value.Uint64(),
 			"heap_released_bytes": memory[2].Value.Uint64(), "stack_inuse_bytes": memory[3].Value.Uint64()},
-		"version_code": s.versionCode, "instance_id": s.instance, "pid": os.Getpid(), "platform": runtime.GOOS,
-		"capabilities": []string{"module", "catalog", "subscriptions", "offline_delay", "events"}}
+		"version_code": s.versionCode, "instance_id": s.instance, "pid": os.Getpid(), "platform": s.options.Platform,
+		"capabilities": map[string]any{"inbound_backends": backends, "app_proxy": android, "network_matching": android, "auto_start": true, "tun_auto_redirect": s.options.Platform.AutoRedirect()}}
 	if ip := deviceIPv4(ctx); ip != "" {
 		data["device_ipv4"] = ip
 	}
-	return contract.Success("api.info", "模块管理接口", data), nil
-}
-
-func readModuleVersion(path string) (string, string) {
-	version, build := "unknown", "unknown"
-	if content, err := os.ReadFile(path); err == nil {
-		for line := range strings.SplitSeq(string(content), "\n") {
-			key, value, _ := strings.Cut(strings.TrimSpace(line), "=")
-			switch key {
-			case "version":
-				version = value
-			case "versionCode":
-				build = value
-			}
-		}
-	}
-	return version, build
+	return contract.Success("api.info", "NetProxy 管理接口", data), nil
 }

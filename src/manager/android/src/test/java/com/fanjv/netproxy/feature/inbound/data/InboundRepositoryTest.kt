@@ -24,7 +24,7 @@ class InboundRepositoryTest {
     private fun status(state: String, configured: String, active: String?) =
         output("""{"state":"$state","configured_backend":"$configured","active_backend":${active?.let { "\"$it\"" } ?: "null"}}""")
     private fun repository(handler: suspend (ApiTestRequest) -> ModuleHttpResponse): InboundRepository {
-        val client = ModuleApiClient(transport = TestApiTransport(handler))
+        val client = NetProxyApiClient(transport = TestApiTransport(handler))
         return InboundRepository(ConfigRepository(client), ServiceRepository(client))
     }
 

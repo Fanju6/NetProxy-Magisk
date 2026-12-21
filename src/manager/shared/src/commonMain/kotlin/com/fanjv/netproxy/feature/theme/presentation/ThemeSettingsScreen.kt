@@ -1,5 +1,12 @@
 package com.fanjv.netproxy.feature.theme.presentation
 
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Wallpaper
+import top.yukonga.miuix.kmp.icon.symbol.HighlighterPen
+import top.yukonga.miuix.kmp.icon.symbol.ThemeCategories
+import top.yukonga.miuix.kmp.icon.symbol.Theme
+import top.yukonga.miuix.kmp.icon.symbol.ScreenSize
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.Box
@@ -102,7 +109,7 @@ fun ThemeSettingsScreen(
                                 title = stringResource(Res.string.settings_monet),
                                 startAction = {
                                     Icon(
-                                        themeIcon(ThemeIcon.Wallpaper),
+                                        MiuixIcons.Symbol.Wallpaper.toImageVector(),
                                         modifier = Modifier.padding(end = 6.dp),
                                         contentDescription = null,
                                         tint = colorScheme.onBackground
@@ -138,7 +145,7 @@ fun ThemeSettingsScreen(
                                     items = colorItems,
                                     startAction = {
                                         Icon(
-                                        themeIcon(ThemeIcon.Colorize),
+                                        MiuixIcons.Symbol.HighlighterPen.toImageVector(),
                                             modifier = Modifier.padding(end = 6.dp),
                                             contentDescription = null,
                                             tint = colorScheme.onBackground
@@ -159,7 +166,7 @@ fun ThemeSettingsScreen(
                                         items = styles.map { it.name },
                                         startAction = {
                                             Icon(
-                                        themeIcon(ThemeIcon.Style),
+                                        MiuixIcons.Symbol.ThemeCategories.toImageVector(),
                                                 modifier = Modifier.padding(end = 6.dp),
                                                 contentDescription = null,
                                                 tint = colorScheme.onBackground
@@ -188,7 +195,7 @@ fun ThemeSettingsScreen(
                                         enabled = specs.size > 1,
                                         startAction = {
                                             Icon(
-                                        themeIcon(ThemeIcon.Palette),
+                                        MiuixIcons.Symbol.Theme.toImageVector(),
                                                 modifier = Modifier.padding(end = 6.dp),
                                                 contentDescription = null,
                                                 tint = colorScheme.onBackground
@@ -217,7 +224,7 @@ fun ThemeSettingsScreen(
                                 summary = stringResource(Res.string.settings_page_scale_summary),
                                 startAction = {
                                     Icon(
-                                        themeIcon(ThemeIcon.AspectRatio),
+                                        MiuixIcons.Symbol.ScreenSize.toImageVector(),
                                         modifier = Modifier.padding(end = 6.dp),
                                         contentDescription = null,
                                         tint = colorScheme.onBackground

@@ -91,24 +91,15 @@ type Reporter struct {
 }
 
 // New 只为当前 live 模块的 Android 正式构建创建上报器，排除安装暂存与 Host 测试。
-func New(layout paths.Layout) *Reporter {
+func New(layout paths.Layout, version, code string) *Reporter {
 	if runtime.GOOS != "android" || !layout.IsLive() || !ValidCredentials(ProjectToken, IngestionHost) {
 		return nil
 	}
-	version, code := "unknown", "unknown"
-	content, err := os.ReadFile(layout.ModuleProp())
-	if err == nil {
-		for line := range strings.SplitSeq(string(content), "\n") {
-			key, value, _ := strings.Cut(strings.TrimSpace(line), "=")
-			if key == "version" && validVersion(value) {
-				version = value
-			}
-			if key == "versionCode" {
-				if _, err := strconv.ParseUint(value, 10, 64); err == nil {
-					code = value
-				}
-			}
-		}
+	if !validVersion(version) {
+		version = "unknown"
+	}
+	if _, err := strconv.ParseUint(code, 10, 64); err != nil {
+		code = "unknown"
 	}
 	return &Reporter{
 		statePath: layout.TelemetryState(), lockPath: layout.TelemetryLock(),

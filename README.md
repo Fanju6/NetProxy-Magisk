@@ -5,7 +5,7 @@
 <h1 align="center">NetProxy</h1>
 
 <p align="center">
-  <strong>Android 系统级 sing-box 透明代理模块</strong><br>
+  <strong>基于 sing-box 的跨平台透明代理工具</strong><br>
   eBPF / TUN · 节点与订阅 · 分应用代理 · 共享网络
 </p>
 
@@ -35,9 +35,9 @@
 
 ## 项目简介
 
-NetProxy 是面向已 Root Android 设备的系统级透明代理模块，支持 **Magisk、KernelSU 与 APatch**。使用 sing-box，通过 eBPF 或 TUN + auto_redirect 接管流量。
+NetProxy 是基于 sing-box 的透明代理工具。Android 模块支持 Magisk、KernelSU 与 APatch，可使用 eBPF 或 TUN；Windows 与 Linux x64 安装包内置独立的 TUN 后台。
 
-日常操作可使用随模块提供的 Android 管理器。节点与订阅在服务停止时仍可浏览和编辑。
+Android、Windows、Linux 和 [Web 面板](https://www.netproxy.store/panel/) 共用管理界面。节点与订阅在服务停止时仍可浏览和编辑。
 
 ## 界面预览
 
@@ -55,6 +55,18 @@ NetProxy 是面向已 Root Android 设备的系统级透明代理模块，支持
 - **配置与诊断**：编辑 sing-box 配置、本地规则，查看运行时配置与日志，导出脱敏诊断包。
 
 ## 安装与开始使用
+
+**V8 和 V9 Alpha 1–3 用户请先备份并卸载旧版，再全新安装。** Android 卸载模块后请重启。Windows 从用户级后台切换到系统服务也需全新安装，不迁移旧数据。
+
+### Windows 11 x64
+
+从 [Releases](https://github.com/Fanju6/NetProxy-Magisk/releases) 下载 `*_windows_x64.msi`。安装时注册 NetProxy 系统服务，管理器以普通权限运行。导入节点后在仪表盘开启 TUN，可在设置中启用开机自启。详见 [Windows 说明](src/manager/desktop/README.md)。
+
+### Linux x64（实验性）
+
+Debian / Ubuntu 使用 `_linux_amd64.deb`，内置运行时、管理器及 TUN 后台。安装后将可信用户加入 `netproxy` 组并重新登录，详见[安装与授权](https://www.netproxy.store/guide/installation)。
+
+### Android
 
 运行环境为 `arm64-v8a` Android 11（API 30）及以上设备与 Magisk、KernelSU 或 APatch，使用 Root 权限接管流量。
 
@@ -96,12 +108,17 @@ NetProxy 是面向已 Root Android 设备的系统级透明代理模块，支持
 ## 源码结构
 
 ```text
-src/module/          模块安装与运行文件
+VERSION               全平台版本源
+src/defaults/         共用配置、离线规则与初始分组
+src/packaging/android/ Android Root 模块
+src/packaging/windows/ Windows x64 安装包
+src/packaging/linux/   Linux x64 DEB 与 systemd 服务
 src/netproxyd/        Go 后台服务
 src/netproxyd/android-platform/  模块调用的 Android 平台桥接 DEX
-src/manager/shared/   Android 与 Web 管理器共享 UI、状态及 API
+src/manager/shared/   Android、Web、Windows 与 Linux 共享 UI、状态及 API
 src/manager/android/  Android 应用入口与系统适配
 src/manager/web/      Web 入口与浏览器适配
+src/manager/desktop/  Windows / Linux 桌面入口
 docs/                用户文档站
 tests/               契约与回归测试
 ```

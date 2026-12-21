@@ -14,9 +14,9 @@ import kotlin.coroutines.resumeWithException
 
 class BrowserModuleTransport : ModuleApiTransport {
     private val codec = ModuleApiCodec(Json { ignoreUnknownKeys = true; explicitNulls = false })
-    private var connection: ModuleConnection? = null
+    private var connection: ApiConnection? = null
 
-    override suspend fun reconnect(candidate: ModuleConnection): ModuleApiResponse {
+    override suspend fun reconnect(candidate: ApiConnection): ModuleApiResponse {
         val validated = candidate.validate()
         val response = fetch(validated, "/info", method = "GET")
         val info = codec.decode(response.status, response)
@@ -58,11 +58,11 @@ class BrowserModuleTransport : ModuleApiTransport {
         }.buffer(8).collect { consume(it) }
     }
 
-    private fun activeConnection(): ModuleConnection =
+    private fun activeConnection(): ApiConnection =
         connection ?: throw ModuleApiException("api.connection_failed", "Connect to a NetProxy API first")
 
     private suspend fun fetch(
-        target: ModuleConnection, path: String, query: Map<String, String> = emptyMap(), method: String = "GET",
+        target: ApiConnection, path: String, query: Map<String, String> = emptyMap(), method: String = "GET",
         body: JsonObject? = null, kind: String = "json", filename: String = "", timeout: Int = 5_000,
     ): BrowserResponse = suspendCancellableCoroutine { continuation ->
         val handle = requestBrowser(endpoint(target, path, query), target.secret, method, body?.toString(), kind, filename, timeout,
@@ -71,7 +71,7 @@ class BrowserModuleTransport : ModuleApiTransport {
         continuation.invokeOnCancellation { abort(handle) }
     }
 
-    private fun endpoint(target: ModuleConnection, path: String, query: Map<String, String>): String {
+    private fun endpoint(target: ApiConnection, path: String, query: Map<String, String>): String {
         require(path.startsWith('/') && '?' !in path && '#' !in path)
         val url = target.address.trimEnd('/') + "/api/v1" + path
         return if (query.isEmpty()) url else url + query.entries.joinToString(prefix = "?", separator = "&") {

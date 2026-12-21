@@ -15,7 +15,7 @@ inputs:
 # 被 ci.yml 与 release.yml 复用的共享打包逻辑（调用前需已 checkout，且 fetch-depth: 0 以便统计提交数）
 outputs:
   version:
-    description: 模块版本号（取自 module.prop 的 version=）
+    description: 从 VERSION 生成的发布版本号
     value: ${{ steps.meta.outputs.version }}
   commit_count:
     description: 提交数，用作 versionCode
@@ -89,7 +89,7 @@ runs:
       run: |
         set -euo pipefail
         sh tests/ci_verify.sh
-        install -m 0755 "$NETPROXY_CI_BUILD_DIR/netproxyd-android" src/module/bin/netproxyd
+        install -m 0755 "$NETPROXY_CI_BUILD_DIR/netproxyd-android" src/packaging/android/bin/netproxyd
 
     - name: 计算构建元信息
       if: inputs.verify-only != 'true'
@@ -104,5 +104,9 @@ runs:
         MODULE_NAME: ${{ steps.meta.outputs.module_name }}
         COMMIT_COUNT: ${{ steps.meta.outputs.commit_count }}
       run: |
-        sed -i "s/^versionCode=.*/versionCode=$COMMIT_COUNT/" src/module/module.prop
-        sh .github/scripts/package-module.sh src/module "$GITHUB_WORKSPACE" "$MODULE_NAME"
+        stage="$(mktemp -d "$RUNNER_TEMP/android-package.XXXXXX")"
+        cp -a src/packaging/android/. "$stage/"
+        cp -a src/defaults "$stage/defaults"
+        rm "$stage/defaults/inbound/windows.json" "$stage/defaults/inbound/linux.json"
+        sed -i "s/^version=.*/version=v$(cat VERSION)/;s/^versionCode=.*/versionCode=$COMMIT_COUNT/" "$stage/module.prop"
+        sh .github/scripts/package-module.sh "$stage" "$GITHUB_WORKSPACE" "$MODULE_NAME"

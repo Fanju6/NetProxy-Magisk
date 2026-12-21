@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import com.fanjv.netproxy.core.ui.component.LocalHostAvailability
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -116,7 +117,8 @@ fun SingBoxJsonEditScreen(
     val highlighter = remember { JsonSyntaxHighlighter() }
     val snackbarHostState = rememberAppSnackbarHostState()
     val schemaSource = rememberBundledEditorSchema()
-    val schema = remember(schemaSource, documentId) { schemaSource.forDocument(documentId) }
+    val capabilities = LocalHostAvailability.current?.capabilities
+    val schema = remember(schemaSource, documentId, capabilities) { schemaSource.forDocument(documentId, capabilities) }
     val schemaText = rememberSchemaText()
     val schemaValidator = remember(schema, schemaText) { SingBoxSchemaValidator(schema, schemaText) }
     val completionProvider = remember(schema, schemaText) {

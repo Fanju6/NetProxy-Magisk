@@ -1,8 +1,9 @@
 package com.fanjv.netproxy.feature.kernel.presentation
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Code
 
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Document
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -177,7 +178,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.documentSection(
                     summary = documentSummary(document),
                     startAction = {
                         Icon(
-                            imageVector = Icons.Rounded.Code,
+                            imageVector = MiuixIcons.Symbol.Document.toImageVector(),
                             contentDescription = null,
                             modifier = Modifier.padding(end = 6.dp),
                             tint = colorScheme.onBackground,

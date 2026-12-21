@@ -5,7 +5,7 @@
 <h1 align="center">NetProxy</h1>
 
 <p align="center">
-  <strong>System-wide sing-box transparent proxy module for Android</strong><br>
+  <strong>Cross-platform transparent proxy powered by sing-box</strong><br>
   eBPF / TUN · Nodes & subscriptions · Per-app proxy · Network sharing
 </p>
 
@@ -34,7 +34,7 @@
 
 ## Overview
 
-NetProxy is a system-wide transparent proxy module for rooted Android devices, supporting **Magisk, KernelSU, and APatch**. It uses sing-box to intercept traffic through eBPF or TUN + auto_redirect.
+NetProxy supports Windows and Linux desktops with TUN. On rooted Android devices, it supports **Magisk, KernelSU, and APatch**. It uses sing-box to intercept traffic through eBPF or TUN + auto_redirect.
 
 Manage everyday tasks with the bundled Android Manager. Nodes and subscriptions remain available for browsing and editing when the service is stopped.
 
@@ -55,9 +55,17 @@ Manage everyday tasks with the bundled Android Manager. Nodes and subscriptions 
 
 ## Installation and Getting Started
 
+**V8 and V9 Alpha 1–3 require a clean install.** Back up your data and uninstall the previous version. Reboot Android after removing the module. Switching from the per-user Windows host to the system service also requires a fresh install. Data is not migrated.
+
+### Desktop
+
+Download the Windows x64 MSI or the experimental Debian/Ubuntu amd64 DEB. Both include a system service, optional TUN auto-start, tray support and local web panel access. See [desktop setup](src/manager/desktop/README.md) for service management and access permissions.
+
+### Android
+
 Requires an `arm64-v8a` Android device with Magisk, KernelSU, or APatch. Traffic interception uses root privileges.
 
-eBPF is selected by default. Choose TUN under **Settings → Inbound settings**. See [Installation and Upgrades](https://www.netproxy.store/guide/installation) for device requirements and installation options.
+TUN is selected by default. Choose eBPF under **Settings → Inbound settings**. See [Installation and Upgrades](https://www.netproxy.store/guide/installation) for device requirements and installation options.
 
 1. Download `NetProxy_<version>_<build>.zip` from [Releases](https://github.com/Fanju6/NetProxy-Magisk/releases). It includes the module and Android Manager.
 2. Flash it in your root manager, choose how to retain data and whether to install the Android Manager, then wait for installation to finish.
@@ -95,7 +103,12 @@ The service starts manually by default. Enable **Start on boot** in **Settings**
 ## Source Layout
 
 ```text
-src/module/          Module installation and runtime files
+VERSION                Shared project version
+src/defaults/          Shared defaults, rules and initial catalog
+src/packaging/android/ Android Root module
+src/packaging/windows/ Windows x64 installer
+src/packaging/linux/   Linux x64 DEB and systemd service
+src/manager/desktop/   Windows / Linux desktop entry point
 src/netproxyd/        Go daemon
 src/netproxyd/android-platform/  Android platform DEX invoked by the module
 src/manager/shared/   Shared manager UI, state, and API client

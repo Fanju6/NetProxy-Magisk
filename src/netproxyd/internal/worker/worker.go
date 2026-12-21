@@ -62,7 +62,7 @@ type Options struct {
 	ProgressDir    string
 	PIDFile        string
 	LogFile        string
-	ModuleConfig   string
+	HostConfig     string
 	APIConfig      string
 	SingBoxPath    string
 	ServiceAPI     *serviceapi.Runtime
@@ -170,8 +170,8 @@ func Run(ctx context.Context, options Options, wake <-chan struct{}, logger *log
 	for {
 		var configErr error
 		watch := options.NetworkWatchEnabled && options.NetworkEvaluate != nil
-		if watch && options.ModuleConfig != "" {
-			module, err := moduleconfig.LoadModule(options.ModuleConfig)
+		if watch && options.HostConfig != "" {
+			module, err := moduleconfig.LoadModule(options.HostConfig)
 			if err != nil {
 				configErr = err
 				watch = false
@@ -611,7 +611,7 @@ func runtimeProviderMatches(outbounds []serviceapi.GroupItem, runtimeTag string,
 }
 
 func validateOptions(options Options) error {
-	for name, value := range map[string]string{"Catalog 根目录": options.Root, "PID 文件": options.PIDFile, "模块配置": options.ModuleConfig} {
+	for name, value := range map[string]string{"Catalog 根目录": options.Root, "PID 文件": options.PIDFile, "模块配置": options.HostConfig} {
 		if strings.TrimSpace(value) == "" {
 			return fmt.Errorf("%s不能为空", name)
 		}

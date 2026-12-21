@@ -50,14 +50,14 @@ func writeCatalogFixture(t *testing.T, root string) {
 
 func TestReadStatusWithoutService(t *testing.T) {
 	temp := t.TempDir()
-	moduleConfig := filepath.Join(temp, "module.json")
+	moduleConfig := filepath.Join(temp, "netproxy.json")
 	if err := os.WriteFile(moduleConfig, []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	status, err := ReadStatus(context.Background(), Options{SingBoxConfig: modeConfigFixture(t, temp, "Proxy"),
-		CatalogRoot:  filepath.Join(temp, "catalog"),
-		ModuleConfig: moduleConfig,
-		StateFile:    filepath.Join(temp, "service.json"),
+		CatalogRoot: filepath.Join(temp, "catalog"),
+		HostConfig:  moduleConfig,
+		StateFile:   filepath.Join(temp, "service.json"),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -87,7 +87,7 @@ func TestReadStatusWithoutService(t *testing.T) {
 func TestReadStatusDoesNotWaitForCatalogLock(t *testing.T) {
 	temp := t.TempDir()
 	singBoxConfig := modeConfigFixture(t, temp, "Rule")
-	moduleConfig := filepath.Join(temp, "module.json")
+	moduleConfig := filepath.Join(temp, "netproxy.json")
 	if err := os.WriteFile(moduleConfig, []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestReadStatusDoesNotWaitForCatalogLock(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()
 	_, err = ReadStatus(ctx, Options{SingBoxConfig: singBoxConfig,
-		CatalogRoot: root, ModuleConfig: moduleConfig,
+		CatalogRoot: root, HostConfig: moduleConfig,
 		StateFile:     filepath.Join(temp, "service.json"),
 		ProgressDir:   filepath.Join(temp, "subscriptions"),
 		WorkerPIDFile: filepath.Join(temp, "daemon.pid"),
@@ -159,7 +159,7 @@ func writeReadyServiceState(t *testing.T, path string, pid int) {
 
 func TestReadStatusUsesActualServiceAPIMode(t *testing.T) {
 	temp := t.TempDir()
-	moduleConfig := filepath.Join(temp, "module.json")
+	moduleConfig := filepath.Join(temp, "netproxy.json")
 	stateFile := filepath.Join(temp, "service.json")
 	if err := os.WriteFile(moduleConfig, []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
@@ -170,7 +170,7 @@ func TestReadStatusUsesActualServiceAPIMode(t *testing.T) {
 	withServiceProcess(t, 123)
 
 	status, err := ReadStatus(context.Background(), Options{SingBoxConfig: modeConfigFixture(t, temp, "Rule"),
-		ModuleConfig: moduleConfig, StateFile: stateFile, ServiceAPI: apitest.Runtime(t, server.URL),
+		HostConfig: moduleConfig, StateFile: stateFile, ServiceAPI: apitest.Runtime(t, server.URL),
 		RequestTimeout: time.Second,
 	})
 	if err != nil {
@@ -184,7 +184,7 @@ func TestReadStatusUsesActualServiceAPIMode(t *testing.T) {
 func TestReadStatusFetchesIndependentServiceAPISnapshotsConcurrently(t *testing.T) {
 	temp := t.TempDir()
 	catalogRoot := filepath.Join(temp, "catalog")
-	moduleConfig := filepath.Join(temp, "module.json")
+	moduleConfig := filepath.Join(temp, "netproxy.json")
 	stateFile := filepath.Join(temp, "service.json")
 	writeCatalogFixture(t, catalogRoot)
 	if err := os.WriteFile(moduleConfig, []byte("{}"), 0o600); err != nil {
@@ -205,7 +205,7 @@ func TestReadStatusFetchesIndependentServiceAPISnapshotsConcurrently(t *testing.
 
 	started := time.Now()
 	status, err := ReadStatus(context.Background(), Options{SingBoxConfig: modeConfigFixture(t, temp, "Rule"),
-		CatalogRoot: catalogRoot, ModuleConfig: moduleConfig, StateFile: stateFile,
+		CatalogRoot: catalogRoot, HostConfig: moduleConfig, StateFile: stateFile,
 		ServiceAPI: apitest.Runtime(t, server.URL), RequestTimeout: time.Second,
 	})
 	if err != nil {
@@ -221,7 +221,7 @@ func TestReadStatusFetchesIndependentServiceAPISnapshotsConcurrently(t *testing.
 
 func TestReadStatusServiceAPIFailureDoesNotUseConfiguredMode(t *testing.T) {
 	temp := t.TempDir()
-	moduleConfig := filepath.Join(temp, "module.json")
+	moduleConfig := filepath.Join(temp, "netproxy.json")
 	stateFile := filepath.Join(temp, "service.json")
 	if err := os.WriteFile(moduleConfig, []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
@@ -230,7 +230,7 @@ func TestReadStatusServiceAPIFailureDoesNotUseConfiguredMode(t *testing.T) {
 	withServiceProcess(t, 123)
 
 	status, err := ReadStatus(context.Background(), Options{SingBoxConfig: modeConfigFixture(t, temp, "RuleAllowAds"),
-		ModuleConfig: moduleConfig, StateFile: stateFile, ServiceAPI: apitest.Runtime(t, "127.0.0.1:1"),
+		HostConfig: moduleConfig, StateFile: stateFile, ServiceAPI: apitest.Runtime(t, "127.0.0.1:1"),
 		RequestTimeout: 20 * time.Millisecond,
 	})
 	if err != nil {
@@ -243,7 +243,7 @@ func TestReadStatusServiceAPIFailureDoesNotUseConfiguredMode(t *testing.T) {
 
 func TestReadStatusEmptyModeAndRecovery(t *testing.T) {
 	temp := t.TempDir()
-	moduleConfig := filepath.Join(temp, "module.json")
+	moduleConfig := filepath.Join(temp, "netproxy.json")
 	stateFile := filepath.Join(temp, "service.json")
 	if err := os.WriteFile(moduleConfig, []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
@@ -254,7 +254,7 @@ func TestReadStatusEmptyModeAndRecovery(t *testing.T) {
 	defer server.Close()
 	withServiceProcess(t, 123)
 
-	options := Options{SingBoxConfig: modeConfigFixture(t, temp, "Direct"), ModuleConfig: moduleConfig, StateFile: stateFile, ServiceAPI: apitest.Runtime(t, server.URL), RequestTimeout: time.Second}
+	options := Options{SingBoxConfig: modeConfigFixture(t, temp, "Direct"), HostConfig: moduleConfig, StateFile: stateFile, ServiceAPI: apitest.Runtime(t, server.URL), RequestTimeout: time.Second}
 	status, err := ReadStatus(context.Background(), options)
 	if err != nil {
 		t.Fatal(err)
@@ -278,7 +278,7 @@ func TestReadStatusEmptyModeAndRecovery(t *testing.T) {
 
 func TestReadStatusOldSnapshotDoesNotClaimConfiguredMode(t *testing.T) {
 	temp := t.TempDir()
-	moduleConfig := filepath.Join(temp, "module.json")
+	moduleConfig := filepath.Join(temp, "netproxy.json")
 	stateFile := filepath.Join(temp, "service.json")
 	if err := os.WriteFile(moduleConfig, []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
@@ -287,7 +287,7 @@ func TestReadStatusOldSnapshotDoesNotClaimConfiguredMode(t *testing.T) {
 	withServiceProcess(t, 0)
 
 	status, err := ReadStatus(context.Background(), Options{SingBoxConfig: modeConfigFixture(t, temp, "Proxy"),
-		ModuleConfig: moduleConfig, StateFile: stateFile, ServiceAPI: apitest.Runtime(t, "127.0.0.1:1"),
+		HostConfig: moduleConfig, StateFile: stateFile, ServiceAPI: apitest.Runtime(t, "127.0.0.1:1"),
 		RequestTimeout: 20 * time.Millisecond,
 	})
 	if err != nil {
@@ -318,11 +318,11 @@ func TestProcessMatchingDoesNotMatchControlCommand(t *testing.T) {
 
 func TestReadModeWithoutService(t *testing.T) {
 	temp := t.TempDir()
-	moduleConfig := filepath.Join(temp, "module.json")
+	moduleConfig := filepath.Join(temp, "netproxy.json")
 	if err := os.WriteFile(moduleConfig, []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	state, err := ReadMode(context.Background(), Options{SingBoxConfig: modeConfigFixture(t, temp, "RuleAllowAds"), ModuleConfig: moduleConfig, ServiceAPI: apitest.Runtime(t, "127.0.0.1:1")})
+	state, err := ReadMode(context.Background(), Options{SingBoxConfig: modeConfigFixture(t, temp, "RuleAllowAds"), HostConfig: moduleConfig, ServiceAPI: apitest.Runtime(t, "127.0.0.1:1")})
 	if err != nil || state.Mode != "RuleAllowAds" || len(state.Available) != 3 || state.RuntimeMode != "" {
 		t.Fatalf("unexpected mode state: %#v, err=%v", state, err)
 	}
@@ -331,14 +331,14 @@ func TestReadModeWithoutService(t *testing.T) {
 func TestCloseAllConnectionsUnavailable(t *testing.T) {
 	temp := t.TempDir()
 	catalogRoot := filepath.Join(temp, "catalog")
-	moduleConfig := filepath.Join(temp, "module.json")
+	moduleConfig := filepath.Join(temp, "netproxy.json")
 	writeCatalogFixture(t, catalogRoot)
 	if err := os.WriteFile(moduleConfig, []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	options := Options{
 		CatalogRoot:    catalogRoot,
-		ModuleConfig:   moduleConfig,
+		HostConfig:     moduleConfig,
 		ServiceAPI:     apitest.Runtime(t, "127.0.0.1:1"),
 		RequestTimeout: 10 * time.Millisecond,
 	}

@@ -1,9 +1,11 @@
-# NetProxy Android / Web Manager
+# NetProxy Manager
 
-这里是 [NetProxy](../../README.md) 双端管理器的源码目录。管理器通过 HTTP 调用模块 API，负责服务、节点、订阅、分应用代理、配置和日志等交互。
+这里是 [NetProxy](../../README.md) 多端管理器的源码目录。管理器通过 HTTP 调用模块 API，负责服务、节点、订阅、分应用代理、配置和日志等交互。
 
 ## 获取应用
 
+- Debian / Ubuntu x64 使用 [DEB 安装包](desktop/README.md)，由 systemd 管理后台。
+- Windows 11 x64 使用 [MSI 安装包](desktop/README.md)，内置运行时和核心。浏览器访问[管理面板](https://www.netproxy.store/panel/)连接 Android 模块或同机 Windows / Linux 服务。
 - 从 [Releases](https://github.com/Fanju6/NetProxy-Magisk/releases) 下载模块包获取管理器。
 - 每个 Release 与 CI 模块包都包含管理器 APK；刷入时可选择安装或更新，也可跳过。
 
@@ -20,21 +22,22 @@
 - 查看、脱敏和导出诊断日志
 - 通过快捷设置磁贴控制服务
 
-## 运行要求
+## Android 运行要求
 
 - Android 8.0（API 26）或更高版本
 - `arm64-v8a` 设备
 - Magisk、KernelSU 或 APatch Root 环境
 - 已安装兼容版本的 NetProxy 模块
 
-管理器不包含代理核心，不能脱离 NetProxy 模块单独工作。
+Android 管理器不包含代理核心，不能脱离 NetProxy 模块单独工作。
 
 ## 项目结构
 
 ```text
 src/manager/
 ├── android/               # Android 应用
-├── shared/                # Android / Web 共用的 Kotlin 与 Compose 实现
+├── shared/                # 三端共用的 Kotlin 与 Compose 实现
+├── desktop/               # Windows 与 Linux 桌面入口
 ├── web/                   # 浏览器入口、资源与静态产物
 ├── gradle/                # 依赖版本与 Gradle Wrapper
 ├── ARCHITECTURE.md        # 双端管理器分层与边界
@@ -56,7 +59,7 @@ shared/src/commonMain/kotlin/com/fanjv/netproxy/
 主要数据流：
 
 ```text
-Compose UI -> ViewModel -> Repository -> ModuleApiClient -> HTTP
+Compose UI -> ViewModel -> Repository -> NetProxyApiClient -> HTTP
 ```
 
 运行状态由模块管理接口和 sing-box API 提供。Android 管理器不直接修改 Catalog 或 sing-box 运行时文件。详细边界见 [ARCHITECTURE.md](ARCHITECTURE.md)。

@@ -3,8 +3,6 @@
 package com.fanjv.netproxy.web
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -14,23 +12,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.window.ComposeViewport
-import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.compose.LifecycleStartEffect
-import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import com.fanjv.netproxy.ManagerSession
 import com.fanjv.netproxy.NetProxyApp
 import com.fanjv.netproxy.core.api.BrowserModuleTransport
-import com.fanjv.netproxy.core.api.ModuleApiClient
+import com.fanjv.netproxy.core.api.NetProxyApiClient
 import com.fanjv.netproxy.core.api.ModuleApiException
-import com.fanjv.netproxy.core.api.ModuleConnection
+import com.fanjv.netproxy.core.api.ApiConnection
 import com.fanjv.netproxy.core.api.ModuleDownloadTarget
-import com.fanjv.netproxy.core.di.NetProxyViewModelFactory
-import com.fanjv.netproxy.core.module.ModuleAccessViewModel
-import com.fanjv.netproxy.core.module.ModuleAvailability
-import com.fanjv.netproxy.core.module.ModuleConnectionState
-import com.fanjv.netproxy.core.module.ModuleEnvironment
+import com.fanjv.netproxy.core.module.HostAccessViewModel
+import com.fanjv.netproxy.core.module.HostAvailability
+import com.fanjv.netproxy.core.module.ApiConnectionState
+import com.fanjv.netproxy.core.module.HostEnvironment
 import com.fanjv.netproxy.core.ui.userMessage
-import com.fanjv.netproxy.feature.apps.data.AppIconCache
 import com.fanjv.netproxy.feature.logs.presentation.LogReportActions
 import com.fanjv.netproxy.feature.proxy.presentation.PolicyDisplayPreferences
 import com.fanjv.netproxy.shared.resources.*
@@ -50,9 +44,9 @@ fun main() {
     ) {
         val appearance = remember { browserThemeControls() }
         val display = remember { PolicyDisplayPreferences(::readPolicyPreference, ::writePolicyPreference) }
-        val environment = remember { BrowserModuleEnvironment() }
+        val environment = remember { BrowserHostEnvironment() }
         val scope = rememberCoroutineScope()
-        val access = remember { ModuleAccessViewModel(environment, scope) }
+        val access = remember { HostAccessViewModel(environment, scope) }
         // 可见的内嵌 WebView 可能要等用户触摸才获得焦点。
         LifecycleStartEffect(access) {
             access.refresh()
@@ -63,18 +57,8 @@ fun main() {
         val transport = environment.transport
         key(transport) {
             val session = rememberCoroutineScope()
-            val api = remember { ModuleApiClient(transport, session) }
-            val models = remember { NetProxyViewModelFactory(api, session) }
-            val owner = remember { object : ViewModelStoreOwner {
-                override val viewModelStore = ViewModelStore()
-            } }
-            DisposableEffect(owner) {
-                onDispose {
-                    owner.viewModelStore.clear()
-                    AppIconCache.clear()
-                }
-            }
-            CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+            val api = remember { NetProxyApiClient(transport, session) }
+            ManagerSession(api, session) { models ->
                 NetProxyApp(
                     models = models,
                     access = access,
@@ -94,23 +78,23 @@ fun main() {
     }
 }
 
-private class BrowserModuleEnvironment : ModuleEnvironment {
+private class BrowserHostEnvironment : HostEnvironment {
     var transport by mutableStateOf(BrowserModuleTransport())
         private set
-    var connection = ModuleConnection.Default.let { default ->
+    var connection = ApiConnection.Default.let { default ->
         runCatching { default.copy(address = readApiAddress() ?: default.address).validate() }.getOrDefault(default)
     }
         private set
 
-    override suspend fun availability(): ModuleAvailability = try {
-        ModuleAvailability.fromInfo(transport.reconnect(connection))
+    override suspend fun availability(): HostAvailability = try {
+        HostAvailability.fromInfo(transport.reconnect(connection))
     } catch (error: ModuleApiException) {
-        ModuleAvailability(if (error.resultCode == "api.unauthorized") ModuleConnectionState.UNAUTHORIZED else ModuleConnectionState.UNAVAILABLE)
+        HostAvailability(if (error.resultCode == "api.unauthorized") ApiConnectionState.UNAUTHORIZED else ApiConnectionState.UNAVAILABLE)
     }
 
-    override suspend fun reconnect(candidate: ModuleConnection): ModuleAvailability {
+    override suspend fun reconnect(candidate: ApiConnection): HostAvailability {
         val next = if (candidate == connection) transport else BrowserModuleTransport()
-        val availability = ModuleAvailability.fromInfo(next.reconnect(candidate))
+        val availability = HostAvailability.fromInfo(next.reconnect(candidate))
         connection = candidate
         transport = next
         saveApiAddress(connection.address)
@@ -119,13 +103,13 @@ private class BrowserModuleEnvironment : ModuleEnvironment {
 }
 
 @Composable
-private fun browserReportActions(api: ModuleApiClient, feedback: (String, Boolean) -> Unit): LogReportActions {
+private fun browserReportActions(api: NetProxyApiClient, feedback: (String, Boolean) -> Unit): LogReportActions {
     val scope = rememberCoroutineScope()
     val saved = stringResource(Res.string.log_saved)
     return LogReportActions(save = {
         scope.launch {
             try {
-                api.download("/diagnostics/export", emptyMap(), ModuleDownloadTarget("NetProxy_Logs.tar.gz"))
+                api.download("/diagnostics/export", mapOf("manager_version" to clientVersion()), ModuleDownloadTarget("NetProxy_Logs.tar.gz"))
                 feedback(saved, false)
             } catch (error: CancellationException) {
                 throw error

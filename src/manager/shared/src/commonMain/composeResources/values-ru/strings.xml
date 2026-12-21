@@ -45,6 +45,9 @@
     <string name="subscriptions_read_failed">Не удалось прочитать подписки</string>
     <string name="apps_read_failed">Не удалось прочитать настройки прокси для приложений</string>
     <string name="app_name">NetProxy</string>
+    <string name="tray_show">Показать NetProxy</string>
+    <string name="tray_panel">Открыть веб-панель</string>
+    <string name="tray_exit">Выйти из менеджера</string>
     <string name="settings">Настройки</string>
     <string name="about">О приложении</string>
     <string name="save_text">Сохранить</string>

@@ -452,9 +452,9 @@ class SingBoxSchemaValidatorTest {
             File("android/src/main/assets/sing-box.schema.json"),
         ).first(File::isFile)
         val configFile = sequenceOf(
-            File("../module/config/singbox/config.json"),
-            File("../../module/config/singbox/config.json"),
-            File("src/module/config/singbox/config.json"),
+            File("../defaults/config/singbox/config.json"),
+            File("../../defaults/config/singbox/config.json"),
+            File("src/defaults/config/singbox/config.json"),
         ).first(File::isFile)
         val validator = validator(schemaFile.readText())
 

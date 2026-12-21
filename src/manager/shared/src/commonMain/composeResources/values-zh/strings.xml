@@ -47,6 +47,9 @@
 
     <!-- 通用 -->
     <string name="app_name">NetProxy</string>
+    <string name="tray_show">显示 NetProxy</string>
+    <string name="tray_panel">打开在线面板</string>
+    <string name="tray_exit">退出管理器</string>
     <string name="settings">设置</string>
     <string name="about">关于</string>
     <string name="save_text">保存</string>

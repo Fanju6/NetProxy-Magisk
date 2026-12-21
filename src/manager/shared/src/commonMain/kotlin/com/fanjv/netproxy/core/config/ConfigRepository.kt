@@ -1,6 +1,6 @@
 package com.fanjv.netproxy.core.config
 
-import com.fanjv.netproxy.core.api.ModuleApiClient
+import com.fanjv.netproxy.core.api.NetProxyApiClient
 import com.fanjv.netproxy.core.api.encodeModulePathSegment
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
@@ -10,7 +10,7 @@ import kotlinx.serialization.json.put
 
 /** 模块与 sing-box 配置的事务读取、校验和写入入口。 */
 class ConfigRepository(
-    private val client: ModuleApiClient,
+    private val client: NetProxyApiClient,
     private val awaitPendingWrites: suspend (String) -> Unit = {}
 ) {
     suspend fun listDocuments(): List<ManagedConfigDocument> =

@@ -8,8 +8,8 @@ set -eu
 
 test "$(git rev-parse --is-shallow-repository)" = false
 COMMIT_COUNT="$(git rev-list --count HEAD)"
-VERSION="$(sed -n 's/^version=//p' src/module/module.prop | tr -d '\r')"
-test -n "$VERSION"
+VERSION="v$(tr -d '\r\n' < VERSION)"
+printf '%s\n' "$VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$'
 SHORT_SHA="$(git rev-parse HEAD | cut -c1-7)"
 
 printf 'version=%s\nmanager_version=%s\nshort_sha=%s\ncommit_count=%s\n' \

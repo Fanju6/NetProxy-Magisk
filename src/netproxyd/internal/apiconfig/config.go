@@ -17,6 +17,8 @@ import (
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/processlock"
 )
 
+const PanelOrigin = "https://www.netproxy.store"
+
 const DefaultListen = "127.0.0.1:9090"
 
 const DefaultSecret = "NETPROXY"
@@ -97,6 +99,13 @@ func Load(path string) (Config, error) {
 
 // Initialize 只创建新凭据；已有配置即使损坏也不能被初始化操作覆盖。
 func Initialize(ctx context.Context, path string) (Config, error) {
+	return InitializeWithDefault(ctx, path, Config{Listen: DefaultListen, Secret: DefaultSecret})
+}
+
+func InitializeWithDefault(ctx context.Context, path string, config Config) (Config, error) {
+	if err := config.Validate(); err != nil {
+		return Config{}, err
+	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return Config{}, err
 	}
@@ -108,7 +117,9 @@ func Initialize(ctx context.Context, path string) (Config, error) {
 	if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
 		return Load(path)
 	}
-	config := Config{Listen: DefaultListen, Secret: DefaultSecret, AllowOrigins: []string{}}
+	if config.AllowOrigins == nil {
+		config.AllowOrigins = []string{}
+	}
 	content, err := json.Marshal(config, json.Deterministic(true))
 	if err != nil {
 		return Config{}, err

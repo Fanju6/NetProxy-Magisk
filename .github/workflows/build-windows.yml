@@ -1,0 +1,59 @@
+name: Windows x64 管理器
+
+on:
+  workflow_call:
+    inputs:
+      installer:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    env:
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: src/netproxyd/go.mod
+          cache-dependency-path: src/netproxyd/go.sum
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: 验证 Windows 宿主
+        working-directory: src/netproxyd
+        run: |
+          go vet ./...
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go test -count=1 ./...
+
+      - name: 验证桌面客户端
+        if: ${{ !inputs.installer }}
+        working-directory: src/manager
+        run: .\gradlew.bat :shared:desktopTest :desktop:createDistributable --build-cache --console=plain
+
+      - name: 构建并检查 Windows 安装包
+        if: inputs.installer
+        run: .\src\packaging\windows\package.ps1 -OutputDirectory windows-package
+
+      - uses: actions/upload-artifact@v7
+        if: inputs.installer
+        with:
+          name: windows-package
+          path: windows-package/*.msi
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+          overwrite: true

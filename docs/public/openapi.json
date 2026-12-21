@@ -59,7 +59,7 @@
                     "instance_id": "example",
                     "pid": 1234,
                     "platform": "android",
-                    "capabilities": [],
+                    "capabilities": { "inbound_backends": ["ebpf", "tun"], "app_proxy": true, "network_matching": true, "auto_start": true, "tun_auto_redirect": true },
                     "memory": {
                       "heap_alloc_bytes": 0,
                       "heap_inuse_bytes": 0,
@@ -1981,9 +1981,9 @@
                   "message": "列出可访问配置",
                   "data": [
                     {
-                      "id": "module",
-                      "filename": "module.json",
-                      "category": "module",
+                      "id": "netproxy",
+                      "filename": "netproxy.json",
+                      "category": "netproxy",
                       "editable": true
                     }
                   ]
@@ -2009,7 +2009,7 @@
             "required": true,
             "description": "配置目标，斜杠编码为 %2F",
             "schema": { "type": "string" },
-            "example": "module/auto_start"
+            "example": "netproxy/auto_start"
           }
         ],
         "responses": {
@@ -2040,7 +2040,7 @@
                   "code": "config.read",
                   "message": "读取原文与修订标识",
                   "data": {
-                    "target": "module/auto_start",
+                    "target": "netproxy/auto_start",
                     "revision": "example-revision",
                     "content": "{\"auto_start\":false}"
                   }
@@ -2064,7 +2064,7 @@
             "required": true,
             "description": "配置目标，斜杠编码为 %2F",
             "schema": { "type": "string" },
-            "example": "module/auto_start"
+            "example": "netproxy/auto_start"
           }
         ],
         "responses": {
@@ -2095,7 +2095,7 @@
                   "code": "config.apply",
                   "message": "携带读取时的修订标识原子保存",
                   "data": {
-                    "target": "module/auto_start",
+                    "target": "netproxy/auto_start",
                     "revision": "example-revision"
                   }
                 }
@@ -2132,7 +2132,7 @@
             "required": true,
             "description": "配置目标，斜杠编码为 %2F",
             "schema": { "type": "string" },
-            "example": "module/auto_start"
+            "example": "netproxy/auto_start"
           }
         ],
         "responses": {
@@ -2163,7 +2163,7 @@
                   "code": "config.validate",
                   "message": "校验候选内容，不提交",
                   "data": {
-                    "target": "module/auto_start",
+                    "target": "netproxy/auto_start",
                     "revision": "example-revision"
                   }
                 }
@@ -3476,8 +3476,16 @@
             "description": "模块宿主可用网卡的私网或链路本地 IPv4，优先默认网络接口；与请求地址无关，无可用地址时省略。"
           },
           "capabilities": {
-            "type": "array",
-            "items": { "type": "string" }
+            "type": "object",
+            "description": "客户端按当前宿主实际支持的能力展示功能，不根据操作系统名称推断。",
+            "required": ["inbound_backends", "app_proxy", "network_matching", "auto_start", "tun_auto_redirect"],
+            "properties": {
+              "inbound_backends": { "type": "array", "items": { "type": "string", "enum": ["ebpf", "tun"] }, "minItems": 1, "uniqueItems": true },
+              "app_proxy": { "type": "boolean" },
+              "network_matching": { "type": "boolean" },
+              "auto_start": { "type": "boolean" },
+              "tun_auto_redirect": { "type": "boolean" }
+            }
           },
           "memory": { "$ref": "#/components/schemas/Memory" }
         },

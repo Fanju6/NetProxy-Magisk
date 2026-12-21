@@ -31,7 +31,7 @@ func TestStatusBackendRequiresMatchingInstance(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			root := t.TempDir()
-			modulePath := filepath.Join(root, "module.json")
+			modulePath := filepath.Join(root, "netproxy.json")
 			if err := os.WriteFile(modulePath, []byte("{}"), 0o600); err != nil {
 				t.Fatal(err)
 			}
@@ -60,7 +60,7 @@ func TestStatusBackendRequiresMatchingInstance(t *testing.T) {
 				writeServiceAPIFrame(t, writer, payload)
 			}))
 			defer server.Close()
-			status, err := ReadStatus(t.Context(), Options{ModuleConfig: modulePath, SingBoxConfig: modePath, CatalogRoot: filepath.Join(root, "catalog"), StateFile: statePath, InboundConfig: inboundPath, ServiceAPI: apitest.Runtime(t, server.URL)})
+			status, err := ReadStatus(t.Context(), Options{HostConfig: modulePath, SingBoxConfig: modePath, CatalogRoot: filepath.Join(root, "catalog"), StateFile: statePath, InboundConfig: inboundPath, ServiceAPI: apitest.Runtime(t, server.URL)})
 			if err != nil {
 				t.Fatal(err)
 			}

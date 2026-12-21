@@ -50,31 +50,31 @@ func TestRejectLinkedWorkspace(t *testing.T) {
 }
 
 func TestLayout(t *testing.T) {
-	t.Setenv("NETPROXY_DEV_ROOT", "")
+	t.Setenv("NETPROXY_STATE_DIR", "")
 	layout := New(filepath.Join("module", "netproxy"))
 	root := filepath.Join("module", "netproxy")
 	expected := map[string]string{
 		"root":           root,
 		"catalog":        filepath.Join(root, "data", "catalog"),
 		"android icons":  filepath.Join(root, "cache", "android-icons"),
-		"module config":  filepath.Join(root, "config", "module.json"),
+		"module config":  filepath.Join(root, "config", "netproxy.json"),
 		"inbound config": filepath.Join(root, "config", "singbox", "inbound.json"),
-		"sing-box":       filepath.Join(root, "bin", "sing-box"),
-		"executable":     filepath.Join(root, "bin", "netproxyd"),
+		"sing-box":       filepath.Join(root, "bin", "sing-box"+exeSuffix),
+		"executable":     filepath.Join(root, "bin", "netproxyd"+exeSuffix),
 		"config.json":    filepath.Join(root, "config", "singbox", "config.json"),
 		"remote rules":   filepath.Join(root, "config", "singbox", "rules", "remote"),
 		"runtime":        filepath.Join(root, "runtime"),
 		"logs":           filepath.Join(root, "logs"),
-		"service state":  filepath.Join("/dev", "netproxy", "service.json"),
-		"worker pid":     filepath.Join("/dev", "netproxy", "daemon.pid"),
-		"progress":       filepath.Join("/dev", "netproxy", "subscriptions"),
-		"wifi state":     filepath.Join("/dev", "netproxy", "wifi_state"),
+		"service state":  filepath.Join(stateDir(root), "service.json"),
+		"worker pid":     filepath.Join(stateDir(root), "daemon.pid"),
+		"progress":       filepath.Join(stateDir(root), "subscriptions"),
+		"wifi state":     filepath.Join(stateDir(root), "wifi_state"),
 	}
 	actual := map[string]string{
-		"root":           layout.Root(),
+		"root":           layout.Home,
 		"catalog":        layout.Catalog(),
 		"android icons":  layout.AndroidIcons(),
-		"module config":  layout.ModuleConfig(),
+		"module config":  layout.HostConfig(),
 		"inbound config": layout.InboundConfig(),
 		"sing-box":       layout.SingBox(),
 		"executable":     layout.Executable(),
@@ -95,7 +95,7 @@ func TestLayout(t *testing.T) {
 }
 
 func TestLayoutCleansRoot(t *testing.T) {
-	if got, want := New(filepath.Join("module", "netproxy", "..", "netproxy")).Root(), filepath.Join("module", "netproxy"); got != want {
+	if got, want := New(filepath.Join("module", "netproxy", "..", "netproxy")).Home, filepath.Join("module", "netproxy"); got != want {
 		t.Fatalf("模块根目录未规范化: got %q, want %q", got, want)
 	}
 }
@@ -103,14 +103,14 @@ func TestLayoutCleansRoot(t *testing.T) {
 func TestLayoutIsolatesAllTransientState(t *testing.T) {
 	root := t.TempDir()
 	devRoot := filepath.Join(t.TempDir(), "state", "..", "dev")
-	t.Setenv("NETPROXY_DEV_ROOT", devRoot)
 	layout := New(root)
+	layout.StateRoot = filepath.Clean(devRoot)
 	wantRoot := filepath.Clean(devRoot)
 	for _, path := range []struct {
 		got  string
 		name string
 	}{
-		{layout.DevRoot(), ""},
+		{layout.StateRoot, ""},
 		{layout.ServiceState(), "service.json"},
 		{layout.WorkerPID(), "daemon.pid"},
 		{layout.ProgressDir(), "subscriptions"},
@@ -121,7 +121,7 @@ func TestLayoutIsolatesAllTransientState(t *testing.T) {
 			t.Fatalf("瞬态路径未隔离: got %q, want %q", path.got, want)
 		}
 	}
-	if layout.Root() != root || layout.ModuleConfig() != filepath.Join(root, "config", "module.json") {
+	if layout.Home != root || layout.HostConfig() != filepath.Join(root, "config", "netproxy.json") {
 		t.Fatal("状态目录覆盖改变了模块持久路径")
 	}
 }

@@ -112,7 +112,7 @@ async function recordKernel(config) {
   const { repo, path, currentVersion, buildTags } = config.singBox
   const latestVersion = process.env.LATEST_VERSION
   const release = await api(`repos/${repo}/releases/tags/${latestVersion}`).catch(() => ({}))
-  const file = 'src/module/config/singbox/config.json'
+  const file = 'src/defaults/config/singbox/config.json'
   const url = `https://raw.githubusercontent.com/${repo}/${latestVersion}/docs/schema.json`
   const updated = readFileSync(file, 'utf8').replace(JSON.stringify(read(file).$schema), () => JSON.stringify(url))
   if (JSON.parse(updated).$schema !== url) throw new Error('默认配置 Schema 更新失败')

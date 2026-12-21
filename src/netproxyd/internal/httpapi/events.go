@@ -15,8 +15,8 @@ import (
 	"time"
 
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/contract"
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/host"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/logfile"
-	moduleapp "github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/module"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/paths"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/serviceapi"
 	"github.com/fsnotify/fsnotify"
@@ -62,7 +62,7 @@ type eventHub struct {
 	wake       chan struct{}
 	done       chan struct{}
 	epoch      atomic.Uint64
-	native     atomic.Pointer[moduleapp.ServiceState]
+	native     atomic.Pointer[host.ServiceState]
 	stateCache eventStateCache
 }
 
@@ -402,7 +402,7 @@ func (h *eventHub) changedTopics(event fsnotify.Event) int {
 	switch path {
 	case options.StateFile, filepath.Dir(options.StateFile):
 		return topicStatus | topicGroups
-	case options.ModuleConfig, filepath.Dir(options.ModuleConfig), options.InboundConfig, filepath.Dir(options.InboundConfig):
+	case options.HostConfig, filepath.Dir(options.HostConfig), options.InboundConfig, filepath.Dir(options.InboundConfig):
 		return topicStatus
 	case options.SingBoxDir, paths.SingBoxConfig(options.SingBoxDir):
 		return topicStatus | topicGroups
@@ -425,7 +425,7 @@ func (h *eventHub) changedTopics(event fsnotify.Event) int {
 
 func (h *eventHub) watchDirectories(watcher *fsnotify.Watcher) error {
 	options := h.server.options
-	directories := []string{options.ModuleDir, filepath.Dir(options.ModuleConfig), filepath.Dir(options.InboundConfig),
+	directories := []string{options.Home, filepath.Dir(options.HostConfig), filepath.Dir(options.InboundConfig),
 		options.SingBoxDir, filepath.Dir(options.StateFile), filepath.Dir(options.CatalogRoot), options.CatalogRoot, options.ProgressDir}
 	if entries, err := os.ReadDir(options.CatalogRoot); err == nil {
 		for _, entry := range entries {

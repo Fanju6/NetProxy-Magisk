@@ -10,7 +10,7 @@
 
 Android arm64 的 netproxyd 与 sing-box 共用 [go.mod](src/netproxyd/go.mod) 指定的 Go 1.27.5 和 [资源清单](.github/resources.json) 的 `androidGo` 配置：NDK r30（30.0.16248370）、API 30、`CGO_ENABLED=1`。内核标签取自 `singBox.buildTags`，已移除 `with_tailscale`。上游 Schema 仍可能列出未编译的功能。
 
-更新工作流按上游标签构建。只变更工具链或标签时，可手动勾选 `rebuild` 重编最新匹配版本。通过 `go version -m src/module/bin/sing-box` 核对 Go、CGO 和标签，通过 NDK 的 `llvm-readelf -n` 核对 Android API 与 NDK 标识。
+更新工作流按上游标签构建。只变更工具链或标签时，可手动勾选 `rebuild` 重编最新匹配版本。通过 `go version -m src/packaging/android/bin/sing-box` 核对 Go、CGO 和标签，通过 NDK 的 `llvm-readelf -n` 核对 Android API 与 NDK 标识。
 
 ## 提交前
 
@@ -33,7 +33,7 @@ sh tests/verify.sh full     # 发布前全量验证
 
 可组合多个范围，例如 `sh tests/verify.sh quick docs`。各范围的具体命令以 [verify.sh](tests/verify.sh) 和 [ci_verify.sh](tests/ci_verify.sh) 为准。
 
-Host CLI 测试同时用 `NETPROXY_MODULE_DIR` 与 `NETPROXY_DEV_ROOT` 隔离持久目录和瞬态状态，避免写入系统 `/dev/netproxy` 或共享其他测试的服务锁；未设置后者时设备状态目录仍固定为 `/dev/netproxy`。
+Host CLI 测试同时用 `NETPROXY_HOME` 与 `NETPROXY_STATE_DIR` 隔离持久目录和瞬态状态，避免写入系统 `/dev/netproxy` 或共享其他测试的服务锁；未设置后者时设备状态目录仍固定为 `/dev/netproxy`。
 
 
 GitHub Pull Request 会运行同一套无密钥验证。来自 Fork 的代码不会读取签名、发布或 Telegram Secrets，也不会生成 Nightly 包；影响模块或管理器的改动合入 `main` 后，才由 CI 构建签名管理器和模块包。

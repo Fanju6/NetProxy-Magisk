@@ -10,7 +10,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.fanjv.netproxy.core.module.ModuleAccessViewModel
+import com.fanjv.netproxy.core.module.HostAccessViewModel
 import com.fanjv.netproxy.feature.catalog.presentation.subscriptions.rememberNodePicker
 import com.fanjv.netproxy.feature.logs.presentation.androidReportActions
 
@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !darkMode
                 }
             }
-            val access = viewModel { ModuleAccessViewModel(app.moduleEnvironment) }
+            val access = viewModel { HostAccessViewModel(app.moduleEnvironment) }
             access.RefreshOnResume()
             NetProxyApp(
                 models = app.viewModelFactory,

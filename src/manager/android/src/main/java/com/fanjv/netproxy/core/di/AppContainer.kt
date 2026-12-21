@@ -1,11 +1,11 @@
 package com.fanjv.netproxy.core.di
 
 import android.content.Context
-import com.fanjv.netproxy.core.api.ConnectionStore
+import com.fanjv.netproxy.core.api.androidConnectionStore
 import com.fanjv.netproxy.core.api.LocalHttpTransport
-import com.fanjv.netproxy.core.api.ModuleApiClient
-import com.fanjv.netproxy.core.api.ModuleConnection
-import com.fanjv.netproxy.core.module.AndroidModuleEnvironment
+import com.fanjv.netproxy.core.api.NetProxyApiClient
+import com.fanjv.netproxy.core.api.ApiConnection
+import com.fanjv.netproxy.core.module.AndroidHostEnvironment
 import com.fanjv.netproxy.feature.catalog.data.NodeImportStore
 import com.fanjv.netproxy.feature.logs.data.LogRepository
 import com.fanjv.netproxy.feature.proxy.data.PolicyDelayStore
@@ -17,9 +17,9 @@ import kotlinx.coroutines.withContext
 
 internal class AppContainer(context: Context) {
     private val appContext = context.applicationContext
-    private val connections = ConnectionStore(appContext)
-    private val api = ModuleApiClient(LocalHttpTransport(connections))
-    val moduleEnvironment = AndroidModuleEnvironment(api)
+    private val connections = androidConnectionStore(appContext)
+    private val api = NetProxyApiClient(LocalHttpTransport(connections))
+    val moduleEnvironment = AndroidHostEnvironment(api)
     val logRepository = LogRepository(api, appContext)
     val nodeImportStore = NodeImportStore(appContext)
     val appearance = ThemePreferenceStore(preferences("settings")).controls()
@@ -39,7 +39,7 @@ internal class AppContainer(context: Context) {
     )
     val serviceRepository get() = viewModelFactory.service
 
-    suspend fun readConnection() = withContext(Dispatchers.IO) { connections.read() ?: ModuleConnection.Default }
+    suspend fun readConnection() = withContext(Dispatchers.IO) { connections.read() ?: ApiConnection.Default }
 
     private fun preferences(name: String) = appContext.getSharedPreferences(name, Context.MODE_PRIVATE)
 }

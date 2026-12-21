@@ -62,7 +62,7 @@ class AppsViewModelTest {
     }
 
     private fun packages(label: (String) -> String = { it }) = AppPackageRepository(
-        ModuleApiClient(TestApiTransport { request ->
+        NetProxyApiClient(TestApiTransport { request ->
             val data = when (request.path) {
                 "/android/apps" -> {
                     assertTrue(request.query.isEmpty())
@@ -80,7 +80,7 @@ class AppsViewModelTest {
     private fun model(scope: CoroutineScope, transport: Transport, catalog: AppPackageRepository = packages(),
         dispatcher: CoroutineDispatcher = Dispatchers.Default, saveScope: CoroutineScope = scope,
         onSaveFailure: (String) -> Unit = {}) = AppsViewModel(
-        AppPolicyRepository(ConfigRepository(ModuleApiClient(transport = transport))),
+        AppPolicyRepository(ConfigRepository(NetProxyApiClient(transport = transport))),
         catalog, scope, dispatcher, ConfigurationWrites(saveScope) { onSaveFailure(it.message.orEmpty()) },
     )
 
@@ -106,7 +106,7 @@ class AppsViewModelTest {
             policyEntered.complete(Unit)
             withTimeout(5_000) { release.await() }
         }
-        val catalog = AppPackageRepository(ModuleApiClient(TestApiTransport { request ->
+        val catalog = AppPackageRepository(NetProxyApiClient(TestApiTransport { request ->
             assertEquals("/android/apps", request.path)
             assertTrue(request.query.isEmpty())
             calls.incrementAndGet()
@@ -134,7 +134,7 @@ class AppsViewModelTest {
 
     @Test fun applicationsWithoutIconsRemainSelectableWithoutIconRequests() = runBlocking {
         val iconRequests = AtomicInteger()
-        val catalog = AppPackageRepository(ModuleApiClient(object : TestApiTransport() {
+        val catalog = AppPackageRepository(NetProxyApiClient(object : TestApiTransport() {
             override suspend fun respond(request: ApiTestRequest): ModuleHttpResponse {
                 val apps = listOf("alpha.example", "beta.example").map {
                     AndroidApp(it, it, 10001, false, 1, 1, "")
@@ -160,7 +160,7 @@ class AppsViewModelTest {
 
     @Test fun snapshotFailureKeepsLoadedApplicationsAndIconKeys() = runBlocking {
         var failing = false
-        val catalog = AppPackageRepository(ModuleApiClient(TestApiTransport {
+        val catalog = AppPackageRepository(NetProxyApiClient(TestApiTransport {
             if (failing) throw ModuleApiException("android.query_failed", "fixture")
             val apps = listOf("alpha.example", "beta.example").map {
                 AndroidApp(it, it, 10001, false, 1, 1, "a".repeat(64))

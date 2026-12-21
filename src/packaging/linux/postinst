@@ -1,0 +1,20 @@
+#!/bin/sh
+# 文件: postinst
+# 功能: 创建后台账户，按系统策略启用和启动服务。
+# 用法: 由 dpkg 配置安装包时调用。
+# 依赖: adduser、init-system-helpers、systemd
+set -eu
+[ "$1" = configure ] || exit 0
+if ! getent passwd netproxy >/dev/null; then
+  adduser --system --group --no-create-home --home /var/lib/netproxy netproxy
+fi
+if [ -z "${2:-}" ]; then
+  deb-systemd-helper enable netproxyd.service
+  echo 'NetProxy: grant management access with sudo adduser "$USER" netproxy, then log out and back in.'
+fi
+if [ -d /run/systemd/system ]; then
+  systemctl daemon-reload
+  if systemctl is-enabled --quiet netproxyd.service; then
+    deb-systemd-invoke start netproxyd.service
+  fi
+fi

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -15,6 +16,7 @@ import (
 	moduleconfig "github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/config"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/inbound"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/paths"
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/platform"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/serviceapi"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/worker"
 )
@@ -25,8 +27,9 @@ var serviceFindProcess = FindProcess
 
 // Options 描述控制面访问所需的模块路径和 Service API 参数。
 type Options struct {
+	Platform       platform.OS
 	CatalogRoot    string
-	ModuleConfig   string
+	HostConfig     string
 	SingBoxConfig  string
 	InboundConfig  string
 	StateFile      string
@@ -83,6 +86,20 @@ type ModeState struct {
 
 // ReadStatus 读取模块状态并在服务就绪时合并 Service API 快照。
 func ReadStatus(ctx context.Context, options Options) (Status, error) {
+	return readStatus(ctx, options, serviceFindProcess)
+}
+
+// ReadRecordedStatus 仅验证已记录的核心，不扫描或认领其它进程。
+func ReadRecordedStatus(ctx context.Context, options Options) (Status, error) {
+	return readStatus(ctx, options, func(path string, pid int) int {
+		if MatchesProcess(path, pid) {
+			return pid
+		}
+		return 0
+	})
+}
+
+func readStatus(ctx context.Context, options Options, findProcess func(string, int) int) (Status, error) {
 	options = normalizeOptions(options)
 	state, err := ReadRecordedState(options.StateFile)
 	if err != nil {
@@ -104,14 +121,14 @@ func ReadStatus(ctx context.Context, options Options) (Status, error) {
 		WorkerState:            "stopped",
 	}
 	if options.InboundConfig != "" {
-		config, err := inbound.Load(options.InboundConfig)
+		config, err := inbound.LoadFor(options.InboundConfig, options.Platform)
 		if err != nil {
 			return Status{}, err
 		}
 		status.ConfiguredBackend = config.Backend
 	}
 
-	pid := serviceFindProcess(options.SingBoxPath, int(state.PID))
+	pid := findProcess(options.SingBoxPath, int(state.PID))
 	if pid <= 0 {
 		status.PID = nil
 		if (state.State == "preparing" && state.PID > 0) || state.State == "starting" || state.State == "ready" || state.State == "stopping" {
@@ -331,12 +348,27 @@ func readWorkerStatus(ctx context.Context, options Options) (worker.Status, erro
 	workerOptions := worker.NewOptions(options.CatalogRoot)
 	workerOptions.ProgressDir = options.ProgressDir
 	workerOptions.PIDFile = options.WorkerPIDFile
-	workerOptions.ModuleConfig = options.ModuleConfig
+	workerOptions.HostConfig = options.HostConfig
 	return worker.ReadStatus(ctx, workerOptions)
+}
+
+// MatchesProcess 只核对指定的非宿主 PID 与可执行文件，不兜底扫描。
+func MatchesProcess(executable string, pid int) bool {
+	if pid <= 0 || pid == os.Getpid() || executable == "" {
+		return false
+	}
+	if runtime.GOOS == "windows" {
+		return findOwnedCore(executable, pid) == pid
+	}
+	return processMatches(pid, executable)
 }
 
 // FindProcess 返回与指定可执行文件匹配的进程；statePID 可减少 /proc 扫描。
 func FindProcess(executable string, statePID int) int {
+	if runtime.GOOS == "windows" {
+		return findOwnedCore(executable, statePID)
+	}
+
 	selfPID := os.Getpid()
 	if statePID > 0 && statePID != selfPID && processExists(statePID) && (executable == "" || processMatches(statePID, executable)) {
 		return statePID
@@ -353,7 +385,7 @@ func FindProcess(executable string, statePID int) int {
 		if err != nil || pid <= 0 || pid == selfPID {
 			continue
 		}
-		if processMatches(pid, executable) {
+		if MatchesProcess(executable, pid) {
 			return pid
 		}
 	}
@@ -397,54 +429,4 @@ func executableMatches(candidate, target string) bool {
 		return true
 	}
 	return false
-}
-
-func processCPUTicks(pid int) uint64 {
-	content, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "stat"))
-	if err != nil {
-		return 0
-	}
-	_, processFields, found := strings.CutLast(string(content), ")")
-	if !found {
-		return 0
-	}
-	fields := strings.Fields(processFields)
-	if len(fields) <= 12 {
-		return 0
-	}
-	user, _ := strconv.ParseUint(fields[11], 10, 64)
-	system, _ := strconv.ParseUint(fields[12], 10, 64)
-	return user + system
-}
-
-func systemCPUTicks() (uint64, int) {
-	content, err := os.ReadFile("/proc/stat")
-	if err != nil {
-		return 0, 1
-	}
-	var total uint64
-	cpuCount := 0
-	for line := range strings.SplitSeq(string(content), "\n") {
-		fields := strings.Fields(line)
-		if len(fields) == 0 || fields[0] == "cpu" {
-			if len(fields) > 1 {
-				for _, value := range fields[1:] {
-					part, parseErr := strconv.ParseUint(value, 10, 64)
-					if parseErr == nil {
-						total += part
-					}
-				}
-			}
-			continue
-		}
-		if after, ok := strings.CutPrefix(fields[0], "cpu"); ok {
-			if _, err := strconv.Atoi(after); err == nil {
-				cpuCount++
-			}
-		}
-	}
-	if cpuCount == 0 {
-		cpuCount = 1
-	}
-	return total, cpuCount
 }

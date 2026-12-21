@@ -21,5 +21,3 @@ class ThemeControls(initial: ThemeUiState, private val save: (ThemeUiState) -> U
 
     private fun Float.validScale() = if (isFinite()) coerceIn(0.8f, 1.1f) else 1f
 }
-
-internal enum class ThemeIcon { Wallpaper, Colorize, Style, Palette, AspectRatio }

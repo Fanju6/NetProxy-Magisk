@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit
 
 class ServiceRepositoryTest {
     @Test fun streamDoesNotMergeTrafficFromAnotherCore() = runBlocking {
-        val client = ModuleApiClient(object : TestApiTransport() {
+        val client = NetProxyApiClient(object : TestApiTransport() {
             override suspend fun respond(request: ApiTestRequest) = apiSuccess("{}")
             override suspend fun watch(topics: Set<String>, consume: suspend (ModuleEvent) -> Unit) {
                 consume(ModuleEvent("status", apiSuccess("""{"state":"ready","core_started_at_millis":2000}""").content))
@@ -43,7 +43,7 @@ class ServiceRepositoryTest {
     @Test fun cancelledRefreshDoesNotPublishLateSuccess() = runBlocking {
         val started = CompletableDeferred<Unit>()
         val complete = CountDownLatch(1)
-        val client = ModuleApiClient(transport = TestApiTransport { args ->
+        val client = NetProxyApiClient(transport = TestApiTransport { args ->
             assertEquals("GET", args.method)
             assertEquals("/service", args.path)
             started.complete(Unit)

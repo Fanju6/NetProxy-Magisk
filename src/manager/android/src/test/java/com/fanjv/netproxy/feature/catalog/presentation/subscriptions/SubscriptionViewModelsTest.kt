@@ -25,8 +25,8 @@ class SubscriptionViewModelsTest {
     @get:Rule val folder = TemporaryFolder()
     private val calls = mutableListOf<ApiTestRequest>()
 
-    private fun catalog(action: suspend (ApiTestRequest) -> ModuleHttpResponse): ModuleApiClient =
-        ModuleApiClient(transport = TestApiTransport { args ->
+    private fun catalog(action: suspend (ApiTestRequest) -> ModuleHttpResponse): NetProxyApiClient =
+        NetProxyApiClient(transport = TestApiTransport { args ->
             calls += args
             action(args)
         })

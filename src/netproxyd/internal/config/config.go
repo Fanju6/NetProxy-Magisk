@@ -17,7 +17,7 @@ import (
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/processlock"
 )
 
-type ModuleConfig struct {
+type HostConfig struct {
 	AutoStart bool       `json:"auto_start"`
 	WiFi      WiFiPolicy `json:"wifi"`
 }
@@ -37,21 +37,21 @@ func (policy WiFiPolicy) Equal(other WiFiPolicy) bool {
 }
 
 // DefaultModule 返回全新配置使用的唯一默认值集合。
-func DefaultModule() ModuleConfig {
-	return ModuleConfig{
+func DefaultModule() HostConfig {
+	return HostConfig{
 		WiFi: WiFiPolicy{Mode: "blacklist", Blacklist: []string{}, Whitelist: []string{}, ProxyOnNonWiFi: true},
 	}
 }
 
-func LoadModule(path string) (ModuleConfig, error) {
+func LoadModule(path string) (HostConfig, error) {
 	content, err := os.ReadFile(path)
 	if err != nil {
-		return ModuleConfig{}, err
+		return HostConfig{}, err
 	}
 	return ParseModule(content)
 }
 
-func ParseModule(content []byte) (ModuleConfig, error) {
+func ParseModule(content []byte) (HostConfig, error) {
 	// JSON null 会把布尔、字符串和结构体静默置零；模块配置不允许这种隐式重置。
 	decoder := jsontext.NewDecoder(bytes.NewReader(content))
 	for {
@@ -60,20 +60,20 @@ func ParseModule(content []byte) (ModuleConfig, error) {
 			break
 		}
 		if err != nil {
-			return ModuleConfig{}, fmt.Errorf("模块 JSON 配置无效: %w", err)
+			return HostConfig{}, fmt.Errorf("模块 JSON 配置无效: %w", err)
 		}
 		if token.Kind() == 'n' {
-			return ModuleConfig{}, errors.New("模块配置字段不能为 null")
+			return HostConfig{}, errors.New("模块配置字段不能为 null")
 		}
 	}
 	config := DefaultModule()
 	if err := json.Unmarshal(content, &config, json.RejectUnknownMembers(true)); err != nil {
-		return ModuleConfig{}, fmt.Errorf("模块 JSON 配置无效: %w", err)
+		return HostConfig{}, fmt.Errorf("模块 JSON 配置无效: %w", err)
 	}
 	return config, config.validate()
 }
 
-func (config ModuleConfig) validate() error {
+func (config HostConfig) validate() error {
 	if config.WiFi.Mode != "blacklist" && config.WiFi.Mode != "whitelist" {
 		return errors.New("wifi.mode 只能是 blacklist 或 whitelist")
 	}

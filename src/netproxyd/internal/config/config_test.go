@@ -78,7 +78,7 @@ func TestConfigLockHelper(t *testing.T) {
 
 func TestConfigLockRecoversAfterHolderExit(t *testing.T) {
 	root := t.TempDir()
-	lockPath := filepath.Join(root, "module.json.lock")
+	lockPath := filepath.Join(root, "netproxy.json.lock")
 	ready := filepath.Join(root, "ready")
 	command := exec.Command(os.Args[0], "-test.run=^TestConfigLockHelper$")
 	command.Env = append(os.Environ(),

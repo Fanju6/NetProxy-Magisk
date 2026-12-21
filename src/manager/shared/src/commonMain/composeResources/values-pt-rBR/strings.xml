@@ -45,6 +45,9 @@
     <string name="subscriptions_read_failed">Não é possível ler as assinaturas</string>
     <string name="apps_read_failed">Não é possível ler a configuração de proxy de apps</string>
     <string name="app_name">NetProxy</string>
+    <string name="tray_show">Mostrar NetProxy</string>
+    <string name="tray_panel">Abrir painel web</string>
+    <string name="tray_exit">Sair do gerenciador</string>
     <string name="settings">Configurações</string>
     <string name="about">Sobre</string>
     <string name="save_text">Salvar</string>

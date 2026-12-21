@@ -72,7 +72,7 @@ class RoutingRulesViewModelTest {
     }
 
     private fun model(scope: CoroutineScope, transport: Transport): RoutingRulesViewModel {
-        val client = ModuleApiClient(transport = transport)
+        val client = NetProxyApiClient(transport = transport)
         return RoutingRulesViewModel(ConfigRepository(client), AppPackageRepository(client), scope)
     }
 

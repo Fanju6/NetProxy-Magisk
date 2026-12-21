@@ -20,13 +20,13 @@ data class WifiPolicySettings(
 }
 
 @Serializable
-data class ModuleWifiConfig(
+data class HostWifiConfig(
     val wifi: WifiPolicySettings = WifiPolicySettings(),
     @Transient val revision: String = ""
 )
 
 @Serializable
-data class ModuleAutoStartConfig(
+data class HostAutoStartConfig(
     @SerialName("auto_start") val enabled: Boolean = false,
     @Transient val revision: String = ""
 )

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/platform"
 	"github.com/sagernet/sing-tun"
 	"github.com/sagernet/sing/common/ranges"
 )
@@ -50,7 +51,7 @@ func TestDNSBypassDoesNotChangeSavedPreferences(t *testing.T) {
 			t.Fatal(err)
 		}
 		content, _ := json.Marshal(built.Runtime)
-		state, err := RuntimeDNSState(content)
+		state, err := RuntimeDNSState(content, platform.Android)
 		wanted, _ := effective.DNSState()
 		if err != nil || state != wanted {
 			t.Fatalf("%s: %s %s %v", backend, state, wanted, err)
@@ -70,7 +71,7 @@ func TestDNSBypassDoesNotChangeSavedPreferences(t *testing.T) {
 		}
 	}
 	for _, bad := range []string{`{}`, `{"inbounds":[]}`, `{"inbounds":[{},{}]}`, `{"inbounds":[{"type":"other"}]}`} {
-		if _, err := RuntimeDNSState([]byte(bad)); err == nil {
+		if _, err := RuntimeDNSState([]byte(bad), platform.Android); err == nil {
 			t.Fatalf("接受了无效运行时: %s", bad)
 		}
 	}

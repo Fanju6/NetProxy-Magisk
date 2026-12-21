@@ -4,7 +4,50 @@ description: NetProxy 的设备要求、模块安装、数据保留方式、管�
 
 # 安装与升级
 
-## 安装前准备
+::: warning V9 需要全新安装
+从 V8 或 V9 Alpha 1–3 切换到新布局时，请先备份节点和订阅信息并停止服务。不要覆盖安装或还原旧配置目录，安装后请重新导入资源。
+
+- Android：卸载旧模块和管理器，重启设备后再刷入新版。
+- Windows：从用户级后台切换至系统服务也须先备份、停服并卸载旧版。旧的 `%LOCALAPPDATA%\NetProxy` 不迁移、不删除。
+
+下文的数据保留选项仅适用于采用相同目录布局的 V9 更新。
+:::
+
+## 安装位置和用户数据
+
+| 平台 | 程序 | 用户数据 |
+| --- | --- | --- |
+| Android Root | `/data/adb/modules/netproxy` | `/data/adb/netproxy` |
+| Windows 11 x64 | `%ProgramFiles%\NetProxy` | `%ProgramData%\NetProxy` |
+| Linux x64 | `/opt/netproxy` | `/var/lib/netproxy` |
+
+各平台都在数据目录的 `config/` 编辑配置，`data/catalog/` 保存分组和订阅，`data/singbox/` 保存内核状态，`logs/` 存放日志。备份前先停服并退出宿主。配置和 Catalog 可能含有密钥，勿公开上传。不要跨设备复制 API 凭据、入站配置或运行时文件。卸载程序不会主动清除独立数据目录。
+
+## Windows
+
+下载 Release 的 `_windows_x64.msi` 并安装。使用同一账户批准后台提权，管理器本身无需管理员权限。导入节点后手动启用 TUN；不提供 Android 分应用、eBPF 和 Wi-Fi 策略。覆盖安装前先停服，退出管理器并在后台控制台按 Ctrl+C。
+
+## 桌面托盘
+
+Windows 和支持系统托盘的 Linux 桌面中，最小化或关闭窗口会隐藏到托盘。使用托盘菜单恢复窗口、打开在线面板（需要系统浏览器支持）或退出管理器。退出管理器不会停止代理。没有兼容托盘时，最小化保留在任务栏，关闭窗口退出管理器。
+
+## Linux x64（实验性）
+
+适用于使用 systemd 的 Debian 12+、Ubuntu 24.04+ 桌面系统，需要 X11 或 XWayland、`/dev/net/tun` 和内核 nftables 支持。下载 [Releases](https://github.com/Fanju6/NetProxy-Magisk/releases) 中的 `_linux_amd64.deb`，在普通用户的终端执行（当前目录只保留一个对应安装包）：
+
+```sh
+sudo apt install ./NetProxy_*_linux_amd64.deb
+sudo adduser "$USER" netproxy
+```
+
+**注销桌面会话并重新登录**，从应用菜单打开 NetProxy。不要用 sudo 启动图形界面。仅授权可信用户加入 `netproxy` 组：成员可以读取管理密钥、访问节点和订阅、改变整机网络。撤销授权后应同时轮换密钥并重启后台。
+
+- systemd 启动 `netproxyd.service`，管理器自动连接。首次安装不接管流量，导入节点后从仪表盘启动。设置中的开机启动决定后台启动时是否同时启动内核，关闭窗口不会停止代理。
+- 仅支持 TUN，要求 `auto_route` 和 `auto_redirect`。不支持 Android 应用、eBPF 或 Wi-Fi 策略。避免与其他透明代理同时运行。
+- 连接失败时用 `systemctl status netproxyd`、`id -nG` 检查后台及组权限。管理 API 仅监听本机，默认允许同机浏览器访问[在线面板](https://www.netproxy.store/panel/)。授权用户可在 `/run/netproxy/connection.json` 查看地址与密钥，请勿分享文件或截图。
+- 升级或卸载前请先停止代理。用 `sudo apt remove netproxy` 卸载，独立数据目录和系统账户保留。
+
+## Android 安装前准备
 
 - 内置 sing-box 面向 `arm64-v8a` Android 11（API 30）及以上设备构建，管理器 APK 的最低安装版本仍为 Android 8.0（API 26）
 - Magisk、KernelSU 或 APatch，以及可用的 Root 权限
@@ -31,13 +74,11 @@ Release 与 CI 统一提供 `NetProxy_<版本>_<构建号>.zip`，包含模块�
 
 ::: warning 安装期间不要修改数据
 安装完成前，请勿编辑模块配置、节点或订阅。保留模式要求当前配置文件与 Catalog 完整；缺少文件或存在未完成的写入时会中止安装，不会自动改为全新安装。请先备份并检查数据，或主动选择其他安装方式。
-
-保留全数据必须已有当前 `config/module.json`、`config/singbox/inbound.json`、主配置与 Catalog。缺少当前模块 JSON 或入站时明确失败；旧格式用户只能选择“仅保留节点与订阅”或“全新安装”。安装器不检测版本、不读取或迁移旧格式，也不会静默补默认配置。
 :::
 
-在已开机环境中，安装器结束并写入待更新标记后，模块会在后台重新复制最新数据并应用更新，不要求立即重启。安装结束提示的短暂等待期间不要重启；热切换未完成时，模块保留暂存目录，由 Root 管理器在下次开机应用。Recovery 安装需要重启。
+在已开机环境中，安装器结束并写入待更新标记后，模块会在后台复验并切换程序，普通升级不复制用户数据，不要求立即重启。安装结束提示的短暂等待期间不要重启；热切换未完成时，模块保留暂存目录，由 Root 管理器在下次开机应用。Recovery 安装需要重启。
 
-## 第一次启动
+## Android 第一次启动
 
 模块默认不会自动启动服务。安装后请：
 
@@ -60,16 +101,9 @@ Release 与 CI 统一提供 `NetProxy_<版本>_<构建号>.zip`，包含模块�
 
 参考：[ColorOS-Google-Firewall-Fixer](https://github.com/CHIZI-0618/ColorOS-Google-Firewall-Fixer) · [红魔实机规则记录](https://zhuangzhuang.io/2026/07/23/1784773676389)
 
-## 升级注意事项
+## V9 后续更新
 
-从旧布局升级时，若缺少 `config/singbox/inbound.json`，请先自行备份配置，选择「仅保留节点与订阅」并重启设备。不会迁移旧入站配置或自动热替换旧宿主。新布局更新时，「保留现有数据」同时保留 `config/api.json`、`data/singbox` 和 `data/telemetry`。
-
-- 内置 sing-box 已移除 Tailscale 支持。使用自定义配置时，请在升级前移除 Tailscale 端点、DNS 服务器、证书提供方及对应引用。
-- 若保留的主配置仍启用了旧版内置面板，请在管理器「内核配置」中移除 API 服务的 `dashboard` 字段，保留服务本身。新版不再附带面板文件。
-- 不要从旧安装包手工复制二进制、运行时文件或临时状态目录。
+- 「保留现有数据」同时保留 `config/api.json`、`data/singbox` 和 `data/telemetry`。
 - 运行时配置会根据持久设置重新生成，不需要备份。
-- 内置远程规则随模块更新；用户本地规则和 Catalog 数据属于持久数据。
-- 更新前正在运行的服务会在热切换后重新启动；原先停止的服务不会自动开启。安装失败会尝试恢复安装前的守护进程 与服务。
-- 大版本历史背景见[架构迁移记录](/guide/compare-v7-v8)与[历史升级指南](/guide/upgrade-v7)，不要把历史路径当作当前操作说明。
-
-从 HTTPS 版升级时请同步更新管理器和模块并重启。首次运行生成新的 API 密钥，不导入旧证书和凭据；第三方客户端需重新配置。
+- 内置远程规则随程序更新；用户本地规则和 Catalog 属于持久数据。
+- Android 热切换后恢复更新前的服务启停状态；切换失败时尝试恢复原宿主和服务。

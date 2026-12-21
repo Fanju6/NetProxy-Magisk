@@ -1,5 +1,15 @@
 package com.fanjv.netproxy.feature.settings.presentation
 
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Router
+import top.yukonga.miuix.kmp.icon.symbol.Wlan
+import top.yukonga.miuix.kmp.icon.symbol.MindMap
+import top.yukonga.miuix.kmp.icon.symbol.Processor
+import top.yukonga.miuix.kmp.icon.symbol.Power
+import top.yukonga.miuix.kmp.icon.symbol.Theme
+import top.yukonga.miuix.kmp.icon.symbol.Document
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -20,7 +30,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fanjv.netproxy.shared.resources.*
 import com.fanjv.netproxy.core.ui.component.BlurredBar
-import com.fanjv.netproxy.core.ui.component.LocalModuleAvailability
+import com.fanjv.netproxy.core.ui.component.LocalHostAvailability
 import com.fanjv.netproxy.core.ui.component.CardItem
 import com.fanjv.netproxy.core.ui.component.groupedCardSection
 import com.fanjv.netproxy.core.ui.component.firstSectionTitleTopPadding
@@ -46,15 +56,17 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
 ) {
     val settings by viewModel.state.collectAsStateWithLifecycle()
-    val available = LocalModuleAvailability.current?.available == true
+    val availability = LocalHostAvailability.current
+    val capabilities = availability?.capabilities
+    val available = availability?.available == true && capabilities?.autoStart == true
     val navigator = LocalNavigator.current
 
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
 
     LifecycleResumeEffect(isActive, available) {
-        viewModel.setVisible(isActive && available)
-        onPauseOrDispose { if (isActive && available) viewModel.setVisible(false) }
+        if (isActive && available) viewModel.refresh(includeWifi = false)
+        onPauseOrDispose { }
     }
 
 
@@ -84,14 +96,14 @@ fun SettingsScreen(
                     keyPrefix = "settings_entries",
                     title = { stringResource(Res.string.settings_section_proxy) },
                     titleTopPadding = firstSectionTitleTopPadding,
-                    items = listOf(
+                    items = listOfNotNull(
                         CardItem("inbound") {
                             ArrowPreference(
                                 title = stringResource(Res.string.inbound_settings),
-                                summary = stringResource(Res.string.inbound_settings_summary),
+                                summary = stringResource(if (capabilities?.tunOnly == true) Res.string.tun_settings else Res.string.inbound_settings_summary),
                                 startAction = {
                                     Icon(
-                                        imageVector = settingsIcon(SettingsIcon.Inbound),
+                                        imageVector = MiuixIcons.Symbol.Router.toImageVector(),
                                         contentDescription = null,
                                         modifier = Modifier.padding(end = 6.dp),
                                         tint = colorScheme.onBackground
@@ -100,13 +112,13 @@ fun SettingsScreen(
                                 onClick = { navigator.push(Route.InboundSettings) }
                             )
                         },
-                        CardItem("network") {
+                        if (capabilities?.networkMatching != true) null else CardItem("network") {
                             ArrowPreference(
                                 title = stringResource(Res.string.network_matching),
                                 summary = stringResource(Res.string.network_matching_summary),
                                 startAction = {
                                     Icon(
-                                        imageVector = settingsIcon(SettingsIcon.Network),
+                                        imageVector = MiuixIcons.Symbol.Wlan.toImageVector(),
                                         contentDescription = null,
                                         modifier = Modifier.padding(end = 6.dp),
                                         tint = colorScheme.onBackground
@@ -120,7 +132,7 @@ fun SettingsScreen(
                                 title = stringResource(Res.string.routing_rules),
                                 summary = stringResource(Res.string.routing_rules_summary),
                                 startAction = {
-                                    Icon(settingsIcon(SettingsIcon.Routing), contentDescription = null,
+                                    Icon(MiuixIcons.Symbol.MindMap.toImageVector(), contentDescription = null,
                                         modifier = Modifier.padding(end = 6.dp), tint = colorScheme.onBackground)
                                 },
                                 onClick = { navigator.push(Route.RoutingRules) }
@@ -132,7 +144,7 @@ fun SettingsScreen(
                                 summary = stringResource(Res.string.kernel_settings_summary),
                                 startAction = {
                                     Icon(
-                                        imageVector = settingsIcon(SettingsIcon.Kernel),
+                                        imageVector = MiuixIcons.Symbol.Processor.toImageVector(),
                                         contentDescription = null,
                                         modifier = Modifier.padding(end = 6.dp),
                                         tint = colorScheme.onBackground
@@ -154,7 +166,7 @@ fun SettingsScreen(
                                 summary = stringResource(Res.string.auto_start_summary),
                                 startAction = {
                                     Icon(
-                                        imageVector = settingsIcon(SettingsIcon.Power),
+                                        imageVector = MiuixIcons.Symbol.Power.toImageVector(),
                                         contentDescription = null,
                                         modifier = Modifier.padding(end = 6.dp),
                                         tint = colorScheme.onBackground
@@ -171,7 +183,7 @@ fun SettingsScreen(
                                 summary = stringResource(Res.string.settings_theme_summary),
                                 startAction = {
                                     Icon(
-                                        settingsIcon(SettingsIcon.Theme),
+                                        MiuixIcons.Symbol.Theme.toImageVector(),
                                         modifier = Modifier.padding(end = 6.dp),
                                         contentDescription = null,
                                         tint = colorScheme.onBackground
@@ -193,7 +205,7 @@ fun SettingsScreen(
                                 title = stringResource(Res.string.logs),
                                 startAction = {
                                     Icon(
-                                        imageVector = settingsIcon(SettingsIcon.Logs),
+                                        imageVector = MiuixIcons.Symbol.Document.toImageVector(),
                                         contentDescription = null,
                                         modifier = Modifier.padding(end = 6.dp),
                                         tint = colorScheme.onBackground
@@ -207,7 +219,7 @@ fun SettingsScreen(
                                 title = stringResource(Res.string.about),
                                 startAction = {
                                     Icon(
-                                        imageVector = settingsIcon(SettingsIcon.About),
+                                        imageVector = MiuixIcons.Symbol.Info.toImageVector(),
                                         contentDescription = null,
                                         modifier = Modifier.padding(end = 6.dp),
                                         tint = colorScheme.onBackground
@@ -225,5 +237,3 @@ fun SettingsScreen(
         }
     }
 }
-
-enum class SettingsIcon { Inbound, Network, Routing, Kernel, Power, Theme, Logs, About }

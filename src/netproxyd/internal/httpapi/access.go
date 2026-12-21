@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/apiconfig"
-	moduleapp "github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/module"
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/host"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/paths"
 )
 
@@ -103,7 +103,7 @@ func (s *Server) exportDiagnostics(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r.Context(), busy())
 		return
 	}
-	directory, err := paths.New(s.options.ModuleDir).EnsureTemp()
+	directory, err := paths.New(s.options.Home).EnsureTemp()
 	if err != nil {
 		s.fail(w, r.Context(), err)
 		return
@@ -114,7 +114,7 @@ func (s *Server) exportDiagnostics(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer os.Remove(file.Name())
-	err = moduleapp.ExportDiagnostics(options, contextWriter{ctx: ctx, Writer: file})
+	err = host.ExportDiagnostics(options, contextWriter{ctx: ctx, Writer: file})
 	err = errors.Join(err, file.Sync(), file.Close())
 	if err != nil {
 		s.fail(w, r.Context(), err)

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi" xmlns:util="http://schemas.microsoft.com/wix/UtilExtension">
+  <Product Id="*" Name="NetProxy" Manufacturer="NetProxy" Language="1033"
+           Version="$(var.Version)" UpgradeCode="F78F1AF6-7DD7-4A87-930B-4C25F1A81260">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="A newer version of NetProxy is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="NetProxy.ico" SourceFile="$(var.Icon)" />
+    <Property Id="ARPPRODUCTICON" Value="NetProxy.ico" />
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLDIR" Name="NetProxy" />
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+      <Directory Id="DesktopFolder" />
+    </Directory>
+    <DirectoryRef Id="$(var.HostDirectory)">
+      <Component Id="HostService" Guid="90f84139-b481-45d9-ad10-f7c359c9486a">
+        <File Id="HostExe" Source="$(var.Host)" KeyPath="yes" />
+        <RegistryValue Root="HKLM" Key="Software\NetProxy" Name="ManagerSID" Type="string" Value="[UserSID]" />
+        <ServiceInstall Id="InstallHost" Name="NetProxy" DisplayName="NetProxy"
+                        Type="ownProcess" Start="auto" ErrorControl="normal" Vital="yes">
+          <util:ServiceConfig FirstFailureActionType="restart" SecondFailureActionType="restart"
+                              ThirdFailureActionType="none" ResetPeriodInDays="1" RestartServiceDelayInSeconds="5" />
+        </ServiceInstall>
+        <ServiceControl Id="ControlHost" Name="NetProxy" Start="install" Stop="both" Remove="uninstall" Wait="yes" />
+      </Component>
+    </DirectoryRef>
+    <Feature Id="NetProxy" Level="1">
+      <ComponentGroupRef Id="Image" />
+      <ComponentRef Id="HostService" />
+    </Feature>
+  </Product>
+</Wix>

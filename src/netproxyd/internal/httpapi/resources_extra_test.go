@@ -14,7 +14,7 @@ import (
 	"testing"
 
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/catalog"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/module"
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/host"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/paths"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/subscription"
 )
@@ -197,7 +197,7 @@ func TestTUNRejectsConflictingProviderBeforeCommit(t *testing.T) {
 			}
 			snapshot := func() (int64, string) {
 				t.Helper()
-				if _, err := module.Prepare(t.Context(), s.options); err != nil {
+				if _, err := host.Prepare(t.Context(), s.options); err != nil {
 					t.Fatal(err)
 				}
 				dir := filepath.Join(s.options.CatalogRoot, id)
@@ -328,7 +328,7 @@ func TestResourcesLogsReuseRedactionAndStableEntries(t *testing.T) {
 	}{{"service", "service.log", 1}, {"core", "sing-box.log", 0}} {
 		path := filepath.Join(server.options.LogDir, item.name)
 		resourceWriteFile(t, path, log)
-		var snapshot module.LogSnapshot
+		var snapshot host.LogSnapshot
 		response, result := resourceRequest(t, server, "GET", "/api/v1/logs?kind="+item.kind+"&lines=20", "")
 		if response.Code != http.StatusOK || strings.Contains(response.Body.String(), "private-log-token") {
 			t.Fatalf("日志未脱敏: %s", response.Body.String())
@@ -403,7 +403,7 @@ func TestResourcesNodeContentNeedsNoTemporaryFiles(t *testing.T) {
 	resourceAssertSuccess(t, server, "POST", "/api/v1/nodes", resourceJSON(t, map[string]string{"group_id": "default", "content": content}), "node.added", nil)
 	resourceAssertSuccess(t, server, "PUT", "/api/v1/nodes?group_id=default&node_tag=JSON%20%2F%20Node", resourceJSON(t, map[string]string{"content": content}), "node.edited", nil)
 	resourceRequest(t, server, "POST", "/api/v1/nodes", `{"group_id":"default","content":"/data/adb/private-input.json"}`)
-	if _, err := os.Stat(paths.New(server.options.ModuleDir).Temp()); !os.IsNotExist(err) {
+	if _, err := os.Stat(paths.New(server.options.Home).Temp()); !os.IsNotExist(err) {
 		t.Fatalf("节点内容入口创建了临时目录: %v", err)
 	}
 }

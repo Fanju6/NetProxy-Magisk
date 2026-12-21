@@ -56,7 +56,7 @@ class InboundViewModelTest {
     private fun output(data: String) = apiSuccess(data)
     private fun viewModel(scope: CoroutineScope, saveScope: CoroutineScope = scope,
         onSaveFailure: (String) -> Unit = {}): InboundViewModel {
-        val client = ModuleApiClient(transport = TestApiTransport { args ->
+        val client = NetProxyApiClient(transport = TestApiTransport { args ->
             calls += args
             when {
                 args.path == "/service" -> {

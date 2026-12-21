@@ -17,7 +17,7 @@ class LogsViewModelTest {
     @Test fun readFailureIsNotEmptyAndDoesNotAffectAnotherLogType() = runBlocking {
         val scope = CoroutineScope(coroutineContext + SupervisorJob())
         try {
-            val client = ModuleApiClient(transport = TestApiTransport { args ->
+            val client = NetProxyApiClient(transport = TestApiTransport { args ->
                 if (args.query["kind"] == "service") error("read failed") else output("")
             })
             val vm = LogsViewModel(LogRepository(client, folder.root), scope)
@@ -36,7 +36,7 @@ class LogsViewModelTest {
         val scope = CoroutineScope(coroutineContext + SupervisorJob())
         var fail = false
         try {
-            val client = ModuleApiClient(transport = TestApiTransport { _ ->
+            val client = NetProxyApiClient(transport = TestApiTransport { _ ->
                 if (fail) error("read failed") else output("retained")
             })
             val vm = LogsViewModel(LogRepository(client, folder.root), scope)
@@ -57,7 +57,7 @@ class LogsViewModelTest {
     @Test fun clearFailureDoesNotBecomeAReadFailure() = runBlocking {
         val scope = CoroutineScope(coroutineContext + SupervisorJob())
         try {
-            val client = ModuleApiClient(transport = TestApiTransport { args ->
+            val client = NetProxyApiClient(transport = TestApiTransport { args ->
                 if (args.method == "DELETE") error("cannot clear") else output("")
             })
             val vm = LogsViewModel(LogRepository(client, folder.root), scope)
@@ -79,7 +79,7 @@ class LogsViewModelTest {
         val readFinish = CompletableDeferred<Unit>()
         val scope = CoroutineScope(coroutineContext + SupervisorJob())
         try {
-            val client = ModuleApiClient(transport = TestApiTransport { args ->
+            val client = NetProxyApiClient(transport = TestApiTransport { args ->
                 if (args.method == "DELETE") {
                     clearStarted.complete(Unit); clearFinish.await()
                 } else {
@@ -109,7 +109,7 @@ class LogsViewModelTest {
         val scope = CoroutineScope(coroutineContext + SupervisorJob())
         var calls = 0
         try {
-            val client = ModuleApiClient(transport = TestApiTransport { _ ->
+            val client = NetProxyApiClient(transport = TestApiTransport { _ ->
                 if (++calls == 1) {
                     firstStarted.complete(Unit)
                     withContext(NonCancellable) { firstFinish.await() }

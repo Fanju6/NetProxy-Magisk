@@ -7,7 +7,9 @@ on:
     paths:
       - 'docs/**'
       - '.github/workflows/docs.yml'
-      - 'src/module/**'
+      - 'VERSION'
+      - 'src/defaults/**'
+      - 'src/packaging/**'
       - 'src/netproxyd/**'
       - 'src/manager/**'
       - 'LICENSE'
@@ -15,6 +17,8 @@ on:
       - 'tests/**'
       - '.github/workflows/ci.yml'
       - '.github/workflows/build-module.yml'
+      - '.github/workflows/build-windows.yml'
+      - '.github/workflows/build-linux.yml'
       - '.github/workflows/release.yml'
       - '.github/workflows/publish-kernelsu.yml'
       - '.github/workflows/update-resources.yml'
@@ -115,6 +119,8 @@ jobs:
       VERSION: ${{ needs.build.outputs.version }}
       COMMIT_COUNT: ${{ needs.build.outputs.commit_count }}
       MODULE_NAME: ${{ needs.build.outputs.module_name }}
+      WINDOWS_NAME: NetProxy_${{ needs.build.outputs.version }}_${{ needs.build.outputs.commit_count }}_windows_x64.msi
+      LINUX_NAME: NetProxy_${{ needs.build.outputs.version }}_${{ needs.build.outputs.commit_count }}_linux_amd64.deb
       REPO_URL: ${{ github.server_url }}/${{ github.repository }}
     steps:
       - name: 拉取提交记录
@@ -129,6 +135,19 @@ jobs:
         with:
           name: module-package
 
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-package
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-package
+
+      - name: 核对桌面安装包版本与构建号
+        run: |
+          test -s "$WINDOWS_NAME"
+          test -s "$LINUX_NAME"
+
       - name: 发布 Pre-release 到 GitHub Release
         id: nightly
         env:
@@ -139,7 +158,7 @@ jobs:
           notes_file="$RUNNER_TEMP/nightly-notes.md"
 
           {
-            echo "请下载下方 NetProxy 模块包。GitHub 自动生成的 Source code 压缩包不对应本次构建。"
+            echo "Android 请下载模块 ZIP，Windows x64 请下载 MSI，Linux x64 请下载 DEB。GitHub 自动生成的 Source code 压缩包不对应本次构建。"
             echo
             echo "版本: \`${VERSION}\` (build ${COMMIT_COUNT})"
             echo "构建时间: $(TZ='Asia/Shanghai' date +'%Y-%m-%d %H:%M:%S')"
@@ -158,7 +177,7 @@ jobs:
           # 提交标题是文本而非 Telegram HTML；先转义再作为消息内容。
           subject="$(git log -1 --format=%s "$GITHUB_SHA" | jq -Rr '.[0:500] | @html | gsub("&apos;"; "&#39;")')"
           printf 'subject=%s\n' "$subject" >> "$GITHUB_OUTPUT"
-          sh .github/scripts/publish-nightly.sh "$MODULE_NAME" "$notes_file"
+          sh .github/scripts/publish-nightly.sh "$MODULE_NAME" "$notes_file" "$WINDOWS_NAME" "$LINUX_NAME"
 
       - name: Telegram 构建成功通知
         if: success()

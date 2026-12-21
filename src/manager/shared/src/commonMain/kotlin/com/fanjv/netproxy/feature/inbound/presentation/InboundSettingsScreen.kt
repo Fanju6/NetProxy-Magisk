@@ -66,6 +66,8 @@ private data class FieldEdit(
 
 @Composable
 fun InboundSettingsScreen(
+    tunOnly: Boolean = false,
+    appProxy: Boolean = false,
     onBack: () -> Unit,
     bottomPadding: Dp = 0.dp,
     viewModel: InboundViewModel
@@ -106,9 +108,9 @@ fun InboundSettingsScreen(
 
     TopBarMoreMenu(
         contentDescription = stringResource(Res.string.more_actions),
-        actions = listOf(
+        actions = listOfNotNull(
             TopBarMenuAction(stringResource(Res.string.restart_core), enabled = state.editable, onClick = viewModel::restart),
-            TopBarMenuAction(stringResource(Res.string.ebpf_diagnostics), enabled = state.hasConfiguration && !state.isDiagnosing, onClick = viewModel::diagnose),
+            if (tunOnly) null else TopBarMenuAction(stringResource(Res.string.ebpf_diagnostics), enabled = state.hasConfiguration && !state.isDiagnosing, onClick = viewModel::diagnose),
             TopBarMenuAction(stringResource(Res.string.inbound_full_json), enabled = state.editable,
                 onClick = { commitAction { navigator.push(Route.JsonEdit("inbound")) } })
         ),
@@ -167,7 +169,10 @@ fun InboundSettingsScreen(
                     }
                 ))
                 if (state.snapshot != null) {
-                    groupedCardSection("general", { stringResource(Res.string.inbound_general) }, (listOf(
+                    if (tunOnly) groupedCardSection("general", { stringResource(Res.string.inbound_general) }, listOf(
+                        CardItem("backend") { BasicComponent(title = stringResource(Res.string.inbound_backend), summary = "TUN") },
+                    ), titleTopPadding = firstSectionTitleTopPadding)
+                    else groupedCardSection("general", { stringResource(Res.string.inbound_general) }, (listOfNotNull(
                         CardItem("backend") {
                             OverlayDropdownPreference(
                                 title = stringResource(Res.string.inbound_backend),
@@ -188,7 +193,7 @@ fun InboundSettingsScreen(
                                 onSelectedIndexChange = { viewModel.setRootPolicy(policies[it]) }
                             )
                         },
-                        CardItem("apps") {
+                        if (!appProxy) null else CardItem("apps") {
                             ArrowPreference(
                                 title = stringResource(Res.string.proxy_apps),
                                 enabled = enabled,
@@ -205,10 +210,10 @@ fun InboundSettingsScreen(
                             )
                         }
                     ) else emptyList()).withProgress(applyingField), titleTopPadding = firstSectionTitleTopPadding)
-                    if (state.backend == "ebpf") {
+                    if (!tunOnly && state.backend == "ebpf") {
                         ebpfForm(state.native, enabled, applyingField, viewModel, ::openField)
                     } else {
-                        tunForm(state.native, enabled, applyingField, viewModel, ::openField)
+                        tunForm(state.native, enabled, applyingField, tunOnly, viewModel, ::openField)
                     }
                     if (state.choicesError) item("choices_error") {
                         Text(stringResource(Res.string.inbound_choices_failed), Modifier.padding(14.dp))
@@ -353,10 +358,10 @@ private fun LazyListScope.ebpfForm(
 }
 
 private fun LazyListScope.tunForm(
-    native: JsonObject, enabled: Boolean, applyingField: String?,
+    native: JsonObject, enabled: Boolean, applyingField: String?, tunOnly: Boolean,
     vm: InboundViewModel, edit: (FieldEdit) -> Unit
 ) {
-    groupedCardSection("tun", { stringResource(Res.string.tun_settings) }, listOf(
+    groupedCardSection("tun", { stringResource(Res.string.tun_settings) }, listOfNotNull(
         CardItem("dns_mode") {
             NativeDropdown(Res.string.tun_dns, native.tunDnsMode(),
                 listOf("hijack", "disabled", "native"),
@@ -367,9 +372,9 @@ private fun LazyListScope.tunForm(
             SwitchPreference(title = stringResource(Res.string.tun_ipv6), summary = stringResource(Res.string.tun_ipv6_hint),
                 checked = native.listAt("address").any { ':' in it }, enabled = enabled, onCheckedChange = vm::setTunIpv6)
         },
-        filterItem("include_interface", "exclude_interface", Res.string.tun_interfaces, native, enabled, InputKind.Interface, edit),
+        if (tunOnly) null else filterItem("include_interface", "exclude_interface", Res.string.tun_interfaces, native, enabled, InputKind.Interface, edit),
         textItem("route_exclude_address", Res.string.tun_exclude_addresses, native, enabled, InputKind.Cidr, edit),
-        textItem("route_exclude_address_set", Res.string.tun_exclude_rule_sets, native, enabled, InputKind.RuleSet, edit),
+        if (tunOnly) null else textItem("route_exclude_address_set", Res.string.tun_exclude_rule_sets, native, enabled, InputKind.RuleSet, edit),
         CardItem("strict_route") {
             SwitchPreference(title = stringResource(Res.string.tun_strict_route), summary = stringResource(Res.string.tun_strict_route_hint),
                 checked = native.flagAt("strict_route"), enabled = enabled,

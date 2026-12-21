@@ -76,8 +76,8 @@ func TestHostKeepsPIDUntilHTTPDrainCompletes(t *testing.T) {
 func TestBrokenModuleSuspendsTasksButKeepsHost(t *testing.T) {
 	options := newTestOptions(t.TempDir())
 	options.APIConfig = filepath.Join(t.TempDir(), "api.json")
-	options.ModuleConfig = filepath.Join(t.TempDir(), "module.json")
-	if err := os.WriteFile(options.ModuleConfig, []byte("{broken"), 0o600); err != nil {
+	options.HostConfig = filepath.Join(t.TempDir(), "netproxy.json")
+	if err := os.WriteFile(options.HostConfig, []byte("{broken"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	options.NetworkWatchEnabled = true
@@ -99,7 +99,7 @@ func TestBrokenModuleSuspendsTasksButKeepsHost(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("没有进入有界等待")
 	}
-	if err := os.WriteFile(options.ModuleConfig, []byte(`{"wifi":{"enabled":false}}`), 0o600); err != nil {
+	if err := os.WriteFile(options.HostConfig, []byte(`{"wifi":{"enabled":false}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	wake <- struct{}{}

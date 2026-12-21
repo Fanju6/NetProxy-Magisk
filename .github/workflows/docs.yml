@@ -30,7 +30,7 @@ jobs:
           sparse-checkout: |
             docs
             src/netproxyd
-            src/module/config
+            src/defaults/config
             src/manager
             .github/actions
             .github/scripts

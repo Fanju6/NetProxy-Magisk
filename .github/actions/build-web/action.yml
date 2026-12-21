@@ -9,7 +9,7 @@ runs:
       shell: bash
       run: |
         # Git 树包含路径与内容，文件改名或删除也会使缓存失效。
-        git ls-tree -r HEAD -- src/manager src/netproxyd/android-platform src/module/module.prop \
+        git ls-tree -r HEAD -- src/manager src/netproxyd/android-platform VERSION \
           LICENSE NOTICE .gitattributes .github/actions/build-web .github/actions/build-manager \
           .github/scripts/stage-web-panel.sh | sha256sum | cut -d' ' -f1 | sed 's/^/key=/' >> "$GITHUB_OUTPUT"
 

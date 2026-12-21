@@ -1,6 +1,6 @@
 package com.fanjv.netproxy.feature.apps.data
 
-import com.fanjv.netproxy.core.api.ModuleApiClient
+import com.fanjv.netproxy.core.api.NetProxyApiClient
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -23,7 +23,7 @@ data class AndroidUserApps(val id: Int, val name: String, val revision: String, 
 @Serializable
 data class AndroidAppsSnapshot(val users: List<AndroidUserApps>)
 
-class AppPackageRepository(private val client: ModuleApiClient) {
+class AppPackageRepository(private val client: NetProxyApiClient) {
     private val mutex = Mutex()
     private class Generation {
         val query = Mutex()

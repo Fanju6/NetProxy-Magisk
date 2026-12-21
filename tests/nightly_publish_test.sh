@@ -22,16 +22,16 @@ case "$1" in
       unavailable) echo 'gh: Server Error (HTTP 500)' >&2; exit 1 ;;
       immutable) echo '不是可更新的 nightly 预发布' >&2; exit 1 ;;
     esac
-    printf '%s\n' NetProxy_v8.9.0_1192.zip other.zip
-    if [ "$SCENARIO" = same_commit ]; then echo NetProxy_v8.9.0_1195.zip; fi
+    printf '%s\n' NetProxy_v8.9.0_1192.zip NetProxy_v9.0.0-alpha.1_1192_windows_x64.msi NetProxy_v9.0.0-alpha.5_1192_linux_amd64.deb other.zip other.msi other.deb
+    if [ "$SCENARIO" = same_commit ]; then printf '%s\n' NetProxy_v8.9.0_1195.zip NetProxy_v8.9.0_1195_windows_x64.msi NetProxy_v8.9.0_1195_linux_amd64.deb; fi
     ;;
   release)
     printf '%s\n' "$2:$3" >> "$CALLS"
     case "$2" in
-      upload) test "$4" = NetProxy_v8.9.0_1195.zip && test "$5" = --clobber && test "$SCENARIO" != upload_failed ;;
-      delete-asset) test "$4" = NetProxy_v8.9.0_1192.zip ;;
+      upload) test "$4" = NetProxy_v8.9.0_1195.zip && test "$5" = NetProxy_v8.9.0_1195_windows_x64.msi && test "$6" = NetProxy_v8.9.0_1195_linux_amd64.deb && test "$7" = --clobber && test "$SCENARIO" != upload_failed ;;
+      delete-asset) test "$4" = NetProxy_v8.9.0_1192.zip || test "$4" = NetProxy_v9.0.0-alpha.1_1192_windows_x64.msi || test "$4" = NetProxy_v9.0.0-alpha.5_1192_linux_amd64.deb ;;
       edit) test "$SCENARIO" != edit_failed ;;
-      create) test "$4" = --target && test "$5" = "$GITHUB_SHA" && test "$6" = --prerelease ;;
+      create) test "$4" = --target && test "$5" = "$GITHUB_SHA" && test "$6" = --prerelease && test "${14}" = NetProxy_v8.9.0_1195.zip && test "${15}" = NetProxy_v8.9.0_1195_windows_x64.msi && test "${16}" = NetProxy_v8.9.0_1195_linux_amd64.deb ;;
       *) exit 2 ;;
     esac
     ;;
@@ -48,6 +48,10 @@ EOF
 chmod +x "$TMP/gh" "$TMP/git"
 cd "$TMP"
 module=NetProxy_v8.9.0_1195.zip
+windows=NetProxy_v8.9.0_1195_windows_x64.msi
+linux=NetProxy_v8.9.0_1195_linux_amd64.deb
+echo fixture > "$linux"
+echo fixture > "$windows"
 echo fixture > "$module"
 echo notes > notes.md
 
@@ -59,7 +63,7 @@ check_publish() {
   expected_calls="$3"
   : > "$CALLS"
   result=0
-  SCENARIO="$scenario" sh "$ROOT/.github/scripts/publish-nightly.sh" "$module" notes.md || result=$?
+  SCENARIO="$scenario" sh "$ROOT/.github/scripts/publish-nightly.sh" "$module" notes.md "$windows" "$linux" || result=$?
   test "$result" -eq "$expected_code"
   printf '%s\n' "$expected_calls" > expected
   diff -u expected "$CALLS"
@@ -68,6 +72,8 @@ check_publish() {
 upload='lookup
 upload:nightly'
 finish='edit:nightly
+delete-asset:nightly
+delete-asset:nightly
 delete-asset:nightly'
 
 check_publish existing 0 "$upload

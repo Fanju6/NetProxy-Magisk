@@ -21,8 +21,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import com.fanjv.netproxy.shared.resources.*
-import com.fanjv.netproxy.core.module.ModuleConnectionState
-import com.fanjv.netproxy.core.module.ModuleAvailability
+import com.fanjv.netproxy.core.module.ApiConnectionState
+import com.fanjv.netproxy.core.module.HostAvailability
 import com.fanjv.netproxy.core.ui.component.AppContentCard
 import com.fanjv.netproxy.core.ui.component.AppSnackbarHost
 import com.fanjv.netproxy.core.ui.component.BlurredBar
@@ -53,13 +53,13 @@ fun CatalogDashboardContent(
     onNoticeConsumed: () -> Unit,
     onReconnect: () -> Unit,
     bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
-    availability: ModuleAvailability? = state.connection,
+    availability: HostAvailability? = state.connection,
 ) {
     val snackbarHostState = rememberAppSnackbarHostState()
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
     val noModuleMessage =
-        if (availability?.state == ModuleConnectionState.UNAUTHORIZED) stringResource(Res.string.module_key_rejected)
+        if (availability?.state == ApiConnectionState.UNAUTHORIZED) stringResource(Res.string.module_key_rejected)
         else "${stringResource(Res.string.no_module_title)}\n${stringResource(Res.string.no_module_summary)}"
 
     SnackbarNoticeEffect(
@@ -122,7 +122,8 @@ fun CatalogDashboardContent(
                             formatUptime(state.uptimeSeconds)
                         )
                         state.serviceState == "failed" -> stringResource(Res.string.dashboard_service_failed)
-                        else -> stringResource(Res.string.dashboard_service_stopped)
+                        state.serviceStatusKnown -> stringResource(Res.string.dashboard_service_stopped)
+                        else -> "—"
                     }
                     SpeedChartCard(
                         downloadSpeed = if (state.serviceStatusKnown) formatRate(state.downloadBytesPerSecond) else "—",

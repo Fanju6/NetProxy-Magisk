@@ -1,0 +1,26 @@
+[Unit]
+Description=NetProxy host
+After=network.target
+
+[Service]
+User=netproxy
+Group=netproxy
+ExecStart=/opt/netproxy/host/bin/netproxyd
+StateDirectory=netproxy
+StateDirectoryMode=0700
+RuntimeDirectory=netproxy
+RuntimeDirectoryMode=0750
+UMask=0077
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+KillMode=mixed
+TimeoutStopSec=12min
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,6 +1,6 @@
 package com.fanjv.netproxy.feature.logs.data
 
-import com.fanjv.netproxy.core.api.ModuleApiClient
+import com.fanjv.netproxy.core.api.NetProxyApiClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.jsonArray
@@ -8,7 +8,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /** 通过同一模块 API 读取和清理两类日志。 */
-open class ModuleLogRepository(private val client: ModuleApiClient) {
+open class ModuleLogRepository(private val client: NetProxyApiClient) {
     suspend fun read(type: LogType, lines: Int = 800): List<LogItem> {
         val data = client.get("/logs", mapOf("kind" to type.commandName, "lines" to lines.toString())).data.jsonObject
         return withContext(Dispatchers.Default) { when (type) {

@@ -10,14 +10,14 @@ import (
 	"time"
 
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/apiconfig"
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/host"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/httpapi"
-	moduleapp "github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/module"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/processlock"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/service"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/worker"
 )
 
-func runModuleAction(ctx context.Context, module moduleapp.Options, host worker.Options) error {
+func runModuleAction(ctx context.Context, module host.Options, host worker.Options) error {
 	actionLock, err := processlock.TryAcquire(host.PIDFile + ".action.flock")
 	if errors.Is(err, processlock.ErrBusy) {
 		return errors.New("已有模块操作正在执行")

@@ -1,5 +1,6 @@
 package com.fanjv.netproxy.feature.settings.presentation
 
+import top.yukonga.miuix.kmp.icon.symbol.Wlan
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -168,7 +169,7 @@ fun NetworkMatchingScreen(
                                         enabled = ready,
                                         holdDownState = showEditor && editor?.original == name,
                                         startAction = {
-                                            Icon(settingsIcon(SettingsIcon.Network), null, Modifier.padding(end = 12.dp))
+                                            Icon(MiuixIcons.Symbol.Wlan.toImageVector(), null, Modifier.padding(end = 12.dp))
                                         },
                                         onClick = { openEditor(name) },
                                     )

@@ -6,8 +6,11 @@ import (
 	"github.com/sagernet/sing-box/option"
 )
 
-func validateTUN(native option.TunInboundOptions) error {
-	if !native.AutoRoute || !native.AutoRedirect {
+func validateTUN(native option.TunInboundOptions, autoRedirect bool) error {
+	if !autoRedirect && !native.AutoRoute {
+		return validationError("tun.auto_route_required", "tun.auto_route", "Windows TUN 必须启用 auto_route")
+	}
+	if autoRedirect && (!native.AutoRoute || !native.AutoRedirect) {
 		return validationError("tun.auto_route_required", "tun", "受管 TUN 必须启用 auto_route 和 auto_redirect")
 	}
 	if len(native.Address) == 0 {

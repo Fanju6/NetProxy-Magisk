@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# 文件: tests/linux_package_test.sh
+# 功能: 解包验证真实宿主、管理 API 与内核配置，不安装服务或接管流量。
+# 用法: bash tests/linux_package_test.sh <deb>
+# 依赖: dpkg-deb、Node.js、systemd-analyze、Linux
+set -euo pipefail
+tmp=$(mktemp -d)
+trap 'if [ -n "${pid:-}" ]; then kill "$pid" 2>/dev/null || true; wait "$pid" || true; fi; rm -rf "$tmp"' EXIT
+dpkg-deb -R "$1" "$tmp"
+cd "$tmp"
+for script in DEBIAN/{postinst,prerm,postrm}; do sh -n "$script"; test -x "$script"; done
+test -s usr/lib/systemd/system/netproxyd.service
+systemd-analyze verify --root="$tmp" --man=no --recursive-errors=no netproxyd.service
+test -s usr/share/applications/netproxy.desktop
+test -x opt/netproxy/bin/NetProxy
+test -f opt/netproxy/lib/NetProxy.png
+test -f opt/netproxy/lib/app/libskiko-linux-x64.so
+test -d opt/netproxy/lib/runtime
+host=opt/netproxy/host
+test ! -f "$host/defaults/inbound/android.json"
+test ! -f "$host/defaults/inbound/windows.json"
+export NETPROXY_HOME="$tmp/home" NETPROXY_STATE_DIR="$tmp/state"
+umask 077
+mkdir -p home/config
+node <<'JS'
+const server = require('node:net').createServer().listen(0, '127.0.0.1', () => {
+  require('node:fs').writeFileSync('home/config/api.json', JSON.stringify({
+    listen: '127.0.0.1:' + server.address().port, secret: require('node:crypto').randomBytes(24).toString('hex')
+  }))
+  server.close()
+})
+JS
+"$host/bin/netproxyd" &
+pid=$!
+for i in {1..100}; do [ ! -s state/daemon.pid.ready ] || break; sleep .1; done
+test "$(cat state/daemon.pid.ready)" = "$pid"
+test "$(stat -c %a state/connection.json)" = 640
+test "$(stat -c %a home/config/api.json)" = 600
+node --input-type=module <<'JS'
+import {readFileSync} from 'node:fs'
+import assert from 'node:assert/strict'
+const {listen,secret} = JSON.parse(readFileSync('state/connection.json'))
+const get = (path, headers = {Authorization:'Bearer '+secret}) => fetch('http://'+listen+'/api/v1/'+path,{headers})
+assert.equal((await get('info', {})).status, 401)
+const {data} = await (await get('info')).json()
+assert.equal(data.platform,'linux')
+assert.deepEqual(data.capabilities, {inbound_backends:['tun'],app_proxy:false,network_matching:false,auto_start:true,tun_auto_redirect:true})
+assert.equal((await get('app-policy')).status,404)
+assert.equal((await get('service')).status,200)
+assert.equal((await get('configs/inbound%2Ftun')).status,200)
+assert.equal((await get('network/wifi')).status,404)
+assert.equal((await get('configs/netproxy%2Fauto_start')).status,200)
+const tun = JSON.parse(readFileSync('home/config/singbox/inbound.json')).tun
+assert.ok(tun.auto_route && tun.auto_redirect)
+JS
+"$host/bin/netproxyd" check
+kill "$pid"
+wait "$pid"
+pid=
+test ! -e state/connection.json
+test ! -e state/daemon.pid.ready

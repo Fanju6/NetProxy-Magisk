@@ -28,6 +28,16 @@ permissions:
   contents: read
 
 jobs:
+  linux:
+    uses: ./.github/workflows/build-linux.yml
+    with:
+      upload: true
+
+  windows:
+    uses: ./.github/workflows/build-windows.yml
+    with:
+      installer: true
+
   module:
     name: 验证并构建模块内容
     runs-on: ubuntu-latest
@@ -73,7 +83,7 @@ jobs:
           sparse-checkout: |
             src/manager
             src/netproxyd/android-platform
-            src/module/config/singbox
+            src/defaults/config/singbox
             .github/actions/build-manager
             .github/scripts
 
@@ -92,7 +102,7 @@ jobs:
         with:
           name: manager-binaries
           path: |
-            src/module/NetProxy.apk
+            src/packaging/android/NetProxy.apk
             src/netproxyd/android-platform/build/dex/classes.dex
           if-no-files-found: error
           compression-level: 0
@@ -109,7 +119,7 @@ jobs:
           sparse-checkout: |
             src/manager
             src/netproxyd/android-platform
-            src/module/config/singbox
+            src/defaults/config/singbox
             .github/actions
             .github/scripts
       - uses: ./.github/actions/build-web
@@ -154,7 +164,7 @@ jobs:
       - name: 完成唯一模块包
         run: |
           sh .github/scripts/complete-module.sh "$MODULE_NAME" \
-            artifacts/module/NetProxy.apk artifacts/netproxyd/android-platform/build/dex/classes.dex \
+            artifacts/packaging/android/NetProxy.apk artifacts/netproxyd/android-platform/build/dex/classes.dex \
             web-panel
 
       - name: 保存最终模块包

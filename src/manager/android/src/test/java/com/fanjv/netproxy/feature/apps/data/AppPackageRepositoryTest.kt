@@ -19,7 +19,7 @@ class AppPackageRepositoryTest {
 
     @Test fun invalidationReloadsOneSnapshotForAllUsersAndApplications() = runBlocking {
         val calls = AtomicInteger()
-        val repository = AppPackageRepository(ModuleApiClient(TestApiTransport { request ->
+        val repository = AppPackageRepository(NetProxyApiClient(TestApiTransport { request ->
             calls.incrementAndGet()
             assertEquals("GET", request.method)
             assertEquals("/android/apps", request.path)
@@ -38,7 +38,7 @@ class AppPackageRepositoryTest {
         val calls = AtomicInteger()
         val entered = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
-        val repository = AppPackageRepository(ModuleApiClient(TestApiTransport {
+        val repository = AppPackageRepository(NetProxyApiClient(TestApiTransport {
             calls.incrementAndGet()
             entered.complete(Unit)
             withTimeout(5000) { release.await() }
@@ -57,7 +57,7 @@ class AppPackageRepositoryTest {
         val calls = AtomicInteger()
         val entered = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
-        val repository = AppPackageRepository(ModuleApiClient(TestApiTransport {
+        val repository = AppPackageRepository(NetProxyApiClient(TestApiTransport {
             if (calls.incrementAndGet() == 1) {
                 entered.complete(Unit); withTimeout(5000) { release.await() }; listing("old.example")
             } else listing("new.example")
@@ -73,7 +73,7 @@ class AppPackageRepositoryTest {
     }
 
     @Test fun samePackageUsesEachUsersLabelAndRevision() = runBlocking {
-        val repository = AppPackageRepository(ModuleApiClient(TestApiTransport {
+        val repository = AppPackageRepository(NetProxyApiClient(TestApiTransport {
             apiSuccess("""{"users":[${user("example.app", 0, "Owner app")},${user("example.app", 10, "Work app")}]}""")
         }))
         val snapshot = repository.snapshot()
@@ -84,7 +84,7 @@ class AppPackageRepositoryTest {
 
     @Test fun failureDoesNotInventOwnerOrCacheEmptyApplications() = runBlocking {
         val calls = AtomicInteger()
-        val repository = AppPackageRepository(ModuleApiClient(TestApiTransport {
+        val repository = AppPackageRepository(NetProxyApiClient(TestApiTransport {
             calls.incrementAndGet()
             throw ModuleApiException("android.unavailable", "fixture")
         }))
@@ -99,7 +99,7 @@ class AppPackageRepositoryTest {
     @Test fun cancellationDoesNotPopulateSnapshotAndNextReadRetries() = runBlocking {
         val calls = AtomicInteger()
         val entered = CompletableDeferred<Unit>()
-        val repository = AppPackageRepository(ModuleApiClient(TestApiTransport {
+        val repository = AppPackageRepository(NetProxyApiClient(TestApiTransport {
             if (calls.incrementAndGet() == 1) {
                 entered.complete(Unit)
                 CompletableDeferred<Unit>().await()
@@ -127,7 +127,7 @@ class AppPackageRepositoryTest {
                 return png
             }
         }
-        val repository = AppPackageRepository(ModuleApiClient(transport))
+        val repository = AppPackageRepository(NetProxyApiClient(transport))
         val key = repository.snapshot().users.single().apps.single().iconKey
         assertEquals(iconKey, key)
         assertArrayEquals(png, repository.icon(key))

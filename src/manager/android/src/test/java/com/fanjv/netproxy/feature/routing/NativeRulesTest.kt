@@ -16,7 +16,7 @@ import org.junit.Test
 
 class NativeRulesTest {
     @Test fun factoryPriorityAndNativeDomainPairRoundTrip() {
-        val doc = NativeRules.parse(File("../../module/config/singbox/config.json").readText())
+        val doc = NativeRules.parse(File("../../defaults/config/singbox/config.json").readText())
         assertEquals(4, doc.automaticInsertion)
         val rule = RuleField.DomainSuffix.policyRule("example.org", "direct")
         val added = doc.change(null, rule, dnsChoice = RuleDns.Follow)

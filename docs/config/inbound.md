@@ -3,7 +3,7 @@
 受管透明代理配置的唯一事实源是：
 
 ```text
-/data/adb/modules/netproxy/config/singbox/inbound.json
+/data/adb/netproxy/config/singbox/inbound.json
 ```
 
 外层包含 `backend`、`root_policy`、`app`、`ebpf`、`tun`。全新安装或恢复出厂配置时，`backend` 为 `tun`，默认仅接管本机；也可选 `ebpf`。保留现有数据升级时沿用已选后端和参数。两套原生参数分别保存，切换不会转换、清空或同步另一套参数。一次只运行一个受管入站，不自动回退另一后端。
@@ -74,5 +74,3 @@ DNS 遵循所选入站的原生设置：eBPF `respect_policy` 遵循 UID 策略�
 `service status` 中 `configured_backend` 是保存选择的字符串；`active_backend` 可为空，仅在状态为 `ready`、实际 PID 与启动记录匹配、Service API 毫秒级启动身份一致时非空。其他情况均为 `null`，不能从当前模板猜测。服务仍使用原有六态，只有 Service API 和选中入站就绪后才写入 `ready_at`。
 
 `runtime/config.json` 可重建，不应编辑或作为安装保留数据。主配置允许 mixed、HTTP 等其他入站，但不得额外定义受管 eBPF/TUN 或占用 `netproxy-in`。
-
-安装器不检测或转换旧版本。保留全数据要求当前 `config/module.json`、`inbound.json`、主配置与 Catalog 完整；缺少当前模块 JSON 或入站文件会明确失败。旧格式用户只能选择“仅保留节点与订阅”或“全新安装”，不会静默补默认。

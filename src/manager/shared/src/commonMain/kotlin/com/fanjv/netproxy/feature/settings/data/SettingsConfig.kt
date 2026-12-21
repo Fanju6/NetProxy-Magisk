@@ -1,8 +1,8 @@
 package com.fanjv.netproxy.feature.settings.data
 
 import com.fanjv.netproxy.core.config.ConfigRepository
-import com.fanjv.netproxy.feature.settings.model.ModuleAutoStartConfig
-import com.fanjv.netproxy.feature.settings.model.ModuleWifiConfig
+import com.fanjv.netproxy.feature.settings.model.HostAutoStartConfig
+import com.fanjv.netproxy.feature.settings.model.HostWifiConfig
 import com.fanjv.netproxy.feature.settings.model.WifiPolicySettings
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -17,19 +17,19 @@ private val moduleJson = Json {
     explicitNulls = false
 }
 
-suspend fun ConfigRepository.readWifi(): ModuleWifiConfig = readSnapshot("module/wifi").let {
+suspend fun ConfigRepository.readWifi(): HostWifiConfig = readSnapshot("netproxy/wifi").let {
     val content = moduleJson.parseToJsonElement(it.content).jsonObject
     (content["wifi"] as? JsonObject)?.let { wifi ->
         wifi.requireBoolean("enabled")
         wifi.requireBoolean("proxy_on_non_wifi")
     }
-    moduleJson.decodeFromJsonElement<ModuleWifiConfig>(content).copy(revision = it.revision)
+    moduleJson.decodeFromJsonElement<HostWifiConfig>(content).copy(revision = it.revision)
 }
 
-suspend fun ConfigRepository.readAutoStart(): ModuleAutoStartConfig = readSnapshot("module/auto_start").let {
+suspend fun ConfigRepository.readAutoStart(): HostAutoStartConfig = readSnapshot("netproxy/auto_start").let {
     val content = moduleJson.parseToJsonElement(it.content).jsonObject
     content.requireBoolean("auto_start")
-    moduleJson.decodeFromJsonElement<ModuleAutoStartConfig>(content).copy(revision = it.revision)
+    moduleJson.decodeFromJsonElement<HostAutoStartConfig>(content).copy(revision = it.revision)
 }
 
 private fun JsonObject.requireBoolean(key: String) {
@@ -41,7 +41,7 @@ private fun JsonObject.requireBoolean(key: String) {
 }
 
 suspend fun ConfigRepository.applyWifi(wifi: WifiPolicySettings, revision: String): String =
-    apply("module/wifi", moduleJson.encodeToString(ModuleWifiConfig(wifi)), revision)
+    apply("netproxy/wifi", moduleJson.encodeToString(HostWifiConfig(wifi)), revision)
 
 suspend fun ConfigRepository.applyAutoStart(enabled: Boolean, revision: String): String =
-    apply("module/auto_start", moduleJson.encodeToString(ModuleAutoStartConfig(enabled)), revision)
+    apply("netproxy/auto_start", moduleJson.encodeToString(HostAutoStartConfig(enabled)), revision)

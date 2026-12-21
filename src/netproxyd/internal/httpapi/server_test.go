@@ -206,7 +206,7 @@ func TestHeadNeverEntersResourcesOrEvents(t *testing.T) {
 	client := &http.Client{Timeout: time.Second, Transport: &http.Transport{}}
 	defer client.CloseIdleConnections()
 	for _, test := range []struct{ path, allowed string }{
-		{"/api/v1/info", "GET"}, {"/api/v1/configs/module", "GET, PUT"}, {"/api/v1/events", "GET"},
+		{"/api/v1/info", "GET"}, {"/api/v1/configs/netproxy", "GET, PUT"}, {"/api/v1/events", "GET"},
 	} {
 		request, err := http.NewRequestWithContext(t.Context(), http.MethodHead, server.config.LocalURL()+test.path, nil)
 		if err != nil {
@@ -355,12 +355,12 @@ func TestAcceptedWriteSurvivesDisconnectAndShutdownDrains(t *testing.T) {
 
 func TestInfoAndWholeConfigReadSurviveBrokenModule(t *testing.T) {
 	server := resourceFixture(t)
-	for _, path := range []string{server.options.ModuleConfig, server.options.InboundConfig} {
+	for _, path := range []string{server.options.HostConfig, server.options.InboundConfig} {
 		if err := os.WriteFile(path, []byte("{broken"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, path := range []string{"/api/v1/info", "/api/v1/configs/module", "/api/v1/configs/inbound"} {
+	for _, path := range []string{"/api/v1/info", "/api/v1/configs/netproxy", "/api/v1/configs/inbound"} {
 		request := httptest.NewRequest("GET", path, nil)
 		request.Host = server.config.Listen
 		request.Header.Set("Authorization", "Bearer "+server.config.Secret)
@@ -382,7 +382,7 @@ func TestDiagnosticDownloadIsCompleteAndOmitsCredentials(t *testing.T) {
 	if writer.Code != 200 || writer.Header().Get("Content-Type") != "application/gzip" {
 		t.Fatal(writer.Code, writer.Body.String())
 	}
-	if entries, err := os.ReadDir(paths.New(server.options.ModuleDir).Temp()); err != nil || len(entries) != 0 {
+	if entries, err := os.ReadDir(paths.New(server.options.Home).Temp()); err != nil || len(entries) != 0 {
 		t.Fatalf("诊断包未在模块工作区生成并清理: %v %v", entries, err)
 	}
 	archive, err := gzip.NewReader(bytes.NewReader(writer.Body.Bytes()))
@@ -452,7 +452,7 @@ func TestShutdownCancelsSubscriptionTransferButPreservesProvider(t *testing.T) {
 	server, stopServer, done := serveFixture(t)
 	defer stopServer()
 	resourceSubscriptionFixture(t, server, "slow-subscription", upstream.URL)
-	provider := paths.New(server.options.ModuleDir).Catalog()
+	provider := paths.New(server.options.Home).Catalog()
 	provider = filepath.Join(provider, "slow-subscription", "provider.json")
 	before, err := os.ReadFile(provider)
 	if err != nil {
@@ -550,14 +550,13 @@ func TestHTTPStatusIsExplicitAndDoesNotChangeCLIExitStatus(t *testing.T) {
 
 func TestInfoCachesVersionAndPreservesMemoryFields(t *testing.T) {
 	fixture := resourceFixture(t)
-	file := paths.New(fixture.options.ModuleDir).ModuleProp()
-	resourceWriteFile(t, file, "version=v8.5.3\nversionCode=1084\n")
+	fixture.options.Version, fixture.options.Build = "v8.5.3", "1084"
 	server, err := New(fixture.options, fixture.config)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer server.stopEvents()
-	resourceWriteFile(t, file, "version=changed\nversionCode=0\n")
+	fixture.options.Version = "changed"
 	_, response := resourceRequest(t, server, http.MethodGet, "/api/v1/info", "")
 	var info struct {
 		Version string            `json:"version"`

@@ -8,7 +8,7 @@ import (
 
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/catalog"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/contract"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/module"
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/host"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/subscription"
 )
 
@@ -59,7 +59,7 @@ func (s *Server) addLocalGroup(ctx context.Context, r *http.Request) (contract.R
 	if !catalog.ValidProviderName(strings.TrimSpace(input.Name)) {
 		return contract.Result{}, invalid("分组名称不能为空或包含斜线及控制字符")
 	}
-	id, err := module.CreateLocalGroup(ctx, s.options, input.Name)
+	id, err := host.CreateLocalGroup(ctx, s.options, input.Name)
 	return contract.Success("catalog.created", "本地分组已创建", map[string]string{"id": id}), err
 }
 
@@ -71,7 +71,7 @@ func (s *Server) addSubscription(ctx context.Context, r *http.Request) (contract
 	if input.URL == nil || strings.TrimSpace(*input.URL) == "" {
 		return contract.Result{}, invalid("订阅 URL 不能为空")
 	}
-	options := module.SubscriptionOptions{
+	options := host.SubscriptionOptions{
 		Options: s.options, AutoUpdate: true, UpdateInterval: 86400, IntervalSource: "user", UpdateViaProxy: "auto", Timeout: 60,
 	}
 	if input.Name != nil {
@@ -110,7 +110,7 @@ func (s *Server) addSubscription(ctx context.Context, r *http.Request) (contract
 	}
 	ctx, cancel := context.WithTimeout(ctx, resourceDownloadBudget(options.Timeout))
 	defer cancel()
-	data, err := module.AddSubscription(ctx, options)
+	data, err := host.AddSubscription(ctx, options)
 	return contract.Success("subscription.added", "订阅已添加", data), err
 }
 
@@ -195,7 +195,7 @@ func (s *Server) editSubscription(ctx context.Context, r *http.Request) (contrac
 	}
 	ctx, cancel := context.WithTimeout(ctx, resourceDownloadBudget(timeout))
 	defer cancel()
-	data, err := module.EditSubscription(ctx, s.options, metadata.ID, subscription.EditOptions{
+	data, err := host.EditSubscription(ctx, s.options, metadata.ID, subscription.EditOptions{
 		Name: input.Name, URL: input.URL, UserAgent: input.UserAgent, HWID: input.HWID, CustomHeaders: input.CustomHeaders,
 		AutoUpdate: input.AutoUpdate, UpdateInterval: input.UpdateInterval, UpdateViaProxy: input.UpdateViaProxy,
 		Include: input.Include, Exclude: input.Exclude, AllowInsecure: input.AllowInsecure, Timeout: input.Timeout,
@@ -211,7 +211,7 @@ func (s *Server) removeGroup(ctx context.Context, r *http.Request) (contract.Res
 	if err := resourceGroupID(id, false); err != nil {
 		return contract.Result{}, err
 	}
-	kind, err := module.RemoveGroup(ctx, s.options, id)
+	kind, err := host.RemoveGroup(ctx, s.options, id)
 	if kind == "subscription" {
 		return contract.Success("subscription.removed", "订阅已删除", map[string]string{"id": id}), err
 	}
@@ -228,7 +228,7 @@ func (s *Server) updateSubscription(ctx context.Context, r *http.Request) (contr
 	}
 	ctx, cancel := context.WithTimeout(ctx, resourceDownloadBudget(metadata.Timeout))
 	defer cancel()
-	data, err := module.UpdateSubscription(ctx, s.options, metadata.ID)
+	data, err := host.UpdateSubscription(ctx, s.options, metadata.ID)
 	return contract.Success("subscription.updated", "订阅更新完成", data), err
 }
 
@@ -236,7 +236,7 @@ func (s *Server) updateAllSubscriptions(ctx context.Context, r *http.Request) (c
 	if err := resourceEmptyRequest(r); err != nil {
 		return contract.Result{}, err
 	}
-	data, err := module.UpdateAllSubscriptions(ctx, s.options)
+	data, err := host.UpdateAllSubscriptions(ctx, s.options)
 	return contract.Success("subscription.updated_all", "全部订阅更新完成", data), err
 }
 

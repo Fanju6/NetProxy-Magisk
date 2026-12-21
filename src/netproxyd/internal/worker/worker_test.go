@@ -163,7 +163,7 @@ func prepareWorkerFixture(t *testing.T, serverURL string, now time.Time) (string
 	if err := provider.WriteAtomic(filepath.Join(groupDir, "provider.json"), []byte(`{"outbounds":[]}`+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	moduleConf := filepath.Join(root, "module.json")
+	moduleConf := filepath.Join(root, "netproxy.json")
 	content := "{}"
 	if err := os.WriteFile(moduleConf, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
@@ -247,7 +247,7 @@ func TestUpdateGroupWhenServiceStoppedReportsPersistedNotRunning(t *testing.T) {
 	now := time.Unix(1_700_400_000, 0)
 	root, moduleConf := prepareWorkerFixture(t, server.URL, now)
 	options := newTestOptions(root)
-	options.ModuleConfig = moduleConf
+	options.HostConfig = moduleConf
 	options.SingBoxPath = filepath.Join(root, "sing-box")
 	reloadCalls := 0
 	installRuntimeHooks(t, &options, false, func(context.Context, Options) error {
@@ -270,7 +270,7 @@ func TestUpdateGroupWhenServiceStoppedReportsPersistedNotRunning(t *testing.T) {
 	}
 }
 
-func TestUpdateGroupWhenServiceStoppedReturnsModuleConfigEffectError(t *testing.T) {
+func TestUpdateGroupWhenServiceStoppedReturnsHostConfigEffectError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		_, _ = writer.Write([]byte(`{"outbounds":[{"type":"socks","tag":"module-write-failure","server":"127.0.0.1","server_port":1080}]}`))
 	}))
@@ -279,25 +279,25 @@ func TestUpdateGroupWhenServiceStoppedReturnsModuleConfigEffectError(t *testing.
 	now := time.Unix(1_700_405_000, 0)
 	root, moduleConf := prepareWorkerFixture(t, server.URL, now)
 	options := newTestOptions(root)
-	options.ModuleConfig = moduleConf
+	options.HostConfig = moduleConf
 	options.SingBoxPath = filepath.Join(root, "sing-box")
 	installRuntimeHooks(t, &options, false, func(context.Context, Options) error { return nil })
-	installPersistenceHooks(t, &options, errors.New("module.json write failed"))
+	installPersistenceHooks(t, &options, errors.New("netproxy.json write failed"))
 
 	result, err := UpdateGroup(context.Background(), options, "fixture", now, nil)
 	if err == nil {
-		t.Fatal("module.json 写入失败时不应返回普通成功")
+		t.Fatal("netproxy.json 写入失败时不应返回普通成功")
 	}
 	var effectErr *subscription.Error
 	if !errors.As(err, &effectErr) || effectErr.Code != "subscription.persisted_effect_failed" {
-		t.Fatalf("module.json 写入失败未返回结构化副作用错误: %v", err)
+		t.Fatalf("netproxy.json 写入失败未返回结构化副作用错误: %v", err)
 	}
 	if !result.Persisted || result.RuntimeSynced || result.RuntimeSyncState != subscription.RuntimeSyncNotRunning {
-		t.Fatalf("module.json 写入失败结果状态异常: %+v", result)
+		t.Fatalf("netproxy.json 写入失败结果状态异常: %+v", result)
 	}
 	data, ok := effectErr.Data.(map[string]any)
-	if !ok || !strings.Contains(fmt.Sprint(data["cause"]), "module.json write failed") {
-		t.Fatalf("module.json 写入失败原因未保留: %#v", effectErr.Data)
+	if !ok || !strings.Contains(fmt.Sprint(data["cause"]), "netproxy.json write failed") {
+		t.Fatalf("netproxy.json 写入失败原因未保留: %#v", effectErr.Data)
 	}
 }
 
@@ -310,7 +310,7 @@ func TestUpdateGroupWhenServiceStoppedReturnsCatalogReadError(t *testing.T) {
 	now := time.Unix(1_700_408_000, 0)
 	root, moduleConf := prepareWorkerFixture(t, server.URL, now)
 	options := newTestOptions(root)
-	options.ModuleConfig = moduleConf
+	options.HostConfig = moduleConf
 	options.SingBoxPath = filepath.Join(root, "sing-box")
 	installRuntimeHooks(t, &options, false, func(context.Context, Options) error { return nil })
 	installPersistenceHooks(t, &options, errors.New("Catalog read failed"))
@@ -341,10 +341,10 @@ func TestUpdateGroupWhenServiceStoppedEffectFailureStoresMetadata(t *testing.T) 
 	now := time.Unix(1_700_407_000, 0)
 	root, moduleConf := prepareWorkerFixture(t, server.URL, now)
 	options := newTestOptions(root)
-	options.ModuleConfig = moduleConf
+	options.HostConfig = moduleConf
 	options.SingBoxPath = filepath.Join(root, "sing-box")
 	installRuntimeHooks(t, &options, false, func(context.Context, Options) error { return nil })
-	installPersistenceHooks(t, &options, errors.New("module.json write failed"))
+	installPersistenceHooks(t, &options, errors.New("netproxy.json write failed"))
 
 	result, err := UpdateGroup(context.Background(), options, "fixture", now, nil)
 	if err == nil {
@@ -375,7 +375,7 @@ func TestUpdateGroupWhenServiceStoppedReturnsCatalogReadErrorWithMetadata(t *tes
 	now := time.Unix(1_700_408_000, 0)
 	root, moduleConf := prepareWorkerFixture(t, server.URL, now)
 	options := newTestOptions(root)
-	options.ModuleConfig = moduleConf
+	options.HostConfig = moduleConf
 	options.SingBoxPath = filepath.Join(root, "sing-box")
 	installRuntimeHooks(t, &options, false, func(context.Context, Options) error { return nil })
 	installPersistenceHooks(t, &options, errors.New("Catalog read failed"))
@@ -409,7 +409,7 @@ func TestUpdateGroupWhenServiceRunningUsesProviderWatch(t *testing.T) {
 	now := time.Unix(1_700_410_000, 0)
 	root, moduleConf := prepareWorkerFixture(t, server.URL, now)
 	options := newTestOptions(root)
-	options.ModuleConfig = moduleConf
+	options.HostConfig = moduleConf
 	options.SingBoxPath = filepath.Join(root, "sing-box")
 	if err := os.WriteFile(moduleConf, []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
@@ -444,7 +444,7 @@ func TestUpdateGroupProviderWatchFailureDoesNotReload(t *testing.T) {
 	now := time.Unix(1_700_415_000, 0)
 	root, moduleConf := prepareWorkerFixture(t, server.URL, now)
 	options := newTestOptions(root)
-	options.ModuleConfig = moduleConf
+	options.HostConfig = moduleConf
 	options.SingBoxPath = filepath.Join(root, "sing-box")
 	if err := os.WriteFile(moduleConf, []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
@@ -495,7 +495,7 @@ func TestUpdateGroupRuntimeSyncFailureReturnsStructuredErrorAndKeepsProvider(t *
 	now := time.Unix(1_700_420_000, 0)
 	root, moduleConf := prepareWorkerFixture(t, server.URL, now)
 	options := newTestOptions(root)
-	options.ModuleConfig = moduleConf
+	options.HostConfig = moduleConf
 	options.SingBoxPath = filepath.Join(root, "sing-box")
 	reloadCalls := 0
 	installRuntimeHooks(t, &options, true, func(context.Context, Options) error {
@@ -557,7 +557,7 @@ func TestUpdateGroupCancellationAfterCommitRecordsFailure(t *testing.T) {
 			now := time.Unix(1_700_425_000, 0)
 			root, moduleConf := prepareWorkerFixture(t, server.URL, now)
 			options := newTestOptions(root)
-			options.ModuleConfig = moduleConf
+			options.HostConfig = moduleConf
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			options.SyncCatalog = func(ctx context.Context, _ string, _ bool) (string, bool, error) {
@@ -594,7 +594,7 @@ func TestUpdateGroupRuntimeVerificationFailureReturnsStructuredError(t *testing.
 	now := time.Unix(1_700_425_000, 0)
 	root, moduleConf := prepareWorkerFixture(t, server.URL, now)
 	options := newTestOptions(root)
-	options.ModuleConfig = moduleConf
+	options.HostConfig = moduleConf
 	options.SingBoxPath = filepath.Join(root, "sing-box")
 	reloadCalls := 0
 	installRuntimeHooks(t, &options, true, func(context.Context, Options) error {
@@ -652,7 +652,7 @@ func TestUpdateGroup304StoppedAndRunningStates(t *testing.T) {
 		now := time.Unix(1_700_430_000, 0)
 		root, moduleConf := prepareWorkerFixture(t, server.URL, now)
 		options := newTestOptions(root)
-		options.ModuleConfig = moduleConf
+		options.HostConfig = moduleConf
 		options.SingBoxPath = filepath.Join(root, "sing-box")
 		reloadCalls := 0
 		installRuntimeHooks(t, &options, false, func(context.Context, Options) error { reloadCalls++; return nil })
@@ -677,7 +677,7 @@ func TestUpdateGroup304StoppedAndRunningStates(t *testing.T) {
 		now := time.Unix(1_700_435_000, 0)
 		root, moduleConf := prepareWorkerFixture(t, server.URL, now)
 		options := newTestOptions(root)
-		options.ModuleConfig = moduleConf
+		options.HostConfig = moduleConf
 		options.SingBoxPath = filepath.Join(root, "sing-box")
 		reloadCalls := 0
 		installRuntimeHooks(t, &options, true, func(context.Context, Options) error { reloadCalls++; return nil })
@@ -702,7 +702,7 @@ func TestUpdateGroup304StoppedAndRunningStates(t *testing.T) {
 		now := time.Unix(1_700_440_000, 0)
 		root, moduleConf := prepareWorkerFixture(t, server.URL, now)
 		options := newTestOptions(root)
-		options.ModuleConfig = moduleConf
+		options.HostConfig = moduleConf
 		options.SingBoxPath = filepath.Join(root, "sing-box")
 		reloadCalls := 0
 		reloadFailed := true
@@ -774,7 +774,7 @@ func TestNextUpdateUsesNearestEnabledSubscription(t *testing.T) {
 		}
 	}
 	options := newTestOptions(root)
-	options.ModuleConfig = filepath.Join(root, "module.json")
+	options.HostConfig = filepath.Join(root, "netproxy.json")
 	options.Now = func() time.Time { return now }
 	got, err := NextUpdate(context.Background(), root, now)
 	if err != nil {
@@ -787,12 +787,12 @@ func TestNextUpdateUsesNearestEnabledSubscription(t *testing.T) {
 
 func TestRunExitsWhenNoAutomaticSubscription(t *testing.T) {
 	root := t.TempDir()
-	moduleConf := filepath.Join(root, "module.json")
+	moduleConf := filepath.Join(root, "netproxy.json")
 	if err := os.WriteFile(moduleConf, []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	options := newTestOptions(root)
-	options.ModuleConfig = moduleConf
+	options.HostConfig = moduleConf
 	options.PIDFile = filepath.Join(t.TempDir(), "daemon.pid")
 	options.Now = time.Now
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -819,14 +819,14 @@ func (task *testTelemetryTask) Notify() { task.notified <- struct{}{} }
 
 func TestNetworkWatchFollowsPolicyWithoutStoppingOtherTasks(t *testing.T) {
 	options := newTestOptions(t.TempDir())
-	options.ModuleConfig = filepath.Join(t.TempDir(), "module.json")
+	options.HostConfig = filepath.Join(t.TempDir(), "netproxy.json")
 	writePolicy := func(enabled, mode string) {
 		t.Helper()
 		content, err := json.Marshal(map[string]any{"wifi": map[string]any{"enabled": enabled == "1", "mode": mode}}, json.Deterministic(true))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(options.ModuleConfig, content, 0o600); err != nil {
+		if err := os.WriteFile(options.HostConfig, content, 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -903,8 +903,8 @@ func TestNetworkWatchFollowsPolicyWithoutStoppingOtherTasks(t *testing.T) {
 
 func TestTelemetrySharesWorkerLifecycleWithoutSubscriptions(t *testing.T) {
 	options := newTestOptions(t.TempDir())
-	options.ModuleConfig = filepath.Join(t.TempDir(), "module.json")
-	if err := os.WriteFile(options.ModuleConfig, []byte("{}"), 0o600); err != nil {
+	options.HostConfig = filepath.Join(t.TempDir(), "netproxy.json")
+	if err := os.WriteFile(options.HostConfig, []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	task := &testTelemetryTask{make(chan struct{}), make(chan struct{}, 1), make(chan struct{})}
@@ -956,7 +956,7 @@ func TestRunUsesControllableClockForWakeCancelAndRestart(t *testing.T) {
 	clock := newManualClock(time.Unix(1_700_000_000, 0))
 	root, moduleConf := prepareWorkerFixture(t, server.URL, clock.Now())
 	options := newTestOptions(root)
-	options.ModuleConfig = moduleConf
+	options.HostConfig = moduleConf
 	options.PIDFile = filepath.Join(t.TempDir(), "daemon.pid")
 	options.ProgressDir = filepath.Join(t.TempDir(), "progress")
 	options.Now = clock.Now
@@ -997,7 +997,7 @@ func TestRunWakeProcessesMultipleRoundsAndRestarts(t *testing.T) {
 	clock := newManualClock(time.Unix(1_700_100_000, 0))
 	root, moduleConf := prepareWorkerFixture(t, server.URL, clock.Now())
 	options := newTestOptions(root)
-	options.ModuleConfig = moduleConf
+	options.HostConfig = moduleConf
 	options.PIDFile = filepath.Join(t.TempDir(), "daemon.pid")
 	options.ProgressDir = filepath.Join(t.TempDir(), "progress")
 	options.Now = clock.Now
@@ -1064,7 +1064,7 @@ func TestConcurrentSubscriptionUpdateSerializesPerGroup(t *testing.T) {
 	now := time.Unix(1_700_200_000, 0)
 	root, moduleConf := prepareWorkerFixture(t, server.URL, now)
 	options := newTestOptions(root)
-	options.ModuleConfig = moduleConf
+	options.HostConfig = moduleConf
 	options.PIDFile = filepath.Join(root, "daemon.pid")
 	options.Now = func() time.Time { return now }
 	firstDone := make(chan error, 1)
@@ -1108,7 +1108,7 @@ func TestRunDueContinuesAfterOneSubscriptionFails(t *testing.T) {
 	defer goodServer.Close()
 
 	root := t.TempDir()
-	moduleConf := filepath.Join(root, "module.json")
+	moduleConf := filepath.Join(root, "netproxy.json")
 	if err := os.WriteFile(moduleConf, []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -1138,7 +1138,7 @@ func TestRunDueContinuesAfterOneSubscriptionFails(t *testing.T) {
 	}
 
 	options := newTestOptions(root)
-	options.ModuleConfig = moduleConf
+	options.HostConfig = moduleConf
 	options.Now = func() time.Time { return now }
 	summary, err := runDue(context.Background(), options, now, log.New(io.Discard, "", 0), nil)
 	if err != nil {
@@ -1187,7 +1187,7 @@ func TestWorkerRetryDelayClassifiesAndCapsFailures(t *testing.T) {
 func TestWorkerRunBacksOffScheduleFailures(t *testing.T) {
 	clock := newManualClock(time.Unix(1_700_400_000, 0))
 	options := newTestOptions(filepath.Join(t.TempDir(), "missing-catalog"))
-	options.ModuleConfig = filepath.Join(t.TempDir(), "module.json")
+	options.HostConfig = filepath.Join(t.TempDir(), "netproxy.json")
 	options.PIDFile = filepath.Join(t.TempDir(), "daemon.pid")
 	options.Now = clock.Now
 	options.NewTimer = clock.NewTimer
@@ -1228,7 +1228,7 @@ func TestWorkerRetrySuccessRestoresNormalSchedule(t *testing.T) {
 	clock := newManualClock(time.Unix(1_700_500_000, 0))
 	root, moduleConf := prepareWorkerFixture(t, server.URL, clock.Now())
 	options := newTestOptions(root)
-	options.ModuleConfig = moduleConf
+	options.HostConfig = moduleConf
 	options.PIDFile = filepath.Join(t.TempDir(), "daemon.pid")
 	options.ProgressDir = filepath.Join(t.TempDir(), "progress")
 	options.Now = clock.Now
@@ -1309,7 +1309,7 @@ func TestWorkerPIDLockHandlesStaleReuseAndForeignRelease(t *testing.T) {
 
 func TestDaemonInitOwnsPID(t *testing.T) {
 	opts := NewOptions(t.TempDir())
-	opts.ModuleConfig = filepath.Join(t.TempDir(), "module.json")
+	opts.HostConfig = filepath.Join(t.TempDir(), "netproxy.json")
 	opts.PIDFile = filepath.Join(t.TempDir(), "daemon.pid")
 	expected := errors.New("init failed")
 	opts.Initialize = func(context.Context) error {
@@ -1346,7 +1346,7 @@ func TestWorkerBackoffDoesNotDelayHealthySubscription(t *testing.T) {
 		t.Fatal(err)
 	}
 	options := newTestOptions(root)
-	options.ModuleConfig, options.Now, options.NewTimer = moduleConf, clock.Now, clock.NewTimer
+	options.HostConfig, options.Now, options.NewTimer = moduleConf, clock.Now, clock.NewTimer
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { done <- Run(ctx, options, nil, log.New(io.Discard, "", 0)) }()
@@ -1378,7 +1378,7 @@ func TestWorkerRetryStopsWhenAutoUpdateDisabled(t *testing.T) {
 	clock := newManualClock(time.Unix(1700000000, 0))
 	root, moduleConf := prepareWorkerFixture(t, server.URL, clock.Now())
 	options := newTestOptions(root)
-	options.ModuleConfig, options.Now, options.NewTimer = moduleConf, clock.Now, clock.NewTimer
+	options.HostConfig, options.Now, options.NewTimer = moduleConf, clock.Now, clock.NewTimer
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	done := make(chan error, 1)

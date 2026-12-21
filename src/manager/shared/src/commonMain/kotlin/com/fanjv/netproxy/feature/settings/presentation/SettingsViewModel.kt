@@ -9,8 +9,8 @@ import com.fanjv.netproxy.feature.settings.data.applyAutoStart
 import com.fanjv.netproxy.feature.settings.data.applyWifi
 import com.fanjv.netproxy.feature.settings.data.readAutoStart
 import com.fanjv.netproxy.feature.settings.data.readWifi
-import com.fanjv.netproxy.feature.settings.model.ModuleAutoStartConfig
-import com.fanjv.netproxy.feature.settings.model.ModuleWifiConfig
+import com.fanjv.netproxy.feature.settings.model.HostAutoStartConfig
+import com.fanjv.netproxy.feature.settings.model.HostWifiConfig
 import com.fanjv.netproxy.feature.settings.model.WifiPolicySettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
@@ -31,23 +31,19 @@ class SettingsViewModel(
 ) : ViewModel(scope) {
     private val mutableState = MutableStateFlow(SettingsUiState())
     val state = mutableState.asStateFlow()
-    private var wifiSnapshot: ModuleWifiConfig? = null
-    private var autoStartSnapshot: ModuleAutoStartConfig? = null
+    private var wifiSnapshot: HostWifiConfig? = null
+    private var autoStartSnapshot: HostAutoStartConfig? = null
     private val confirmedWifi get() = wifiSnapshot?.wifi ?: WifiPolicySettings()
     private var saveJob: Job? = null
     private var requestedWifi: WifiPolicySettings? = null
     private var refreshJob: Job? = null
 
-    fun setVisible(visible: Boolean) {
-        if (visible) refresh()
-    }
-
-    fun refresh() {
+    fun refresh(includeWifi: Boolean = true) {
         if (state.value.isLoading || state.value.isSaving || state.value.hasPendingWifi || state.value.requiresReload) return
         mutableState.value = state.value.copy(isLoading = true, error = "")
         refreshJob = viewModelScope.launch {
             try {
-                mutableState.value = readSettings()
+                mutableState.value = readSettings(includeWifi)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 mutableState.value = state.value.copy(isLoading = false, error = error.userMessage())
@@ -75,14 +71,14 @@ class SettingsViewModel(
         requestedWifi = state.value.wifi
         if (saveJob?.isActive == true) return
         mutableState.update { it.copy(isSavingWifi = true) }
-        saveJob = writes.launch("module/wifi", write = {
+        saveJob = writes.launch("netproxy/wifi", write = {
             try {
                 while (requestedWifi != null) {
                     val saved = requestedWifi!!
                     requestedWifi = null
                     if (saved == confirmedWifi) continue
                     val revision = repository.applyWifi(saved, checkNotNull(wifiSnapshot).revision)
-                    wifiSnapshot = ModuleWifiConfig(saved, revision)
+                    wifiSnapshot = HostWifiConfig(saved, revision)
                 }
             } finally {
                 mutableState.update { it.copy(isSavingWifi = false, hasPendingWifi = it.wifi != confirmedWifi) }
@@ -104,10 +100,10 @@ class SettingsViewModel(
         val previous = autoStartSnapshot ?: return
         if (value == previous.enabled) return
         mutableState.update { it.copy(isSavingAutoStart = true, error = "") }
-        writes.launch("module/auto_start", write = {
+        writes.launch("netproxy/auto_start", write = {
             try {
                 val revision = repository.applyAutoStart(value, previous.revision)
-                autoStartSnapshot = ModuleAutoStartConfig(value, revision)
+                autoStartSnapshot = HostAutoStartConfig(value, revision)
                 mutableState.update { it.copy(autoStartEnabled = value) }
             } finally {
                 mutableState.update { it.copy(isSavingAutoStart = false) }
@@ -118,17 +114,16 @@ class SettingsViewModel(
         })
     }
 
-    private suspend fun readSettings(): SettingsUiState {
-        val wifi = repository.readWifi()
+    private suspend fun readSettings(includeWifi: Boolean): SettingsUiState {
+        val wifi = if (includeWifi) repository.readWifi() else null
         val autoStart = repository.readAutoStart()
         currentCoroutineContext().ensureActive()
         wifiSnapshot = wifi
         autoStartSnapshot = autoStart
-        val settings = SettingsUiState(
+        return SettingsUiState(
             hasLoaded = true,
             autoStartEnabled = autoStart.enabled,
-            wifi = wifi.wifi
+            wifi = confirmedWifi
         )
-        return settings
     }
 }

@@ -26,7 +26,7 @@
 *.bat text eol=crlf
 
 # Native binaries and packed assets
-src/module/bin/sing-box -text
+src/packaging/android/bin/sing-box -text
 *.db -text
 *.dat -text
 *.srs -text

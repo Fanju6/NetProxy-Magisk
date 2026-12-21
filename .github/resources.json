@@ -2,7 +2,7 @@
   "raw": [
     {
       "name": "Ads_AWAvenue",
-      "path": "src/module/config/singbox/rules/remote/Ads_AWAvenue.json",
+      "path": "src/defaults/rules/remote/Ads_AWAvenue.json",
       "url": "https://raw.githubusercontent.com/TG-Twilight/AWAvenue-Ads-Rule/main/Filters/AWAvenue-Ads-Rule-Singbox.json",
       "repo": "TG-Twilight/AWAvenue-Ads-Rule",
       "ref": "main",
@@ -13,7 +13,7 @@
     },
     {
       "name": "geosite/category-ads-all",
-      "path": "src/module/config/singbox/rules/remote/geosite/category-ads-all.srs",
+      "path": "src/defaults/rules/remote/geosite/category-ads-all.srs",
       "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/category-ads-all.srs",
       "repo": "MetaCubeX/meta-rules-dat",
       "ref": "sing",
@@ -24,7 +24,7 @@
     },
     {
       "name": "geosite/apple-cn",
-      "path": "src/module/config/singbox/rules/remote/geosite/apple-cn.srs",
+      "path": "src/defaults/rules/remote/geosite/apple-cn.srs",
       "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/apple-cn.srs",
       "repo": "MetaCubeX/meta-rules-dat",
       "ref": "sing",
@@ -35,7 +35,7 @@
     },
     {
       "name": "geosite/category-ai-!cn",
-      "path": "src/module/config/singbox/rules/remote/geosite/category-ai-!cn.srs",
+      "path": "src/defaults/rules/remote/geosite/category-ai-!cn.srs",
       "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/category-ai-%21cn.srs",
       "repo": "MetaCubeX/meta-rules-dat",
       "ref": "sing",
@@ -46,7 +46,7 @@
     },
     {
       "name": "geosite/google",
-      "path": "src/module/config/singbox/rules/remote/geosite/google.srs",
+      "path": "src/defaults/rules/remote/geosite/google.srs",
       "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/google.srs",
       "repo": "MetaCubeX/meta-rules-dat",
       "ref": "sing",
@@ -57,7 +57,7 @@
     },
     {
       "name": "geosite/geolocation-!cn",
-      "path": "src/module/config/singbox/rules/remote/geosite/geolocation-!cn.srs",
+      "path": "src/defaults/rules/remote/geosite/geolocation-!cn.srs",
       "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/geolocation-%21cn.srs",
       "repo": "MetaCubeX/meta-rules-dat",
       "ref": "sing",
@@ -68,7 +68,7 @@
     },
     {
       "name": "geosite/cn",
-      "path": "src/module/config/singbox/rules/remote/geosite/cn.srs",
+      "path": "src/defaults/rules/remote/geosite/cn.srs",
       "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/cn.srs",
       "repo": "MetaCubeX/meta-rules-dat",
       "ref": "sing",
@@ -79,7 +79,7 @@
     },
     {
       "name": "geoip/cn",
-      "path": "src/module/config/singbox/rules/remote/geoip/cn.srs",
+      "path": "src/defaults/rules/remote/geoip/cn.srs",
       "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/cn.srs",
       "repo": "MetaCubeX/meta-rules-dat",
       "ref": "sing",
@@ -90,7 +90,7 @@
     },
     {
       "name": "geosite/bilibili",
-      "path": "src/module/config/singbox/rules/remote/geosite/bilibili.srs",
+      "path": "src/defaults/rules/remote/geosite/bilibili.srs",
       "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/bilibili.srs",
       "repo": "MetaCubeX/meta-rules-dat",
       "ref": "sing",
@@ -105,7 +105,7 @@
     "androidApi": 30
   },
   "singBox": {
-    "path": "src/module/bin/sing-box",
+    "path": "src/packaging/android/bin/sing-box",
     "repo": "reF1nd/sing-box",
     "tagPattern": "^v[0-9].*-reF1nd$",
     "currentVersion": "v1.15.0-beta.2-reF1nd",

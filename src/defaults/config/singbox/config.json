@@ -1,0 +1,104 @@
+{
+  "$schema": "https://raw.githubusercontent.com/reF1nd/sing-box/v1.15.0-beta.2-reF1nd/docs/schema.json",
+  "log": { "level": "warn", "timestamp": true },
+  "experimental": {
+    "cache_file": { "enabled": true, "path": "../../data/singbox/cache.db" },
+    "clash_api": { "external_controller": "127.0.0.1:9092", "secret": "NETPROXY" }
+  },
+  "services": [
+    {
+      "type": "api",
+      "listen": "127.0.0.1",
+      "listen_port": 9091,
+      "secret": "NETPROXY"
+    }
+  ],
+  "http_clients": [
+    { "tag": "s-download", "detour": "Proxy" }
+  ],
+  "dns": {
+    "servers": [
+      { "tag": "dns-proxy", "type": "group", "servers": ["cloudflare", "google"] },
+      { "tag": "dns-direct", "type": "group", "servers": ["ali", "tencent"] },
+      {
+        "type": "hosts",
+        "tag": "hosts",
+        "predefined": {
+          "doh.pub": ["120.53.53.53", "1.12.12.12"],
+          "cloudflare-dns.com": ["1.1.1.1", "1.0.0.1"],
+          "dns.google": ["8.8.8.8", "8.8.4.4"],
+          "dns.alidns.com": ["223.5.5.5", "223.6.6.6"]
+        }
+      },
+      { "tag": "cloudflare", "type": "https", "server": "cloudflare-dns.com", "domain_resolver": "hosts", "detour": "Proxy" },
+      { "tag": "google", "type": "https", "server": "dns.google", "domain_resolver": "hosts", "detour": "Proxy" },
+      { "tag": "ali", "type": "https", "server": "dns.alidns.com", "domain_resolver": "hosts" },
+      { "tag": "tencent", "type": "https", "server": "doh.pub", "domain_resolver": "hosts" }
+    ],
+    "rules": [
+      { "clash_mode": "Proxy", "action": "route", "server": "dns-proxy" },
+      { "clash_mode": "Direct", "action": "route", "server": "dns-direct" },
+      { "rule_set": "geosite/category-ads-all", "action": "reject", "no_drop": true },
+      { "rule_set": "geosite/bilibili", "action": "route", "server": "dns-direct" },
+      { "rule_set": ["geosite/category-ai-!cn", "geosite/google"], "action": "route", "server": "dns-proxy" },
+      { "rule_set": ["geosite/apple-cn", "geosite/cn"], "action": "route", "server": "dns-direct" }
+    ],
+    "final": "dns-proxy",
+    "optimistic": true,
+    "strategy": "prefer_ipv4"
+  },
+  "inbounds": [
+    { "type": "mixed", "tag": "mixed-in", "listen": "127.0.0.1", "listen_port": 7080 }
+  ],
+  "outbounds": [
+    {
+      "type": "selector",
+      "tag": "Proxy",
+      "outbounds": ["Auto", "block", "direct"],
+      "use_all_providers": true,
+      "default": "Auto",
+      "interrupt_exist_connections": true
+    },
+    { "type": "urltest", "tag": "Auto", "outbounds": ["block"], "use_all_providers": true },
+    { "type": "direct", "tag": "direct" },
+    { "type": "block", "tag": "block" }
+  ],
+  "route": {
+    "default_http_client": "s-download",
+    "default_domain_resolver": "dns-direct",
+    "rule_set": [
+      {
+        "type": "remote",
+        "tag": "Ads_AWAvenue",
+        "url": "https://raw.githubusercontent.com/TG-Twilight/AWAvenue-Ads-Rule/main/Filters/AWAvenue-Ads-Rule-Singbox.json",
+        "initial_path": "./rules/remote/Ads_AWAvenue.json"
+      },
+      {
+        "type": "remote",
+        "tag": [
+          "geosite/category-ads-all", "geosite/apple-cn", "geosite/category-ai-!cn", "geosite/google",
+          "geosite/geolocation-!cn", "geosite/cn", "geoip/cn", "geosite/bilibili"
+        ],
+        "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/{tag}.srs",
+        "initial_path": "./rules/remote/{tag}.srs"
+      }
+    ],
+    "rules": [
+      { "clash_mode": "Direct", "action": "route", "outbound": "direct" },
+      { "action": "sniff" },
+      { "type": "logical", "mode": "or", "rules": [{ "port": 53 }, { "protocol": "dns" }], "action": "hijack-dns" },
+      { "clash_mode": "Proxy", "action": "route", "outbound": "Proxy" },
+      { "rule_set": ["Ads_AWAvenue", "geosite/category-ads-all"], "action": "reject" },
+      { "rule_set": "geosite/bilibili", "action": "route", "outbound": "direct" },
+      { "rule_set": ["geosite/category-ai-!cn", "geosite/google"], "action": "route", "outbound": "Proxy" },
+      { "rule_set": ["geosite/apple-cn", "geosite/cn"], "action": "route", "outbound": "direct" },
+      { "rule_set": ["geosite/geolocation-!cn"], "action": "route", "outbound": "Proxy" },
+      { "action": "resolve", "match_only": true },
+      { "ip_is_private": true, "action": "route", "outbound": "direct" },
+      { "rule_set": "geoip/cn", "action": "route", "outbound": "direct" },
+      { "clash_mode": "Rule", "action": "route", "outbound": "Proxy" }
+    ],
+    "auto_detect_interface": true,
+    "final": "Proxy"
+  }
+}

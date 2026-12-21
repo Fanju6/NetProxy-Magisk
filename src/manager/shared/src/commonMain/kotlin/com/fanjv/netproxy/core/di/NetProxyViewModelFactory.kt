@@ -1,6 +1,6 @@
 package com.fanjv.netproxy.core.di
 
-import com.fanjv.netproxy.core.api.ModuleApiClient
+import com.fanjv.netproxy.core.api.NetProxyApiClient
 import com.fanjv.netproxy.core.config.ConfigRepository
 import com.fanjv.netproxy.core.config.ConfigurationWrites
 import com.fanjv.netproxy.core.module.ServiceRepository
@@ -31,7 +31,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 
 /** 每个连接会话共享仓库；由导航条目惰性创建并持有各自的 ViewModel。 */
 class NetProxyViewModelFactory(
-    api: ModuleApiClient,
+    api: NetProxyApiClient,
     scope: CoroutineScope,
     private val delays: PolicyDelayStore? = null,
     private val logs: ModuleLogRepository = ModuleLogRepository(api),
@@ -44,7 +44,6 @@ class NetProxyViewModelFactory(
     private val nodes = NodeRepository(api)
     private val subscriptions = SubscriptionRepository(api)
     private val policy = PolicyRepository(api, config)
-    private val inbound = InboundRepository(config, service)
     private val packages = AppPackageRepository(api)
 
     internal fun dashboard() = CatalogDashboardViewModel(service)
@@ -56,8 +55,9 @@ class NetProxyViewModelFactory(
     internal fun subscriptionEditor() = SubscriptionEditorViewModel(subscriptions)
     internal fun apps() = AppsViewModel(AppPolicyRepository(config), packages, writes = writes)
     internal fun settings() = SettingsViewModel(config, writes = writes)
-    internal fun inbound() = InboundViewModel(inbound, writes = writes)
+    private fun inboundRepository(tunOnly: Boolean) = InboundRepository(config, service, tunOnly)
+    internal fun inbound(tunOnly: Boolean) = InboundViewModel(inboundRepository(tunOnly), writes = writes)
     internal fun rules() = RoutingRulesViewModel(config, packages)
-    internal fun kernel() = SingBoxConfigViewModel(config, service, inbound)
+    internal fun kernel(tunOnly: Boolean) = SingBoxConfigViewModel(config, service, inboundRepository(tunOnly))
     internal fun logs() = LogsViewModel(logs)
 }

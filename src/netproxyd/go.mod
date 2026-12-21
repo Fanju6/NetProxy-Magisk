@@ -12,6 +12,7 @@ require (
 	github.com/sagernet/sing-box v1.15.0-beta.2-reF1nd
 	github.com/sagernet/sing-tun v0.9.7-0.20261217104837-1f4fbb5fdec8
 	golang.org/x/sys v0.50.0
+	golang.zx2c4.com/wireguard/windows v1.0.1
 	google.golang.org/protobuf v1.36.12
 	gopkg.in/yaml.v3 v3.0.1
 )
@@ -48,5 +49,4 @@ require (
 	golang.org/x/text v0.44.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
 	golang.org/x/tools v0.53.0 // indirect
-	golang.zx2c4.com/wireguard/windows v1.0.1 // indirect
 )

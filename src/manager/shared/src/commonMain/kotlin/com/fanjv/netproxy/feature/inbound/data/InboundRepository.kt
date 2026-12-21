@@ -33,18 +33,20 @@ fun ServiceStatusSnapshot.requiresBackendSwitch(backend: String): Boolean =
 
 class InboundRepository(
     private val config: ConfigRepository,
-    private val service: ServiceRepository
+    private val service: ServiceRepository,
+    private val tunOnly: Boolean = false,
 ) {
     suspend fun load(): InboundSnapshot {
-        val partitions = listOf("backend", "root_policy", "ebpf", "tun").associateWith {
+        val sections = if (tunOnly) listOf("tun") else listOf("backend", "root_policy", "ebpf", "tun")
+        val partitions = sections.associateWith {
             config.readSnapshot("inbound/$it")
         }
-        val backend = inboundJson.parseToJsonElement(partitions.getValue("backend").content)
+        val backend = if (tunOnly) "tun" else inboundJson.parseToJsonElement(partitions.getValue("backend").content)
             .jsonObject.textAt("backend")
         check(backend in setOf("ebpf", "tun"))
         val status = service.status()
         return withContext(Dispatchers.Default) {
-            InboundSnapshot(backend, partitions, status).also { check(it.rootPolicy in setOf("default", "include", "exclude")) }
+            InboundSnapshot(backend, partitions, status).also { if (!tunOnly) check(it.rootPolicy in setOf("default", "include", "exclude")) }
         }
     }
 

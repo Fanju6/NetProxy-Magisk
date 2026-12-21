@@ -36,7 +36,7 @@ class ModuleEventStreamTest {
 
     @Test fun removalAndBriefTabAbsenceDoNotReconnectOrShrinkTopics() = runTest {
         val transport = Streams()
-        val client = ModuleApiClient(transport, backgroundScope)
+        val client = NetProxyApiClient(transport, backgroundScope)
         val first = backgroundScope.launch { client.observe(setOf("status")).collect() }
         runCurrent()
         val second = backgroundScope.launch { client.observe(setOf("groups")).collect() }
@@ -63,7 +63,7 @@ class ModuleEventStreamTest {
 
     @Test fun realStopClearsUnionAndSnapshotBeforeTheNextForegroundSession() = runTest {
         val transport = Streams()
-        val client = ModuleApiClient(transport, backgroundScope)
+        val client = NetProxyApiClient(transport, backgroundScope)
         val received = mutableListOf<Result<Map<String, ModuleEventFrame>>>()
         val initial = backgroundScope.launch { client.observe(setOf("status", "groups")).collect { received += it } }
         runCurrent()
@@ -86,7 +86,7 @@ class ModuleEventStreamTest {
 
     @Test fun disconnectDropsOldFramesAndReconnectWaitsForCompleteSnapshot() = runTest {
         val transport = Streams()
-        val client = ModuleApiClient(transport, backgroundScope)
+        val client = NetProxyApiClient(transport, backgroundScope)
         val received = mutableListOf<Result<Map<String, ModuleEventFrame>>>()
         backgroundScope.launch { client.observe(setOf("status", "groups")).collect { received += it } }
         runCurrent()
@@ -111,7 +111,7 @@ class ModuleEventStreamTest {
 
     @Test fun trafficDoesNotReemitTheSameGroupFrame() = runTest {
         val transport = Streams()
-        val client = ModuleApiClient(transport, backgroundScope)
+        val client = NetProxyApiClient(transport, backgroundScope)
         val groups = mutableListOf<ModuleEventFrame>()
         backgroundScope.launch { client.observe(setOf("status", "traffic")).collect() }
         backgroundScope.launch { client.observe(setOf("groups")).collect { groups += it.getOrThrow().getValue("groups") } }
@@ -131,7 +131,7 @@ class ModuleEventStreamTest {
 
     @Test fun typedStreamSchemaFailureIsDeliveredToEveryConsumer() = runTest {
         val transport = Streams()
-        val repository = SubscriptionRepository(ModuleApiClient(transport, backgroundScope))
+        val repository = SubscriptionRepository(NetProxyApiClient(transport, backgroundScope))
         val errors = mutableListOf<Throwable>()
         repeat(2) {
             backgroundScope.launch { repository.observe().collect { errors += it.exceptionOrNull()!! } }
@@ -148,7 +148,7 @@ class ModuleEventStreamTest {
 
     @Test fun unavailableTrafficKeepsServiceStatusButIncompleteAvailableTrafficFails() = runTest {
         val transport = Streams()
-        val repository = ServiceRepository(ModuleApiClient(transport, backgroundScope))
+        val repository = ServiceRepository(NetProxyApiClient(transport, backgroundScope))
         val received = mutableListOf<Result<com.fanjv.netproxy.core.module.ServiceStatusSnapshot>>()
         backgroundScope.launch { repository.observe().collect { received += it } }
         runCurrent()

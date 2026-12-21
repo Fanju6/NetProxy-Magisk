@@ -32,12 +32,12 @@ build_binaries() {
     go test ./...
     go vet ./...
     CGO_ENABLED=0 go build -trimpath -buildvcs=false -pgo=auto \
-      -o "$HOST_BIN" ./cmd/netproxyd
+      -ldflags="-X main.target=android" -o "$HOST_BIN" ./cmd/netproxyd
     cc="$(node "$ROOT/.github/scripts/android-cc.mjs")"
     version="go$(awk '/^go / { sub(/\r$/, "", $2); print $2; exit }' go.mod)"
     GOTOOLCHAIN="$version" CC="$cc" CGO_ENABLED=1 GOOS=android GOARCH=arm64 go build \
       -trimpath -buildvcs=false -pgo=auto \
-      -ldflags="-s -w -buildid= -X github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/telemetry.ProjectToken=${POSTHOG_PROJECT_TOKEN:-} -X github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/telemetry.IngestionHost=${POSTHOG_HOST:-}" \
+      -ldflags="-s -w -buildid= -X main.version=v$(cat "$ROOT/VERSION") -X main.build=$(git rev-list --count HEAD) -X github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/telemetry.ProjectToken=${POSTHOG_PROJECT_TOKEN:-} -X github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/telemetry.IngestionHost=${POSTHOG_HOST:-}" \
       -o "$BUILD_DIR/netproxyd-android" \
       ./cmd/netproxyd
     info="$(go version -m "$BUILD_DIR/netproxyd-android")"

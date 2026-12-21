@@ -8,7 +8,7 @@ import (
 
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/catalog"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/contract"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/module"
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/host"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/provider"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/service"
 )
@@ -68,7 +68,7 @@ func (s *Server) addNode(ctx context.Context, r *http.Request) (contract.Result,
 	if err := input.decode(r); err != nil {
 		return contract.Result{}, err
 	}
-	data, err := module.NodeAppendContent(ctx, s.options, input.GroupID, []byte(input.Content), input.AllowInsecure)
+	data, err := host.NodeAppendContent(ctx, s.options, input.GroupID, []byte(input.Content), input.AllowInsecure)
 	return contract.Success("node.added", "节点已加入本地配置", data), err
 }
 
@@ -87,7 +87,7 @@ func (s *Server) editNode(ctx context.Context, r *http.Request) (contract.Result
 	if strings.TrimSpace(input.Content) == "" {
 		return contract.Result{}, invalid("节点内容不能为空")
 	}
-	data, err := module.NodeEditContent(ctx, s.options, group, tag, []byte(input.Content), input.AllowInsecure)
+	data, err := host.NodeEditContent(ctx, s.options, group, tag, []byte(input.Content), input.AllowInsecure)
 	return contract.Success("node.edited", "节点已更新", data), err
 }
 
@@ -99,7 +99,7 @@ func (s *Server) removeNode(ctx context.Context, r *http.Request) (contract.Resu
 	if err != nil {
 		return contract.Result{}, err
 	}
-	data, err := module.NodeRemove(ctx, s.options, group, tag)
+	data, err := host.NodeRemove(ctx, s.options, group, tag)
 	return contract.Success("node.removed", "节点已删除", data), err
 }
 
@@ -108,6 +108,6 @@ func (s *Server) importNodes(ctx context.Context, r *http.Request) (contract.Res
 	if err := input.decode(r); err != nil {
 		return contract.Result{}, err
 	}
-	data, err := module.NodeImportContent(ctx, s.options, input.GroupID, []byte(input.Content), input.AllowInsecure)
+	data, err := host.NodeImportContent(ctx, s.options, input.GroupID, []byte(input.Content), input.AllowInsecure)
 	return contract.Success("node.imported", "文件节点已加入本地配置", data), err
 }

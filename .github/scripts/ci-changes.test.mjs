@@ -6,16 +6,17 @@ const allChecks = { module: true, core: true, android: true, web: true, docs: tr
 const noChecks = { module: false, core: false, android: false, web: false, docs: false }
 
 for (const [enabled, paths] of [
+  ['module', ['src/packaging/windows/package.ps1', 'src/packaging/linux/package.sh', 'src/manager/shared/src/desktopMain/Main.kt']],
   ['module android', ['src/manager/android/src/main/MainActivity.kt']],
   ['module web', ['src/manager/web/build.gradle.kts', 'LICENSE', 'NOTICE']],
-  ['module android web', ['src/manager/shared/build.gradle.kts', 'src/manager/gradle/libs.versions.toml',
+  ['module android web', ['src/manager/shared/build.gradle.kts', 'src/manager/shared/src/skikoMain/Input.kt', 'src/manager/gradle/libs.versions.toml',
     'src/manager/android/src/main/assets/sing-box.schema.json', 'src/manager/android/src/main/res/drawable-nodpi/netproxy_icon_artwork.png']],
-  ['module core android', ['src/netproxyd/internal/module/app.go', 'src/netproxyd/android-platform/build.gradle.kts',
-    'src/module/config/singbox/config.json', 'src/module/config/singbox/inbound.json',
-    '.github/workflows/ci.yml', '.github/actions/build-module/action.yml', '.github/workflows/publish-kernelsu.yml']],
-  ['module core web', ['src/module/module.prop']],
+  ['module core android', ['src/netproxyd/internal/host/app.go', 'src/netproxyd/android-platform/build.gradle.kts',
+    'src/defaults/config/singbox/config.json', 'src/defaults/inbound/android.json',
+    '.github/workflows/ci.yml', '.github/workflows/build-windows.yml', '.github/workflows/build-linux.yml', '.github/actions/build-module/action.yml', '.github/workflows/publish-kernelsu.yml']],
+  ['module core web', ['VERSION']],
   ['module core android web', ['.github/actions/build-web/action.yml', '.github/actions/build-manager/action.yml']],
-  ['module core', ['src/module/customize.sh']],
+  ['module core', ['src/packaging/android/customize.sh']],
   ['core', ['tests/ci_verify.sh', 'module.yaml', '.github/kernelsu/README.md', '.github/kernelsu/icon.png',
     '.github/scripts/render-update-report.mjs', '.github/workflows/update-resources.yml', '.github/scripts/update-resources.test.mjs']],
   ['docs', ['docs/index.md', '.github/workflows/docs.yml']],
@@ -71,7 +72,7 @@ test('查询同分支上次成功的 push，跳过失败或取消的运行', () 
   assert.deepEqual(checksForEvent('push', base, 'b'.repeat(40), (command, args) => {
     assert.equal(command, 'git')
     assert.deepEqual(args, ['diff', '--name-only', '--no-renames', '-z', sha, 'b'.repeat(40), '--'])
-    return 'src/module/customize.sh\0src/manager/新 文件.kt\0'
+    return 'src/packaging/android/customize.sh\0src/manager/新 文件.kt\0'
   }), { ...allChecks, docs: false })
 })
 

@@ -2,22 +2,22 @@
 set -eu
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DAEMON="${1:-$ROOT/src/module/bin/netproxyd}"
+DAEMON="${1:-$ROOT/src/packaging/android/bin/netproxyd}"
 TMP_ROOT="$(mktemp -d)"
 trap 'rm -rf "$TMP_ROOT"' EXIT INT TERM
-export NETPROXY_DEV_ROOT="$TMP_ROOT/state"
+export NETPROXY_STATE_DIR="$TMP_ROOT/state"
 
-MODDIR="$ROOT/src/module"
+MODDIR="$ROOT/src/defaults"
 TEST_MODULE="$TMP_ROOT/module"
-MODULE_JSON="$TEST_MODULE/config/module.json"
+MODULE_JSON="$TEST_MODULE/config/netproxy.json"
 CATALOG_DIR="$TEST_MODULE/data/catalog"
 SINGBOX_DIR="$MODDIR/config/singbox"
 MIXED_INBOUND_FILE="$SINGBOX_DIR/config.json"
 SUBSCRIPTION_UPDATE_SOURCE="$ROOT/src/netproxyd/internal/subscription/update.go"
 
 mkdir -p "$TEST_MODULE/config/singbox" "$CATALOG_DIR/default" "$CATALOG_DIR/secondary" "$CATALOG_DIR/staging"
-cp "$MODDIR/config/module.json" "$MODULE_JSON"
-cp "$MODDIR/config/singbox/inbound.json" "$TEST_MODULE/config/singbox/inbound.json"
+cp "$MODDIR/config/netproxy.json" "$MODULE_JSON"
+cp "$MODDIR/inbound/android.json" "$TEST_MODULE/config/singbox/inbound.json"
 mkdir -p "$TEST_MODULE/config/singbox" "$TEST_MODULE/runtime"
 cp "$SINGBOX_DIR/config.json" "$TEST_MODULE/config/singbox/config.json"
 printf '%s\n' '{"inbounds":[],"providers":[],"outbounds":[]}' > "$TEST_MODULE/runtime/config.json"
@@ -31,16 +31,18 @@ printf '%s\n' '{"outbounds":[{"type":"socks","tag":"SOCKS","server":"example.com
 printf '%s\n' '{"outbounds":[{"type":"http","tag":"HTTP","server":"example.net","server_port":8080}]}' \
   > "$CATALOG_DIR/secondary/provider.json"
 
-export NETPROXY_MODULE_DIR="$TEST_MODULE"
+PORT="$(node -e 'const s = require("node:net").createServer().listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close() })')"
+(umask 077; printf '{"listen":"127.0.0.1:%s","secret":"test-local-only","allow_origins":[]}\n' "$PORT" > "$TEST_MODULE/config/api.json")
+export NETPROXY_HOME="$TEST_MODULE"
 "$DAEMON" &
 DAEMON_PID=$!
 export DAEMON_PID
 trap 'kill "$DAEMON_PID" 2>/dev/null || true; wait "$DAEMON_PID" || true; rm -rf "$TMP_ROOT"' EXIT INT TERM
 for i in $(seq 1 100); do
-  [ -s "$NETPROXY_DEV_ROOT/daemon.pid.ready" ] && break
+  [ -s "$NETPROXY_STATE_DIR/daemon.pid.ready" ] && break
   sleep 0.1
 done
-[ "$(cat "$NETPROXY_DEV_ROOT/daemon.pid.ready")" = "$DAEMON_PID" ]
+[ "$(cat "$NETPROXY_STATE_DIR/daemon.pid.ready")" = "$DAEMON_PID" ]
 if "$DAEMON" 2>/dev/null; then exit 1; fi
 if "$DAEMON" service status 2>/dev/null; then exit 1; fi
 
@@ -84,10 +86,10 @@ const documents = (await get('configs'));
 assert.deepEqual(documents.filter(item => item.category === 'inbound').map(item => item.id),
   ['inbound', 'inbound/backend', 'inbound/root_policy', 'inbound/app', 'inbound/ebpf', 'inbound/tun']);
 assert.equal(new Set(documents.map(item => item.id)).size, documents.length);
-const modulePath = join(moduleDir, 'config', 'module.json');
+const modulePath = join(moduleDir, 'config', 'netproxy.json');
 const moduleConfig = JSON.parse(readFileSync(modulePath, 'utf8'));
-const moduleTargets = ['module', 'module/wifi', 'module/auto_start'];
-for (const target of moduleTargets) {
+const hostTargets = ['netproxy', 'netproxy/wifi', 'netproxy/auto_start'];
+for (const target of hostTargets) {
   const read = (await get(`configs/${encodeURIComponent(target)}`,{}));
   assert.equal(read.target, target);
   assert.equal(read.revision, createHash('sha256').update(read.content).digest('hex'));
@@ -97,35 +99,35 @@ for (const target of moduleTargets) {
 const moduleRead = target => get(`configs/${encodeURIComponent(target)}`,{});
 const moduleWrite = (action,target,content,revision) =>
   request(action === 'apply' ? 'PUT' : 'POST', `configs/${encodeURIComponent(target)}${action === 'apply' ? '' : '/validate'}`, {}, {revision,content:JSON.stringify(content)});
-const full = (await moduleRead('module'));
-const appliedModule = (await moduleWrite('apply', 'module', moduleConfig, full.revision));
+const full = (await moduleRead('netproxy'));
+const appliedModule = (await moduleWrite('apply', 'netproxy', moduleConfig, full.revision));
 assert.equal(appliedModule.ok, true, appliedModule.message);
-assert.deepEqual(JSON.parse((await moduleRead('module')).content), moduleConfig);
-const wifi = (await moduleRead('module/wifi'));
-const autoStart = (await moduleRead('module/auto_start'));
+assert.deepEqual(JSON.parse((await moduleRead('netproxy')).content), moduleConfig);
+const wifi = (await moduleRead('netproxy/wifi'));
+const autoStart = (await moduleRead('netproxy/auto_start'));
 const nextWiFi = { ...moduleConfig.wifi, blacklist: [' Home, Wi-Fi ', 'Office'] };
-assert.equal((await moduleWrite('validate', 'module/wifi', { wifi: nextWiFi }, wifi.revision)).ok, true);
-assert.deepEqual(JSON.parse((await moduleRead('module/wifi')).content), { wifi: moduleConfig.wifi });
-const appliedWiFi = (await moduleWrite('apply', 'module/wifi', { wifi: nextWiFi }, wifi.revision));
+assert.equal((await moduleWrite('validate', 'netproxy/wifi', { wifi: nextWiFi }, wifi.revision)).ok, true);
+assert.deepEqual(JSON.parse((await moduleRead('netproxy/wifi')).content), { wifi: moduleConfig.wifi });
+const appliedWiFi = (await moduleWrite('apply', 'netproxy/wifi', { wifi: nextWiFi }, wifi.revision));
 assert.equal(appliedWiFi.ok, true, appliedWiFi.message);
-assert.equal(appliedWiFi.data.revision, (await moduleRead('module/wifi')).revision);
-assert.equal((await moduleRead('module/auto_start')).revision, autoStart.revision);
-const wifiRevision = (await moduleRead('module/wifi')).revision;
-const appliedAutoStart = (await moduleWrite('apply', 'module/auto_start', { auto_start: true }, autoStart.revision));
+assert.equal(appliedWiFi.data.revision, (await moduleRead('netproxy/wifi')).revision);
+assert.equal((await moduleRead('netproxy/auto_start')).revision, autoStart.revision);
+const wifiRevision = (await moduleRead('netproxy/wifi')).revision;
+const appliedAutoStart = (await moduleWrite('apply', 'netproxy/auto_start', { auto_start: true }, autoStart.revision));
 assert.equal(appliedAutoStart.ok, true, appliedAutoStart.message);
-assert.equal(appliedAutoStart.data.revision, (await moduleRead('module/auto_start')).revision);
-assert.equal((await moduleRead('module/wifi')).revision, wifiRevision);
-assert.deepEqual(JSON.parse((await moduleRead('module')).content), { ...moduleConfig, auto_start: true, wifi: nextWiFi });
+assert.equal(appliedAutoStart.data.revision, (await moduleRead('netproxy/auto_start')).revision);
+assert.equal((await moduleRead('netproxy/wifi')).revision, wifiRevision);
+assert.deepEqual(JSON.parse((await moduleRead('netproxy')).content), { ...moduleConfig, auto_start: true, wifi: nextWiFi });
 for (const action of ['apply', 'validate']) {
-  assert.equal((await moduleWrite(action, 'module/wifi', { wifi: moduleConfig.wifi }, wifi.revision)).code, 'config.conflict');
-  assert.equal((await moduleWrite(action, 'module/auto_start', { auto_start: false }, autoStart.revision)).code, 'config.conflict');
-  for (const target of moduleTargets.slice(1)) {
+  assert.equal((await moduleWrite(action, 'netproxy/wifi', { wifi: moduleConfig.wifi }, wifi.revision)).code, 'config.conflict');
+  assert.equal((await moduleWrite(action, 'netproxy/auto_start', { auto_start: false }, autoStart.revision)).code, 'config.conflict');
+  for (const target of hostTargets.slice(1)) {
     const revision = (await moduleRead(target)).revision;
     assert.equal((await moduleWrite(action, target, {}, revision)).ok, false);
     assert.equal((await moduleWrite(action, target, moduleConfig, revision)).ok, false);
   }
 }
-assert.deepEqual(JSON.parse((await moduleRead('module')).content), { ...moduleConfig, auto_start: true, wifi: nextWiFi });
+assert.deepEqual(JSON.parse((await moduleRead('netproxy')).content), { ...moduleConfig, auto_start: true, wifi: nextWiFi });
 const stopped = (await get('service'));
 assert.equal(stopped.pid, null);
 assert.equal(stopped.worker_pid, Number(process.env.DAEMON_PID));
@@ -171,8 +173,8 @@ NODE
 "$DAEMON" stop
 wait "$DAEMON_PID"
 trap 'rm -rf "$TMP_ROOT"' EXIT INT TERM
-[ ! -e "$NETPROXY_DEV_ROOT/daemon.pid" ]
-[ ! -e "$NETPROXY_DEV_ROOT/daemon.pid.ready" ]
+[ ! -e "$NETPROXY_STATE_DIR/daemon.pid" ]
+[ ! -e "$NETPROXY_STATE_DIR/daemon.pid.ready" ]
 
 
 grep -q '"external_controller": "127.0.0.1:9092"' "$SINGBOX_DIR/config.json"

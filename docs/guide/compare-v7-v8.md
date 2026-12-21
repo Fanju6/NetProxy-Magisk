@@ -53,7 +53,7 @@ Provider  网络状态  sing-box
               eBPF 入站数据面
 ```
 
-当前模块根目录的 Shell 只有 `src/module/service.sh`，它把模块 service 阶段交给 `netproxyctl __internal boot`。Shell 不再作为公共业务层，也不再解析 JSON 或拼接运行时配置。
+当时模块根目录的 Shell 只有 `src/module/service.sh`，它把模块 service 阶段交给 `netproxyctl __internal boot`。Shell 不再作为公共业务层，也不再解析 JSON 或拼接运行时配置。
 
 这不是简单的“把 Shell 改成 Go”：同时变化了事实源、服务边界、节点模型、运行时投影和客户端契约。
 

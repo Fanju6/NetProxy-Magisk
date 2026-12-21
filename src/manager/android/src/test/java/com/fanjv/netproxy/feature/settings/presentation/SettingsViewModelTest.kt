@@ -4,8 +4,8 @@ import com.fanjv.netproxy.core.api.*
 
 import com.fanjv.netproxy.core.config.*
 import com.fanjv.netproxy.core.config.ConfigRepository
-import com.fanjv.netproxy.feature.settings.model.ModuleAutoStartConfig
-import com.fanjv.netproxy.feature.settings.model.ModuleWifiConfig
+import com.fanjv.netproxy.feature.settings.model.HostAutoStartConfig
+import com.fanjv.netproxy.feature.settings.model.HostWifiConfig
 import com.fanjv.netproxy.feature.settings.model.WifiPolicySettings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -44,28 +44,28 @@ class SettingsViewModelTest {
         var beforeRead: suspend (String) -> Unit = {}
 
         fun viewModel(scope: CoroutineScope, writes: ConfigurationWrites = ConfigurationWrites(scope)): SettingsViewModel {
-            val client = ModuleApiClient(transport = TestApiTransport { args ->
+            val client = NetProxyApiClient(transport = TestApiTransport { args ->
                 calls += args
                 val target = args.target
-                assertTrue(target in setOf("module/wifi", "module/auto_start"))
+                assertTrue(target in setOf("netproxy/wifi", "netproxy/auto_start"))
                 val data = if (args.method == "GET") {
                     beforeRead(target)
-                    val content = if (target == "module/wifi") Json.encodeToString(ModuleWifiConfig(wifi))
-                        else Json.encodeToString(ModuleAutoStartConfig(autoStart))
-                    val revision = if (target == "module/wifi") "wifi-$wifiRevision" else "auto-$autoStartRevision"
+                    val content = if (target == "netproxy/wifi") Json.encodeToString(HostWifiConfig(wifi))
+                        else Json.encodeToString(HostAutoStartConfig(autoStart))
+                    val revision = if (target == "netproxy/wifi") "wifi-$wifiRevision" else "auto-$autoStartRevision"
                     JsonObject(mapOf("content" to JsonPrimitive(content), "revision" to JsonPrimitive(revision))).toString()
                 } else {
                     org.junit.Assert.assertTrue(args.path.startsWith("/configs/"))
                     before(target)
                     val content = args.text("content")
                     assertEquals(setOf(target.substringAfter('/')), Json.parseToJsonElement(content).jsonObject.keys)
-                    val revision = if (target == "module/wifi") {
+                    val revision = if (target == "netproxy/wifi") {
                         if (args.text("revision") != "wifi-$wifiRevision") throw ModuleApiException("config.conflict", "conflict")
-                        wifi = Json.decodeFromString<ModuleWifiConfig>(content).wifi
+                        wifi = Json.decodeFromString<HostWifiConfig>(content).wifi
                         "wifi-${++wifiRevision}"
                     } else {
                         if (args.text("revision") != "auto-$autoStartRevision") throw ModuleApiException("config.conflict", "conflict")
-                        autoStart = Json.decodeFromString<ModuleAutoStartConfig>(content).enabled
+                        autoStart = Json.decodeFromString<HostAutoStartConfig>(content).enabled
                         "auto-${++autoStartRevision}"
                     }
                     """{"revision":"$revision"}"""
@@ -85,6 +85,17 @@ class SettingsViewModelTest {
             state.first { !it.isSavingWifi }
         } while (state.value.hasPendingWifi && !state.value.requiresReload)
         !state.value.requiresReload && !state.value.hasPendingWifi
+    }
+
+    @Test fun autoStartDoesNotRequireWifi() = runBlocking {
+        val network = Network()
+        val vm = network.viewModel(this)
+        vm.refresh(includeWifi = false)
+        assertTrue(vm.loaded().autoStartEnabled)
+        assertEquals(listOf("netproxy/auto_start"), network.calls.map { it.target })
+        vm.setAutoStartEnabled(false)
+        vm.saved()
+        assertFalse(network.autoStart)
     }
 
     @Test fun wifiSwitchAndModeCanBeChangedIndependently() = runBlocking {
@@ -298,7 +309,7 @@ class SettingsViewModelTest {
             val wifiRelease = CompletableDeferred<Unit>()
             val autoRelease = CompletableDeferred<Unit>()
             network.before = { target ->
-                if (target == "module/wifi") {
+                if (target == "netproxy/wifi") {
                     wifiEntered.complete(Unit); withTimeout(5_000) { wifiRelease.await() }
                 } else {
                     autoEntered.complete(Unit); withTimeout(5_000) { autoRelease.await() }
@@ -368,7 +379,7 @@ class SettingsViewModelTest {
             pageScope.cancel()
             assertTrue(vm.state.value.isSavingAutoStart)
             release.complete(Unit)
-            withTimeout(5_000) { writes.await("module/wifi") }
+            withTimeout(5_000) { writes.await("netproxy/wifi") }
             vm.saved()
             assertEquals(listOf("save failed"), errors)
             assertEquals(listOf("draft"), vm.state.value.wifi.ssids)

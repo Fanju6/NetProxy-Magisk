@@ -18,7 +18,7 @@ import (
 
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/catalog"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/contract"
-	moduleapp "github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/module"
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/host"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/paths"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/service"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/serviceapi"
@@ -28,10 +28,10 @@ import (
 
 func BenchmarkEventIdentityGate(b *testing.B) {
 	server := resourceFixture(b)
-	if err := moduleapp.WriteServiceState(server.options.StateFile, "ready", 12, 1, 1, "", moduleapp.ServiceIdentity{Backend: "tun", StartedAtMillis: 1000}); err != nil {
+	if err := host.WriteServiceState(server.options.StateFile, "ready", 12, 1, 1, "", host.ServiceIdentity{Backend: "tun", StartedAtMillis: 1000}); err != nil {
 		b.Fatal(err)
 	}
-	state, err := moduleapp.ReadServiceState(server.options.StateFile)
+	state, err := host.ReadServiceState(server.options.StateFile)
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func BenchmarkEventGroupsBurst(b *testing.B) {
 			for len(client.messages) > 0 {
 				<-client.messages
 			}
-			if err := moduleapp.WriteServiceState(server.options.StateFile, "ready", 12, 1, 1, "", moduleapp.ServiceIdentity{Backend: "tun", StartedAtMillis: 1000}); err != nil {
+			if err := host.WriteServiceState(server.options.StateFile, "ready", 12, 1, 1, "", host.ServiceIdentity{Backend: "tun", StartedAtMillis: 1000}); err != nil {
 				b.Fatal(err)
 			}
 			state, err := h.readNative()
@@ -108,7 +108,7 @@ func BenchmarkEventGroupsBurst(b *testing.B) {
 func TestEventStateCacheRejectsReplacementWithSameMetadata(t *testing.T) {
 	server := resourceFixture(t)
 	path := server.options.StateFile
-	if err := moduleapp.WriteServiceState(path, "ready", 12, 1, 1, "", moduleapp.ServiceIdentity{Backend: "tun", StartedAtMillis: 1000}); err != nil {
+	if err := host.WriteServiceState(path, "ready", 12, 1, 1, "", host.ServiceIdentity{Backend: "tun", StartedAtMillis: 1000}); err != nil {
 		t.Fatal(err)
 	}
 	h := testHub(t)
@@ -152,16 +152,16 @@ func TestEventStateCacheRejectsReplacementWithSameMetadata(t *testing.T) {
 
 func TestEventStateCacheDoesNotBindOldReadToNewFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "service.json")
-	if err := moduleapp.WriteServiceState(path, "starting", 12, 1, 0, ""); err != nil {
+	if err := host.WriteServiceState(path, "starting", 12, 1, 0, ""); err != nil {
 		t.Fatal(err)
 	}
 	var cache eventStateCache
 	calls := 0
-	read := func(path string) (moduleapp.ServiceState, error) {
+	read := func(path string) (host.ServiceState, error) {
 		calls++
-		state, err := moduleapp.ReadServiceState(path)
+		state, err := host.ReadServiceState(path)
 		if err == nil && calls == 1 {
-			err = moduleapp.WriteServiceState(path, "stopped", 0, 0, 0, "")
+			err = host.WriteServiceState(path, "stopped", 0, 0, 0, "")
 		}
 		return state, err
 	}
@@ -178,7 +178,7 @@ func TestEventStateCacheDoesNotBindOldReadToNewFile(t *testing.T) {
 
 func TestEventStateCacheReadRaceWithIdenticalMetadata(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "service.json")
-	if err := moduleapp.WriteServiceState(path, "ready", 12, 1, 1, "", moduleapp.ServiceIdentity{Backend: "tun", StartedAtMillis: 1000}); err != nil {
+	if err := host.WriteServiceState(path, "ready", 12, 1, 1, "", host.ServiceIdentity{Backend: "tun", StartedAtMillis: 1000}); err != nil {
 		t.Fatal(err)
 	}
 	info, err := os.Stat(path)
@@ -186,8 +186,8 @@ func TestEventStateCacheReadRaceWithIdenticalMetadata(t *testing.T) {
 		t.Fatal(err)
 	}
 	var cache eventStateCache
-	_, err = cache.read(path, func(path string) (moduleapp.ServiceState, error) {
-		state, err := moduleapp.ReadServiceState(path)
+	_, err = cache.read(path, func(path string) (host.ServiceState, error) {
+		state, err := host.ReadServiceState(path)
 		if err != nil {
 			return state, err
 		}
@@ -209,7 +209,7 @@ func TestEventStateCacheReadRaceWithIdenticalMetadata(t *testing.T) {
 
 func TestEventStateCacheIsSharedAcrossConcurrentClients(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "service.json")
-	if err := moduleapp.WriteServiceState(path, "stopped", 0, 0, 0, ""); err != nil {
+	if err := host.WriteServiceState(path, "stopped", 0, 0, 0, ""); err != nil {
 		t.Fatal(err)
 	}
 	var cache eventStateCache
@@ -218,9 +218,9 @@ func TestEventStateCacheIsSharedAcrossConcurrentClients(t *testing.T) {
 	for range 8 {
 		tasks.Go(func() {
 			for range 20 {
-				state, err := cache.read(path, func(path string) (moduleapp.ServiceState, error) {
+				state, err := cache.read(path, func(path string) (host.ServiceState, error) {
 					reads.Add(1)
-					return moduleapp.ReadServiceState(path)
+					return host.ReadServiceState(path)
 				})
 				if err != nil || state.State != "stopped" {
 					t.Error("并发门禁读取失败", err)
@@ -249,7 +249,7 @@ func fixtureCoreFeed(t *testing.T, topics int) (*coreFeed, *eventSubscriber) {
 	for len(client.messages) > 0 {
 		<-client.messages
 	}
-	if err := moduleapp.WriteServiceState(h.server.options.StateFile, "ready", 12, 1, 1, "", moduleapp.ServiceIdentity{Backend: "tun", StartedAtMillis: 1000}); err != nil {
+	if err := host.WriteServiceState(h.server.options.StateFile, "ready", 12, 1, 1, "", host.ServiceIdentity{Backend: "tun", StartedAtMillis: 1000}); err != nil {
 		t.Fatal(err)
 	}
 	state, err := h.readNative()
@@ -277,10 +277,10 @@ func TestFeedDoesNotRefreshOnEveryFailedCalibration(t *testing.T) {
 	}))
 	defer api.Close()
 	options.ServiceAPI = apitest.Runtime(t, api.URL)
-	if err := moduleapp.WriteServiceState(options.StateFile, "ready", int64(pid), 1, 1, "", moduleapp.ServiceIdentity{Backend: "tun", StartedAtMillis: 2000}); err != nil {
+	if err := host.WriteServiceState(options.StateFile, "ready", int64(pid), 1, 1, "", host.ServiceIdentity{Backend: "tun", StartedAtMillis: 2000}); err != nil {
 		t.Fatal(err)
 	}
-	if !f.sync() || f.identity != 0 || !eventProcessMatches(path, int64(pid)) {
+	if !f.sync() || f.identity != 0 || !service.MatchesProcess(path, pid) {
 		t.Fatal("未进入等待校准状态")
 	}
 	for range 10 {
@@ -291,12 +291,33 @@ func TestFeedDoesNotRefreshOnEveryFailedCalibration(t *testing.T) {
 	if got := calls.Load(); got != 11 {
 		t.Fatalf("校准请求次数=%d，期望 11", got)
 	}
-	if err := moduleapp.WriteServiceState(options.StateFile, "stopped", 0, 0, 0, ""); err != nil {
+	if err := host.WriteServiceState(options.StateFile, "stopped", 0, 0, 0, ""); err != nil {
 		t.Fatal(err)
 	}
 	if !f.sync() {
 		t.Fatal("遗漏停服变更")
 	}
+}
+
+func TestFeedReportsRecordedCoreExitWithoutBelievingReadyFile(t *testing.T) {
+	f, client := fixtureCoreFeed(t, topicStatus)
+	options := f.h.server.options
+	if err := host.WriteServiceState(options.StateFile, "ready", int64(os.Getpid()), 1, 1, "",
+		host.ServiceIdentity{Backend: "tun", StartedAtMillis: 1000}); err != nil {
+		t.Fatal(err)
+	}
+	f.sync()
+	f.refresh(topicStatus)
+	for len(client.messages) > 0 {
+		event := <-client.messages
+		if event.name == "status" {
+			if f.status.State != "failed" || f.status.PID != nil || f.status.Error == "" || f.identity != 0 {
+				t.Fatalf("不应把宿主 PID 当作核心: %+v, identity=%d", f.status, f.identity)
+			}
+			return
+		}
+	}
+	t.Fatal("未发布状态")
 }
 
 func TestConfiguredChangePublishesEvenWhenCoreMembersAreUnchanged(t *testing.T) {
@@ -414,7 +435,7 @@ func TestCoreGroupWindowCannotPublishAfterStateReplacement(t *testing.T) {
 	f, client := fixtureCoreFeed(t, topicGroups)
 	groups := []serviceapi.Group{{Tag: "stale", Selected: "old-node"}}
 	f.consume(coreEvent{generation: f.generation, groups: &groups})
-	if err := moduleapp.WriteServiceState(f.h.server.options.StateFile, "ready", 12, 1, 1, "", moduleapp.ServiceIdentity{Backend: "tun", StartedAtMillis: 2000}); err != nil {
+	if err := host.WriteServiceState(f.h.server.options.StateFile, "ready", 12, 1, 1, "", host.ServiceIdentity{Backend: "tun", StartedAtMillis: 2000}); err != nil {
 		t.Fatal(err)
 	}
 	f.flushGroups()
@@ -508,7 +529,7 @@ func TestCoreModeEventsUpdateStatusWithoutGroupsOrRPC(t *testing.T) {
 	if len(client.messages) != 0 {
 		t.Fatal("旧 generation 模式帧越过门禁")
 	}
-	if err := moduleapp.WriteServiceState(f.h.server.options.StateFile, "ready", 12, 1, 1, "", moduleapp.ServiceIdentity{Backend: "tun", StartedAtMillis: 2000}); err != nil {
+	if err := host.WriteServiceState(f.h.server.options.StateFile, "ready", 12, 1, 1, "", host.ServiceIdentity{Backend: "tun", StartedAtMillis: 2000}); err != nil {
 		t.Fatal(err)
 	}
 	f.consume(coreEvent{generation: f.generation, mode: &old})
@@ -632,10 +653,10 @@ func TestQueuedRuntimeEventsCannotEscapeIdentityGate(t *testing.T) {
 	server := resourceFixture(t)
 	h := testHub(t)
 	h.server = server
-	if err := moduleapp.WriteServiceState(server.options.StateFile, "starting", 12, 1, 0, ""); err != nil {
+	if err := host.WriteServiceState(server.options.StateFile, "starting", 12, 1, 0, ""); err != nil {
 		t.Fatal(err)
 	}
-	state, err := moduleapp.ReadServiceState(server.options.StateFile)
+	state, err := host.ReadServiceState(server.options.StateFile)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -645,7 +666,7 @@ func TestQueuedRuntimeEventsCannotEscapeIdentityGate(t *testing.T) {
 	if !h.validEvent(event) {
 		t.Fatal("相同身份被拒绝")
 	}
-	if err := moduleapp.WriteServiceState(server.options.StateFile, "stopped", 0, 0, 0, ""); err != nil {
+	if err := host.WriteServiceState(server.options.StateFile, "stopped", 0, 0, 0, ""); err != nil {
 		t.Fatal(err)
 	}
 	if h.validEvent(event) {
@@ -669,7 +690,7 @@ func TestFileEventsOnlyRefreshAffectedTopics(t *testing.T) {
 		op     fsnotify.Op
 		topics int
 	}{
-		{options.ModuleConfig, fsnotify.Write, topicStatus},
+		{options.HostConfig, fsnotify.Write, topicStatus},
 		{options.StateFile, fsnotify.Create, topicStatus | topicGroups},
 		{options.InboundConfig, fsnotify.Write, topicStatus},
 		{paths.SingBoxConfig(options.SingBoxDir), fsnotify.Rename, topicStatus | topicGroups},
@@ -679,9 +700,9 @@ func TestFileEventsOnlyRefreshAffectedTopics(t *testing.T) {
 		{filepath.Join(options.CatalogRoot, "default", "meta.json"), fsnotify.Write, topicGroups | topicSubscriptions},
 		{filepath.Join(options.CatalogRoot, "staging", "provider.json"), fsnotify.Write, 0},
 		{filepath.Join(options.ProgressDir, "subscription-test.progress.json"), fsnotify.Write, topicSubscriptions},
-		{options.ModuleConfig + ".lock", fsnotify.Create, 0},
-		{filepath.Join(filepath.Dir(options.ModuleConfig), ".candidate"), fsnotify.Create, 0},
-		{options.ModuleConfig, fsnotify.Chmod, 0},
+		{options.HostConfig + ".lock", fsnotify.Create, 0},
+		{filepath.Join(filepath.Dir(options.HostConfig), ".candidate"), fsnotify.Create, 0},
+		{options.HostConfig, fsnotify.Chmod, 0},
 		{filepath.Join(options.LogDir, "core.log"), fsnotify.Write, 0},
 	} {
 		if got := h.changedTopics(fsnotify.Event{Name: test.path, Op: test.op}); got != test.topics {

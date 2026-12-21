@@ -1,12 +1,12 @@
-# module.json
+# netproxy.json
 
-`module.json` 是模块设置的唯一持久文件，位于：
+`netproxy.json` 是宿主设置的持久文件，位于：
 
 ```text
-/data/adb/modules/netproxy/config/module.json
+/data/adb/netproxy/config/netproxy.json
 ```
 
-它保存模块级启动、节点选择和 Wi-Fi 自动策略。推荐通过 Android 管理器或配置命令修改。默认出站模式位于 [sing-box 主配置](./singbox#出站模式)。
+Windows 对应 `%ProgramData%\NetProxy\config\netproxy.json`，Linux 对应 `/var/lib/netproxy/config/netproxy.json`。三端均支持开机自启，Wi-Fi 策略仅限 Android。默认出站模式位于 [sing-box 主配置](./singbox#出站模式)。
 
 默认内容：
 
@@ -27,7 +27,7 @@
 
 ### `auto_start`
 
-开机是否自动启动服务：`true` 启用，`false` 禁用。默认值为 `false`。只影响下次开机，单独保存不会启动、停止或重载当前服务。
+开机是否自动启动服务：`true` 启用，`false` 禁用。默认值为 `false`。桌面系统后台由操作系统管理，此开关决定后台启动时是否同时启动代理内核。单独保存不会启动、停止或重载当前内核。
 
 ### 节点选择
 
@@ -49,10 +49,8 @@ Wi-Fi 自动策略只改变运行时实际模式和 DNS 接管参数，不覆盖
 
 ## 修改与检查
 
-`config read/apply/validate module` 读取或替换整份 JSON。只修改 Wi-Fi 或开机自启时，使用 `module/wifi` 或 `module/auto_start`，候选内容分别为 `{"wifi": {...}}` 与 `{"auto_start": true}`。分区必需，不能用 `{}` 删除或携带其他顶层字段。没有 `module/selection` 目标；原生策略组的运行时选择使用 `policy select`。
+通过 `/api/v1/configs/netproxy` 读取或替换整份 JSON。只修改 Wi-Fi 或开机自启时，使用 `netproxy/wifi` 或 `netproxy/auto_start`，候选内容分别为 `{"wifi": {...}}` 与 `{"auto_start": true}`。分区必需，不能用 `{}` 删除或携带其他顶层字段。原生策略组的运行时选择使用策略组 API。
 
-`config read` 返回 `content` 和 `revision`。两个模块分区各自使用独立 revision；保存时在同一个 `module.json.lock` 内合并最新文件，保留其他分区。同分区冲突返回 `config.conflict`，需要重新读取，不能借用新 revision 重试旧草稿。
+配置 API 返回 `content` 和 `revision`。两个模块分区各自使用独立 revision；保存时在同一个 `netproxy.json.lock` 内合并最新文件，保留其他分区。同分区冲突返回 `config.conflict`，需要重新读取，不能借用新 revision 重试旧草稿。
 
-节点和订阅不保存在 `module.json`，而是在 `data/catalog/` 中维护。选择状态只保存分组 ID 和节点 tag，不要把节点文件路径或 UID 写入该文件。
-
-旧格式升级只能选择 **仅保留节点与订阅** 或 **全新安装**，不迁移、不读取旧格式。保留全数据要求当前 `module.json`、入站、主配置与 Catalog 完整；缺失或损坏时明确失败，不回退默认配置。
+节点和订阅不保存在 `netproxy.json`，而是在 `data/catalog/` 中维护。

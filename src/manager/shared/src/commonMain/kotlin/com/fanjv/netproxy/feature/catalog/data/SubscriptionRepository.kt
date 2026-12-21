@@ -1,11 +1,11 @@
 package com.fanjv.netproxy.feature.catalog.data
 
-import com.fanjv.netproxy.core.api.ModuleApiClient
+import com.fanjv.netproxy.core.api.NetProxyApiClient
 import com.fanjv.netproxy.feature.catalog.model.*
 import kotlinx.serialization.json.*
 import kotlinx.coroutines.flow.map
 
-class SubscriptionRepository(private val client: ModuleApiClient) {
+class SubscriptionRepository(private val client: NetProxyApiClient) {
     suspend fun list(): List<CatalogGroupSummary> = client.read("/catalog/groups")
     fun observe() = client.observe(setOf("subscriptions")).map { result -> result.mapCatching { events ->
         events.getValue("subscriptions").decode<List<CatalogGroupSummary>>()

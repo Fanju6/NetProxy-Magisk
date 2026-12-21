@@ -1,6 +1,6 @@
 package com.fanjv.netproxy.feature.proxy.data
 
-import com.fanjv.netproxy.core.api.ModuleApiClient
+import com.fanjv.netproxy.core.api.NetProxyApiClient
 import com.fanjv.netproxy.feature.catalog.model.CatalogGroupSummary
 import com.fanjv.netproxy.core.config.ConfigRepository
 import com.fanjv.netproxy.core.config.parsePolicySection
@@ -82,7 +82,7 @@ fun PolicySnapshot.withRuntime(
 }
 
 class PolicyRepository(
-    private val client: ModuleApiClient,
+    private val client: NetProxyApiClient,
     private val config: ConfigRepository = ConfigRepository(client),
 ) {
     suspend fun openEditor(tag: String?): PolicyGroupDocument = groupDocument(tag, null)

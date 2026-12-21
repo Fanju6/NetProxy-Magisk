@@ -1,0 +1,42 @@
+name: Linux x64 管理器
+
+on:
+  workflow_call:
+    inputs:
+      upload:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: src/netproxyd/go.mod
+          cache-dependency-path: src/netproxyd/go.sum
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v5
+      - name: 构建并验证 Linux 安装包
+        run: bash src/packaging/linux/package.sh linux-package
+      - uses: actions/upload-artifact@v7
+        if: inputs.upload
+        with:
+          name: linux-package
+          path: linux-package/*.deb
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+          overwrite: true

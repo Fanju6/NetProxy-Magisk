@@ -8,18 +8,18 @@
 - 保留用户已有的未提交改动。不要用 `git reset --hard`、破坏性 checkout 或批量清理来整理工作区。
 - 不提交订阅地址、节点凭据、UUID、密钥、HWID、自定义 Header、签名材料、设备日志或 `local.properties`。
 - 日志、历史和诊断包必须复用统一脱敏逻辑；诊断包内需要脱敏的 JSON 损坏时省略原文并注明原因，不能泄露无法识别的名单或凭据。修复问题时使用匿名 fixture，不把用户提供的真实链接写入测试。
-- 不手工修改 `src/module/bin/` 下的 `netproxyd`、`sing-box`，也不手工修改 WebUI 构建目录或工作流生成的版本号。更新二进制和资源时使用对应构建/更新流程并核对来源。
+- 不手工修改 `src/packaging/android/bin/` 下的 `netproxyd`、`sing-box`，也不手工修改 WebUI 构建目录或工作流生成的版本号。更新二进制和资源时使用对应构建/更新流程并核对来源。
 - 删除用户数据、付款、对外发布、不可逆操作及改变真实网络状态需明确授权。使用真机前区分只读检查与安装、启停、重载、改配置等有副作用的操作。
 
 ## 项目边界
 
-- `src/module/`：Magisk、KernelSU 与 APatch 模块，包含生命周期脚本、`netproxyd`、sing-box 配置、资源和打包内容。
-- `src/netproxyd/`：模块专用 Go 组件，负责节点转换、Provider、订阅、配置、eBPF 运行时、Service API 与唯一允许的后台 Worker。
+- `src/packaging/android/`：Magisk、KernelSU 与 APatch 模块，仅负责 Android 分发。`src/packaging/windows/` 负责 MSI，`src/defaults/` 是共用的默认配置、分组与规则。
+- `src/netproxyd/`：跨平台 Go 宿主，负责节点转换、Provider、订阅、配置、eBPF 运行时、Service API 与唯一允许的后台 Worker。
 - `src/netproxyd/android-platform/`：随模块打包的 Android DEX 源码，由 `netproxyd` 按需调用，不打入管理器 APK。
-- `src/manager/`：Android 与 Web 管理器的 Gradle 工程。共享界面、业务与编辑器位于 `shared/`，平台入口位于 `android/` 和 `web/`。
+- `src/manager/`：Android、Windows 与 Web 管理器的 Gradle 工程。共享界面、业务与编辑器位于 `shared/`，平台入口位于 `android/`、`desktop/` 和 `web/`。
 - `docs/`：VitePress 用户文档；`tests/`：Shell 契约与运行时回归测试。
 
-`src/module/` 与设备上的 `/data/adb/modules/netproxy/` 1:1 对应，改脚本即改部署布局。
+Android 安装目录是 `/data/adb/modules/netproxy/`，持久目录是 `/data/adb/netproxy/`。程序更新不能覆盖用户数据。
 
 透明代理入站可选择 eBPF 或 Root TUN + auto_redirect，每次只运行一个受管入站；Catalog 是节点与订阅的持久事实源。
 
@@ -40,7 +40,7 @@
 
 ## 跨组件约束
 
-- `netproxyd` 是模块唯一 Go 宿主，仅提供启动、`stop` 和 `check`；业务通过 HTTP API 调用。布局由 `internal/paths.Layout` 推导，临时工作区使用模块 `tmp/`，原子写入使用目标同目录，不能将事务或锁作为缓存清理。
+- `netproxyd` 是模块唯一 Go 宿主，仅提供启动、`stop` 和 `check`；业务通过 HTTP API 调用。布局由 `internal/paths.Layout` 推导，临时工作区使用数据目录 `tmp/`，原子写入使用目标同目录，不能将事务或锁作为缓存清理。
 - 机器接口固定使用 `schema=1` JSON。stdout 只能包含结果 JSON，日志与诊断写 stderr；字段、错误码或状态语义变化必须同步检查 Shell、Go、Android、WebUI 和测试。
 - Android 与第三方客户端均通过 HTTP API 使用 Bearer，模块不交付凭据。默认监听回环，并按配置校验 Host、Origin 和 Bearer；LAN、CORS、Private Network Access 和远程鉴权变化须单独评审。
 - 客户端区分持久配置和实时状态。SSE 按核心实例隔离，重连等完整快照。结果未知时核对，不自动重发写入。
@@ -57,7 +57,7 @@
 
 改动后执行 `git diff --check`，按影响范围选择[本地验证](CONTRIBUTING.md#本地验证)。修复缺陷优先覆盖真实触发条件；修改协议或解析器补匿名 fixture/golden。更换内核验证转换、Provider 和 Service API。不能执行的检查说明原因及剩余风险。
 
-Host CLI 测试同时用 `NETPROXY_MODULE_DIR` 与 `NETPROXY_DEV_ROOT` 隔离持久目录和瞬态状态，避免写入系统 `/dev/netproxy` 或共享其他测试的服务锁；未设置后者时设备状态目录仍固定为 `/dev/netproxy`。
+Host CLI 测试同时用 `NETPROXY_HOME` 与 `NETPROXY_STATE_DIR` 隔离持久目录和瞬态状态，避免写入系统 `/dev/netproxy` 或共享其他测试的服务锁；未设置后者时设备状态目录仍固定为 `/dev/netproxy`。
 
 Android Root、开机启动、模块命令、快捷设置磁贴、eBPF、热点、多用户与应用分身、跨分组切换和 Navigation 动画必须在真机验证。UI 改动检查窄屏、深色模式、加载/空/失败状态，并提供截图或录屏。
 
@@ -96,5 +96,5 @@ Android Root、开机启动、模块命令、快捷设置磁贴、eBPF、热点�
 
 ## 版本与发布
 
-- `src/module/module.prop` 中只有 `version=` 由人手动维护；`versionCode` 由 CI 按提交数写入，手改会在下次构建被覆盖。
-- CI 打包的是 `src/module/` 的内容而非目录本身，模块 zip 根目录直接是 `module.prop`。新增顶层文件时确认它应当出现在模块根目录。
+- 根目录 `VERSION` 是唯一版本源。构建时生成模块 version 和 versionCode，不手改模板版本号。
+- CI 打包的是 `src/packaging/android/` 的内容而非目录本身，模块 zip 根目录直接是 `module.prop`。新增顶层文件时确认它应当出现在模块根目录。

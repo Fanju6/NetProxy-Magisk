@@ -1,15 +1,16 @@
 package com.fanjv.netproxy.navigation
 
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.GridView
+import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
+import top.yukonga.miuix.kmp.icon.symbol.CloudFill
+import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import androidx.compose.animation.core.EaseInOut
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CloudSync
-import androidx.compose.material.icons.rounded.Dashboard
-import androidx.compose.material.icons.rounded.Router
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
@@ -123,8 +124,8 @@ enum class AppDestination(
     val labelRes: StringResource,
     val icon: ImageVector,
 ) {
-    Dashboard(Res.string.dashboard, Icons.Rounded.Dashboard),
-    Nodes(Res.string.proxies, Icons.Rounded.Router),
-    Subscriptions(Res.string.resources, Icons.Rounded.CloudSync),
-    Settings(Res.string.settings, Icons.Rounded.Settings),
+    Dashboard(Res.string.dashboard, MiuixIcons.Symbol.GridView.toImageVector()),
+    Nodes(Res.string.proxies, MiuixIcons.Symbol.GlobalVpn.toImageVector()),
+    Subscriptions(Res.string.resources, MiuixIcons.Symbol.CloudFill.toImageVector()),
+    Settings(Res.string.settings, MiuixIcons.Symbol.Settings.toImageVector()),
 }

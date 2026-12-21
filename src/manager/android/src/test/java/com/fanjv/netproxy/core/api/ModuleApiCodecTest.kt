@@ -22,7 +22,7 @@ class ModuleApiCodecTest {
     internal data class Payload(val value: Int)
 
     @Test fun typedReadDecodesTheResponseStreamDirectly() = runBlocking {
-        val client = ModuleApiClient(TestApiTransport { apiSuccess("""{"value":42,"future":true}""") })
+        val client = NetProxyApiClient(TestApiTransport { apiSuccess("""{"value":42,"future":true}""") })
         assertEquals(Payload(42), client.read<Payload>("/fixture"))
     }
 

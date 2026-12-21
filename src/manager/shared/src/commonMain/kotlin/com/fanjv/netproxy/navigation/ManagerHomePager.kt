@@ -9,7 +9,6 @@ import com.fanjv.netproxy.core.ui.component.LocalManagerWindow
 import com.fanjv.netproxy.core.ui.component.ManagerNavigationBar
 import com.fanjv.netproxy.core.ui.component.ManagerReadablePane
 import com.fanjv.netproxy.core.ui.component.ManagerWindow
-import com.fanjv.netproxy.core.ui.component.chromeIcon
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.NavigationItem
@@ -49,7 +48,7 @@ internal fun ManagerHomeScaffold(
     Scaffold(bottomBar = {
         if (compact) {
             val items = destinations.map { NavigationItem(stringResource(it.labelRes), it.icon) }
-            ManagerNavigationBar(items, selected, onSelect, backdrop, Modifier, ::chromeIcon)
+            ManagerNavigationBar(items, selected, onSelect, backdrop, Modifier)
         }
     }) { insets ->
         val contentModifier = Modifier.fillMaxSize().then(if (backdrop == null) Modifier else Modifier.layerBackdrop(backdrop))

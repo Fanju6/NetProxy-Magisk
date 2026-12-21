@@ -17,7 +17,7 @@
 
 ## 配置项
 
-Wi-Fi 策略保存在 `config/module.json` 的 `wifi` 对象。`module/wifi` 分区使用以下候选格式：
+Wi-Fi 策略保存在 `config/netproxy.json` 的 `wifi` 对象。`netproxy/wifi` 分区使用以下候选格式：
 
 ```json
 {
@@ -37,9 +37,7 @@ Wi-Fi 策略保存在 `config/module.json` 的 `wifi` 对象。`module/wifi` 分
 - `wifi.proxy_on_non_wifi=true` 使用默认模式，`false` 使用 Direct；自动切换关闭时不应用此项。
 - 默认模式来自主配置 `experimental.clash_api.default_mode`，网络策略不会覆盖它。
 
-保存使用读取 `module/wifi` 时的独立 revision，只替换 `wifi`，保留最新节点选择与开机自启。候选不能用 `{}` 删除分区，也不能包含 `selection` 或 `auto_start`。读取与应用示例见 [模块设置](/config/module#修改与检查)。
-
-旧格式升级只能选择 **仅保留节点与订阅** 或 **全新安装**，不迁移旧配置。
+保存使用读取 `netproxy/wifi` 时的独立 revision，只替换 `wifi`，保留最新节点选择与开机自启。候选不能用 `{}` 删除分区，也不能包含 `selection` 或 `auto_start`。读取与应用示例见 [模块设置](/config/module#修改与检查)。
 
 ## DNS 与运行时
 

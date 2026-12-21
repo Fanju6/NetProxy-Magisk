@@ -10,12 +10,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.fanjv.netproxy.core.module.ModuleAvailability
+import com.fanjv.netproxy.core.module.HostAvailability
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-val LocalModuleAvailability = staticCompositionLocalOf<ModuleAvailability?> { null }
+val LocalHostAvailability = staticCompositionLocalOf<HostAvailability?> { null }
 
 @Composable
 fun ContentStatus(

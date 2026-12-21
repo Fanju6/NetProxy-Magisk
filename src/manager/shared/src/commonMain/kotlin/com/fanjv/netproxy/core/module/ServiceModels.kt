@@ -4,20 +4,40 @@ import com.fanjv.netproxy.core.api.ModuleApiException
 import com.fanjv.netproxy.core.api.ModuleApiResponse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-enum class ModuleConnectionState { READY, UNAVAILABLE, UNAUTHORIZED }
+enum class ApiConnectionState { READY, UNAVAILABLE, UNAUTHORIZED }
 
-data class ModuleAvailability(val state: ModuleConnectionState, val deviceIpv4: String? = null) {
-    val available: Boolean get() = state == ModuleConnectionState.READY
+@Serializable
+data class HostCapabilities(
+    @SerialName("inbound_backends") val inboundBackends: List<String> = emptyList(),
+    @SerialName("app_proxy") val appProxy: Boolean = false,
+    @SerialName("network_matching") val networkMatching: Boolean = false,
+    @SerialName("auto_start") val autoStart: Boolean = false,
+    @SerialName("tun_auto_redirect") val tunAutoRedirect: Boolean = false,
+) {
+    val tunOnly get() = inboundBackends.singleOrNull() == "tun"
+}
+
+data class HostAvailability(
+    val state: ApiConnectionState,
+    val deviceIpv4: String? = null,
+    val capabilities: HostCapabilities = HostCapabilities(),
+) {
+    val available: Boolean get() = state == ApiConnectionState.READY
 
     companion object {
-        fun fromInfo(info: ModuleApiResponse): ModuleAvailability {
-            if (info.code != "api.info") throw ModuleApiException("api.invalid_response", "模块未返回有效信息")
-            val address = ((info.data as? JsonObject)?.get("device_ipv4") as? JsonPrimitive)
-                ?.takeIf { it.isString }?.content
-            return ModuleAvailability(ModuleConnectionState.READY, address)
+        private val json = Json { ignoreUnknownKeys = true }
+
+        fun fromInfo(info: ModuleApiResponse): HostAvailability {
+            if (info.code != "api.info") throw ModuleApiException("api.invalid_response", "宿主未返回有效信息")
+            val data = info.data as? JsonObject
+            val ip = (data?.get("device_ipv4") as? JsonPrimitive)?.takeIf { it.isString }?.content
+            val caps = (data?.get("capabilities") as? JsonObject)?.let { json.decodeFromJsonElement<HostCapabilities>(it) }
+            return HostAvailability(ApiConnectionState.READY, ip, caps ?: HostCapabilities())
         }
     }
 }

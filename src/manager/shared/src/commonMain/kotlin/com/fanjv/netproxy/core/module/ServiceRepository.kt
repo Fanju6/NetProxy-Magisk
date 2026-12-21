@@ -1,6 +1,6 @@
 package com.fanjv.netproxy.core.module
 
-import com.fanjv.netproxy.core.api.ModuleApiClient
+import com.fanjv.netproxy.core.api.NetProxyApiClient
 import com.fanjv.netproxy.core.api.ModuleApiException
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -11,7 +11,7 @@ import kotlinx.serialization.Serializable
 
 /** 代理服务生命周期、模式与运行状态的数据入口。 */
 class ServiceRepository(
-    private val client: ModuleApiClient
+    private val client: NetProxyApiClient
 ) : ServiceControl {
     override suspend fun status(): ServiceStatusSnapshot =
         client.read("/service")

@@ -2,7 +2,7 @@ package com.fanjv.netproxy.feature.logs.data
 
 import android.content.Context
 import com.fanjv.netproxy.BuildConfig
-import com.fanjv.netproxy.core.api.ModuleApiClient
+import com.fanjv.netproxy.core.api.NetProxyApiClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -10,10 +10,10 @@ import java.io.IOException
 
 /** 日志读取、清理和诊断包导出的模块数据入口。 */
 internal class LogRepository(
-    private val client: ModuleApiClient,
+    private val client: NetProxyApiClient,
     private val reportsDir: File
 ) : ModuleLogRepository(client) {
-    constructor(client: ModuleApiClient, context: Context) :
+    constructor(client: NetProxyApiClient, context: Context) :
         this(client, File(context.applicationContext.cacheDir, "reports"))
 
     suspend fun export(outputPath: String): String {

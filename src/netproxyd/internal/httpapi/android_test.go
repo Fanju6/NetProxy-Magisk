@@ -44,7 +44,7 @@ func TestAndroidAppsPreparePrivateCacheAndRemainCancellable(t *testing.T) {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		if request.Operation != "apps" || request.IconCache != paths.New(s.options.ModuleDir).AndroidIcons() {
+		if request.Operation != "apps" || request.IconCache != paths.New(s.options.Home).AndroidIcons() {
 			t.Fatal(request)
 		}
 		info, err := os.Stat(request.IconCache)
@@ -144,7 +144,7 @@ func TestAndroidIconReadsCachedFileWithoutPlatformAndSupportsETag(t *testing.T) 
 		return nil, nil
 	})
 	key := strings.Repeat("a", 64)
-	cache := paths.New(s.options.ModuleDir).AndroidIcons()
+	cache := paths.New(s.options.Home).AndroidIcons()
 	if err := os.MkdirAll(cache, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +188,7 @@ func TestAndroidAppsIconKeyCanBeReadUnchanged(t *testing.T) {
 	key := strings.Repeat("a", 64)
 	png := "\x89PNG\r\n\x1a\nfixture"
 	s.platform = platformFunc(func(ctx context.Context, request androidplatform.Request) (jsontext.Value, error) {
-		if request.Operation != "apps" || request.IconCache != paths.New(s.options.ModuleDir).AndroidIcons() {
+		if request.Operation != "apps" || request.IconCache != paths.New(s.options.Home).AndroidIcons() {
 			t.Fatal(request)
 		}
 		if err := os.WriteFile(filepath.Join(request.IconCache, key+".png"), []byte(png), 0o600); err != nil {

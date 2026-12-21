@@ -17,8 +17,9 @@ import (
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/catalog"
 	moduleconfig "github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/config"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/contract"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/module"
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/host"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/paths"
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/platform"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/service"
 )
 
@@ -45,12 +46,12 @@ type resourceResponse struct {
 func resourceFixture(t testing.TB) *Server {
 	t.Helper()
 	root := t.TempDir()
-	t.Setenv("NETPROXY_MODULE_DIR", root)
-	t.Setenv("NETPROXY_DEV_ROOT", filepath.Join(root, "dev"))
-	options := module.NewOptions(root)
+	layout := paths.New(root)
+	layout.StateRoot = filepath.Join(root, "dev")
+	options := host.FromLayout(layout, platform.Android, "test", "1")
 	options.Telemetry = nil
 	options.RequestTimeout = 20 * time.Millisecond
-	resourceWriteFile(t, options.ModuleConfig, resourceTestModule)
+	resourceWriteFile(t, options.HostConfig, resourceTestModule)
 	resourceWriteFile(t, options.InboundConfig, resourceTestInbound)
 	resourceWriteFile(t, paths.SingBoxConfig(options.SingBoxDir), `{"experimental":{"clash_api":{"default_mode":"Rule"}},"route":{"rules":[{"clash_mode":"Direct","action":"route","outbound":"direct"}]}}`)
 	if err := catalog.EnsureGroup(t.Context(), catalog.GroupOptions{Root: options.CatalogRoot, GroupID: "default", Name: "本地配置", Type: "local"}); err != nil {
@@ -271,11 +272,11 @@ func TestResourcesNodeContentAndImportNeverReadPaths(t *testing.T) {
 
 func TestResourcesConfigRevisionAndValidation(t *testing.T) {
 	server := resourceFixture(t)
-	target := "/api/v1/configs/module%2Fauto_start"
+	target := "/api/v1/configs/netproxy%2Fauto_start"
 	var initial map[string]string
 	resourceAssertSuccess(t, server, "GET", target, "", "config.read", &initial)
 	candidate := map[string]string{"revision": initial["revision"], "content": `{"auto_start":true}`}
-	resourceAssertSuccess(t, server, "POST", "/api/v1/configs/module%2Fauto_start/validate", resourceJSON(t, candidate), "config.validate", nil)
+	resourceAssertSuccess(t, server, "POST", "/api/v1/configs/netproxy%2Fauto_start/validate", resourceJSON(t, candidate), "config.validate", nil)
 	var afterValidation map[string]string
 	resourceAssertSuccess(t, server, "GET", target, "", "config.read", &afterValidation)
 	if afterValidation["revision"] != initial["revision"] || afterValidation["content"] != initial["content"] {
@@ -283,18 +284,18 @@ func TestResourcesConfigRevisionAndValidation(t *testing.T) {
 	}
 	var saved map[string]string
 	resourceAssertSuccess(t, server, "PUT", target, resourceJSON(t, candidate), "config.apply", &saved)
-	if saved["revision"] == initial["revision"] || saved["target"] != "module/auto_start" {
+	if saved["revision"] == initial["revision"] || saved["target"] != "netproxy/auto_start" {
 		t.Fatalf("保存未返回实际 revision: %+v", saved)
 	}
 	response, result := resourceRequest(t, server, "PUT", target, resourceJSON(t, candidate))
 	if response.Code != http.StatusConflict || result.Code != "config.conflict" {
 		t.Fatalf("冲突契约错误: %s", response.Body.String())
 	}
-	response, result = resourceRequest(t, server, "POST", "/api/v1/configs/module%2Fauto_start/validate", resourceJSON(t, candidate))
+	response, result = resourceRequest(t, server, "POST", "/api/v1/configs/netproxy%2Fauto_start/validate", resourceJSON(t, candidate))
 	if response.Code != http.StatusConflict || result.Code != "config.conflict" {
 		t.Fatalf("校验未检测冲突: %s", response.Body.String())
 	}
-	config, err := moduleconfig.LoadModule(server.options.ModuleConfig)
+	config, err := moduleconfig.LoadModule(server.options.HostConfig)
 	if err != nil || !config.AutoStart {
 		t.Fatalf("分区保存改变了选择: %+v %v", config, err)
 	}
@@ -312,14 +313,14 @@ func TestResourcesConfigRequiresRevisionAndRejectsPaths(t *testing.T) {
 		`{"content":"{}"}`, `{"revision":"","content":"{}"}`, `{"revision":"x","content":{}}`,
 		`{"revision":"x","content":null}`, `{"revision":"x"}`, `{"revision":"x","content":"{}","source":"/data/secret"}`,
 	} {
-		for _, request := range []struct{ method, target string }{{"PUT", "/api/v1/configs/module"}, {"POST", "/api/v1/configs/module/validate"}} {
+		for _, request := range []struct{ method, target string }{{"PUT", "/api/v1/configs/netproxy"}, {"POST", "/api/v1/configs/netproxy/validate"}} {
 			response, result := resourceRequest(t, server, request.method, request.target, body)
 			if response.Code != http.StatusBadRequest || result.Code != "api.invalid_request" {
 				t.Fatalf("接受不安全配置输入: %s", response.Body.String())
 			}
 		}
 	}
-	for _, target := range []string{"/etc/passwd", "../../module.json", "singbox/../../module.json", `singbox\config.json`, "runtime/../../config/module.json", "api", "singbox/rules/local/../../secret.json"} {
+	for _, target := range []string{"/etc/passwd", "../../netproxy.json", "singbox/../../netproxy.json", `singbox\config.json`, "runtime/../../config/netproxy.json", "api", "singbox/rules/local/../../secret.json"} {
 		response, result := resourceRequest(t, server, "GET", "/api/v1/configs/"+url.PathEscape(target), "")
 		if response.Code != http.StatusBadRequest || result.Code != "api.invalid_request" {
 			t.Fatalf("配置路径未拒绝 %s: %s", target, response.Body.String())
@@ -353,13 +354,13 @@ func TestResourcesModeUsesNativeNamesWhileStopped(t *testing.T) {
 func TestResourcesReadConfigCanRecoverBrokenEditorContent(t *testing.T) {
 	server := resourceFixture(t)
 	broken := `{"auto_start":`
-	resourceWriteFile(t, server.options.ModuleConfig, broken)
+	resourceWriteFile(t, server.options.HostConfig, broken)
 	var document map[string]string
-	resourceAssertSuccess(t, server, "GET", "/api/v1/configs/module", "", "config.read", &document)
+	resourceAssertSuccess(t, server, "GET", "/api/v1/configs/netproxy", "", "config.read", &document)
 	if document["content"] != broken || document["revision"] == "" {
 		t.Fatalf("损坏原文不可修复: %+v", document)
 	}
-	resourceAssertSuccess(t, server, "PUT", "/api/v1/configs/module", resourceJSON(t, map[string]string{"revision": document["revision"], "content": resourceTestModule}), "config.apply", nil)
+	resourceAssertSuccess(t, server, "PUT", "/api/v1/configs/netproxy", resourceJSON(t, map[string]string{"revision": document["revision"], "content": resourceTestModule}), "config.apply", nil)
 	resourceAssertSuccess(t, server, "GET", "/api/v1/service", "", "service.status", nil)
 }
 
@@ -400,7 +401,7 @@ func TestResourcesRejectMalformedBodiesAndQueryTargets(t *testing.T) {
 	for _, target := range []string{
 		"/api/v1/nodes?group_id=..", "/api/v1/nodes?group_id=staging", "/api/v1/nodes?group_id=a%2Fb", "/api/v1/nodes?group_id=a%5Cb",
 		"/api/v1/nodes/detail?group_id=default", "/api/v1/nodes?source=/data/secret", "/api/v1/logs?kind=/data/secret",
-		"/api/v1/logs?lines=0", "/api/v1/logs?lines=2001", "/api/v1/logs?lines=-1", "/api/v1/configs/module?source=%2Fdata%2Fsecret",
+		"/api/v1/logs?lines=0", "/api/v1/logs?lines=2001", "/api/v1/logs?lines=-1", "/api/v1/configs/netproxy?source=%2Fdata%2Fsecret",
 	} {
 		response, result := resourceRequest(t, server, "GET", target, "")
 		if response.Code != http.StatusBadRequest || result.Code != "api.invalid_request" {

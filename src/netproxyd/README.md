@@ -38,7 +38,7 @@ cc="$(node ../../.github/scripts/android-cc.mjs)"
 GOTOOLCHAIN=go1.27.5 CC="$cc" CGO_ENABLED=1 GOOS=android GOARCH=arm64 go test -c -trimpath \
   -o netproxy-pgo-bench ./internal/pgoworkload
 adb push netproxy-pgo-bench /data/local/tmp/
-adb shell su -c 'NETPROXY_PGO_MODULE_DIR=/data/adb/modules/netproxy \
+adb shell su -c 'NETPROXY_PGO_HOME=/data/adb/netproxy \
   /data/local/tmp/netproxy-pgo-bench -test.run=^$ \
   -test.bench=^BenchmarkAndroidPGO$ -test.benchtime=10s \
   -test.cpuprofile=/data/local/tmp/default.pgo'

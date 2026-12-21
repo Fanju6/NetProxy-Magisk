@@ -10,7 +10,8 @@ import (
 	"time"
 
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/contract"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/module"
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/host"
+	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/platform"
 	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/worker"
 )
 
@@ -28,7 +29,7 @@ func (s *Server) registerResources() {
 			if err := resourceEmptyRequest(r); err != nil {
 				return contract.Result{}, err
 			}
-			data, err := module.ManageService(ctx, s.options, action)
+			data, err := host.ManageService(ctx, s.options, action)
 			return contract.Success("service."+action, "服务操作完成", data), err
 		})
 	}
@@ -59,9 +60,11 @@ func (s *Server) registerResources() {
 	s.route("GET /api/v1/configs/{target}", resourceReadTimeout, false, s.readConfig)
 	s.route("PUT /api/v1/configs/{target}", resourceWriteTimeout, true, s.saveConfig)
 	s.route("POST /api/v1/configs/{target}/validate", resourceWriteTimeout, true, s.validateConfig)
-	s.route("GET /api/v1/network/wifi", resourceReadTimeout, false, s.listWiFi)
-	s.route("GET /api/v1/app-policy", resourceReadTimeout, false, s.readAppPolicy)
-	s.route("POST /api/v1/diagnostics/ebpf", resourceWriteTimeout, true, s.probeEBPF)
+	if s.options.Platform == platform.Android {
+		s.route("GET /api/v1/network/wifi", resourceReadTimeout, false, s.listWiFi)
+		s.route("GET /api/v1/app-policy", resourceReadTimeout, false, s.readAppPolicy)
+		s.route("POST /api/v1/diagnostics/ebpf", resourceWriteTimeout, true, s.probeEBPF)
+	}
 	s.route("GET /api/v1/logs", resourceReadTimeout, false, s.readLogs)
 	s.route("DELETE /api/v1/logs", resourceReadTimeout, false, s.clearLogs)
 }
@@ -70,7 +73,7 @@ func (s *Server) readService(ctx context.Context, r *http.Request) (contract.Res
 	if _, err := resourceQuery(r); err != nil {
 		return contract.Result{}, err
 	}
-	data, err := module.ManageService(ctx, s.options, "status")
+	data, err := host.ManageService(ctx, s.options, "status")
 	return contract.Success("service.status", "服务状态", data.Status), err
 }
 
@@ -78,7 +81,7 @@ func (s *Server) readMode(ctx context.Context, r *http.Request) (contract.Result
 	if _, err := resourceQuery(r); err != nil {
 		return contract.Result{}, err
 	}
-	data, err := module.ReadMode(ctx, s.options)
+	data, err := host.ReadMode(ctx, s.options)
 	return contract.Success("mode.current", "当前出站模式", data), err
 }
 
@@ -92,7 +95,7 @@ func (s *Server) saveMode(ctx context.Context, r *http.Request) (contract.Result
 	if strings.TrimSpace(input.Mode) == "" {
 		return contract.Result{}, invalid("出站模式不能为空")
 	}
-	data, err := module.ApplyMode(ctx, s.options, input.Mode)
+	data, err := host.ApplyMode(ctx, s.options, input.Mode)
 	return contract.Success("mode.changed", "默认出站模式已保存", data), err
 }
 
@@ -108,7 +111,7 @@ func (s *Server) readAppPolicy(_ context.Context, r *http.Request) (contract.Res
 	if _, err := resourceQuery(r); err != nil {
 		return contract.Result{}, err
 	}
-	data, err := module.LoadAppPolicy(s.options.InboundConfig)
+	data, err := host.LoadAppPolicy(s.options.InboundConfig)
 	return contract.Success("app.list", "分应用代理配置", data), err
 }
 
@@ -128,7 +131,7 @@ func (s *Server) probeEBPF(ctx context.Context, r *http.Request) (contract.Resul
 	if !slices.Contains([]string{"configured", "all", "local", "shared"}, input.Mode) {
 		return contract.Result{}, invalid("eBPF 检查模式应为 configured、all、local 或 shared")
 	}
-	data, err := module.ProbeEBPF(ctx, s.options, input.Mode, input.Raw)
+	data, err := host.ProbeEBPF(ctx, s.options, input.Mode, input.Raw)
 	return contract.Success("ebpf.status", "eBPF 能力检查完成", data), err
 }
 
@@ -148,7 +151,7 @@ func (s *Server) readLogs(_ context.Context, r *http.Request) (contract.Result, 
 			return contract.Result{}, invalid("日志行数必须在 1 到 2000 之间")
 		}
 	}
-	data, err := module.ReadLog(s.options, kind, lines)
+	data, err := host.ReadLog(s.options, kind, lines)
 	return contract.Success("logs.show", "日志内容", data), err
 }
 
@@ -164,7 +167,7 @@ func (s *Server) clearLogs(_ context.Context, r *http.Request) (contract.Result,
 	if err != nil {
 		return contract.Result{}, err
 	}
-	err = module.ClearLog(s.options, kind)
+	err = host.ClearLog(s.options, kind)
 	return contract.Success("logs.cleared", "日志已清空", map[string]string{"kind": kind}), err
 }
 
