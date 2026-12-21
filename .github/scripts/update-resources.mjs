@@ -108,6 +108,18 @@ export function npmReport(before, after, oldLock, newLock) {
   return { path: 'docs', label: '文档站', changes, lockfileChanges: locked.slice(0, 20), lockfileChangeCount: locked.length }
 }
 
+export function goReport(before, after) {
+  const modules = (content) => new Map([...content.matchAll(/^[\t ]+([^\s]+)[\t ]+(v[^\s]+)(?:[\t ]+\/\/ indirect)?[\t ]*$/gm)]
+    .map(([, name, version]) => [name, version]))
+  const oldModules = modules(before)
+  const newModules = modules(after)
+  return [...new Set([...oldModules.keys(), ...newModules.keys()])].sort().flatMap((name) => {
+    const from = oldModules.get(name)
+    const to = newModules.get(name)
+    return from === to ? [] : [{ name, from: from || '未安装', to: to || '已移除' }]
+  })
+}
+
 async function recordKernel(config) {
   const { repo, path, currentVersion, buildTags } = config.singBox
   const latestVersion = process.env.LATEST_VERSION
@@ -154,6 +166,12 @@ if (import.meta.main) {
       const before = await Promise.all(files.map(async file => (await run('git', ['show', 'HEAD:' + file])).stdout))
       report('npm', before.some((data, i) => data !== readFileSync(files[i], 'utf8'))
         ? [npmReport(JSON.parse(before[0]), read(files[0]), JSON.parse(before[1]), read(files[1]))] : [])
+      break
+    }
+    case 'go': {
+      const file = 'src/netproxyd/go.mod'
+      const before = (await run('git', ['show', 'HEAD:' + file])).stdout
+      report('go', goReport(before, readFileSync(file, 'utf8')))
       break
     }
     default: throw new Error('需要指定 kernel、rules、actions 或 npm')

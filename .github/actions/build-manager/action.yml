@@ -52,7 +52,7 @@ runs:
         java-version: 25
 
     - name: 配置 Gradle 缓存
-      uses: gradle/actions/setup-gradle@v5
+      uses: gradle/actions/setup-gradle@v6
 
     - name: 确认 Android SDK 组件
       shell: bash

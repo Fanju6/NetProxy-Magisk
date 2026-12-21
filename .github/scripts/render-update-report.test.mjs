@@ -61,3 +61,11 @@ test('GitHub Actions 更新只作为人工处理候选项', () => {
   assert.match(report.body, /GitHub Actions（待人工升级）/)
   assert.match(report.body, /仅生成报告，不自动升级 GitHub Actions/)
 })
+
+test('Go 模块更新出现在概览、详情和审查要求', () => {
+  const report = buildReport({ go: [{ name: 'example.com/a', from: 'v1.0.0', to: 'v1.1.0' }] })
+  assert.match(report.title, /Go 依赖/)
+  assert.match(report.body, /Go 依赖/)
+  assert.match(report.body, /v1\.0\.0.*v1\.1\.0/)
+  assert.match(report.body, /构建输出/)
+})

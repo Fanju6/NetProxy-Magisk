@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { buildReport } from './render-update-report.mjs'
-import { actionSpecs, checkAction, npmReport, updateRule } from './update-resources.mjs'
+import { actionSpecs, checkAction, goReport, npmReport, updateRule } from './update-resources.mjs'
 
 test('资源更新记录来源、散列与条目，重复文件和下载失败不覆盖资源', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'netproxy-update-'))
@@ -36,9 +36,9 @@ test('上游缺少元数据时不保留错误的来源或伪造条目数', async
 
 test('Actions 按仓库和主版本去重，支持子路径和无 Release 的仓库', async () => {
   assert.deepEqual(actionSpecs([
-    '  - uses: gradle/actions/setup-gradle@v5', '    uses: gradle/actions/setup-gradle@v5',
+    '  - uses: gradle/actions/setup-gradle@v6', '    uses: gradle/actions/setup-gradle@v6',
     'uses: actions/checkout@v7', 'uses: org/action@1a2b', 'uses: ./.github/actions/local',
-  ].join('\n')), ['actions/checkout@v7', 'gradle/actions@v5'])
+  ].join('\n')), ['actions/checkout@v7', 'gradle/actions@v6'])
   const update = await checkAction('org/action@v5', async path =>
     path.endsWith('/latest') ? {} : 'v9.0\nv10.1.0\nv11-beta')
   assert.equal(update.latestMajor, 'v10')
@@ -50,4 +50,22 @@ test('npm 直接依赖与锁文件变化分别统计，覆盖新增和删除', (
     { packages: { a: { version: '1' } } }, { packages: { b: { version: '2' } } })
   assert.deepEqual(report.changes.map(item => item.name), ['a', 'b'])
   assert.equal(report.lockfileChangeCount, 2)
+})
+
+test('Go 模块报告直接与传递依赖更新、新增和移除', () => {
+  const before = 'module example\n\nrequire (\n  example.com/a v1.0.0\n  example.com/b v2.0.0 // indirect\n)'
+  const after = 'module example\n\nrequire (\n  example.com/a v1.1.0\n  example.com/c v3.0.0 // indirect\n)'
+  assert.deepEqual(goReport(before, after), [
+    { name: 'example.com/a', from: 'v1.0.0', to: 'v1.1.0' },
+    { name: 'example.com/b', from: 'v2.0.0', to: '已移除' },
+    { name: 'example.com/c', from: '未安装', to: 'v3.0.0' },
+  ])
+})
+
+test('Go 模块报告解析 go.mod 的 Tab 缩进', () => {
+  const before = 'require (\n\texample.com/a v1.0.0\n\texample.com/b v2.0.0 // indirect\n)'
+  const after = 'require (\n\texample.com/a v1.1.0\n\texample.com/b v2.0.0 // indirect\n)'
+  assert.deepEqual(goReport(before, after), [
+    { name: 'example.com/a', from: 'v1.0.0', to: 'v1.1.0' },
+  ])
 })

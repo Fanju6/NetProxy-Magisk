@@ -1,6 +1,6 @@
 name: 每周更新资源、内核与依赖
 
-# 每周检查内置上游资源、sing-box 内核、npm / Android 依赖与 GitHub Actions，
+# 每周检查内置上游资源、sing-box 内核、Go / npm / Android 依赖与 GitHub Actions，
 # 有更新则汇总到一个 PR（人工 review 合并后由 ci.yml 重建打包）。
 # 资源清单见 .github/resources.json，新增/调整资源只改清单、无需动本文件。
 
@@ -82,6 +82,12 @@ jobs:
           echo "target=$target" >> "$GITHUB_OUTPUT"
           echo "build_tags=$build_tags" >> "$GITHUB_OUTPUT"
 
+      - name: 配置 Go 环境
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: src/netproxyd/go.mod
+          cache-dependency-path: src/netproxyd/go.sum
+
       - name: 拉取 sing-box 上游源码
         if: steps.singbox_check.outputs.changed == 'true'
         uses: actions/checkout@v7
@@ -92,13 +98,6 @@ jobs:
           filter: blob:none
           persist-credentials: false
           path: .sing-box-source
-
-      - name: 配置 sing-box Go 环境
-        if: steps.singbox_check.outputs.changed == 'true'
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: src/netproxyd/go.mod
-          cache-dependency-path: .sing-box-source/go.sum
 
       - name: 更新 sing-box 内核
         if: steps.singbox_check.outputs.changed == 'true'
@@ -156,7 +155,24 @@ jobs:
           go mod edit -require="github.com/sagernet/sing-box@${SING_BOX_VERSION}"
           go mod edit -replace="github.com/sagernet/sing-box=github.com/reF1nd/sing-box@${SING_BOX_VERSION}"
           go mod tidy
+
+      - name: 更新并验证 Go 依赖
+        id: go
+        working-directory: src/netproxyd
+        env:
+          GOTOOLCHAIN: local
+        run: |
+          set -euo pipefail
+          go get -u all
+          go mod tidy
           go test ./...
+          if git diff --quiet -- go.mod go.sum; then
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+          cd ../..
+          node .github/scripts/update-resources.mjs go
 
       - name: 更新规则与检查 GitHub Actions
         env:
@@ -167,7 +183,8 @@ jobs:
 
       - name: 更新文档站依赖
         run: |
-          (cd docs && npx --yes npm-check-updates@latest --upgrade --target minor)
+          (cd docs && npx --yes npm-check-updates@latest --upgrade --target latest --reject vitepress)
+          npm install --prefix docs --save-dev vitest@latest vitepress@next --package-lock-only --ignore-scripts --no-audit --no-fund
           npm install --prefix docs --package-lock-only --ignore-scripts --no-audit --no-fund
           node .github/scripts/update-resources.mjs npm
 
@@ -181,14 +198,14 @@ jobs:
             --output "$GITHUB_OUTPUT"
 
       - name: 验证 Android 依赖与内核 Schema 更新
-        if: steps.android.outputs.changed == 'true' || steps.singbox_check.outputs.changed == 'true'
+        if: steps.android.outputs.changed == 'true' || steps.go.outputs.changed == 'true' || steps.singbox_check.outputs.changed == 'true'
         uses: ./.github/actions/build-manager
         with:
           compile-web: 'true'
 
       - name: 验证项目与更新脚本
         env:
-          ANDROID_CHECKED: ${{ steps.android.outputs.changed == 'true' || steps.singbox_check.outputs.changed == 'true' }}
+          MANAGER_CHECKED: ${{ steps.android.outputs.changed == 'true' || steps.go.outputs.changed == 'true' || steps.singbox_check.outputs.changed == 'true' }}
         run: |
           set -euo pipefail
 
@@ -201,15 +218,17 @@ jobs:
           git diff --check
           node --check .github/scripts/render-update-report.mjs
           node --check .github/scripts/update-android-dependencies.mjs
+          node --check .github/scripts/update-resources.mjs
           node --test .github/scripts/*.test.mjs
 
-          jq -n --argjson checks "$checks" --argjson android "$ANDROID_CHECKED" '
+          jq -n --argjson checks "$checks" --argjson manager "$MANAGER_CHECKED" '
             $checks + [
               "Git 差异检查通过",
-              "依赖与 PR 报告脚本检查通过"
+              "依赖与 PR 报告脚本检查通过",
+              "Go 依赖更新与单元测试通过"
             ] + (
-              if $android
-              then ["Android 单元测试、Lint 与 Web 编译通过（未构建或发布 APK）"]
+              if $manager
+              then ["管理器单元测试、Lint 与 Web 编译通过（未构建或发布 APK）"]
               else []
               end
             )

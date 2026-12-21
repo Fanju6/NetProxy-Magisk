@@ -28,7 +28,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@v6
       - name: 构建并验证 Linux 安装包
         env:
           NETPROXY_TELEMETRY_REQUIRED: ${{ inputs.upload && '1' || '0' }}

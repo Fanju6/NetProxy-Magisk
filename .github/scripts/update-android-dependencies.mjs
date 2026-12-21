@@ -41,6 +41,13 @@ export const ANDROID_DEPENDENCIES = [
     source: moduleSource('org.jetbrains.kotlinx', 'kotlinx-serialization-json', ['central'], 'https://github.com/Kotlin/kotlinx.serialization/releases'),
   },
   {
+    id: 'compose-multiplatform',
+    name: 'Compose Multiplatform',
+    policy: 'auto-minor',
+    key: 'composeMultiplatform',
+    source: moduleSource('org.jetbrains.compose', 'compose-gradle-plugin', ['central'], 'https://github.com/JetBrains/compose-multiplatform/releases'),
+  },
+  {
     id: 'okhttp',
     name: 'OkHttp',
     policy: 'auto-minor',
@@ -69,6 +76,13 @@ export const ANDROID_DEPENDENCIES = [
     source: moduleSource('androidx.lifecycle', 'lifecycle-runtime-ktx', ['google'], 'https://developer.android.com/jetpack/androidx/releases/lifecycle'),
   },
   {
+    id: 'compose-lifecycle',
+    name: 'Compose Multiplatform Lifecycle',
+    policy: 'auto-minor',
+    key: 'composeLifecycle',
+    source: moduleSource('org.jetbrains.androidx.lifecycle', 'lifecycle-runtime-compose', ['central'], 'https://github.com/JetBrains/compose-multiplatform/releases'),
+  },
+  {
     id: 'navigation-event',
     name: 'AndroidX Navigation Event',
     policy: 'auto-minor',
@@ -95,6 +109,20 @@ export const ANDROID_DEPENDENCIES = [
     policy: 'auto-minor',
     key: 'junit',
     source: moduleSource('junit', 'junit', ['central'], 'https://github.com/junit-team/junit4/releases'),
+  },
+  {
+    id: 'coroutines-test',
+    name: 'Kotlin Coroutines Test',
+    policy: 'auto-minor',
+    key: 'coroutinesTest',
+    source: moduleSource('org.jetbrains.kotlinx', 'kotlinx-coroutines-test', ['central'], 'https://github.com/Kotlin/kotlinx.coroutines/releases'),
+  },
+  {
+    id: 'coroutines-swing',
+    name: 'Kotlin Coroutines Swing',
+    policy: 'auto-minor',
+    key: 'coroutinesSwing',
+    source: moduleSource('org.jetbrains.kotlinx', 'kotlinx-coroutines-swing', ['central'], 'https://github.com/Kotlin/kotlinx.coroutines/releases'),
   },
   {
     id: 'gradle',

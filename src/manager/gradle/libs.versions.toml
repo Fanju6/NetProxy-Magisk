@@ -8,6 +8,7 @@ kotlinxSerialization = "1.13.0"
 activityCompose = "1.13.1"
 coreKtx = "1.20.0"
 lifecycleRuntimeKtx = "2.11.1"
+composeLifecycle = "2.11.0"
 navigationevent = "1.2.0"
 
 # Compose
@@ -17,7 +18,7 @@ composeMultiplatform = "1.13.0"
 # Third-party
 miuix = "0.9.5-rc06"
 junit = "4.13.2"
-coroutinesTest = "1.9.0"
+coroutinesTest = "1.11.0"
 coroutinesSwing = "1.11.0"
 okhttp = "5.5.1"
 
@@ -25,8 +26,8 @@ okhttp = "5.5.1"
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "composeMultiplatform" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeMultiplatform" }
 compose-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeMultiplatform" }
-compose-lifecycle-viewmodel = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose", version = "2.11.0" }
-compose-lifecycle-runtime = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version = "2.11.0" }
+compose-lifecycle-viewmodel = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "composeLifecycle" }
+compose-lifecycle-runtime = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "composeLifecycle" }
 # AndroidX
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
