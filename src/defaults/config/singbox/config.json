@@ -59,7 +59,7 @@
       "default": "Auto",
       "interrupt_exist_connections": true
     },
-    { "type": "urltest", "tag": "Auto", "outbounds": ["block"], "use_all_providers": true },
+    { "type": "urltest", "tag": "Auto", "outbounds": ["block"], "use_all_providers": true, "test_timeout": "2s" },
     { "type": "direct", "tag": "direct" },
     { "type": "block", "tag": "block" }
   ],
