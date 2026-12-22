@@ -20,6 +20,7 @@ mkdir -p "$NETPROXY_HOME/bin" "$NETPROXY_HOME/config/singbox" "$NETPROXY_HOME/da
 cp "$1" "$DAEMON"
 cp "$ROOT/src/packaging/android/action.sh" "$NETPROXY_HOME/"
 cp "$ROOT/src/defaults/config/singbox/config.json" "$NETPROXY_HOME/config/singbox/"
+cp "$ROOT/src/defaults/config/schema.json" "$NETPROXY_HOME/config/"
 cp "$ROOT/src/defaults/inbound/android.json" "$NETPROXY_HOME/config/singbox/inbound.json"
 printf '%s\n' '{"auto_start":false}' > "$NETPROXY_HOME/config/netproxy.json"
 PORT="$(node -e 'const s = require("node:net").createServer().listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close() })')"

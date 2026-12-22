@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <UI>
+    <Dialog Id="DataModeDlg" Width="370" Height="270" Title="[ProductName] !(loc.DataModeTitleSuffix)">
+      <Control Id="Title" Type="Text" X="15" Y="15" Width="340" Height="28" Text="!(loc.DataModeTitle)" />
+      <Control Id="Description" Type="Text" X="15" Y="47" Width="340" Height="34"
+               Text="!(loc.DataModeDescription)" />
+      <Control Id="DataMode" Type="RadioButtonGroup" X="20" Y="90" Width="330" Height="110" Property="NETPROXY_DATA_MODE">
+        <RadioButtonGroup Property="NETPROXY_DATA_MODE">
+          <RadioButton Value="preserve" X="0" Y="0" Width="320" Height="22" Text="!(loc.DataModePreserve)" />
+          <RadioButton Value="nodes" X="0" Y="32" Width="320" Height="22" Text="!(loc.DataModeNodes)" />
+          <RadioButton Value="fresh" X="0" Y="64" Width="320" Height="22" Text="!(loc.DataModeFresh)" />
+        </RadioButtonGroup>
+      </Control>
+      <Control Id="Back" Type="PushButton" X="190" Y="243" Width="56" Height="17" Text="!(loc.Back)">
+        <Publish Event="NewDialog" Value="InstallDirDlg">1</Publish>
+      </Control>
+      <Control Id="Next" Type="PushButton" X="248" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.Next)">
+        <Publish Event="NewDialog" Value="VerifyReadyDlg">1</Publish>
+      </Control>
+      <Control Id="Cancel" Type="PushButton" X="306" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.Cancel)">
+        <Publish Event="SpawnDialog" Value="CancelDlg">1</Publish>
+      </Control>
+    </Dialog>
+    </UI>
+  </Fragment>
+</Wix>

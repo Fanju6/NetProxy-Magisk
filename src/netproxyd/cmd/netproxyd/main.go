@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/apiconfig"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/configschema"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/host"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/httpapi"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/logfile"
@@ -30,6 +31,24 @@ func main() {
 
 func run(ctx context.Context, args []string) error {
 	layout := paths.Default()
+	if len(args) == 1 {
+		switch args[0] {
+		case "install-preserve":
+			return installHome(layout, platform.OS(target), installPreserve)
+		case "install-nodes":
+			return installHome(layout, platform.OS(target), installNodes)
+		case "install-fresh":
+			return installHome(layout, platform.OS(target), installFresh)
+		case "install-stage-preserve":
+			return stageInstallHome(layout, platform.OS(target), installPreserve)
+		case "install-stage-nodes":
+			return stageInstallHome(layout, platform.OS(target), installNodes)
+		case "install-stage-fresh":
+			return stageInstallHome(layout, platform.OS(target), installFresh)
+		case "install-commit-stage":
+			return commitInstallStage(layout)
+		}
+	}
 	if err := prepareHome(layout, len(args) == 0); err != nil {
 		return err
 	}
@@ -43,6 +62,9 @@ func run(ctx context.Context, args []string) error {
 	if len(args) == 1 {
 		switch args[0] {
 		case "check":
+			if err := configschema.Check(layout); err != nil {
+				return err
+			}
 			if _, err := apiconfig.Load(opts.APIConfig); err != nil && !errors.Is(err, os.ErrNotExist) {
 				return err
 			}
@@ -63,7 +85,7 @@ func run(ctx context.Context, args []string) error {
 		}
 	}
 	if len(args) != 0 {
-		return errors.New("usage: netproxyd [stop|check]")
+		return errors.New("usage: netproxyd [stop|check|install-preserve|install-nodes|install-fresh|install-stage-preserve|install-stage-nodes|install-stage-fresh|install-commit-stage]")
 	}
 	reason := os.Getenv("NETPROXY_START")
 	if m.Platform.Desktop() {

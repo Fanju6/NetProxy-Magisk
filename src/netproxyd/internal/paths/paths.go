@@ -46,6 +46,9 @@ func (l Layout) Catalog() string { return filepath.Join(l.Data(), "catalog") }
 // HostConfig 返回模块配置文件路径。
 func (l Layout) HostConfig() string { return filepath.Join(l.Config(), "netproxy.json") }
 
+// ConfigSchema 返回 NetProxy 自有配置的版本标记路径。
+func (l Layout) ConfigSchema() string { return filepath.Join(l.Config(), "schema.json") }
+
 func (l Layout) APIConfig() string { return filepath.Join(l.Config(), "api.json") }
 
 func (l Layout) ConfigTransaction() string { return filepath.Join(l.Data(), "transactions", "config") }

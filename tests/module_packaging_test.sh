@@ -223,6 +223,7 @@ printf 'id=netproxy\nversion=test\n' > "$TEMP/module/module.prop"
 printf '{}\n' > "$TEMP/module/defaults/config/singbox/config.json"
 cp "$ROOT/src/defaults/inbound/android.json" "$TEMP/module/defaults/inbound/android.json"
 cp "$ROOT/src/defaults/config/netproxy.json" "$TEMP/module/defaults/config/"
+cp "$ROOT/src/defaults/config/schema.json" "$TEMP/module/defaults/config/"
 web="$TEMP/web"
 mkdir -p "$web/licenses" "$web/composeResources/catalog"
 printf '%s\n' '<script defer src="./netproxy.js"></script>' > "$web/index.html"
@@ -278,6 +279,7 @@ assert_contains "$TEMP/prop.list" 'Method = Store'
 assert_contains "$TEMP/module.list" 'Path = defaults/inbound/android.json'
 assert_not_contains "$TEMP/module.list" 'Path = config/ebpf/ebpf.conf'
 assert_contains "$TEMP/module.list" 'Path = defaults/config/netproxy.json'
+assert_contains "$TEMP/module.list" 'Path = defaults/config/schema.json'
 assert_not_contains "$TEMP/module.list" 'Path = runtime/'
 assert_contains "$TEMP/module.list" 'Path = NetProxy.apk'
 assert_not_contains "$TEMP/module.list" 'Path = webroot/.*\.map$'

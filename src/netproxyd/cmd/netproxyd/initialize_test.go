@@ -15,7 +15,7 @@ func TestFirstRunAndDeletedDefault(t *testing.T) {
 	if err := initializeHome(l, platform.Android); err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range []string{l.HostConfig(), l.InboundConfig(), paths.SingBoxConfig(l.SingBoxDir()), filepath.Join(l.Catalog(), "default", "meta.json"), filepath.Join(l.Catalog(), "default", "provider.json")} {
+	for _, f := range []string{l.HostConfig(), l.InboundConfig(), paths.SingBoxConfig(l.SingBoxDir()), l.ConfigSchema(), filepath.Join(l.Catalog(), "default", "meta.json"), filepath.Join(l.Catalog(), "default", "provider.json")} {
 		if _, err := os.Stat(f); err != nil {
 			t.Fatal(err)
 		}

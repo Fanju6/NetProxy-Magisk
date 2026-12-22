@@ -17,6 +17,7 @@ SUBSCRIPTION_UPDATE_SOURCE="$ROOT/src/netproxyd/internal/subscription/update.go"
 
 mkdir -p "$TEST_MODULE/config/singbox" "$CATALOG_DIR/default" "$CATALOG_DIR/secondary" "$CATALOG_DIR/staging"
 cp "$MODDIR/config/netproxy.json" "$MODULE_JSON"
+cp "$MODDIR/config/schema.json" "$TEST_MODULE/config/"
 cp "$MODDIR/inbound/android.json" "$TEST_MODULE/config/singbox/inbound.json"
 mkdir -p "$TEST_MODULE/config/singbox" "$TEST_MODULE/runtime"
 cp "$SINGBOX_DIR/config.json" "$TEST_MODULE/config/singbox/config.json"

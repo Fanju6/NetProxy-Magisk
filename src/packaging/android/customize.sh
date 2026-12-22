@@ -10,7 +10,6 @@ SKIPUNZIP=1
 umask 077
 readonly MODULE_ID=netproxy
 readonly USER_HOME=/data/adb/netproxy
-readonly CONFIG_ENTRIES="config/netproxy.json config/singbox/inbound.json config/singbox/config.json"
 readonly EXECUTABLE_FILES="bin/sing-box bin/netproxyd action.sh service.sh uninstall.sh"
 
 INSTALL_MODE=fresh
@@ -186,19 +185,6 @@ choose_install_mode() {
       *) print_error "未确认全新安装，已取消"; return 1 ;;
     esac
   done
-  if [ "$INSTALL_MODE" != fresh ] && [ ! -d "$USER_HOME/data/catalog" ]; then
-    print_error "当前 Catalog 不存在，无法保留节点与订阅"
-    return 1
-  fi
-  if [ "$INSTALL_MODE" = preserve ]; then
-    local entry
-    for entry in $CONFIG_ENTRIES; do
-      [ -e "$USER_HOME/$entry" ] || {
-        print_error "当前用户配置不完整：$entry；请选择仅保留节点与订阅或全新安装"
-        return 1
-      }
-    done
-  fi
   print_ok "安装方式已确认"
 }
 
@@ -234,7 +220,7 @@ validate_stage() {
   grep -qx "id=$MODULE_ID" "$MODPATH/module.prop" || return 1
   local entry
   for entry in bin/netproxyd bin/sing-box bin/android-platform.dex service.sh \
-    defaults/config/netproxy.json defaults/inbound/android.json defaults/config/singbox/config.json \
+    defaults/config/schema.json defaults/config/netproxy.json defaults/inbound/android.json defaults/config/singbox/config.json \
     defaults/data/catalog/default/meta.json defaults/data/catalog/default/provider.json; do
     [ -s "$MODPATH/$entry" ] || return 1
   done
@@ -277,60 +263,18 @@ restore_live_service() {
 }
 
 #######################################
-# 参数: $1 目标 Catalog。
-# 返回: 0=复制完成，1=分组不完整或复制失败。
-#######################################
-copy_catalog_state() {
-  local target="$1" group file
-  mkdir -p "$target" || return 1
-  for group in "$USER_HOME/data/catalog"/*; do
-    [ ! -L "$group" ] || return 1
-    [ -d "$group" ] || continue
-    [ "${group##*/}" != staging ] || continue
-    [ -f "$group/meta.json" ] && [ -f "$group/provider.json" ] || return 1
-    mkdir -p "$target/${group##*/}" || return 1
-    for file in meta.json provider.json; do
-      [ ! -L "$group/$file" ] || return 1
-      [ ! -f "$group/$file" ] || cp -p "$group/$file" "$target/${group##*/}/" || return 1
-    done
-  done
-}
-
 # 参数: 无。
 # 返回: 0=保留原目录，或已原子准备好安装或重置所需的候选数据。
-prepare_home() (
-  if [ "$INSTALL_MODE" != fresh ]; then
-    [ -d "$USER_HOME/data/catalog" ] && [ ! -e "$USER_HOME/data/transactions/config" ] || return 1
-    for entry in "$USER_HOME/data/catalog/staging"/catalog-*; do [ ! -d "$entry" ] || return 1; done
-  fi
+prepare_home() {
+  [ -x "$MODPATH/bin/netproxyd" ] || return 1
+  MODPATH="$MODPATH" NETPROXY_HOME="$USER_HOME" "$MODPATH/bin/netproxyd" "install-stage-$INSTALL_MODE" || return 1
   if [ "$INSTALL_MODE" = preserve ]; then
-    for entry in $CONFIG_ENTRIES; do [ -s "$USER_HOME/$entry" ] || return 1; done
-    return 0
-  fi
-  mkdir -p "$MODPATH/tmp" || return 1
-  candidate="$(mktemp -d "$MODPATH/tmp/home-XXXXXX")" || return 1
-  trap 'rm -rf "$candidate"' EXIT
-  cp -a "$MODPATH/defaults/config" "$candidate/config" &&
-    cp "$MODPATH/defaults/inbound/android.json" "$candidate/config/singbox/inbound.json" || return 1
-  if [ "$INSTALL_MODE" = nodes ]; then
-    copy_catalog_state "$candidate/data/catalog" || return 1
-    if [ -d "$USER_HOME/logs" ]; then
-      links="$(find "$USER_HOME/logs" -type l -print)" && [ -z "$links" ] && cp -a "$USER_HOME/logs" "$candidate/logs" || return 1
-    fi
+    verify_home
   else
-    cp -a "$MODPATH/defaults/data" "$candidate/data" || return 1
+    verify_home "$MODPATH/.home.pending" || return 1
+    MODPATH="$MODPATH" "$MODPATH/bin/netproxyd" install-commit-stage
   fi
-  # 第二次取快照失败时仍保留前台已验证的副本。
-  previous="$MODPATH/tmp/previous-$$"
-  if [ -e "$MODPATH/.home" ]; then
-    verify_home "$candidate" && mv "$MODPATH/.home" "$previous" || return 1
-  fi
-  if ! mv "$candidate" "$MODPATH/.home"; then
-    [ ! -d "$previous" ] || mv "$previous" "$MODPATH/.home"
-    return 1
-  fi
-  [ ! -d "$previous" ] || rm -rf "$previous"
-)
+}
 
 # 参数: $1 可选，指定替换前需复验的候选数据目录。
 # 返回: 0=新程序可以加载候选数据。check 自行获取生命周期、配置和分组锁。
@@ -428,7 +372,6 @@ commit_hot_update() (
   exec 7>/dev/netproxy/daemon.pid.flock
   flock -n 7 7>&7 || return 1
   synchronize_user_data && set_permissions || return 1
-  [ -d "$MODPATH/.home" ] || verify_home || return 1
   [ ! -e "$backup_dir" ] || return 1
   rm -f "$MODPATH/update" || return 1
   mv "$LIVE_DIR" "$backup_dir" || return 1

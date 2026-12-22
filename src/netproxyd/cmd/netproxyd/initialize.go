@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/configschema"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/platform"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/processlock"
@@ -35,6 +36,9 @@ func prepareHome(layout paths.Layout, start bool) error {
 
 // 仅在持有宿主锁时初始化。已存在的目录即使为空也代表用户自己的分组选择。
 func initializeHome(layout paths.Layout, target platform.OS) error {
+	if err := configschema.Initialize(layout); err != nil {
+		return err
+	}
 	if _, err := layout.EnsureTemp(); err != nil {
 		return err
 	}
@@ -118,18 +122,15 @@ func activateHome(layout paths.Layout) error {
 		return err
 	}
 	defer guard.Release()
-	info, err := os.Lstat(pending)
+	_, err = os.Lstat(pending)
 	if os.IsNotExist(err) {
 		return nil
 	}
-	if err != nil || !info.IsDir() {
-		return errors.New("安装数据目录无效")
+	if err != nil {
+		return err
 	}
-	for _, name := range []string{"config/netproxy.json", "config/singbox/config.json", "config/singbox/inbound.json", "data/catalog"} {
-		info, err := os.Lstat(filepath.Join(pending, name))
-		if err != nil || (name == "data/catalog" && !info.IsDir()) || (name != "data/catalog" && !info.Mode().IsRegular()) {
-			return fmt.Errorf("安装数据不完整: %s", name)
-		}
+	if err := checkInstallHome(pending); err != nil {
+		return err
 	}
 	var previous string
 	if old, err := os.Lstat(layout.Home); err == nil {

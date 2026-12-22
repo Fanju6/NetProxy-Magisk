@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WixLocalization Culture="zh-CN" Codepage="936" xmlns="http://schemas.microsoft.com/wix/2006/localization">
+  <String Id="DataModeTitleSuffix">安装</String>
+  <String Id="DataModeTitle">选择如何处理已有数据</String>
+  <String Id="DataModeDescription">选择安装方式。全新安装会删除现有配置、节点、订阅和日志。</String>
+  <String Id="DataModePreserve">保留配置、节点和订阅</String>
+  <String Id="DataModeNodes">重置配置，仅保留节点和订阅</String>
+  <String Id="DataModeFresh">全新安装，清除全部数据</String>
+  <String Id="Back">返回</String>
+  <String Id="Next">下一步</String>
+  <String Id="Cancel">取消</String>
+</WixLocalization>

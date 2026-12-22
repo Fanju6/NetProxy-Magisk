@@ -8,7 +8,9 @@ tmp=$(mktemp -d)
 trap 'if [ -n "${pid:-}" ]; then kill "$pid" 2>/dev/null || true; wait "$pid" || true; fi; rm -rf "$tmp"' EXIT
 dpkg-deb -R "$1" "$tmp"
 cd "$tmp"
-for script in DEBIAN/{postinst,prerm,postrm}; do sh -n "$script"; test -x "$script"; done
+for script in DEBIAN/{config,postinst,prerm,postrm}; do sh -n "$script"; test -x "$script"; done
+test -s DEBIAN/templates
+grep -q 'Choices-C: preserve, nodes, fresh' DEBIAN/templates
 test -s usr/lib/systemd/system/netproxyd.service
 systemd-analyze verify --root="$tmp" --man=no --recursive-errors=no netproxyd.service
 test -s usr/share/applications/netproxy.desktop
@@ -22,6 +24,7 @@ test ! -f "$host/defaults/inbound/windows.json"
 export NETPROXY_HOME="$tmp/home" NETPROXY_STATE_DIR="$tmp/state"
 umask 077
 mkdir -p home/config
+cp "$host/defaults/config/schema.json" home/config/
 node <<'JS'
 const server = require('node:net').createServer().listen(0, '127.0.0.1', () => {
   require('node:fs').writeFileSync('home/config/api.json', JSON.stringify({
@@ -54,6 +57,7 @@ assert.equal((await get('configs/netproxy%2Fauto_start')).status,200)
 const tun = JSON.parse(readFileSync('home/config/singbox/inbound.json')).tun
 assert.ok(tun.auto_route && tun.auto_redirect)
 JS
+grep -q 'install-' DEBIAN/postinst
 "$host/bin/netproxyd" check
 test ! -e "$NETPROXY_HOME/data/telemetry/state.json"
 kill "$pid"

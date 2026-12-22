@@ -13,7 +13,7 @@ action.sh → bin/netproxyd → 启动宿主及核心，或仅切换核心
 
 `netproxyd` 是唯一长期 Go 宿主，负责订阅调度、网络事件、厂商联网修复、统计与 HTTP。停止代理核心不关闭宿主；代理配置错误不应阻断修复入口。
 
-- 仅保留无参数运行、`stop` 关闭宿主和核心、`check` 离线校验。无业务 CLI 或隐藏子命令。
+- 日常入口为无参数运行、`stop` 关闭宿主和核心、`check` 离线校验；`install-preserve`、`install-nodes`、`install-fresh` 仅供平台安装器调用，统一处理桌面用户数据，不能作为管理器业务接口。
 - 安装器热更新用 `NETPROXY_START=resume` 恢复原运行意图，未运行时保持空闲。`service.sh` 使用 `boot`，仅开机读取 auto_start。
 - Root 管理器的 `action.sh` 使用内部启动模式 `action`。宿主未运行时先以空闲模式启动宿主，再请求启动核心（不受开机自启选项影响）；宿主运行时根据实际核心进程通过现有本机 API 启停核心，不关闭宿主。
 - 模块、配置、Catalog、运行时、日志、二进制与 `/dev/netproxy` 状态路径统一由 `internal/paths.Layout` 推导。生产代码不得自行拼接这些布局；测试和用户指定的导入、导出、临时路径仍可显式注入。
@@ -32,6 +32,7 @@ action.sh → bin/netproxyd → 启动宿主及核心，或仅切换核心
 |---|---|---|
 | 项目版本 | `VERSION` | 打包时派生客户端、宿主和 Android 模块版本；构建号为提交数 |
 | 模块设置 | `Home/config/netproxy.json` | `auto_start` 与 `wifi` |
+| 配置版本 | `Home/config/schema.json` | 由安装包内置的 `defaults/config/schema.json` 初始化，独立于软件版本 |
 | 默认出站模式 | `config/singbox/config.json` 的 `experimental.clash_api.default_mode` | 可选模式来自 route/DNS 规则与默认模式；API 报告运行时实际模式 |
 | 设备统计队列 | `data/telemetry/state.json` | 每日去重和离线队列；设备身份由 Worker 从系统派生，不作为用户配置展示 |
 | 入站与应用策略 | `Home/config/singbox/inbound.json` | backend、root_policy、app 与 eBPF/TUN 原生对象；只生成当前所选入站 |
@@ -53,6 +54,9 @@ Android 不建立另一份节点数据库，也不直接修改这些文件。核
 - 业务接口以 `internal/httpapi` 为准。
 - `scripts/` 不承载运行时业务；配置、Catalog、状态和 Service API 业务统一由 Go 实现。
 - `/dev/netproxy/daemon.pid` 标识宿主，`.flock` 覆盖整个进程生命周期，`.ready` 标识监听已建立，不代表代理已启动。
+- 桌面 MSI 与 Debian 安装器负责收集数据处置选择，随后调用 Go 安装子命令。Android 模块脚本也将安装模式交给 Go；Go 先准备 `.home.pending`，脚本校验通过后再晋升为 `.home`，失败时保留上一个候选。`preserve` 不改动用户数据；`nodes` 重置配置并保留 Catalog 与日志；`fresh` 用平台默认配置和默认分组替换全部用户数据。最终目录通过校验后同卷原子切换，失败时恢复旧目录。
+- V9 正式版是配置版本 1 的起点。首次初始化、全新安装或重置配置时复制内置版本文件；保留升级只读校验。已有 `config/` 或 `data/` 时，版本缺失、损坏或不受支持均拒绝启动，不自动补写，不迁移 V8 或预发布版。sing-box 原生配置不加私有字段。
+- 后续破坏性配置变更须在 Go 中加入逐版迁移和回归测试，在事务恢复后、API 开放前迁移。先备份并校验，成功后再提交版本，失败时恢复原配置。
 
 ### Shell 约定
 

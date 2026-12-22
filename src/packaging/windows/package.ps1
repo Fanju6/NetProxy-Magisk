@@ -99,15 +99,15 @@ foreach ($folder in 'ProgramMenuFolder', 'DesktopFolder') {
     $null = $managerFile.AppendChild($link)
 }
 $imageXml.Save("$run/Image.wxs")
-Invoke-Build candle.exe @('-nologo', '-arch', 'x64', '-ext', 'WixUtilExtension', "-dImage=$image", "-dHost=$hostExe", "-dHostDirectory=$hostDirectory",
-    "-dIcon=$desktop/build/icons/NetProxy.ico", "-dVersion=$msiVersion", '-out', "$run\", "$PSScriptRoot/Product.wxs", "$run/Image.wxs")
-Invoke-Build light.exe @('-nologo', '-ext', 'WixUtilExtension', '-out', "$run/NetProxy-$msiVersion.msi", "$run/Product.wixobj", "$run/Image.wixobj")
+Invoke-Build candle.exe @('-nologo', '-arch', 'x64', '-ext', 'WixUtilExtension', '-ext', 'WixUIExtension', "-dImage=$image", "-dHost=$hostExe", "-dHostDirectory=$hostDirectory",
+    "-dIcon=$desktop/build/icons/NetProxy.ico", "-dVersion=$msiVersion", '-out', "$run\", "$PSScriptRoot/Product.wxs", "$PSScriptRoot/InstallerUI.wxs", "$run/Image.wxs")
+Invoke-Build light.exe @('-nologo', '-ext', 'WixUtilExtension', '-ext', 'WixUIExtension', '-loc', "$PSScriptRoot/InstallerUI.zh-CN.wxl", '-out', "$run/NetProxy-$msiVersion.msi", "$run/Product.wixobj", "$run/InstallerUI.wixobj", "$run/Image.wixobj")
 $installer = New-Object -ComObject WindowsInstaller.Installer
 $database = $installer.OpenDatabase("$run\NetProxy-$msiVersion.msi", 0)
 $view = $database.OpenView('SELECT `FileName` FROM `File`')
 $view.Execute()
 $files = while ($row = $view.Fetch()) { ($row.StringData(1) -split '\|')[-1] }
-foreach ($required in 'NetProxy.exe', 'netproxyd.exe', 'sing-box.exe', 'windows.json', 'netproxy.json', 'provider.json', 'meta.json', 'config.json', 'jvm.dll', 'fontconfig.properties', 'Scripta-LICENSE.txt', 'SING-BOX-LICENSE.txt') {
+foreach ($required in 'NetProxy.exe', 'netproxyd.exe', 'sing-box.exe', 'windows.json', 'schema.json', 'netproxy.json', 'provider.json', 'meta.json', 'config.json', 'jvm.dll', 'fontconfig.properties', 'Scripta-LICENSE.txt', 'SING-BOX-LICENSE.txt') {
     if ($required -cnotin $files) { throw "Missing MSI file: $required" }
 }
 foreach ($table in 'ServiceInstall', 'ServiceControl') {
@@ -118,5 +118,11 @@ foreach ($table in 'ServiceInstall', 'ServiceControl') {
     if ($table -eq 'ServiceInstall' -and $row.IntegerData(5) -ne 2) { throw 'Service is not automatic.' }
     if ($table -eq 'ServiceControl' -and $row.IntegerData(3) -ne 163) { throw 'Incorrect service lifecycle.' }
 }
+$view = $database.OpenView("SELECT `Action` FROM `CustomAction` WHERE `Action` = 'ApplyDataMode'")
+$view.Execute()
+if (!$view.Fetch()) { throw 'Missing data mode installer action.' }
+$view = $database.OpenView("SELECT `Action` FROM `InstallExecuteSequence` WHERE `Action` = 'ApplyDataMode'")
+$view.Execute()
+if (!$view.Fetch()) { throw 'Missing data mode installer sequence.' }
 Copy-Item -LiteralPath "$run/NetProxy-$msiVersion.msi" -Destination $artifact
 Get-FileHash -LiteralPath $artifact -Algorithm SHA256
