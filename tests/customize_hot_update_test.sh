@@ -601,6 +601,7 @@ test_native_catalog_lock() (
   [ -n "$DAEMON" ] && command -v flock >/dev/null 2>&1 || exit 0
   reset_modules
   cp "$ROOT/src/defaults/config/netproxy.json" "$USER_HOME/config/netproxy.json"
+  chmod 600 "$USER_HOME/config/netproxy.json"
   cp "$ROOT/src/defaults/inbound/android.json" "$USER_HOME/config/singbox/inbound.json"
   cp "$ROOT/src/defaults/data/catalog/default/meta.json" "$USER_HOME/data/catalog/default/meta.json"
   cp "$ROOT/src/defaults/data/catalog/default/provider.json" "$USER_HOME/data/catalog/default/provider.json"
