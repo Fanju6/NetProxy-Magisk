@@ -128,5 +128,12 @@ if (!$view.Fetch()) { throw 'Missing data mode installer action.' }
 $view = $database.OpenView("SELECT `Action` FROM `InstallExecuteSequence` WHERE `Action` = 'ApplyDataMode'")
 $view.Execute()
 if (!$view.Fetch()) { throw 'Missing data mode installer sequence.' }
+$view = $database.OpenView("SELECT `Argument`, `Ordering` FROM `ControlEvent` WHERE `Dialog_` = 'InstallDirDlg' AND `Control_` = 'Next' AND `Event` = 'NewDialog'")
+$view.Execute()
+$navigation = @{}
+while ($row = $view.Fetch()) { $navigation[$row.StringData(1)] = $row.IntegerData(2) }
+if (!$navigation.ContainsKey('VerifyReadyDlg') -or !$navigation.ContainsKey('DataModeDlg') -or $navigation['DataModeDlg'] -le $navigation['VerifyReadyDlg']) {
+    throw 'InstallDirDlg must navigate to DataModeDlg after the default VerifyReadyDlg event.'
+}
 Copy-Item -LiteralPath "$run/NetProxy-$msiVersion.msi" -Destination $artifact
 Get-FileHash -LiteralPath $artifact -Algorithm SHA256

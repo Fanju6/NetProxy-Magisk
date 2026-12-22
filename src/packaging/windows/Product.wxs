@@ -40,7 +40,7 @@
     <UI>
       <UIRef Id="WixUI_InstallDir" />
       <DialogRef Id="DataModeDlg" />
-      <Publish Dialog="InstallDirDlg" Control="Next" Event="NewDialog" Value="DataModeDlg" Order="3">1</Publish>
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="NewDialog" Value="DataModeDlg" Order="5">1</Publish>
       <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="DataModeDlg">1</Publish>
     </UI>
   </Product>
