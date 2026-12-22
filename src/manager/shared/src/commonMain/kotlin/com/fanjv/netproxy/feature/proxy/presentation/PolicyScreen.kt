@@ -270,7 +270,12 @@ fun PolicyScreen(
                                 PolicyNodeCard(
                                     title = member.displayName,
                                     protocol = member.type.uppercase(),
-                                    latency = member.delay.takeIf { state.live && it > 0 }?.toString(),
+                                    latency = when {
+                                        !state.live -> null
+                                        member.delay > 0 -> member.delay.toString()
+                                        member.type in policyGroupTypes || member.type in setOf("block", "direct", "dns") -> null
+                                        else -> "timeout"
+                                    },
                                     selected = state.selectedMember(group) == member.tag,
                                     enabled = state.canSelect(group, member),
                                     itemSize = cardSize,
