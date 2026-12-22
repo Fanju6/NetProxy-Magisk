@@ -15,6 +15,8 @@ const target = { ...published, immutable: true, assets: [{ ...source, name: iden
 const prop = `id=netproxy\nversion=${identity.tag}\nversionCode=${identity.count}\n`
 
 test('正式 tag 与正 int32 构建号决定两个仓库的命名', () => {
+  assert.equal(sourceRepository, 'NetProxy-Project/NetProxy')
+  assert.equal(distributionRepository, 'NetProxy-Project/NetProxy-KernelSU')
   assert.equal(identity.sourceName, 'NetProxy_v8.6.0_1200.zip')
   assert.equal(identity.distributionName, 'netproxy-1200-v8.6.0.zip')
   for (const tag of ['nightly', 'v8.6.0-beta.1', '--help', '', undefined]) {

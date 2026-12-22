@@ -63,7 +63,7 @@ jobs:
         with:
           zip: ${{ steps.source.outputs.zip }}
           tag: ${{ inputs.tag }}
-          repository: Fanju6/NetProxy-Releases
+          repository: NetProxy-Project/NetProxy-KernelSU
           token: ${{ secrets.DIST_REPO_TOKEN }}
           release-notes-file: ${{ steps.source.outputs.notes }}
           require-immutable: true
