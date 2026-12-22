@@ -2,18 +2,28 @@
 
 本页收录正式版本和有独立版本号的预发布；不记录每次 `nightly` 构建。
 
-## 版本 9.0.0-alpha.5（预发布）
+## 版本 9.0.0
 
-**从 V8 升级到 V9 需要[全新安装](https://www.netproxy.store/guide/installation)。** 请先备份节点和订阅，卸载旧模块与管理器，重启 Android 设备后再安装新版。
+### 桌面端
 
-- 新增 Windows 11 x64 安装包（MSI）与实验性 Linux x64 安装包（Debian / Ubuntu DEB），内置管理器、运行时、netproxyd、sing-box 和默认规则。
-- Windows 系统服务和 Linux systemd 负责运行后台。桌面端支持 TUN、开机自启和托盘驻留。退出管理器不会停止代理。eBPF、分应用代理和 Wi-Fi 策略仅在 Android 提供。
-- Android、Windows、Linux 和 Web 共用 Miuix 界面、导航与 JSON 编辑器，支持宽屏侧栏和顶部导航。统一订阅和本地分组的资源详情页，优化日志跳转和顶栏折叠动画。
-- KernelSU 可打开模块内置 WebUI；支持 WasmGC 的浏览器可访问[在线管理面板](https://www.netproxy.store/panel/)。浏览器记住已验证的地址，自定义密钥仅保留在当前页面会话。
-- 程序与用户数据分离，Android 数据目录为 `/data/adb/netproxy`。统一默认配置、规则资源与首次初始化，删除默认本地分组后不会自动重建。
-- 三端管理 API 默认监听 `127.0.0.1:9090`，使用公开密钥 `NETPROXY` 并允许任意网页来源。建议更换独立密钥并限制来源，不开放公网访问。
-- 宿主配置目标由 `module` 改为 `netproxy`，`/info` 提供平台能力对象和内网 IPv4。服务状态及流量事件改用可空的 `memory_percent`，不再返回旧的核心内存字节字段。请同步升级客户端。
-- 设备统计扩展到 Windows、Linux，增加功能设置、启动阶段和意外退出统计。官方构建默认开启，不提供关闭开关，详见[隐私政策](https://www.netproxy.store/privacy)。
+- 新增 Windows 11 x64 和 Linux x64 支持，分别提供 MSI 与 Debian / Ubuntu DEB 安装包。后台由 Windows 服务或 systemd 管理，桌面端使用 TUN；支持开机自启、系统托盘驻留，关闭管理器不会停止代理。
+- Windows 与 Linux 安装时可选择保留数据、重置配置并保留节点订阅，或全新安装清除数据。
+
+### 管理器与 Web
+
+- 管理器从 Android 扩展至 Windows 和 Linux；四端共用页面与主要业务逻辑，并按平台提供对应能力。桌面端不提供 eBPF、分应用代理和 Wi-Fi 策略。
+- 新增在线 Web 面板，并支持 KernelSU 模块内置 WebUI。面板直接连接设备 API；首次连接填写 API 地址和密钥，验证后保存。
+- 共享界面适配宽屏布局，统一资源详情和 JSON 编辑体验。
+
+### 模块与 API
+
+- 使用 `netproxyd` 统一管理三端后台、内核生命周期、配置和数据目录。Android 模块安装支持保留数据、仅保留节点与订阅、全新安装，并可选择是否安装管理器。
+- 管理 API 支持三端和 Web 客户端，提供 REST、SSE 与 OpenAPI 文档。API 设置统一保存在 `config/netproxy.json`；默认监听 `127.0.0.1:9090`，默认密钥为 `NETPROXY`，默认允许任意网页来源。
+- 默认入站关闭 IPv6 流量接管；这不影响 sing-box 本身使用 IPv6。设备统计扩展到桌面端，官方构建默认开启，详见[隐私政策](https://www.netproxy.store/privacy)。
+
+### 升级说明
+
+- 从 V8 或 V9 预发布版升级需要[全新安装](https://www.netproxy.store/guide/installation)。请先备份节点和订阅，再按对应平台说明移除旧版并安装 V9；V9 不迁移旧版本配置。
 
 ## 版本 8.9.4
 
