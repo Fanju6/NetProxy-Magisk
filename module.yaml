@@ -2,7 +2,7 @@
 schemaVersion: 1
 id: netproxy
 name: NetProxy
-summary: Android sing-box 透明代理模块，支持 eBPF、TUN、节点订阅和应用代理。
+summary: 基于 sing-box 的跨平台透明代理工具；Android 模块支持 eBPF、TUN、订阅与应用代理。
 description: .github/kernelsu/README.md
 homepage: https://netproxy.store
 support: https://github.com/NetProxy-Project/NetProxy/issues

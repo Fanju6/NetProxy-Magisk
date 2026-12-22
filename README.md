@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="docs/public/N.svg" alt="NetProxy Logo" width="120" />
+  <img src="https://raw.githubusercontent.com/NetProxy-Project/NetProxy/main/docs/public/N.svg" alt="NetProxy Logo" width="120" />
 </p>
 
 <h1 align="center">NetProxy</h1>
 
 <p align="center">
-  <strong>基于 sing-box 的跨平台透明代理工具</strong><br>
-  eBPF / TUN · 节点与订阅 · 分应用代理 · 共享网络
+  <strong>基于 sing-box 的跨平台透明代理平台</strong><br>
+  Android · Windows · Linux · Web · 节点与订阅 · 统一管理
 </p>
 
 <p align="center">
@@ -23,34 +23,39 @@
   <a href="https://github.com/NetProxy-Project/NetProxy/releases">下载模块与管理器</a> ·
   <a href="https://www.netproxy.store/">使用文档</a> ·
   <a href="https://www.netproxy.store/panel/">在线管理面板</a> ·
-  <a href="src/manager/">管理器源码</a> ·
+  <a href="https://github.com/NetProxy-Project/NetProxy/tree/main/src/manager">管理器源码</a> ·
   <a href="https://t.me/NetProxy_Magisk">Telegram</a>
 </p>
 
 <p align="center">
-  中文 | <a href="README_EN.md">English</a>
+  中文 | <a href="https://github.com/NetProxy-Project/NetProxy/blob/main/README_EN.md">English</a>
 </p>
 
 ---
 
 ## 项目简介
 
-NetProxy 是基于 sing-box 的透明代理工具。Android 模块支持 Magisk、KernelSU 与 APatch，可使用 eBPF 或 TUN；Windows 与 Linux x64 安装包内置独立的 TUN 后台。
+NetProxy 是基于 sing-box 的跨平台透明代理工具，提供 Android、Windows、Linux 客户端和可独立连接设备 API 的 Web 面板。各端共用管理界面、业务逻辑与 REST + SSE API。
 
-Android、Windows、Linux 和 [Web 面板](https://www.netproxy.store/panel/) 共用管理界面。节点与订阅在服务停止时仍可浏览和编辑。
+Android 通过 Magisk、KernelSU 或 APatch 模块运行，支持 eBPF 与 TUN；Windows 和 Linux x64 使用内置 TUN 后台。节点与订阅在服务停止时仍可浏览和编辑。
 
 ## 界面预览
 
+Android 管理器：
+
 <div align="center">
-  <img src="docs/public/Screenshot.jpg" width="60%" alt="NetProxy Android 管理器界面预览" />
+  <img src="https://raw.githubusercontent.com/NetProxy-Project/NetProxy/main/docs/public/Screenshot.jpg" width="60%" alt="NetProxy Android 管理器界面预览" />
 </div>
+
+Windows、Linux 与 Web 面板使用同一套管理界面；Web 面板可直接连接设备 API，无需额外账号或中转服务。
 
 ## 主要功能
 
-- **透明代理**：eBPF 或 TUN 接管 TCP、UDP 与 DNS，支持热点和 USB 共享网络。
+- **跨平台管理**：Android、Windows、Linux 和 Web 共用界面与业务逻辑，通过 HTTP REST API 和 SSE 连接后台。
+- **透明代理**：Android 支持 eBPF 或 TUN；Windows 与 Linux 使用 TUN 接管 TCP、UDP 与 DNS。
 - **节点与订阅**：导入节点链接、节点文本、Clash YAML 和 sing-box JSON；支持订阅筛选、请求头、流量信息与自动更新。
 - **节点选择与测速**：停服时可设置下次启动的默认节点；运行时可切换节点、按组测速或使用自动选择。
-- **分应用代理**：黑名单 / 白名单，按 Android 用户分别配置，支持应用分身。
+- **Android 分应用代理**：黑名单 / 白名单，按 Android 用户分别配置，支持应用分身。
 - **网络策略**：规则、代理、直连三种默认模式，按 Wi-Fi 名称和实际出口自动切换。
 - **配置与诊断**：编辑 sing-box 配置、本地规则，查看运行时配置与日志，导出脱敏诊断包。
 
@@ -64,7 +69,7 @@ Android、Windows、Linux 和 [Web 面板](https://www.netproxy.store/panel/) �
 
 ### Windows 11 x64
 
-从 [Releases](https://github.com/NetProxy-Project/NetProxy/releases) 下载 `*_windows_x64.msi`。安装时注册 NetProxy 系统服务，管理器以普通权限运行。导入节点后在仪表盘开启 TUN，可在设置中启用开机自启。详见 [Windows 说明](src/manager/desktop/README.md)。
+从 [Releases](https://github.com/NetProxy-Project/NetProxy/releases) 下载 `*_windows_x64.msi`。安装时注册 NetProxy 系统服务，管理器以普通权限运行。导入节点后在仪表盘开启 TUN，可在设置中启用开机自启。详见 [Windows 说明](https://github.com/NetProxy-Project/NetProxy/blob/main/src/manager/desktop/README.md)。
 
 ### Linux x64（实验性）
 
@@ -99,8 +104,8 @@ Debian / Ubuntu 使用 `_linux_amd64.deb`，内置运行时、管理器及 TUN �
 ## 奶屁伙伴
 
 <p align="center">
-  <a href="https://www.netproxy.store/mascot/dragon"><img src="docs/public/mascots/dragon/base.svg" width="144" alt="薄荷色像素奶屁龙" /></a>
-  <a href="https://www.netproxy.store/mascot/niang"><img src="docs/public/mascots/niang/stickers/16-leave-it.png" width="144" alt="长发蓝蝴蝶结的奶屁娘：交给我" /></a>
+  <a href="https://www.netproxy.store/mascot/dragon"><img src="https://raw.githubusercontent.com/NetProxy-Project/NetProxy/main/docs/public/mascots/dragon/base.svg" width="144" alt="薄荷色像素奶屁龙" /></a>
+  <a href="https://www.netproxy.store/mascot/niang"><img src="https://raw.githubusercontent.com/NetProxy-Project/NetProxy/main/docs/public/mascots/niang/stickers/16-leave-it.png" width="144" alt="长发蓝蝴蝶结的奶屁娘：交给我" /></a>
 </p>
 
 **奶屁龙**，通路工坊的开路员。爱挖洞，也爱打盹，偶尔会把出口挖到饼干柜里。
@@ -127,7 +132,7 @@ docs/                用户文档站
 tests/               契约与回归测试
 ```
 
-开发流程与验证方法见[贡献指南](CONTRIBUTING.md)，架构和跨组件契约见 [ARCHITECTURE.md](ARCHITECTURE.md)，构建方法见[管理器说明](src/manager/README.md)。
+开发流程与验证方法见[贡献指南](https://github.com/NetProxy-Project/NetProxy/blob/main/CONTRIBUTING.md)，架构和跨组件契约见[ARCHITECTURE.md](https://github.com/NetProxy-Project/NetProxy/blob/main/ARCHITECTURE.md)，构建方法见[管理器说明](https://github.com/NetProxy-Project/NetProxy/blob/main/src/manager/README.md)。
 
 ## 鸣谢
 
@@ -149,7 +154,7 @@ tests/               契约与回归测试
 
 ## 许可证
 
-[GPL-3.0 License](LICENSE)
+[GPL-3.0 License](https://github.com/NetProxy-Project/NetProxy/blob/main/LICENSE)
 
 ## Star
 
