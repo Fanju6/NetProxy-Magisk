@@ -9,9 +9,9 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/androidplatform"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/contract"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/paths"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/androidplatform"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/contract"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
 )
 
 type platformQuerier interface {

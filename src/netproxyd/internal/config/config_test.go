@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/processlock"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/processlock"
 )
 
 func TestModuleJSONDefaultsAndStrictValidation(t *testing.T) {

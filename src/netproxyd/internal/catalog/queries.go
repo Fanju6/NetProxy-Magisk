@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/provider"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/sharelink"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/provider"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/sharelink"
 )
 
 // ResolveGroup 按分组 ID 或唯一显示名称解析分组。

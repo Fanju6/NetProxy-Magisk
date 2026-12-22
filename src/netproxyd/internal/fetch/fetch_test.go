@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/fetch"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/fetch"
 )
 
 func TestSubscriptionClosesRequestTransport(t *testing.T) {

@@ -10,17 +10,17 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Fanju6/NetProxy-Magisk/releases">
-    <img src="https://img.shields.io/github/v/release/Fanju6/NetProxy-Magisk?style=flat-square&label=Release&color=blue" alt="Latest Release" />
+  <a href="https://github.com/NetProxy-Project/NetProxy/releases">
+    <img src="https://img.shields.io/github/v/release/NetProxy-Project/NetProxy?style=flat-square&label=Release&color=blue" alt="Latest Release" />
   </a>
-  <a href="https://github.com/Fanju6/NetProxy-Magisk/releases">
-    <img src="https://img.shields.io/github/downloads/Fanju6/NetProxy-Magisk/total?style=flat-square&color=green" alt="Downloads" />
+  <a href="https://github.com/NetProxy-Project/NetProxy/releases">
+    <img src="https://img.shields.io/github/downloads/NetProxy-Project/NetProxy/total?style=flat-square&color=green" alt="Downloads" />
   </a>
   <img src="https://img.shields.io/badge/Core-sing--box-blueviolet?style=flat-square" alt="sing-box Core" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/Fanju6/NetProxy-Magisk/releases">下载模块与管理器</a> ·
+  <a href="https://github.com/NetProxy-Project/NetProxy/releases">下载模块与管理器</a> ·
   <a href="https://www.netproxy.store/">使用文档</a> ·
   <a href="https://www.netproxy.store/panel/">在线管理面板</a> ·
   <a href="src/manager/">管理器源码</a> ·
@@ -64,7 +64,7 @@ Android、Windows、Linux 和 [Web 面板](https://www.netproxy.store/panel/) �
 
 ### Windows 11 x64
 
-从 [Releases](https://github.com/Fanju6/NetProxy-Magisk/releases) 下载 `*_windows_x64.msi`。安装时注册 NetProxy 系统服务，管理器以普通权限运行。导入节点后在仪表盘开启 TUN，可在设置中启用开机自启。详见 [Windows 说明](src/manager/desktop/README.md)。
+从 [Releases](https://github.com/NetProxy-Project/NetProxy/releases) 下载 `*_windows_x64.msi`。安装时注册 NetProxy 系统服务，管理器以普通权限运行。导入节点后在仪表盘开启 TUN，可在设置中启用开机自启。详见 [Windows 说明](src/manager/desktop/README.md)。
 
 ### Linux x64（实验性）
 
@@ -76,7 +76,7 @@ Debian / Ubuntu 使用 `_linux_amd64.deb`，内置运行时、管理器及 TUN �
 
 全新安装默认使用 TUN 接管本机流量，可在“设置 → 入站设置”中切换至 eBPF。保留数据升级沿用所选后端。设备能力要求与安装选项见[安装与升级](https://www.netproxy.store/guide/installation)。
 
-1. 从 [Releases](https://github.com/Fanju6/NetProxy-Magisk/releases) 下载 `NetProxy_<版本>_<构建号>.zip`，内含模块和 Android 管理器。
+1. 从 [Releases](https://github.com/NetProxy-Project/NetProxy/releases) 下载 `NetProxy_<版本>_<构建号>.zip`，内含模块和 Android 管理器。
 2. 在 Root 管理器中刷入，按提示选择数据保留方式及是否安装管理器；等待安装完成。
 3. 打开 Android 管理器，自动连接模块，在“资源”页导入节点或添加订阅。
 4. 在“代理”页保留自动选择或指定默认节点，返回“仪表盘”启动服务。
@@ -144,8 +144,8 @@ tests/               契约与回归测试
 ## 交流与贡献
 
 - [Telegram 群组](https://t.me/NetProxy_Magisk)
-- [提交 Issue](https://github.com/Fanju6/NetProxy-Magisk/issues)
-- [提交 Pull Request](https://github.com/Fanju6/NetProxy-Magisk/pulls)
+- [提交 Issue](https://github.com/NetProxy-Project/NetProxy/issues)
+- [提交 Pull Request](https://github.com/NetProxy-Project/NetProxy/pulls)
 
 ## 许可证
 
@@ -153,4 +153,4 @@ tests/               契约与回归测试
 
 ## Star
 
-[![Star History Chart](https://star-history.dera.page/svg?repos=Fanju6/NetProxy-Magisk&type=date&legend=top-left)](https://star-history.dera.page/#Fanju6/NetProxy-Magisk&type=date&legend=top-left)
+[![Star History Chart](https://star-history.dera.page/svg?repos=NetProxy-Project/NetProxy&type=date&legend=top-left)](https://star-history.dera.page/#NetProxy-Project/NetProxy&type=date&legend=top-left)

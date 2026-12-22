@@ -6,7 +6,7 @@ import (
 	"context"
 	"net"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/worker"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/worker"
 )
 
 func deviceNetwork(ctx context.Context) (string, []string) {

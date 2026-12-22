@@ -6,7 +6,7 @@ import (
 	"os"
 	"slices"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/platform"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/platform"
 )
 
 // LoadFor 根据目标平台读取受管入站。

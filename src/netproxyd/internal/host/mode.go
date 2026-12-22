@@ -8,9 +8,9 @@ import (
 	"os"
 	"slices"
 
-	moduleconfig "github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/config"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/paths"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/service"
+	moduleconfig "github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/config"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/service"
 )
 
 // ReadMode 返回主配置默认模式、可选模式和核心实际模式。

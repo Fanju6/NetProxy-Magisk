@@ -8,13 +8,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/catalog"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/paths"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/platform"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/provider"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/service"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/subscription"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/worker"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/catalog"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/platform"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/provider"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/service"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/subscription"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/worker"
 )
 
 // SubscriptionOptions 描述订阅业务的公共路径和 Service 适配器。

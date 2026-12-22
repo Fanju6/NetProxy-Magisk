@@ -3,8 +3,8 @@ package host
 import (
 	"context"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/inbound"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/service"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/inbound"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/service"
 )
 
 // ProbeEBPF 预检保存的 eBPF 模板，不表示当前入站已经挂载或接管。

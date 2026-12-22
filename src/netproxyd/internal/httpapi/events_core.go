@@ -9,10 +9,10 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/contract"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/host"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/service"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/serviceapi"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/contract"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/host"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/service"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/serviceapi"
 )
 
 // 状态文件由同目录原子替换；缓存共享解析结果，但每次发送仍核对当前路径。

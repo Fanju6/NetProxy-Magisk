@@ -9,12 +9,12 @@ import (
 	"os/exec"
 	"time"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/apiconfig"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/host"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/httpapi"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/processlock"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/service"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/worker"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/apiconfig"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/host"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/httpapi"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/processlock"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/service"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/worker"
 )
 
 func runModuleAction(ctx context.Context, module host.Options, host worker.Options) error {

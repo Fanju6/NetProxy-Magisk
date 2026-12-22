@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	moduleconfig "github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/config"
+	moduleconfig "github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/config"
 )
 
 var savedWiFiSecurity = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_/^-]*$`)

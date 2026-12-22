@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/contract"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/host"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/contract"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/host"
 )
 
 func (s *Server) listConfigs(_ context.Context, r *http.Request) (contract.Result, error) {

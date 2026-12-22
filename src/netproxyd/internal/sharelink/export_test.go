@@ -8,9 +8,9 @@ import (
 	C "github.com/sagernet/sing-box/constant"
 	"github.com/sagernet/sing-box/option"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/convert"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/provider"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/sharelink"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/convert"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/provider"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/sharelink"
 )
 
 func TestExportVLESSRealityRoundTrip(t *testing.T) {

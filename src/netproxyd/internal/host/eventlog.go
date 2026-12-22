@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/logfile"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/service"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/subscription"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/logfile"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/service"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/subscription"
 )
 
 func logEvent(options Options, level, component, event, result, format string, args ...any) {

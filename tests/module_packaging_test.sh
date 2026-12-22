@@ -122,7 +122,7 @@ assert_not_contains "$RELEASE_WORKFLOW" 'sync-kernelsu|actions: write'
 [ ! -e "$ROOT/netproxy.json" ]
 [ ! -e "$ROOT/.github/workflows/sync-kernelsu.yml" ]
 assert_contains "$ROOT/module.yaml" 'id: netproxy'
-assert_contains "$ROOT/module.yaml" 'starsRepository: Fanju6/NetProxy-Magisk'
+assert_contains "$ROOT/module.yaml" 'starsRepository: NetProxy-Project/NetProxy'
 assert_not_contains "$RELEASE_WORKFLOW" 'body_path:[[:space:]]*docs/changelog\.md'
 assert_not_contains "$RELEASE_WORKFLOW" 'full_name|lite_name|FULL_NAME|LITE_NAME'
 

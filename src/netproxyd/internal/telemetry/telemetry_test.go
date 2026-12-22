@@ -17,9 +17,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/fetch"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/paths"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/processlock"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/fetch"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/processlock"
 )
 
 func testReporter(t testing.TB) *Reporter {

@@ -19,14 +19,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/androidplatform"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/apiconfig"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/catalog"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/contract"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/host"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/paths"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/platform"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/subscription"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/androidplatform"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/apiconfig"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/catalog"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/contract"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/host"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/platform"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/subscription"
 )
 
 func TestBrowserAccess(t *testing.T) {

@@ -1,4 +1,4 @@
-module github.com/Fanju6/NetProxy-Magisk/src/netproxyd
+module github.com/NetProxy-Project/NetProxy/src/netproxyd
 
 go 1.27.5
 

@@ -5,7 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/serviceapi/apitest"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/serviceapi/apitest"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -16,8 +16,8 @@ import (
 
 	json "encoding/json/v2"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/catalog"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/provider"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/catalog"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/provider"
 	"google.golang.org/protobuf/encoding/protowire"
 )
 

@@ -16,10 +16,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/catalog"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/inbound"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/paths"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/provider"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/catalog"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/inbound"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/provider"
 	"github.com/sagernet/sing-box/option"
 )
 

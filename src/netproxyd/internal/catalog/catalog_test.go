@@ -12,7 +12,7 @@ import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/provider"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/provider"
 )
 
 func projectionJSON(t *testing.T, value any) string {

@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/inbound"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/inbound"
 )
 
 func inboundApplyFixture(t *testing.T, backend string, running bool) (Options, []byte, map[string]string, *bool) {

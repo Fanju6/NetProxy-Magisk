@@ -4,8 +4,8 @@ import (
 	"context"
 	"path/filepath"
 
-	moduleconfig "github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/config"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/subscription"
+	moduleconfig "github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/config"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/subscription"
 )
 
 func newTestOptions(root string) Options {

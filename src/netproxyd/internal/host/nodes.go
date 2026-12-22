@@ -5,7 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/catalog"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/catalog"
 )
 
 // NodeAppend 将节点加入本地分组并同步运行时。

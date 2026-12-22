@@ -4,7 +4,7 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-export const sourceRepository = 'Fanju6/NetProxy-Magisk'
+export const sourceRepository = 'NetProxy-Project/NetProxy'
 export const distributionRepository = 'Fanju6/NetProxy-Releases'
 
 export function releaseIdentity(tag, count) {

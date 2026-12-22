@@ -7,7 +7,7 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/serviceapi/apitest"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/serviceapi/apitest"
 	"io"
 	"net"
 	"net/http"
@@ -20,10 +20,10 @@ import (
 	"testing"
 	"time"
 
-	moduleconfig "github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/config"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/paths"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/service"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/worker"
+	moduleconfig "github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/config"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/service"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/worker"
 	"google.golang.org/protobuf/encoding/protowire"
 )
 

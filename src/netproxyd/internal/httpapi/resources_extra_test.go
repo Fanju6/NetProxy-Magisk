@@ -13,10 +13,10 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/catalog"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/host"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/paths"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/subscription"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/catalog"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/host"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/subscription"
 )
 
 func resourceSubscriptionFixture(t *testing.T, server *Server, id, source string) {

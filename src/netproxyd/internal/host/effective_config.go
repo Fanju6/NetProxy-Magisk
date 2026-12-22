@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/paths"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
 )
 
 func writeEffectiveConfig(ctx context.Context, defaults, singBoxDir, destination string, inbounds []jsontext.Value, providers []jsontext.Value) error {

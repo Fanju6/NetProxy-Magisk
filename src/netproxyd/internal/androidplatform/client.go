@@ -10,7 +10,7 @@ import (
 	"os/exec"
 	"time"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/contract"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/contract"
 )
 
 type Request struct {

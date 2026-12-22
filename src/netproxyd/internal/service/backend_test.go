@@ -2,7 +2,7 @@ package service
 
 import (
 	"fmt"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/serviceapi/apitest"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/serviceapi/apitest"
 	"net/http"
 	"net/http/httptest"
 	"os"

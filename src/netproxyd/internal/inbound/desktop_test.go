@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/platform"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/platform"
 )
 
 const windowsTUNFixture = `{"backend":"tun","tun":{"type":"tun","tag":"netproxy-in","auto_route":true,"address":["172.19.0.1/30"],"dns_mode":"hijack"}}`

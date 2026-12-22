@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/contract"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/contract"
 )
 
 func TestDecodeResponseDoesNotExposePlatformError(t *testing.T) {

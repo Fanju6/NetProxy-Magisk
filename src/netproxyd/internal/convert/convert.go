@@ -15,7 +15,7 @@ import (
 	providerparser "github.com/sagernet/sing-box/provider/parser"
 	"gopkg.in/yaml.v3"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/provider"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/provider"
 )
 
 type DiagnosticsError struct {

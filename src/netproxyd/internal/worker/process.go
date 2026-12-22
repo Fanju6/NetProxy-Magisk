@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/logfile"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/processlock"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/logfile"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/processlock"
 )
 
 // RunProcess 安装系统信号并运行 Worker。

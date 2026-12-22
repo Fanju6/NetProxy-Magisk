@@ -14,6 +14,6 @@ if (NETPROXY_TELEMETRY_REQUIRED === '1') {
     Channel: GITHUB_REF?.startsWith('refs/tags/v') ? 'release' : 'nightly',
     CoreVersion: singBox.currentVersion,
   }
-  const pkg = 'github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/telemetry'
+  const pkg = 'github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/telemetry'
   process.stdout.write(Object.entries(fields).map(([key, value]) => `-X ${pkg}.${key}=${value}`).join(' '))
 }

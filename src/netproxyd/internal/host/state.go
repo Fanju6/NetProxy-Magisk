@@ -10,7 +10,7 @@ import (
 
 	json "encoding/json/v2"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/service"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/service"
 )
 
 // ServiceState 描述当前开机周期的服务状态。

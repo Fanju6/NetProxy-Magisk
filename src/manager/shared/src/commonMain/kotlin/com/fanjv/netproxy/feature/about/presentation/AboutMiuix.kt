@@ -80,7 +80,7 @@ fun AboutScreenMiuix(
         appName = stringResource(Res.string.app_name),
         versionName = versionName,
         links = listOf(
-            AboutLink(stringResource(Res.string.about_source_code), "https://github.com/Fanju6/NetProxy-Magisk"),
+            AboutLink(stringResource(Res.string.about_source_code), "https://github.com/NetProxy-Project/NetProxy"),
             AboutLink(stringResource(Res.string.about_telegram), "https://t.me/NetProxy_Magisk"),
         ),
     ),

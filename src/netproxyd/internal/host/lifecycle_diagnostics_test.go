@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/serviceapi/apitest"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/serviceapi/apitest"
 	"io"
 	"net/http"
 	"net/http/httptest"

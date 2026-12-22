@@ -17,7 +17,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/provider"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/provider"
 )
 
 const maxSubscriptionSize = 20 << 20

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/platform"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/platform"
 )
 
 func TestWindowsTracksAndStopsOnlyOwnedCore(t *testing.T) {

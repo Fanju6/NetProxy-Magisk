@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/convert"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/provider"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/convert"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/provider"
 )
 
 func TestCatalogNodeMutationsCommitPair(t *testing.T) {

@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	moduleconfig "github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/config"
+	moduleconfig "github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/config"
 )
 
 const (

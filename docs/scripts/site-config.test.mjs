@@ -47,7 +47,7 @@ describe('文档导航', () => {
     expect(config.themeConfig.nav.find(item => item.text === '管理面板')).toEqual({
       text: '管理面板', link: '/panel/', target: '_self',
     })
-    expect(config.themeConfig.socialLinks).toEqual([{ icon: 'github', link: 'https://github.com/Fanju6/NetProxy-Magisk' }])
+    expect(config.themeConfig.socialLinks).toEqual([{ icon: 'github', link: 'https://github.com/NetProxy-Project/NetProxy' }])
   })
 
   it('更多菜单按三组组织，文档导航指向已有 Markdown 页面', () => {

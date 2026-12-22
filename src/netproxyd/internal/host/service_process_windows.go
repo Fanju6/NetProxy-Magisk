@@ -7,7 +7,7 @@ import (
 	"os"
 	"os/exec"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/service"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/service"
 )
 
 func detachServiceCommand(_ *exec.Cmd) {}

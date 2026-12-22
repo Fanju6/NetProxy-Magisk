@@ -121,7 +121,7 @@
 ### 升级说明
 
 - 从 8.7.6 升级可选「保留现有数据」，请一并更新模块内附的管理器。本版无需额外迁移配置。
-- 仍沿用旧版默认远程规则的用户，请参照 [8.7.6 的升级说明](https://github.com/Fanju6/NetProxy-Magisk/releases/tag/v8.7.6) 检查 `initial_path`。从 8.6.2 或更早版本直升，请先备份并遵循 [8.7.0 的升级说明](https://github.com/Fanju6/NetProxy-Magisk/releases/tag/v8.7.0)。
+- 仍沿用旧版默认远程规则的用户，请参照 [8.7.6 的升级说明](https://github.com/NetProxy-Project/NetProxy/releases/tag/v8.7.6) 检查 `initial_path`。从 8.6.2 或更早版本直升，请先备份并遵循 [8.7.0 的升级说明](https://github.com/NetProxy-Project/NetProxy/releases/tag/v8.7.0)。
 
 * * *
 
@@ -144,7 +144,7 @@
 
 - 从 8.7.x 升级可选「保留现有数据」，请一并更新模块内附的管理器。**保留现有数据不会自动修改旧配置。**
 - 沿用旧版默认规则的用户，请先备份配置，再将 `route.rule_set` 中指向 `./rules/remote/Ads_AWAvenue.json` 和 `./rules/remote/{tag}.srs` 的两处 `path` 改名为 `initial_path`，路径值不变。保留 `experimental.cache_file.enabled: true`，不要改动本地规则的 `path`，无需删除缓存。使用新版默认配置的用户无需操作。
-- 从 8.6.2 或更早版本直升，请先备份并遵循 [8.7.0 的升级说明](https://github.com/Fanju6/NetProxy-Magisk/releases/tag/v8.7.0)。
+- 从 8.6.2 或更早版本直升，请先备份并遵循 [8.7.0 的升级说明](https://github.com/NetProxy-Project/NetProxy/releases/tag/v8.7.0)。
 
 * * *
 
@@ -164,7 +164,7 @@
 ### 升级说明
 
 - 从 8.7.x 升级可选「保留现有数据」，建议一并更新模块内附的管理器。
-- 从 8.6.2 或更早版本直升，请先备份并遵循 [8.7.0 的升级说明](https://github.com/Fanju6/NetProxy-Magisk/releases/tag/v8.7.0)。
+- 从 8.6.2 或更早版本直升，请先备份并遵循 [8.7.0 的升级说明](https://github.com/NetProxy-Project/NetProxy/releases/tag/v8.7.0)。
 
 * * *
 
@@ -185,7 +185,7 @@
 ### 升级说明
 
 - 从 8.7.x 升级可选「保留现有数据」。建议一并更新模块内附的管理器，已有节点、策略组和路由无需重新配置。
-- 从 8.6.2 或更早版本直升，请先备份并遵循 [8.7.0 的升级说明](https://github.com/Fanju6/NetProxy-Magisk/releases/tag/v8.7.0)。
+- 从 8.6.2 或更早版本直升，请先备份并遵循 [8.7.0 的升级说明](https://github.com/NetProxy-Project/NetProxy/releases/tag/v8.7.0)。
 
 * * *
 
@@ -210,7 +210,7 @@
 ### 升级说明
 
 - 从 8.7.x 升级可选「保留现有数据」。建议使用模块包内附的管理器一并更新，本版不会用默认配置覆盖已保存的节点、策略组或路由。
-- 从 8.6.2 或更早版本直升，请先备份并遵循 [8.7.0 的升级说明](https://github.com/Fanju6/NetProxy-Magisk/releases/tag/v8.7.0)。
+- 从 8.6.2 或更早版本直升，请先备份并遵循 [8.7.0 的升级说明](https://github.com/NetProxy-Project/NetProxy/releases/tag/v8.7.0)。
 
 * * *
 
@@ -231,7 +231,7 @@
 ### 升级说明
 
 - 从 8.7.0 或 8.7.1 升级可选「保留现有数据」。已有策略组、默认成员和路由不会被新版默认配置替换；不必为使用新版而重置配置。
-- 从 8.6.2 或更早版本直升，请先备份并遵循 [8.7.0 的升级说明](https://github.com/Fanju6/NetProxy-Magisk/releases/tag/v8.7.0)。
+- 从 8.6.2 或更早版本直升，请先备份并遵循 [8.7.0 的升级说明](https://github.com/NetProxy-Project/NetProxy/releases/tag/v8.7.0)。
 
 * * *
 
@@ -251,7 +251,7 @@
 
 ### 升级说明
 
-- 从 8.7.0 升级可选「保留现有数据」。从 8.6.2 或更早版本直升，请先备份并遵循 [8.7.0 的升级说明](https://github.com/Fanju6/NetProxy-Magisk/releases/tag/v8.7.0)。
+- 从 8.7.0 升级可选「保留现有数据」。从 8.6.2 或更早版本直升，请先备份并遵循 [8.7.0 的升级说明](https://github.com/NetProxy-Project/NetProxy/releases/tag/v8.7.0)。
 
 * * *
 
@@ -1815,4 +1815,4 @@
 
 ## v1.0.0（2025-05-11）
 
-**Full Changelog**: https://github.com/Fanju6/NetProxy-Magisk/commits/v1.0.0
+**Full Changelog**: https://github.com/NetProxy-Project/NetProxy/commits/v1.0.0

@@ -14,7 +14,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/processlock"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/processlock"
 )
 
 const DefaultListen = "127.0.0.1:9090"

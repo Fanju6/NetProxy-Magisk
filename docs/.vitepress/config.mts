@@ -168,9 +168,9 @@ export default defineConfig({
       ]
     },
 
-    socialLinks: [{ icon: 'github', link: 'https://github.com/Fanju6/NetProxy-Magisk' }],
+    socialLinks: [{ icon: 'github', link: 'https://github.com/NetProxy-Project/NetProxy' }],
     editLink: {
-      pattern: 'https://github.com/Fanju6/NetProxy-Magisk/edit/main/docs/:path',
+      pattern: 'https://github.com/NetProxy-Project/NetProxy/edit/main/docs/:path',
       text: '在 GitHub 上编辑此页'
     },
     footer: {

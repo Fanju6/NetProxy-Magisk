@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/platform"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/platform"
 	"github.com/sagernet/sing-tun"
 	"github.com/sagernet/sing/common/ranges"
 )

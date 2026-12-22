@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/catalog"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/catalog"
 )
 
 // EditOptions 描述一次订阅元数据编辑及其必要的重新验证。

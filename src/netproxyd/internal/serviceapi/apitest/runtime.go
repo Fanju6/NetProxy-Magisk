@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/serviceapi"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/serviceapi"
 )
 
 func Runtime(t testing.TB, address string) *serviceapi.Runtime {
