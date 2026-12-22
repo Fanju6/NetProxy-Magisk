@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
 
-import { buildReport } from './render-update-report.mjs'
+import { buildReport, loadReport } from './render-update-report.mjs'
 
 test('Android 自动更新进入标题、概览与详情', () => {
   const report = buildReport({
@@ -62,10 +65,18 @@ test('GitHub Actions 更新只作为人工处理候选项', () => {
   assert.match(report.body, /仅生成报告，不自动升级 GitHub Actions/)
 })
 
-test('Go 模块更新出现在概览、详情和审查要求', () => {
-  const report = buildReport({ go: [{ name: 'example.com/a', from: 'v1.0.0', to: 'v1.1.0' }] })
+test('从周更目录读取 Go 模块更新并生成概览、详情和审查要求', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'netproxy-update-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  assert.deepEqual(loadReport(dir).go, [])
+  writeFileSync(join(dir, 'go.json'), JSON.stringify([{ name: 'example.com/a', from: 'v1.0.0', to: 'v1.1.0' }]))
+  const report = buildReport(loadReport(dir))
   assert.match(report.title, /Go 依赖/)
   assert.match(report.body, /Go 依赖/)
   assert.match(report.body, /v1\.0\.0.*v1\.1\.0/)
   assert.match(report.body, /构建输出/)
+
+  const core = { currentVersion: 'v1.0.0', latestVersion: 'v1.0.1' }
+  writeFileSync(join(dir, 'sing-box.json'), JSON.stringify(core))
+  assert.deepEqual(loadReport(dir).singBox, core)
 })

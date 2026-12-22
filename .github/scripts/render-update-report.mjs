@@ -2,17 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const REPORT_FILES = {
-  rules: 'rules.json',
-  singBox: 'sing-box.json',
-  npm: 'npm.json',
-  android: 'android.json',
-  actions: 'actions.json',
-  verification: 'verification.json',
-}
-
 function readJson(reportDir, name, fallback) {
-  const file = path.join(reportDir, REPORT_FILES[name])
+  const file = path.join(reportDir, name + '.json')
   if (!fs.existsSync(file)) return fallback
   return JSON.parse(fs.readFileSync(file, 'utf8'))
 }
@@ -347,7 +338,7 @@ export function buildReport(data, context = {}) {
 export function loadReport(reportDir) {
   return {
     rules: readJson(reportDir, 'rules', []),
-    singBox: readJson(reportDir, 'singBox', null),
+    singBox: readJson(reportDir, 'sing-box', null),
     npm: readJson(reportDir, 'npm', []),
     android: readJson(reportDir, 'android', null),
     actions: readJson(reportDir, 'actions', []),
