@@ -13,6 +13,11 @@ Windows 对应 `%ProgramData%\NetProxy\config\netproxy.json`，Linux 对应 `/va
 ```json
 {
   "auto_start": false,
+  "api": {
+    "listen": "127.0.0.1:9090",
+    "secret": "NETPROXY",
+    "allow_origins": []
+  },
   "wifi": {
     "enabled": false,
     "mode": "blacklist",
@@ -24,6 +29,10 @@ Windows 对应 `%ProgramData%\NetProxy\config\netproxy.json`，Linux 对应 `/va
 ```
 
 ## 基础配置
+
+### `api`
+
+管理 API 的监听地址、Bearer 密钥和 CORS 来源。默认配置及安全边界见 [HTTP API](/config/http-api)。
 
 ### `auto_start`
 

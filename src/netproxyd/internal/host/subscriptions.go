@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/catalog"
-	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/platform"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/provider"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/service"
@@ -289,7 +288,6 @@ func WorkerOptions(options Options) worker.Options {
 		PIDFile:             options.WorkerPIDFile,
 		LogFile:             options.WorkerLogFile,
 		HostConfig:          options.HostConfig,
-		APIConfig:           paths.New(options.Home).APIConfig(),
 		SingBoxPath:         options.SingBoxPath,
 		ServiceAPI:          options.ServiceAPI,
 		NetworkWatchEnabled: options.Platform == platform.Android,

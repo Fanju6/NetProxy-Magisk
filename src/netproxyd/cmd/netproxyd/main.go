@@ -8,7 +8,7 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/apiconfig"
+	moduleconfig "github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/config"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/configschema"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/host"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/httpapi"
@@ -65,9 +65,6 @@ func run(ctx context.Context, args []string) error {
 			if err := configschema.Check(layout); err != nil {
 				return err
 			}
-			if _, err := apiconfig.Load(opts.APIConfig); err != nil && !errors.Is(err, os.ErrNotExist) {
-				return err
-			}
 			return host.CheckService(ctx, m)
 		case "stop":
 			if err := worker.Stop(opts); err != nil {
@@ -111,10 +108,6 @@ func run(ctx context.Context, args []string) error {
 		if err := initializeHome(layout, m.Platform); err != nil {
 			return err
 		}
-		if _, err := apiconfig.Initialize(ctx, opts.APIConfig); err != nil {
-			report("api", "api.initialize", err)
-			return err
-		}
 		if err := host.InitializeHost(ctx, m, reason); err != nil {
 			report("service", "service.initialize", err)
 		}
@@ -129,7 +122,7 @@ func run(ctx context.Context, args []string) error {
 					report("service", "service.shutdown", err)
 				}
 			}()
-			return runAPIServer(ctx, opts.APIConfig, m, wake, func(err error) { report("api", "api.listen", err) })
+			return runAPIServer(ctx, opts.HostConfig, m, wake, func(err error) { report("api", "api.listen", err) })
 		}
 		ctx, cancel := context.WithCancel(ctx)
 		done := make(chan struct{})
@@ -142,13 +135,13 @@ func run(ctx context.Context, args []string) error {
 			host.RepairGoogleConnectivity(ctx, m, delay)
 		}()
 		defer func() { cancel(); <-done }()
-		return runAPIServer(ctx, opts.APIConfig, m, wake, func(err error) { report("api", "api.listen", err) })
+		return runAPIServer(ctx, opts.HostConfig, m, wake, func(err error) { report("api", "api.listen", err) })
 	}
 	return worker.RunProcess(ctx, opts, logger)
 }
 
 func runAPIServer(ctx context.Context, path string, options host.Options, wake <-chan struct{}, report func(error)) error {
-	return runAPIHost(ctx, path, wake, report, func(ctx context.Context, config apiconfig.Config) error {
+	return runAPIHost(ctx, path, wake, report, func(ctx context.Context, config moduleconfig.APIConfig) error {
 		server, err := httpapi.New(options, config)
 		if err != nil {
 			return err
@@ -157,9 +150,9 @@ func runAPIServer(ctx context.Context, path string, options host.Options, wake <
 	})
 }
 
-func runAPIHost(ctx context.Context, path string, wake <-chan struct{}, report func(error), serve func(context.Context, apiconfig.Config) error) error {
+func runAPIHost(ctx context.Context, path string, wake <-chan struct{}, report func(error), serve func(context.Context, moduleconfig.APIConfig) error) error {
 	const maxRetry = 30 * time.Second
-	var active apiconfig.Config
+	var active moduleconfig.APIConfig
 	var cancel context.CancelFunc
 	var done chan error
 	var started time.Time
@@ -218,7 +211,7 @@ func runAPIHost(ctx context.Context, path string, wake <-chan struct{}, report f
 		if ctx.Err() != nil {
 			continue
 		}
-		config, err := apiconfig.Load(path)
+		config, err := moduleconfig.LoadAPI(path)
 		if err != nil {
 			failed(err)
 			continue

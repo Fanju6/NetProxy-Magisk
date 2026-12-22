@@ -63,7 +63,6 @@ type Options struct {
 	PIDFile        string
 	LogFile        string
 	HostConfig     string
-	APIConfig      string
 	SingBoxPath    string
 	ServiceAPI     *serviceapi.Runtime
 	ProxyURL       string
@@ -217,7 +216,7 @@ func Run(ctx context.Context, options Options, wake <-chan struct{}, logger *log
 		} else {
 			consecutiveFailures = 0
 		}
-		if nearest == 0 && !networkWatchEnabled && options.Telemetry == nil && options.APIConfig == "" {
+		if nearest == 0 && !networkWatchEnabled && options.Telemetry == nil && options.RunServer == nil {
 			logWorker(logger, "INFO", "worker.run", "stopped", "没有启用自动更新的订阅，Worker 退出")
 			return nil
 		}

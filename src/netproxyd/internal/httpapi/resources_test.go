@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/apiconfig"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/catalog"
 	moduleconfig "github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/config"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/contract"
@@ -25,6 +24,7 @@ import (
 
 const resourceTestModule = `{
   "auto_start": false,
+  "api": {"listen":"127.0.0.1:9090","secret":"NETPROXY","allow_origins":[]},
   "wifi": {"enabled": false, "mode": "blacklist", "blacklist": [], "whitelist": [], "proxy_on_non_wifi": true}
 }`
 
@@ -63,11 +63,7 @@ func resourceFixture(t testing.TB) *Server {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	config, err := apiconfig.Initialize(t.Context(), paths.New(root).APIConfig())
-	if err != nil {
-		t.Fatal(err)
-	}
-	server, err := New(options, config)
+	server, err := New(options, moduleconfig.DefaultModule().API)
 	if err != nil {
 		t.Fatal(err)
 	}

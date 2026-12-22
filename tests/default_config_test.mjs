@@ -16,6 +16,7 @@ test('模块设置只有 netproxy.json 默认文件，字段使用 JSON 原生�
   assert.equal(existsSync(new URL('src/defaults/config/module.conf', root)), false)
   assert.deepEqual(readJSON('src/defaults/config/netproxy.json'), {
     auto_start: false,
+    api: { listen: '127.0.0.1:9090', secret: 'NETPROXY', allow_origins: [] },
     wifi: { enabled: false, mode: 'blacklist', blacklist: [], whitelist: [], proxy_on_non_wifi: true },
   })
 })

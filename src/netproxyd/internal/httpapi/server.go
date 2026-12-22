@@ -24,7 +24,7 @@ import (
 	"time"
 
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/androidplatform"
-	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/apiconfig"
+	moduleconfig "github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/config"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/contract"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/host"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/inbound"
@@ -41,7 +41,7 @@ const (
 type Server struct {
 	onRoute     func(string)
 	options     host.Options
-	config      apiconfig.Config
+	config      moduleconfig.APIConfig
 	mux         *http.ServeMux
 	instance    string
 	version     string
@@ -66,11 +66,11 @@ func (s *Server) handle(pattern string, handler http.HandlerFunc) {
 	s.mux.HandleFunc(pattern, handler)
 }
 
-func New(options host.Options, config apiconfig.Config) (*Server, error) {
+func New(options host.Options, config moduleconfig.APIConfig) (*Server, error) {
 	return newServer(options, config, nil)
 }
 
-func newServer(options host.Options, config apiconfig.Config, onRoute func(string)) (*Server, error) {
+func newServer(options host.Options, config moduleconfig.APIConfig, onRoute func(string)) (*Server, error) {
 	if err := config.Validate(); err != nil {
 		return nil, err
 	}

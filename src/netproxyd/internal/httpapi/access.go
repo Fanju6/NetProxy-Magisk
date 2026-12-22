@@ -10,12 +10,12 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/apiconfig"
+	moduleconfig "github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/config"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/host"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
 )
 
-func Probe(ctx context.Context, config apiconfig.Config) (map[string]any, error) {
+func Probe(ctx context.Context, config moduleconfig.APIConfig) (map[string]any, error) {
 	ctx, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
 	data, err := LocalRequest(ctx, config, http.MethodGet, "/api/v1/info", "api.info")
@@ -29,7 +29,7 @@ func Probe(ctx context.Context, config apiconfig.Config) (map[string]any, error)
 }
 
 // LocalRequest 从回环地址调用本机管理接口，不使用环境代理或跟随重定向。
-func LocalRequest(ctx context.Context, config apiconfig.Config, method, path, code string) (map[string]any, error) {
+func LocalRequest(ctx context.Context, config moduleconfig.APIConfig, method, path, code string) (map[string]any, error) {
 	if err := config.Validate(); err != nil {
 		return nil, err
 	}

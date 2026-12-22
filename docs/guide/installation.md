@@ -28,7 +28,7 @@ description: NetProxy 的设备要求、模块安装、数据保留方式、管�
 
 ## 桌面管理连接
 
-Windows 和 Linux 管理器默认连接 `http://127.0.0.1:9090`，密钥为 `NETPROXY`。升级不会覆盖已有 `config/api.json`。修改端口或密钥后，在「重新连接」中填写回环地址和密钥，验证成功后自动保存。
+Windows 和 Linux 管理器默认连接 `http://127.0.0.1:9090`，密钥为 `NETPROXY`。API 监听地址、密钥及 CORS 设置位于 `config/netproxy.json` 的 `api` 对象中。修改后在「重新连接」中填写回环地址和密钥。
 
 **默认密钥公开，默认允许所有网页来源。** 能访问 API 的本机程序或网页可以管理整机代理、读取节点和订阅。建议使用独立密钥并配置来源白名单，详见 [HTTP API](/config/http-api)。
 
@@ -48,7 +48,7 @@ sudo apt install ./NetProxy_*_linux_amd64.deb
 
 - systemd 启动 `netproxyd.service`，管理器自动连接。首次安装不接管流量，导入节点后从仪表盘启动。设置中的开机启动决定后台启动时是否同时启动内核，关闭窗口不会停止代理。
 - 仅支持 TUN，要求 `auto_route` 和 `auto_redirect`。不支持 Android 应用、eBPF 或 Wi-Fi 策略。避免与其他透明代理同时运行。
-- 连接失败时用 `systemctl status netproxyd` 检查后台，并核对 `/var/lib/netproxy/config/api.json` 中的地址和密钥。
+- 连接失败时用 `systemctl status netproxyd` 检查后台，并核对 `/var/lib/netproxy/config/netproxy.json` 中 `api` 对象的地址和密钥。
 - 升级或卸载前请先停止代理。用 `sudo apt remove netproxy` 卸载，独立数据目录和系统账户保留。
 
 ## Android 安装前准备
@@ -107,7 +107,7 @@ Release 与 CI 统一提供 `NetProxy_<版本>_<构建号>.zip`，包含模块�
 
 ## V9 后续更新
 
-- 「保留现有数据」同时保留 `config/api.json`、`data/singbox` 和 `data/telemetry`。
+- 「保留现有数据」同时保留 `config/netproxy.json`、`data/singbox` 和 `data/telemetry`。
 - 运行时配置会根据持久设置重新生成，不需要备份。
 - 内置远程规则随程序更新；用户本地规则和 Catalog 属于持久数据。
 - Android 热切换后恢复更新前的服务启停状态；切换失败时尝试恢复原宿主和服务。

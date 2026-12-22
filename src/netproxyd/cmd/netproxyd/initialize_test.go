@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	moduleconfig "github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/config"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/platform"
 )
@@ -19,6 +20,10 @@ func TestFirstRunAndDeletedDefault(t *testing.T) {
 		if _, err := os.Stat(f); err != nil {
 			t.Fatal(err)
 		}
+	}
+	module, err := moduleconfig.LoadModule(l.HostConfig())
+	if err != nil || module.API.Listen != moduleconfig.DefaultAPIListen || module.API.Secret != moduleconfig.DefaultAPISecret {
+		t.Fatalf("默认 API 未随宿主配置初始化: %+v %v", module.API, err)
 	}
 	if err := os.RemoveAll(filepath.Join(l.Catalog(), "default")); err != nil {
 		t.Fatal(err)

@@ -20,8 +20,8 @@ import (
 	"time"
 
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/androidplatform"
-	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/apiconfig"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/catalog"
+	moduleconfig "github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/config"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/contract"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/host"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
@@ -83,7 +83,7 @@ func TestPlatformAccess(t *testing.T) {
 }
 
 func testLANAccess(t *testing.T, options host.Options) {
-	s, err := New(options, apiconfig.Config{Listen: "0.0.0.0:9090", Secret: apiconfig.DefaultSecret, AllowOrigins: []string{"https://example.org"}})
+	s, err := New(options, moduleconfig.APIConfig{Listen: "0.0.0.0:9090", Secret: moduleconfig.DefaultAPISecret, AllowOrigins: []string{"https://example.org"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func testOriginAndOptionalBearer(t *testing.T, options host.Options) {
 		{[]string{"https://*.example.org"}, "", "https://panel.example.org", 200},
 		{[]string{"https://*.example.com"}, "", "", 403},
 	} {
-		s, err := New(options, apiconfig.Config{Listen: apiconfig.DefaultListen, Secret: tc.secret, AllowOrigins: tc.origins})
+		s, err := New(options, moduleconfig.APIConfig{Listen: moduleconfig.DefaultAPIListen, Secret: tc.secret, AllowOrigins: tc.origins})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -410,6 +410,7 @@ func TestDiagnosticDownloadIsCompleteAndOmitsCredentials(t *testing.T) {
 	}
 	defer archive.Close()
 	reader := tar.NewReader(archive)
+	configFound := false
 	for {
 		header, err := reader.Next()
 		if err == io.EOF {
@@ -422,9 +423,13 @@ func TestDiagnosticDownloadIsCompleteAndOmitsCredentials(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if strings.Contains(header.Name, "api.json") || bytes.Contains(content, []byte(server.config.Secret)) {
+		if bytes.Contains(content, []byte(server.config.Secret)) {
 			t.Fatal("诊断包包含管理凭据")
 		}
+		configFound = configFound || header.Name == "config/netproxy.json"
+	}
+	if !configFound {
+		t.Fatal("诊断包未包含脱敏后的统一模块配置")
 	}
 }
 

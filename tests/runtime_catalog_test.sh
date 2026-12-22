@@ -17,6 +17,7 @@ SUBSCRIPTION_UPDATE_SOURCE="$ROOT/src/netproxyd/internal/subscription/update.go"
 
 mkdir -p "$TEST_MODULE/config/singbox" "$CATALOG_DIR/default" "$CATALOG_DIR/secondary" "$CATALOG_DIR/staging"
 cp "$MODDIR/config/netproxy.json" "$MODULE_JSON"
+chmod 600 "$MODULE_JSON"
 cp "$MODDIR/config/schema.json" "$TEST_MODULE/config/"
 cp "$MODDIR/inbound/android.json" "$TEST_MODULE/config/singbox/inbound.json"
 mkdir -p "$TEST_MODULE/config/singbox" "$TEST_MODULE/runtime"
@@ -33,7 +34,7 @@ printf '%s\n' '{"outbounds":[{"type":"http","tag":"HTTP","server":"example.net",
   > "$CATALOG_DIR/secondary/provider.json"
 
 PORT="$(node -e 'const s = require("node:net").createServer().listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close() })')"
-(umask 077; printf '{"listen":"127.0.0.1:%s","secret":"test-local-only","allow_origins":[]}\n' "$PORT" > "$TEST_MODULE/config/api.json")
+(umask 077; node -e 'const fs=require("node:fs"),p=process.argv[1],c=JSON.parse(fs.readFileSync(p));c.api.listen="127.0.0.1:"+process.argv[2];c.api.secret="test-local-only";fs.writeFileSync(p,JSON.stringify(c)+"\n")' "$MODULE_JSON" "$PORT")
 export NETPROXY_HOME="$TEST_MODULE"
 "$DAEMON" &
 DAEMON_PID=$!
@@ -55,7 +56,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const moduleDir = process.argv[2];
-const config = JSON.parse(readFileSync(join(moduleDir,'config/api.json')));
+const config = JSON.parse(readFileSync(join(moduleDir,'config/netproxy.json'))).api;
 function request(method,path,query={},body) {
   return new Promise((resolve,reject)=>{
     const url = new URL('http://' + config.listen + '/api/v1/' + path);

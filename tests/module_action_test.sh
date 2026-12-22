@@ -22,9 +22,8 @@ cp "$ROOT/src/packaging/android/action.sh" "$NETPROXY_HOME/"
 cp "$ROOT/src/defaults/config/singbox/config.json" "$NETPROXY_HOME/config/singbox/"
 cp "$ROOT/src/defaults/config/schema.json" "$NETPROXY_HOME/config/"
 cp "$ROOT/src/defaults/inbound/android.json" "$NETPROXY_HOME/config/singbox/inbound.json"
-printf '%s\n' '{"auto_start":false}' > "$NETPROXY_HOME/config/netproxy.json"
 PORT="$(node -e 'const s = require("node:net").createServer().listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close() })')"
-(umask 077; printf '{"listen":"127.0.0.1:%s","secret":"test-local-only","allow_origins":[]}\n' "$PORT" > "$NETPROXY_HOME/config/api.json")
+(umask 077; printf '{"auto_start":false,"api":{"listen":"127.0.0.1:%s","secret":"test-local-only","allow_origins":[]},"wifi":{"enabled":false,"mode":"blacklist","blacklist":[],"whitelist":[],"proxy_on_non_wifi":true}}\n' "$PORT" > "$NETPROXY_HOME/config/netproxy.json")
 
 # 核心缺失时应真正请求启动、报告失败，并保留用于修复配置的宿主。
 if sh "$NETPROXY_HOME/action.sh" > "$WORKDIR/cold" 2>&1; then exit 1; fi

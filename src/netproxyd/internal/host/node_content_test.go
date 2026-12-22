@@ -12,7 +12,6 @@ import (
 
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/catalog"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/convert"
-	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/provider"
 	"github.com/sagernet/sing-box/option"
 )
@@ -138,9 +137,9 @@ func TestNodeImportContentWaitsForLifecycleLock(t *testing.T) {
 	}
 }
 
-func TestWorkerOptionsIncludesAPIConfig(t *testing.T) {
+func TestWorkerOptionsIncludesHostConfig(t *testing.T) {
 	options := newTestOptions(t.TempDir())
-	if got := WorkerOptions(options).APIConfig; got != paths.New(options.Home).APIConfig() {
-		t.Fatal("后台宿主未取得 API 配置路径", got)
+	if got := WorkerOptions(options).HostConfig; got != options.HostConfig {
+		t.Fatal("后台宿主未取得模块配置路径", got)
 	}
 }

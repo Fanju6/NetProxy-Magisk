@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/apiconfig"
+	moduleconfig "github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/config"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/host"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/platform"
 )
@@ -29,7 +29,7 @@ func testDesktopHostScope(t *testing.T, target platform.OS) {
 			t.Fatal(name)
 		}
 	}
-	config := apiconfig.Config{Listen: apiconfig.DefaultListen, Secret: apiconfig.DefaultSecret, AllowOrigins: []string{}}
+	config := moduleconfig.DefaultModule().API
 	server, err := New(options, config)
 	if err != nil {
 		t.Fatal(err)

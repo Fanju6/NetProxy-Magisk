@@ -7,6 +7,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -41,6 +43,73 @@ func TestModuleJSONDefaultsAndStrictValidation(t *testing.T) {
 		if _, err := ParseModule([]byte(content)); err == nil {
 			t.Fatalf("无效配置被接受: %q", content)
 		}
+	}
+}
+
+func TestAPIDefaultsAndValidation(t *testing.T) {
+	module := DefaultModule()
+	api := module.API
+	if api.Listen != "127.0.0.1:9090" || api.Secret != "NETPROXY" || api.AllowOrigins == nil || len(api.AllowOrigins) != 0 {
+		t.Fatalf("API 默认配置错误: %+v", api)
+	}
+	if _, err := ParseModule([]byte(`{}`)); err != nil {
+		t.Fatal(err)
+	}
+	api.Listen = "0.0.0.0:9090"
+	api.AllowOrigins = []string{"https://*.example.org"}
+	if err := api.Validate(); err != nil || api.LocalURL() != "http://127.0.0.1:9090" || api.AllowedOrigin("https://panel.example.org") != "https://panel.example.org" {
+		t.Fatalf("API 网络配置无效: %+v %v", api, err)
+	}
+	for _, invalid := range []APIConfig{
+		{Listen: "8.8.8.8:9090", Secret: DefaultAPISecret},
+		{Listen: DefaultAPIListen, Secret: "short"},
+		{Listen: DefaultAPIListen, Secret: "bad\\nheader"},
+		{Listen: DefaultAPIListen, Secret: DefaultAPISecret, AllowOrigins: []string{"https://*.*.example.org"}},
+	} {
+		if err := invalid.Validate(); err == nil {
+			t.Fatalf("无效 API 配置被接受: %+v", invalid)
+		}
+	}
+}
+
+func TestModuleConfigAllowsExplicitEmptyAPISecret(t *testing.T) {
+	module, err := ParseModule([]byte(`{"api":{"listen":"127.0.0.1:9090","secret":"","allow_origins":["*"]}}`))
+	if err != nil || module.API.Secret != "" {
+		t.Fatalf("显式空密钥应关闭鉴权: %+v %v", module.API, err)
+	}
+}
+
+func TestModuleConfigProtectsAPISecret(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "netproxy.json")
+	if err := os.WriteFile(path, []byte(`{"api":{"listen":"127.0.0.1:9090","secret":"NETPROXY","allow_origins":[]}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadModule(path); err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS == "windows" {
+		return
+	}
+	if err := os.Chmod(path, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadModule(path); err == nil || !strings.Contains(err.Error(), "仅所有者可读写") {
+		t.Fatalf("权限过宽的模块配置被接受: %v", err)
+	}
+}
+
+func TestLoadAPIAllowsRepairingOtherInvalidSettings(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "netproxy.json")
+	content := `{"api":{"listen":"127.0.0.1:9090","secret":"NETPROXY","allow_origins":[]},"wifi":{"mode":"invalid"}}`
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadModule(path); err == nil {
+		t.Fatal("完整模块配置应拒绝无效 Wi-Fi 设置")
+	}
+	api, err := LoadAPI(path)
+	if err != nil || api.Secret != DefaultAPISecret {
+		t.Fatalf("无效 Wi-Fi 设置不应阻断 API 修复入口: %+v %v", api, err)
 	}
 }
 

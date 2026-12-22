@@ -115,7 +115,7 @@ func Stop(options Options) error {
 		return err
 	}
 	timeout := 10 * time.Second
-	if options.APIConfig != "" {
+	if options.HostConfig != "" {
 		timeout = 11 * time.Minute
 	}
 	if !waitProcessStop(pid, timeout) {

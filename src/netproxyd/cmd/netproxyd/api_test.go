@@ -6,29 +6,27 @@ import (
 	"errors"
 	"net"
 	"os"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
 
-	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/apiconfig"
+	moduleconfig "github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/config"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/host"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/httpapi"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/platform"
 )
 
-func apiHostConfig(t *testing.T) (string, apiconfig.Config, host.Options, net.Listener) {
+func apiHostConfig(t *testing.T) (string, moduleconfig.APIConfig, host.Options, net.Listener) {
 	t.Helper()
 	root := t.TempDir()
 	layout := paths.New(root)
 	layout.StateRoot = t.TempDir()
-	path := layout.APIConfig()
-	config, err := apiconfig.Initialize(t.Context(), path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	path := layout.HostConfig()
+	config := moduleconfig.DefaultModule().API
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -39,9 +37,14 @@ func apiHostConfig(t *testing.T) (string, apiconfig.Config, host.Options, net.Li
 	return path, config, host.FromLayout(layout, platform.Android, "test", "1"), listener
 }
 
-func writeAPIHostConfig(t *testing.T, path string, config apiconfig.Config) {
+func writeAPIHostConfig(t *testing.T, path string, config moduleconfig.APIConfig) {
 	t.Helper()
-	content, err := json.Marshal(config, json.Deterministic(true))
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	module := moduleconfig.DefaultModule()
+	module.API = config
+	content, err := json.Marshal(module, json.Deterministic(true))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +53,7 @@ func writeAPIHostConfig(t *testing.T, path string, config apiconfig.Config) {
 	}
 }
 
-func awaitAPIHost(t *testing.T, config apiconfig.Config) map[string]any {
+func awaitAPIHost(t *testing.T, config moduleconfig.APIConfig) map[string]any {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
@@ -148,7 +151,7 @@ func TestAPIHostBackoffAndWake(t *testing.T) {
 		wake, done := make(chan struct{}, 1), make(chan error, 1)
 		var attempts, reports atomic.Int32
 		go func() {
-			done <- runAPIHost(ctx, path, wake, func(error) { reports.Add(1) }, func(context.Context, apiconfig.Config) error {
+			done <- runAPIHost(ctx, path, wake, func(error) { reports.Add(1) }, func(context.Context, moduleconfig.APIConfig) error {
 				attempts.Add(1)
 				return errors.New("监听失败")
 			})
@@ -210,7 +213,7 @@ func TestAPIHostUnexpectedExitAndStableReset(t *testing.T) {
 				reportsMu.Lock()
 				defer reportsMu.Unlock()
 				reports = append(reports, err.Error())
-			}, func(ctx context.Context, _ apiconfig.Config) error {
+			}, func(ctx context.Context, _ moduleconfig.APIConfig) error {
 				switch attempts.Add(1) {
 				case 1:
 					return nil
@@ -259,7 +262,7 @@ func TestAPIHostWakeDrainsOldInstance(t *testing.T) {
 		attempts, reports := 0, 0
 		shutdownErr := errors.New("关停收尾失败")
 		go func() {
-			done <- runAPIHost(ctx, path, wake, func(error) { reports++ }, func(ctx context.Context, _ apiconfig.Config) error {
+			done <- runAPIHost(ctx, path, wake, func(error) { reports++ }, func(ctx context.Context, _ moduleconfig.APIConfig) error {
 				attempts++
 				<-ctx.Done()
 				if attempts == 1 {
@@ -321,7 +324,7 @@ func TestAPIHostCanceledBeforeStart(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 		attempts, reports := 0, 0
-		err := runAPIHost(ctx, path, nil, func(error) { reports++ }, func(context.Context, apiconfig.Config) error {
+		err := runAPIHost(ctx, path, nil, func(error) { reports++ }, func(context.Context, moduleconfig.APIConfig) error {
 			attempts++
 			return nil
 		})
@@ -346,7 +349,7 @@ func TestAPIHostWakeWithPendingExit(t *testing.T) {
 				if errors.Is(err, os.ErrNotExist) {
 					<-releaseReport
 				}
-			}, func(ctx context.Context, _ apiconfig.Config) error {
+			}, func(ctx context.Context, _ moduleconfig.APIConfig) error {
 				attempts++
 				if attempts == 1 {
 					select {
@@ -393,7 +396,7 @@ func TestAPIHostCanceledDuringDrain(t *testing.T) {
 		defer release()
 		attempts := 0
 		go func() {
-			done <- runAPIHost(ctx, path, wake, func(err error) { t.Errorf("主动关停产生错误: %v", err) }, func(ctx context.Context, _ apiconfig.Config) error {
+			done <- runAPIHost(ctx, path, wake, func(err error) { t.Errorf("主动关停产生错误: %v", err) }, func(ctx context.Context, _ moduleconfig.APIConfig) error {
 				attempts++
 				<-ctx.Done()
 				<-drain

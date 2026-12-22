@@ -10,13 +10,23 @@ sing-box Service API 默认位于 9091，负责核心运行时；模块 HTTP API
 
 默认地址 `http://127.0.0.1:9090`，默认密钥 `NETPROXY`。原生管理器直接使用管理 API，不读取后台凭据文件。自定义端口或密钥后，点击仪表盘的「重新连接」填写回环 HTTP 地址和密钥；验证成功后保存到应用，下次直接使用。模块与第三方客户端也可独立使用。
 
-首次启动生成 `config/api.json`，以后保留已有配置；格式或权限错误时不会自动覆盖。Windows 通过系统 ACL 保护目录，Linux 和 Android 使用文件权限 0600。使用管理员权限编辑配置后重启宿主。请同步更新宿主与管理器。示意如下，已有自定义密钥请保留：
+API 设置与模块设置统一保存在 `config/netproxy.json` 的 `api` 对象中，首次启动从安装包默认文件创建，后续保留用户配置。Windows 通过系统 ACL 保护数据目录，Linux 和 Android 使用文件权限 0600。使用管理员权限编辑后重启宿主。示意如下：
 
 ```json
 {
-  "listen": "127.0.0.1:9090",
-  "secret": "NETPROXY",
-  "allow_origins": []
+  "auto_start": false,
+  "api": {
+    "listen": "127.0.0.1:9090",
+    "secret": "NETPROXY",
+    "allow_origins": []
+  },
+  "wifi": {
+    "enabled": false,
+    "mode": "blacklist",
+    "blacklist": [],
+    "whitelist": [],
+    "proxy_on_non_wifi": true
+  }
 }
 ```
 

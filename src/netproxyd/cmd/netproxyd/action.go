@@ -9,7 +9,7 @@ import (
 	"os/exec"
 	"time"
 
-	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/apiconfig"
+	moduleconfig "github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/config"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/host"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/httpapi"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/processlock"
@@ -50,13 +50,13 @@ func runModuleAction(ctx context.Context, module host.Options, host worker.Optio
 	}
 
 	// 由宿主内执行启停，保证 Service API 端点和 SSE 与新核心实例一起更新。
-	config, err := apiconfig.Load(host.APIConfig)
+	moduleFile, err := moduleconfig.LoadModule(host.HostConfig)
 	if err != nil {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(ctx, 125*time.Second)
 	defer cancel()
-	if _, err := httpapi.LocalRequest(ctx, config, http.MethodPost, "/api/v1/service/"+action, "service."+action); err != nil {
+	if _, err := httpapi.LocalRequest(ctx, moduleFile.API, http.MethodPost, "/api/v1/service/"+action, "service."+action); err != nil {
 		return err
 	}
 	if action == "stop" {
