@@ -11,6 +11,7 @@ cd "$tmp"
 for script in DEBIAN/{config,postinst,prerm,postrm}; do sh -n "$script"; test -x "$script"; done
 test -s DEBIAN/templates
 grep -q 'Choices-C: preserve, nodes, fresh' DEBIAN/templates
+grep -q '^db_input high netproxy/data-mode$' DEBIAN/config
 test -s usr/lib/systemd/system/netproxyd.service
 systemd-analyze verify --root="$tmp" --man=no --recursive-errors=no netproxyd.service
 test -s usr/share/applications/netproxy.desktop
