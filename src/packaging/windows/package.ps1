@@ -104,6 +104,10 @@ Invoke-Build candle.exe @('-nologo', '-arch', 'x64', '-ext', 'WixUtilExtension',
 Invoke-Build light.exe @('-nologo', '-ext', 'WixUtilExtension', '-ext', 'WixUIExtension', '-loc', "$PSScriptRoot/InstallerUI.zh-CN.wxl", '-out', "$run/NetProxy-$msiVersion.msi", "$run/Product.wixobj", "$run/InstallerUI.wixobj", "$run/Image.wixobj")
 $installer = New-Object -ComObject WindowsInstaller.Installer
 $database = $installer.OpenDatabase("$run\NetProxy-$msiVersion.msi", 0)
+$view = $database.OpenView("SELECT `Value` FROM `Property` WHERE `Property` = 'WIXUI_INSTALLDIR'")
+$view.Execute()
+$row = $view.Fetch()
+if (!$row -or $row.StringData(1) -ne 'INSTALLDIR') { throw 'Missing WIXUI_INSTALLDIR property.' }
 $view = $database.OpenView('SELECT `FileName` FROM `File`')
 $view.Execute()
 $files = while ($row = $view.Fetch()) { ($row.StringData(1) -split '\|')[-1] }

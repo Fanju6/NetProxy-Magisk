@@ -27,19 +27,30 @@ func installHome(layout paths.Layout, target platform.OS, mode installMode) erro
 		_, err := configschema.CheckExisting(layout)
 		return err
 	}
-	lock, err := processlock.TryAcquire(layout.WorkerPID() + ".flock")
+	// 安装会替换整个 Home，锁必须放在 Home 外，否则 Windows 无法重命名锁文件所在目录。
+	lock, err := processlock.TryAcquire(layout.Home + ".install.flock")
 	if err != nil {
 		return fmt.Errorf("NetProxy 后台仍在运行，无法更改安装数据: %w", err)
 	}
 	defer lock.Release()
-	if err := setInstallOwner(layout.StateRoot, target); err != nil {
+	if info, err := os.Lstat(layout.Home); err == nil {
+		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+			return errors.New("用户数据目录无效")
+		}
+		if err := setInstallOwner(layout.Home, target); err != nil {
+			return fmt.Errorf("修复现有数据目录权限失败: %w", err)
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	parent := filepath.Dir(layout.Home)
 	if err := os.MkdirAll(parent, 0700); err != nil {
-		return err
+		return fmt.Errorf("准备安装目录失败: %w", err)
 	}
-	return prepareInstallHome(layout, target, mode, parent, ".netproxy-install-", layout.Home)
+	if err := prepareInstallHome(layout, target, mode, parent, ".netproxy-install-", layout.Home); err != nil {
+		return fmt.Errorf("替换安装数据失败: %w", err)
+	}
+	return nil
 }
 
 func stageInstallHome(layout paths.Layout, target platform.OS, mode installMode) error {
@@ -65,13 +76,16 @@ func stageInstallHome(layout paths.Layout, target platform.OS, mode installMode)
 func prepareInstallHome(layout paths.Layout, target platform.OS, mode installMode, parent, prefix, destination string) error {
 	candidate, err := buildInstallHome(layout, target, mode, parent, prefix)
 	if err != nil {
-		return err
+		return fmt.Errorf("构建安装候选目录失败: %w", err)
 	}
 	defer os.RemoveAll(candidate)
 	if err := setInstallOwner(candidate, target); err != nil {
-		return err
+		return fmt.Errorf("设置候选目录权限失败: %w", err)
 	}
-	return replaceHome(destination, candidate)
+	if err := replaceHome(destination, candidate); err != nil {
+		return fmt.Errorf("提交安装候选目录失败: %w", err)
+	}
+	return nil
 }
 
 func commitInstallStage(layout paths.Layout) error {
@@ -115,7 +129,7 @@ func buildInstallHome(layout paths.Layout, target platform.OS, mode installMode,
 	next.Home = candidate
 	next.StateRoot = filepath.Join(candidate, "runtime", "state")
 	if err := initializeHome(next, target); err != nil {
-		return cleanup(err)
+		return cleanup(fmt.Errorf("初始化默认数据失败: %w", err))
 	}
 	if mode == installNodes {
 		catalog := filepath.Join(layout.Catalog())
@@ -226,7 +240,7 @@ func replaceHome(home, candidate string) error {
 			return errors.New("用户数据目录无效")
 		}
 		if err := os.Rename(home, backup); err != nil {
-			return err
+			return fmt.Errorf("移动旧数据目录失败: %w", err)
 		}
 		hadHome = true
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -234,13 +248,13 @@ func replaceHome(home, candidate string) error {
 	}
 	if err := os.Rename(candidate, home); err != nil {
 		if hadHome {
-			return errors.Join(err, os.Rename(backup, home))
+			return errors.Join(fmt.Errorf("移动新数据目录失败: %w", err), fmt.Errorf("恢复旧数据目录失败: %w", os.Rename(backup, home)))
 		}
-		return err
+		return fmt.Errorf("移动新数据目录失败: %w", err)
 	}
 	if hadHome {
 		if err := os.RemoveAll(backup); err != nil {
-			return fmt.Errorf("安装数据已切换，但旧数据备份清理失败: %w", err)
+			return fmt.Errorf("清理旧数据备份失败: %w", err)
 		}
 	}
 	return nil
