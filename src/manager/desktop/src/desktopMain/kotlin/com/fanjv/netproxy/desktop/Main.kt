@@ -82,7 +82,7 @@ fun main() = application {
         val access = remember { HostAccessViewModel(LocalHostEnvironment(api), scope) }
         val parent = window
         val version = remember { System.getProperty("netproxy.client.version", "") }
-        access.RefreshOnResume()
+        access.RefreshOnResume(keepActiveInBackground = true)
         ManagerSession(api, scope) { models ->
             NetProxyApp(
                 models = models,
@@ -101,6 +101,7 @@ fun main() = application {
                 reportActions = { feedback ->
                     models.reportActions(scope, version, feedback) { pickFile(parent, FileDialog.SAVE, it) }
                 },
+                keepActiveInBackground = true,
             )
         }
     }

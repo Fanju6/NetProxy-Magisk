@@ -89,10 +89,17 @@ import top.yukonga.miuix.kmp.theme.ThemeColorSpec
 import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 
 @Composable
-fun HostAccessViewModel.RefreshOnResume() {
-    LifecycleResumeEffect(this) {
-        refresh()
-        onPauseOrDispose { }
+fun HostAccessViewModel.RefreshOnResume(keepActiveInBackground: Boolean = false) {
+    if (keepActiveInBackground) {
+        LifecycleStartEffect(this) {
+            refresh()
+            onStopOrDispose { }
+        }
+    } else {
+        LifecycleResumeEffect(this) {
+            refresh()
+            onPauseOrDispose { }
+        }
     }
 }
 
@@ -108,6 +115,7 @@ fun NetProxyApp(
     reportActions: @Composable ((String, Boolean) -> Unit) -> LogReportActions,
     textStyles: TextStyles = MiuixTheme.textStyles,
     remote: Boolean = false,
+    keepActiveInBackground: Boolean = false,
 ) {
     val theme by appearance.state.collectAsStateWithLifecycle()
     val system = LocalDensity.current
@@ -157,7 +165,7 @@ fun NetProxyApp(
                             entry<Route.Main> {
                                 CompositionLocalProvider(LocalPrimaryTitleAlpha provides titleAlpha) {
                                     ManagerPageFrame(primary = true) {
-                                        ManagerHome(models, nodes, pages, pager, display, filePicker, remote) { reconnect = true }
+                                        ManagerHome(models, nodes, pages, pager, display, filePicker, remote, keepActiveInBackground) { reconnect = true }
                                     }
                                 }
                             }
@@ -266,19 +274,20 @@ private fun ManagerHome(
     display: PolicyDisplayPreferences,
     filePicker: @Composable (CatalogNodesViewModel) -> (String) -> Unit,
     remote: Boolean,
+    keepActiveInBackground: Boolean,
     onReconnect: () -> Unit,
 ) {
     val availability = LocalHostAvailability.current
     val dashboard = viewModel { models.dashboard() }
     LaunchedEffect(dashboard, availability) { dashboard.setAvailability(availability) }
-    ManagerVisibilityEffect(dashboard, remote, dashboard::setVisible)
+    ManagerVisibilityEffect(dashboard, remote || keepActiveInBackground, dashboard::setVisible)
     if (availability == null) {
         ContentStatus(PaddingValues(), text = "", loading = true)
         return
     }
     val policy = if (AppDestination.Nodes in pages) {
         val model = viewModel { models.policy() }
-        ManagerVisibilityEffect(model, remote, model::setVisible)
+        ManagerVisibilityEffect(model, remote || keepActiveInBackground, model::setVisible)
         model
     } else null
 
