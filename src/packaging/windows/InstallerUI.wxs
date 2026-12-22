@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <UI>
+    <Dialog Id="DataModeDlg" Width="370" Height="270" Title="[ProductName] 安装">
+      <Control Id="Title" Type="Text" X="15" Y="15" Width="340" Height="28" Text="选择如何处理已有数据" />
+      <Control Id="Description" Type="Text" X="15" Y="47" Width="340" Height="34"
+               Text="选择安装方式。全新安装会删除现有配置、节点、订阅和日志。" />
+      <Control Id="DataMode" Type="RadioButtonGroup" X="20" Y="90" Width="330" Height="110" Property="NETPROXY_DATA_MODE">
+        <RadioButtonGroup Property="NETPROXY_DATA_MODE">
+          <RadioButton Value="preserve" X="0" Y="0" Width="320" Height="22" Text="保留配置、节点和订阅" />
+          <RadioButton Value="nodes" X="0" Y="32" Width="320" Height="22" Text="重置配置，仅保留节点和订阅" />
+          <RadioButton Value="fresh" X="0" Y="64" Width="320" Height="22" Text="全新安装，清除全部数据" />
+        </RadioButtonGroup>
+      </Control>
+      <Control Id="Back" Type="PushButton" X="190" Y="243" Width="56" Height="17" Text="返回">
+        <Publish Event="NewDialog" Value="InstallDirDlg">1</Publish>
+      </Control>
+      <Control Id="Next" Type="PushButton" X="248" Y="243" Width="56" Height="17" Default="yes" Text="下一步">
+        <Publish Event="NewDialog" Value="VerifyReadyDlg">1</Publish>
+      </Control>
+      <Control Id="Cancel" Type="PushButton" X="306" Y="243" Width="56" Height="17" Cancel="yes" Text="取消">
+        <Publish Event="SpawnDialog" Value="CancelDlg">1</Publish>
+      </Control>
+    </Dialog>
+    </UI>
+  </Fragment>
+</Wix>

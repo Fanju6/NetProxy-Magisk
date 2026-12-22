@@ -30,6 +30,22 @@ func main() {
 
 func run(ctx context.Context, args []string) error {
 	layout := paths.Default()
+	if len(args) == 1 {
+		switch args[0] {
+		case "install-preserve":
+			return installHome(layout, platform.OS(target), installPreserve)
+		case "install-nodes":
+			return installHome(layout, platform.OS(target), installNodes)
+		case "install-fresh":
+			return installHome(layout, platform.OS(target), installFresh)
+		case "install-stage-preserve":
+			return stageInstallHome(layout, platform.OS(target), installPreserve)
+		case "install-stage-nodes":
+			return stageInstallHome(layout, platform.OS(target), installNodes)
+		case "install-stage-fresh":
+			return stageInstallHome(layout, platform.OS(target), installFresh)
+		}
+	}
 	if err := prepareHome(layout, len(args) == 0); err != nil {
 		return err
 	}
@@ -63,7 +79,7 @@ func run(ctx context.Context, args []string) error {
 		}
 	}
 	if len(args) != 0 {
-		return errors.New("usage: netproxyd [stop|check]")
+		return errors.New("usage: netproxyd [stop|check|install-preserve|install-nodes|install-fresh|install-stage-preserve|install-stage-nodes|install-stage-fresh]")
 	}
 	reason := os.Getenv("NETPROXY_START")
 	if m.Platform.Desktop() {

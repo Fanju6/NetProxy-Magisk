@@ -1,14 +1,14 @@
 # NetProxy Desktop
 
-## Linux x64（实验性）
+## Linux x64
 
-使用 systemd 的 Debian/Ubuntu 桌面可通过 `sudo apt install ./NetProxy_*_linux_amd64.deb` 安装。安装后直接打开管理器，无需加入服务组或重新登录。
+使用 systemd 的 Debian/Ubuntu 桌面可通过 `sudo apt install ./NetProxy_*_linux_amd64.deb` 安装。安装或升级时可选择保留全部数据、重置配置并保留节点订阅，或全新安装清除数据。安装后直接打开管理器，无需加入服务组或重新登录。
 
 Linux x64 完整检出使用 JDK 25、Go、Node.js、Android SDK、systemd-analyze 和 dpkg-deb，运行 `bash src/packaging/linux/package.sh`。脚本解包验证服务单元、权限、API 与真实内核配置，不启动 TUN。
 
 ## Windows 安装与使用
 
-1. Windows 11 x64 安装 `*_windows_x64.msi`。内置 Java、管理器、netproxyd、sing-box 与默认规则。MSI 未做 Authenticode 签名，请核对来源。安装时按系统提示授权。
+1. Windows 11 x64 安装 `*_windows_x64.msi`。内置 Java、管理器、netproxyd、sing-box 与默认规则。安装向导可选择保留全部数据、重置配置并保留节点订阅，或全新安装清除数据。MSI 未做 Authenticode 签名，请核对来源。安装时按系统提示授权。
 2. MSI 注册并启动 NetProxy 服务，系统启动时自动运行后台，无需登录或打开管理器。首次安装不会接管网络。导入节点后在仪表盘启动 TUN，按需在设置中开启「开机自启」。
 3. 更新或卸载前请保存编辑并从托盘退出管理器。MSI 负责停止后台、更新或移除服务，保留 `%ProgramData%\NetProxy` 中的数据。后台停止时等待请求收尾并关闭核心，异常终止由 Job Object 清理受管进程。需要手动维护时使用管理员 PowerShell 的 `Get-Service NetProxy`、`Restart-Service NetProxy` 或 `Stop-Service NetProxy`。
 

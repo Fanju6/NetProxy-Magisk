@@ -17,6 +17,8 @@ STAGE="$WORKDIR/modules_update/netproxy"
 FUNCTIONS="$WORKDIR/functions.sh"
 CALL_LOG="$WORKDIR/calls"
 export CALL_LOG
+INSTALL_LOG="$WORKDIR/install-calls"
+export INSTALL_LOG
 export MOCK_STATE="$WORKDIR/state"
 
 # 只替换测试状态目录；所有被测函数直接取自生产脚本。
@@ -73,6 +75,8 @@ write_module() {
     'case "$1" in' \
     '  stop) exit "${TEST_WORKER_STOP:-${TEST_SERVICE_STOP:-0}}" ;;' \
     '  check) exit "${TEST_CONFIG_CHECK:-0}" ;;' \
+    '  install-stage-preserve) printf "%s\n" "$1" >> "$INSTALL_LOG"; for file in config/netproxy.json config/singbox/inbound.json config/singbox/config.json data/catalog; do [ -e "$NETPROXY_HOME/$file" ] || exit 1; done ;;' \
+    '  install-stage-nodes|install-stage-fresh) printf "%s\n" "$1" >> "$INSTALL_LOG"; [ "${TEST_STAGE_FAIL:-false}" != true ] || exit 1; candidate="$MODPATH/.home"; mkdir -p "$candidate"; printf "%s\n" "$1" > "$candidate/staged-mode"; cp -a "$MODPATH/defaults/config" "$candidate/config"; cp "$MODPATH/defaults/inbound/android.json" "$candidate/config/singbox/inbound.json"; if [ "$1" = install-stage-nodes ]; then [ ! -e "$NETPROXY_HOME/data/transactions/config" ] || exit 1; mkdir -p "$candidate/data/catalog"; for group in "$NETPROXY_HOME/data/catalog"/*; do [ -d "$group" ] || continue; [ "${group##*/}" != staging ] || continue; [ ! -L "$group" ] || exit 1; cp -a "$group" "$candidate/data/catalog/" || exit 1; done; [ ! -d "$NETPROXY_HOME/logs" ] || cp -a "$NETPROXY_HOME/logs" "$candidate/logs" || exit 1; else cp -a "$MODPATH/defaults/data" "$candidate/data"; fi ;;' \
     '  "") mkdir -p "$MOCK_STATE"; echo $$ > "$MOCK_STATE/daemon.pid"; echo $$ > "$MOCK_STATE/daemon.pid.ready" ;;' \
     '  *) exit 2 ;;' \
     'esac' > "$target/bin/netproxyd"
@@ -108,6 +112,7 @@ reset_modules() {
   printf '%s\n' 'subscription-provider' > "$USER_HOME/data/catalog/subscription/provider.json"
   : > "$LIVE/update"
   : > "$CALL_LOG"
+  : > "$INSTALL_LOG"
   MODPATH="$STAGE"
   INSTALL_MODE=preserve
   PROXY_WAS_RUNNING=false
@@ -174,7 +179,9 @@ test_install_choices() (
   done
   rm "$USER_HOME/config/singbox/config.json"
   CHOICES=timeout
-  if choose_install_mode > "$WORKDIR/menu"; then exit 1; fi
+  choose_install_mode > "$WORKDIR/menu"
+  [ "$INSTALL_MODE" = preserve ]
+  if prepare_home; then exit 1; fi
   CHOICES='up down'
   choose_install_mode > "$WORKDIR/menu"
   [ "$INSTALL_MODE" = nodes ]
@@ -238,20 +245,13 @@ test_snapshot_modes() (
       assert_value "$USER_HOME/config/singbox/rules/custom/custom.json" current-local
       assert_value "$USER_HOME/data/singbox/cache.db" current-cache
       assert_value "$USER_HOME/data/telemetry/state.json" current-telemetry-queue
+      assert_value "$INSTALL_LOG" install-stage-preserve
       continue
     fi
-    assert_inbound "$STAGE/.home/config/singbox/inbound.json" package
-    assert_module "$STAGE/.home/config/netproxy.json" package
-    [ ! -e "$STAGE/.home/data/telemetry" ] && [ ! -e "$STAGE/.home/data/singbox/cache.db" ]
-    [ ! -e "$STAGE/.home/runtime" ] && [ ! -e "$STAGE/.home/data/catalog/staging" ]
-    if [ "$mode" = fresh ]; then
-      assert_value "$STAGE/.home/data/catalog/default/provider.json" package-provider
-      [ ! -e "$STAGE/.home/logs" ]
-    else
-      assert_value "$STAGE/.home/data/catalog/default/provider.json" current-provider
-      assert_value "$STAGE/.home/data/catalog/subscription/provider.json" subscription-provider
-      assert_value "$STAGE/.home/logs/service.log" current-log
-    fi
+    assert_value "$STAGE/.home/staged-mode" "install-stage-$mode"
+    assert_value "$INSTALL_LOG" "install-stage-$mode"
+    assert_module "$USER_HOME/config/netproxy.json" current
+    assert_value "$USER_HOME/data/catalog/default/provider.json" current-provider
   done
 )
 
@@ -266,27 +266,12 @@ test_program_data_isolation() (
 test_snapshot_failure() (
   reset_modules
   INSTALL_MODE=nodes
-  ln -s "$USER_HOME/config/netproxy.json" "$USER_HOME/logs/linked.log"
+  TEST_STAGE_FAIL=true
+  export TEST_STAGE_FAIL
   if prepare_home; then exit 1; fi
-  [ ! -e "$STAGE/.home" ]
-  rm "$USER_HOME/logs/linked.log"
-  cp() { return 1; }
-  if prepare_home; then exit 1; fi
+  unset TEST_STAGE_FAIL
   [ ! -e "$STAGE/.home" ]
   assert_value "$USER_HOME/data/catalog/default/provider.json" current-provider
-)
-
-test_snapshot_rename_failure() (
-  reset_modules
-  INSTALL_MODE=nodes
-  prepare_home
-  mv() {
-    case "$1" in */home-*) return 1 ;; esac
-    command mv "$@"
-  }
-  if prepare_home; then exit 1; fi
-  assert_module "$STAGE/.home/config/netproxy.json" package
-  assert_inbound "$STAGE/.home/config/singbox/inbound.json" package
   assert_value "$USER_HOME/data/singbox/cache.db" current-cache
 )
 
@@ -296,7 +281,7 @@ test_missing_current_data() (
   if prepare_home; then exit 1; fi
   INSTALL_MODE=nodes
   prepare_home
-  assert_value "$STAGE/.home/config/singbox/config.json" package-config
+  assert_value "$STAGE/.home/staged-mode" install-stage-nodes
   mkdir -p "$USER_HOME/data/transactions/config"
   if prepare_home; then exit 1; fi
 )
@@ -305,22 +290,12 @@ test_missing_inbound() (
   for missing in config/netproxy.json config/singbox/inbound.json; do
     reset_modules
     rm "$USER_HOME/$missing"
-    wait_volume_key() { VOLUME_KEY=timeout; }
-    if choose_install_mode > "$WORKDIR/menu"; then exit 1; fi
-    grep -Fq "$missing" "$WORKDIR/menu"
-    grep -Fq '请选择仅保留节点与订阅或全新安装' "$WORKDIR/menu"
+    INSTALL_MODE=preserve
     if prepare_home; then exit 1; fi
     for mode in nodes fresh; do
       INSTALL_MODE="$mode"
       prepare_home
-      assert_inbound "$STAGE/.home/config/singbox/inbound.json" package
-      assert_module "$STAGE/.home/config/netproxy.json" package
-      if [ "$mode" = nodes ]; then
-        assert_value "$STAGE/.home/data/catalog/default/provider.json" current-provider
-        assert_value "$STAGE/.home/logs/service.log" current-log
-      else
-        assert_value "$STAGE/.home/data/catalog/default/provider.json" package-provider
-      fi
+      assert_value "$STAGE/.home/staged-mode" "install-stage-$mode"
     done
     case "$missing" in
       config/netproxy.json) rm "$STAGE/defaults/config/netproxy.json" ;;
@@ -770,7 +745,6 @@ test_key_output_descriptor
 test_snapshot_modes
 test_program_data_isolation
 test_snapshot_failure
-test_snapshot_rename_failure
 test_missing_current_data
 test_missing_inbound
 test_permissions

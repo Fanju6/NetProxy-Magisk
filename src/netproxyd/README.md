@@ -13,7 +13,7 @@
 - 下载订阅并解析 HTTP 元数据；
 - 调用 reF1nd sing-box Service API。
 
-直接运行 `bin/netproxyd`；`stop` 关闭整个模块，`check` 只校验。日常启停代理通过 HTTP 接口完成。
+直接运行 `bin/netproxyd`；`stop` 关闭整个模块，`check` 只校验。日常启停代理通过 HTTP 接口完成。平台安装器专用的 `install-preserve`、`install-nodes` 和 `install-fresh` 由 MSI、debconf 调用，不供管理器使用。
 
 设备路径由 `internal/paths.Layout` 推导。校验和诊断使用模块私有 `tmp/`；配置恢复依赖 `data/transactions/config/`，不要手动删除。下文 PGO 采样的 ADB 传输目录仅为开发示例，不是守护进程的运行依赖。
 

@@ -1,0 +1,228 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/platform"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/processlock"
+)
+
+type installMode uint8
+
+const (
+	installPreserve installMode = iota
+	installNodes
+	installFresh
+)
+
+func installHome(layout paths.Layout, target platform.OS, mode installMode) error {
+	if mode == installPreserve {
+		return nil
+	}
+	lock, err := processlock.TryAcquire(layout.WorkerPID() + ".flock")
+	if err != nil {
+		return fmt.Errorf("NetProxy 后台仍在运行，无法更改安装数据: %w", err)
+	}
+	defer lock.Release()
+	if err := setInstallOwner(layout.StateRoot, target); err != nil {
+		return err
+	}
+	parent := filepath.Dir(layout.Home)
+	if err := os.MkdirAll(parent, 0700); err != nil {
+		return err
+	}
+	candidate, err := buildInstallHome(layout, target, mode, parent, ".netproxy-install-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(candidate)
+	if err := setInstallOwner(candidate, target); err != nil {
+		return err
+	}
+	return replaceHome(layout.Home, candidate)
+}
+
+func stageInstallHome(layout paths.Layout, target platform.OS, mode installMode) error {
+	pending := filepath.Join(layout.InstallRoot, ".home")
+	if mode == installPreserve {
+		if _, err := os.Lstat(pending); err == nil {
+			return errors.New("保留安装模式下不应存在候选数据")
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		for _, path := range []string{layout.HostConfig(), layout.InboundConfig(), paths.SingBoxConfig(layout.SingBoxDir()), layout.Catalog()} {
+			if _, err := os.Stat(path); err != nil {
+				return fmt.Errorf("无法保留现有数据 %s: %w", path, err)
+			}
+		}
+		return nil
+	}
+	if mode != installFresh {
+		if _, err := os.Lstat(layout.ConfigTransaction()); err == nil {
+			return errors.New("存在未完成的配置事务，无法重置配置")
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	candidate, err := buildInstallHome(layout, target, mode, layout.InstallRoot, ".home-stage-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(candidate)
+	if err := setInstallOwner(candidate, target); err != nil {
+		return err
+	}
+	if err := replaceHome(pending, candidate); err != nil {
+		return err
+	}
+	return nil
+}
+
+func buildInstallHome(layout paths.Layout, target platform.OS, mode installMode, parent, prefix string) (string, error) {
+	candidate, err := os.MkdirTemp(parent, prefix)
+	if err != nil {
+		return "", err
+	}
+	cleanup := func(err error) (string, error) {
+		return "", errors.Join(err, os.RemoveAll(candidate))
+	}
+	next := layout
+	next.Home = candidate
+	next.StateRoot = filepath.Join(candidate, "runtime", "state")
+	if err := initializeHome(next, target); err != nil {
+		return cleanup(err)
+	}
+	if mode == installNodes {
+		catalog := filepath.Join(layout.Catalog())
+		info, err := os.Lstat(catalog)
+		if err != nil {
+			return cleanup(fmt.Errorf("无法保留节点与订阅: %w", err))
+		}
+		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+			return cleanup(errors.New("节点与订阅目录无效"))
+		}
+		if err := os.RemoveAll(next.Catalog()); err != nil {
+			return cleanup(err)
+		}
+		if err := copyCatalog(catalog, next.Catalog()); err != nil {
+			return cleanup(fmt.Errorf("复制节点与订阅失败: %w", err))
+		}
+		logs := layout.Logs()
+		if info, err := os.Lstat(logs); err == nil {
+			if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+				return cleanup(errors.New("日志目录无效"))
+			}
+			if err := copyTree(logs, next.Logs()); err != nil {
+				return cleanup(fmt.Errorf("复制日志失败: %w", err))
+			}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return cleanup(err)
+		}
+	}
+	return candidate, nil
+}
+
+func copyCatalog(source, destination string) error {
+	entries, err := os.ReadDir(source)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(destination, 0700); err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if entry.Name() == "staging" {
+			staged, err := os.ReadDir(filepath.Join(source, entry.Name()))
+			if err != nil {
+				return err
+			}
+			for _, item := range staged {
+				if strings.HasPrefix(item.Name(), "catalog-") && item.IsDir() {
+					return errors.New("资源更新事务尚未完成，无法重置配置")
+				}
+			}
+			continue
+		}
+		if !entry.IsDir() || entry.Type()&os.ModeSymlink != 0 {
+			return fmt.Errorf("资源分组无效: %s", entry.Name())
+		}
+		group := filepath.Join(source, entry.Name())
+		for _, name := range []string{"meta.json", "provider.json"} {
+			info, err := os.Lstat(filepath.Join(group, name))
+			if err != nil || !info.Mode().IsRegular() {
+				return fmt.Errorf("资源分组不完整: %s", entry.Name())
+			}
+		}
+		if err := copyTree(group, filepath.Join(destination, entry.Name())); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func copyTree(source, destination string) error {
+	return filepath.WalkDir(source, func(path string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() && !info.Mode().IsRegular() {
+			return fmt.Errorf("拒绝复制非普通文件: %s", path)
+		}
+		relative, err := filepath.Rel(source, path)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(destination, relative)
+		if info.IsDir() {
+			return os.MkdirAll(target, 0700)
+		}
+		content, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(target, content, info.Mode().Perm()&0600)
+	})
+}
+
+func replaceHome(home, candidate string) error {
+	backup := home + ".install-backup"
+	if _, err := os.Lstat(backup); err == nil {
+		return errors.New("发现未清理的安装备份，拒绝覆盖")
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	hadHome := false
+	if info, err := os.Lstat(home); err == nil {
+		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+			return errors.New("用户数据目录无效")
+		}
+		if err := os.Rename(home, backup); err != nil {
+			return err
+		}
+		hadHome = true
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if err := os.Rename(candidate, home); err != nil {
+		if hadHome {
+			return errors.Join(err, os.Rename(backup, home))
+		}
+		return err
+	}
+	if hadHome {
+		if err := os.RemoveAll(backup); err != nil {
+			return fmt.Errorf("安装数据已切换，但旧数据备份清理失败: %w", err)
+		}
+	}
+	return nil
+}
