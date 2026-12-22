@@ -126,13 +126,9 @@ See the [Contributing Guide](CONTRIBUTING.md) for development and verification, 
 
 | Project | Role |
 |------|------|
-| [reF1nd/sing-box](https://github.com/reF1nd/sing-box) | Current proxy core |
-| [SagerNet/sing-box](https://github.com/SagerNet/sing-box) | Upstream sing-box project |
-| [Proxylink](https://github.com/Fanju6/Proxylink) | Original project behind NetProxy's internal node conversion support |
-| [AsteriskNG](https://github.com/Asterisk4Magisk/AsteriskNG) | Android eBPF implementation reference |
-| [v2rayNG](https://github.com/2dust/v2rayNG) | Node parsing reference |
+| [reF1nd/sing-box](https://github.com/reF1nd/sing-box) | sing-box core and Android eBPF upstream |
 
-Thanks also to [CHIZI-0618/sing-box](https://github.com/CHIZI-0618/sing-box), [Xray-core](https://github.com/XTLS/Xray-core), [AndroidTProxyShell](https://github.com/CHIZI-0618/AndroidTProxyShell), [IPSET_LKM](https://github.com/TanakaLun/IPSET_LKM), and [KsuWebUIStandalone](https://github.com/KOWX712/KsuWebUIStandalone) for powering or inspiring earlier versions.
+Also thanks to [Proxylink](https://github.com/Fanju6/Proxylink), [CHIZI-0618/sing-box](https://github.com/CHIZI-0618/sing-box), [Xray-core](https://github.com/XTLS/Xray-core), [AndroidTProxyShell](https://github.com/CHIZI-0618/AndroidTProxyShell), [IPSET_LKM](https://github.com/TanakaLun/IPSET_LKM), and [KsuWebUIStandalone](https://github.com/KOWX712/KsuWebUIStandalone) for powering or inspiring earlier versions.
 
 ## Community and Contributing
 
