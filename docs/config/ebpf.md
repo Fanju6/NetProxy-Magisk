@@ -16,7 +16,7 @@ eBPF 参数保存在 `config/singbox/inbound.json` 的 `ebpf` 对象。完整结
       "enabled": true,
       "data_plane": "socket_assign",
       "dns_mode": "respect_policy",
-      "ipv6": true,
+      "ipv6": false,
       "bypass_private_address": true,
       "bypass_rule_set": ["geoip/cn"]
     },
@@ -26,7 +26,7 @@ eBPF 参数保存在 `config/singbox/inbound.json` 的 `ebpf` 对象。完整结
       "default_interface": false,
       "dns_mode": "hijack",
       "interface": ["wlan2"],
-      "ipv6": true,
+      "ipv6": false,
       "bypass_private_address": true,
       "bypass_rule_set": ["geoip/cn"]
     }
@@ -76,7 +76,7 @@ NetProxy 将两条路径省略或留空的 `data_plane` 均解析为 `socket_ass
 - `respect_policy`：先应用该路径的筛选与绕过策略，再接管 DNS；这是本机默认值。
 - `off`：不由该路径接管 DNS。
 
-`ipv6: false` 仅绕过该路径的 IPv6，不关闭系统 IPv6。`bypass_rule_set` 默认引用 `geoip/cn`，只使用可提取的 IP CIDR；命中流量不会进入普通路由，`Proxy` 模式也不能覆盖提前绕过。
+`ipv6: false` 仅绕过该路径的 IPv6，不关闭系统 IPv6。三端默认入站不接管 IPv6；Android eBPF 的本机与共享路径默认均为 `false`。`bypass_rule_set` 默认引用 `geoip/cn`，只使用可提取的 IP CIDR；命中流量不会进入普通路由，`Proxy` 模式也不能覆盖提前绕过。
 
 `bypass_port` 使用数字数组，例如 `[22, 443]`；`bypass_port_range` 使用字符串数组，例如 `["1000:2000"]`，不是逗号文本。
 

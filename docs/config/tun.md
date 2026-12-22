@@ -14,7 +14,7 @@ TUN 是 sing-box 的透明代理入站，在 NetProxy 中通过 Root 权限运�
     "type": "tun",
     "tag": "netproxy-in",
     "interface_name": "netproxy",
-    "address": ["172.19.0.1/30", "fdfe:dcba:9876::1/126"],
+    "address": ["172.19.0.1/30"],
     "auto_route": true,
     "auto_redirect": true,
     "include_interface": ["lo"],
@@ -23,7 +23,7 @@ TUN 是 sing-box 的透明代理入站，在 NetProxy 中通过 Root 权限运�
 }
 ```
 
-`type`、`tag`、`auto_route: true` 与 `auto_redirect: true` 是受管 TUN 约束。接口名和有效地址前缀可调整，避免与设备网络冲突。移除 IPv6 地址只改变入站接管，不关闭系统 IPv6。
+`type`、`tag`、`auto_route: true` 与 `auto_redirect: true` 是受管 TUN 约束。三端默认只接管 IPv4；需要时可手动添加 IPv6 地址开启入站接管。移除 IPv6 地址只改变入站接管，不关闭系统 IPv6。
 
 默认不固定 `mtu`、`strict_route`、marks、NFQUEUE 编号、路由表或规则编号，沿用锁定内核的原生默认；不输出 `stack`，也不提供 system/gvisor/mixed 选择器。主配置默认使用 `route.auto_detect_interface: true` 防止回环，修改后必须满足其他有效的出口绑定条件。`auto_redirect` 与 `default_mark` / `routing_mark` 的真实冲突会在组合检查时失败。
 

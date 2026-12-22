@@ -141,6 +141,17 @@ test('eBPF 默认绕过引用与上游和静态规则一致', () => {
   for (const tag of [...localBypass, ...sharedBypass]) assert.ok(tags.includes(tag), `${tag} 未在静态配置声明`)
 })
 
+test('三端默认入站均关闭 IPv6 接管', () => {
+  for (const platform of ['android', 'windows', 'linux']) {
+    const inbound = readJSON(`src/defaults/inbound/${platform}.json`)
+    if (platform === 'android') {
+      assert.equal(inbound.ebpf.local.ipv6, false)
+      assert.equal(inbound.ebpf.shared.ipv6, false)
+    }
+    assert.deepEqual(inbound.tun.address, ['172.19.0.1/30'])
+  }
+})
+
 test('受管入站默认选择 TUN，保留备用 eBPF 参数及关闭共享偏好', () => {
   assert.deepEqual(Object.keys(managed), ['backend', 'root_policy', 'app', 'ebpf', 'tun'])
   assert.equal(managed.root_policy, 'include')
@@ -149,12 +160,12 @@ test('受管入站默认选择 TUN，保留备用 eBPF 参数及关闭共享偏�
   assert.deepEqual(managed.ebpf, {
     type: 'ebpf', tag: 'netproxy-in', network: ['tcp', 'udp'], udp_timeout: '5m', tc_priority: 1,
     local: {
-      enabled: true, data_plane: 'socket_assign', dns_mode: 'respect_policy', ipv6: true,
+      enabled: true, data_plane: 'socket_assign', dns_mode: 'respect_policy', ipv6: false,
       bypass_private_address: true, bypass_rule_set: ['geoip/cn'],
     },
     shared: {
       enabled: false, data_plane: 'socket_assign', dns_mode: 'hijack', interface: ['wlan2'],
-      ipv6: true, bypass_private_address: true, bypass_rule_set: ['geoip/cn'],
+      ipv6: false, bypass_private_address: true, bypass_rule_set: ['geoip/cn'],
     },
   })
 })
@@ -162,7 +173,7 @@ test('受管入站默认选择 TUN，保留备用 eBPF 参数及关闭共享偏�
 test('默认 TUN 只接管本机，不固定上游路由和性能参数', () => {
   assert.deepEqual(managed.tun, {
     type: 'tun', tag: 'netproxy-in', interface_name: 'netproxy',
-    address: ['172.19.0.1/30', 'fdfe:dcba:9876::1/126'],
+    address: ['172.19.0.1/30'],
     auto_route: true, auto_redirect: true, include_interface: ['lo'], dns_mode: 'hijack',
   })
   assert.equal(config.route.auto_detect_interface, true)
