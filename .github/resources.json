@@ -115,6 +115,8 @@
       "with_clash_api",
       "badlinkname",
       "tfogo_checklinkname0",
+      "with_wireguard",
+      "with_tailscale",
       "with_ebpf"
     ]
   }
