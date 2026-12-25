@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <UIRef Id="WixUI_Common" />
+    <UIRef Id="WixUI_ErrorProgressText" />
+    <Binary Id="SetupBanner" SourceFile="$(var.Banner)" />
+    <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+    <Property Id="SetupVerb" Value="安装" />
+    <SetProperty Id="SetupVerb" Action="SetUpgradeText" Value="更新" After="FindRelatedProducts" Sequence="ui">WIX_UPGRADE_DETECTED</SetProperty>
+    <SetProperty Id="SetupVerb" Action="SetRepairText" Value="修复" Before="CostFinalize" Sequence="ui">Installed AND NOT REMOVE</SetProperty>
+    <SetProperty Id="SetupVerb" Action="SetRemoveText" Value="卸载" Before="CostFinalize" Sequence="ui">REMOVE</SetProperty>
+
+    <!-- 仅由完成页按当前用户身份打开管理器，静默安装不启动桌面程序。 -->
+    <Property Id="WixShellExecTarget" Value="[#$(var.ManagerFile)]" />
+    <CustomAction Id="OpenManager" BinaryKey="WixCA" DllEntry="WixShellExec" Impersonate="yes" />
+    <UI Id="NetProxyUI">
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Microsoft YaHei UI" Size="9" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Microsoft YaHei UI" Size="12" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Microsoft YaHei UI" Size="14" Bold="yes" />
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="UserExit" />
+      <DialogRef Id="CancelDlg" />
+      <ProgressText Action="ApplyDataMode">正在准备配置和用户数据</ProgressText>
+
+      <Dialog Id="Setup" Width="310" Height="144" Title="NetProxy">
+        <Control Id="Banner" Type="Bitmap" X="0" Y="0" Width="310" Height="100" Text="SetupBanner" TabSkip="yes" />
+        <Control Id="Heading" Type="Text" Transparent="yes" X="62" Y="13" Width="230" Height="20" Text="{\WixUI_Font_Title}[SetupVerb] NetProxy" />
+        <Control Id="Version" Type="Text" Transparent="yes" X="62" Y="35" Width="230" Height="14" Text="v$(var.DisplayVersion)   ·   Windows x64" />
+        <Control Id="First" Type="Text" Transparent="yes" X="20" Y="62" Width="270" Height="36" Text="将安装管理器和后台服务。首次安装不会自动开启代理。">
+          <Condition Action="hide">Installed OR WIX_UPGRADE_DETECTED</Condition>
+        </Control>
+        <Control Id="Upgrade" Type="Text" Transparent="yes" X="20" Y="62" Width="270" Height="36" Text="后台服务将重启，现有配置、节点和订阅会保留。">
+          <Condition Action="hide">NOT Installed AND NOT WIX_UPGRADE_DETECTED</Condition>
+        </Control>
+        <Control Id="Start" Type="PushButton" X="154" Y="111" Width="68" Height="22" Default="yes" ElevationShield="yes" Text="[SetupVerb]">
+          <Publish Event="ReinstallMode" Value="ecmus" Order="1">Installed</Publish>
+          <Publish Event="Reinstall" Value="All" Order="2">Installed</Publish>
+          <Publish Event="EndDialog" Value="Return" Order="3">1</Publish>
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="230" Y="111" Width="60" Height="22" Cancel="yes" Text="取消">
+          <Publish Event="EndDialog" Value="Exit">1</Publish>
+        </Control>
+      </Dialog>
+
+      <Dialog Id="SetupProgress" Width="310" Height="144" Title="NetProxy" Modeless="yes">
+        <Control Id="Banner" Type="Bitmap" X="0" Y="0" Width="310" Height="100" Text="SetupBanner" TabSkip="yes" />
+        <Control Id="Heading" Type="Text" Transparent="yes" X="62" Y="13" Width="230" Height="20" Text="{\WixUI_Font_Title}正在[SetupVerb] NetProxy" />
+        <Control Id="Version" Type="Text" Transparent="yes" X="62" Y="35" Width="230" Height="14" Text="v$(var.DisplayVersion)   ·   Windows x64" />
+        <Control Id="Status" Type="Text" Transparent="yes" X="20" Y="58" Width="270" Height="16" Text="正在准备…">
+          <Subscribe Event="ActionText" Attribute="Text" />
+        </Control>
+        <Control Id="Bar" Type="ProgressBar" X="20" Y="78" Width="270" Height="8" ProgressBlocks="yes">
+          <Subscribe Event="SetProgress" Attribute="Progress" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="230" Y="111" Width="60" Height="22" Cancel="yes" Default="yes" Text="取消">
+          <Publish Event="SpawnDialog" Value="CancelDlg">1</Publish>
+        </Control>
+      </Dialog>
+
+      <Dialog Id="SetupComplete" Width="310" Height="144" Title="NetProxy">
+        <Control Id="Banner" Type="Bitmap" X="0" Y="0" Width="310" Height="100" Text="SetupBanner" TabSkip="yes" />
+        <Control Id="Heading" Type="Text" Transparent="yes" X="62" Y="13" Width="230" Height="20" Text="{\WixUI_Font_Title}NetProxy [SetupVerb]完成" />
+        <Control Id="Version" Type="Text" Transparent="yes" X="62" Y="35" Width="230" Height="14" Text="v$(var.DisplayVersion)   ·   Windows x64" />
+        <Control Id="Hint" Type="Text" Transparent="yes" X="20" Y="62" Width="270" Height="32" Text="在「资源」中添加节点或订阅，再到仪表盘启动代理。">
+          <Condition Action="hide">Installed OR WIX_UPGRADE_DETECTED</Condition>
+        </Control>
+        <Control Id="Kept" Type="Text" Transparent="yes" X="20" Y="62" Width="270" Height="32" Text="已有的配置、节点和订阅已保留。">
+          <Condition Action="hide">NOT Installed AND NOT WIX_UPGRADE_DETECTED</Condition>
+        </Control>
+        <Control Id="Open" Type="PushButton" X="120" Y="111" Width="102" Height="22" Default="yes" Text="打开 NetProxy">
+          <Condition Action="hide">REMOVE OR ACTION = "ADMIN"</Condition>
+          <Publish Event="DoAction" Value="OpenManager" Order="1">NOT REMOVE AND ACTION &lt;&gt; "ADMIN"</Publish>
+          <Publish Event="EndDialog" Value="Return" Order="2">1</Publish>
+        </Control>
+        <Control Id="Finish" Type="PushButton" X="230" Y="111" Width="60" Height="22" Cancel="yes" Text="完成">
+          <Publish Event="EndDialog" Value="Return">1</Publish>
+        </Control>
+      </Dialog>
+      <InstallUISequence>
+        <Show Dialog="Setup" Before="SetupProgress">NOT REMOVE AND NOT REINSTALL AND NOT RESUME</Show>
+        <Show Dialog="SetupProgress" Before="ExecuteAction" />
+        <Show Dialog="SetupComplete" OnExit="success" />
+      </InstallUISequence>
+      <AdminUISequence>
+        <Show Dialog="SetupComplete" OnExit="success" />
+      </AdminUISequence>
+    </UI>
+  </Fragment>
+</Wix>

@@ -1,3 +1,4 @@
+import java.awt.Color
 import java.awt.Image
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
@@ -26,9 +27,10 @@ kotlin {
 // Windows 的 ICO 目录以小端序保存多尺寸 PNG，直接复用管理器的透明前景。
 val artwork = project(":android").layout.projectDirectory.file("src/main/res/drawable-nodpi/netproxy_icon_artwork.png")
 val icon = layout.buildDirectory.file("icons/NetProxy.ico")
+val setupBanner = layout.buildDirectory.file("icons/Setup.bmp")
 val windowsIcon = tasks.register("windowsIcon") {
     inputs.file(artwork)
-    outputs.file(icon)
+    outputs.files(icon, setupBanner)
     doLast {
         val source = ImageIO.read(artwork.asFile)
         val sizes = listOf(16, 20, 24, 32, 40, 48, 64, 128, 256)
@@ -46,6 +48,15 @@ val windowsIcon = tasks.register("windowsIcon") {
                 .putInt(images.size() - offset).putInt(header.capacity() + offset)
         }
         icon.get().asFile.outputStream().use { it.write(header.array()); images.writeTo(it) }
+
+        // MSI 的 Icon 控件会放大小尺寸图标。按安装页 310 × 100 的布局直接渲染高清底图。
+        val banner = BufferedImage(930, 300, BufferedImage.TYPE_3BYTE_BGR)
+        val canvas = banner.createGraphics()
+        canvas.color = Color.WHITE
+        canvas.fillRect(0, 0, banner.width, banner.height)
+        canvas.drawImage(source.getScaledInstance(126, 126, Image.SCALE_AREA_AVERAGING), 45, 33, null)
+        canvas.dispose()
+        ImageIO.write(banner, "bmp", setupBanner.get().asFile)
     }
 }
 

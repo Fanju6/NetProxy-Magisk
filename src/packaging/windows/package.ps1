@@ -95,10 +95,22 @@ foreach ($folder in 'ProgramMenuFolder', 'DesktopFolder') {
 }
 $imageXml.Save("$run/Image.wxs")
 Invoke-Build candle.exe @('-nologo', '-arch', 'x64', '-ext', 'WixUtilExtension', "-dImage=$image", "-dHost=$hostExe", "-dHostDirectory=$hostDirectory",
-    "-dIcon=$desktop/build/icons/NetProxy.ico", "-dVersion=$msiVersion", '-out', "$run\", "$PSScriptRoot/Product.wxs", "$run/Image.wxs")
-Invoke-Build light.exe @('-nologo', '-ext', 'WixUtilExtension', '-out', "$run/NetProxy-$msiVersion.msi", "$run/Product.wixobj", "$run/Image.wixobj")
+    "-dIcon=$desktop/build/icons/NetProxy.ico", "-dBanner=$desktop/build/icons/Setup.bmp", "-dManagerFile=$($managerFile.Id)", "-dVersion=$msiVersion", "-dDisplayVersion=$version",
+    '-out', "$run\", "$PSScriptRoot/Product.wxs", "$PSScriptRoot/InstallerUI.wxs", "$run/Image.wxs")
+Invoke-Build light.exe @('-nologo', '-ext', 'WixUtilExtension', '-ext', 'WixUIExtension', '-cultures:zh-cn',
+    '-out', "$run/NetProxy-$msiVersion.msi", "$run/Product.wixobj", "$run/InstallerUI.wixobj", "$run/Image.wixobj")
 $installer = New-Object -ComObject WindowsInstaller.Installer
 $database = $installer.OpenDatabase("$run\NetProxy-$msiVersion.msi", 0)
+# 旧版 MSI 声明为英文，升级匹配不能限定为当前安装界面的语言。
+$view = $database.OpenView("SELECT `UpgradeCode`, `Language` FROM `Upgrade` WHERE `ActionProperty` = 'WIX_UPGRADE_DETECTED'")
+$view.Execute()
+$row = $view.Fetch()
+if (!$row -or $row.StringData(1) -ne '{F78F1AF6-7DD7-4A87-930B-4C25F1A81260}' -or $row.StringData(2)) {
+    throw 'MSI cannot upgrade previous installations across languages.'
+}
+$view = $database.OpenView("SELECT `Action` FROM `InstallExecuteSequence` WHERE `Action` = 'OpenManager'")
+$view.Execute()
+if ($view.Fetch()) { throw 'Silent installs must not launch the desktop manager.' }
 $view = $database.OpenView("SELECT `Directory_Parent` FROM `Directory` WHERE `Directory` = 'INSTALLDIR'")
 $view.Execute()
 $row = $view.Fetch()
