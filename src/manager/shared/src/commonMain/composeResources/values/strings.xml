@@ -12,6 +12,9 @@
     <string name="policy_edit_group">Edit policy group</string>
     <string name="policy_group_name">Group name</string>
     <string name="policy_group_type">Group type</string>
+    <string name="policy_type_selector">Manual selection</string>
+    <string name="policy_type_urltest">Automatic testing</string>
+    <string name="policy_type_loadbalance">Load balancing</string>
     <string name="policy_create_subscription_groups">Create from subscriptions</string>
     <string name="policy_subscription_group_suffix">Subscription</string>
     <string name="policy_subscription_groups_created">Policy groups created: %1$d</string>
@@ -45,8 +48,6 @@
     <string name="subscriptions_read_failed">Cannot read subscriptions</string>
     <string name="apps_read_failed">Cannot read app proxy configuration</string>
     <string name="app_name">NetProxy</string>
-    <string name="tray_show">Open NetProxy</string>
-    <string name="tray_exit">Exit NetProxy</string>
     <string name="settings">Settings</string>
     <string name="about">About</string>
     <string name="save_text">Save</string>
@@ -81,9 +82,6 @@
     <string name="dashboard_upload">Upload</string>
     <string name="dashboard_traffic">Upload %1$s · Download %2$s</string>
     <string name="dashboard_outbound_mode">Outbound mode</string>
-    <string name="dashboard_mode_rule">Rule</string>
-    <string name="dashboard_mode_proxy">Proxy</string>
-    <string name="dashboard_mode_direct">Direct</string>
     <string name="dashboard_mode_unknown">Unknown</string>
     <string name="dashboard_current_node">Current node</string>
     <string name="dashboard_not_selected">Not selected</string>

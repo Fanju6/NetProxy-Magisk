@@ -55,10 +55,10 @@ fun ApiConnectionDialog(
         Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             TextField(colors = dialogTextFieldColors(error.isNotBlank()), value = address, onValueChange = { address = it; error = "" },
                 label = stringResource(if (remote) Res.string.web_api_address else Res.string.module_address),
-                maxLines = 1, enabled = loaded && !connecting,
+                singleLine = true, enabled = loaded && !connecting,
                 modifier = Modifier.fillMaxWidth())
             TextField(colors = dialogTextFieldColors(error.isNotBlank()), value = secret, onValueChange = { secret = it; error = "" },
-                label = stringResource(Res.string.module_secret), maxLines = 1, enabled = loaded && !connecting,
+                label = stringResource(Res.string.module_secret), singleLine = true, enabled = loaded && !connecting,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth())

@@ -174,7 +174,7 @@ fun PolicyGroupEditorScreen(
                         val types = document.typeChoices
                         OverlayDropdownPreference(
                             title = stringResource(Res.string.policy_group_type),
-                            items = types.map(::policyTypeLabel),
+                            items = types.map { policyTypeLabel(it) },
                             selectedIndex = types.indexOf(draft.type).coerceAtLeast(0),
                             enabled = enabled,
                             onSelectedIndexChange = { index ->
@@ -443,9 +443,10 @@ private fun DefaultMemberDialog(
     }
 }
 
+@Composable
 private fun policyTypeLabel(type: String): String = when (type) {
-    "selector" -> "Selector"
-    "urltest" -> "URLTest"
-    "loadbalance" -> "LoadBalance"
+    "selector" -> stringResource(Res.string.policy_type_selector)
+    "urltest" -> stringResource(Res.string.policy_type_urltest)
+    "loadbalance" -> stringResource(Res.string.policy_type_loadbalance)
     else -> type
 }

@@ -1967,7 +1967,12 @@ internal fun CodeEditor(
                 },
                 readOnly = readOnly,
                 posRect = { caretRectLive.value(it) },
-                onPerform = { clipboardActions.perform(it); showTouchMenu = false },
+                topInset = topContentInsetPx,
+                bottomInset = with(density) { bottomContentInset.toPx() },
+                onPerform = {
+                    clipboardActions.perform(it)
+                    showTouchMenu = it == EditorContextAction.SelectAll
+                },
             )
             // 桌面右键上下文菜单：锚在右键按下点（编辑器局部）。
             EditorContextMenu(

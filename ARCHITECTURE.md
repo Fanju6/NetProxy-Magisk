@@ -332,7 +332,7 @@ V9 不读取或迁移旧布局。Android 安装器仅使用独立的 Home，程�
 ## Windows 宿主
 
 - MSI 通过 SCM 注册自动启动的 NetProxy 服务，以 LocalSystem 运行。私有数据目录由系统账户创建，无需向管理器授予读取权限。服务更新、移除与停止交给 SCM，GUI 不提权。
-- Windows 与 Linux 共用桌面入口和托盘，窗口关闭不停止后台。管理 API 与 Android 共用配置和访问策略。宿主启动读取 `auto_start` 决定是否启动内核。
+- Windows 与 Linux 共用桌面入口，关闭即退出管理器，窗口关闭不停止后台。管理 API 与 Android 共用配置和访问策略。宿主启动读取 `auto_start` 决定是否启动内核。
 - 进程身份和事件状态来自受管子进程而非系统扫描；宿主正常退出时先请求核心停止，异常退出由 Job Object 托底。
 
 ## Linux 宿主

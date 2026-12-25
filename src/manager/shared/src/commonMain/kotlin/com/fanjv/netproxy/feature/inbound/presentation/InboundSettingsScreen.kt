@@ -496,7 +496,8 @@ private fun FieldDialog(field: FieldEdit, state: InboundUiState, show: Boolean, 
                     invalid = false
                 },
                     label = stringResource(Res.string.value_label),
-                    maxLines = if (compact) 1 else if (candidates.isNotEmpty()) 3 else 6,
+                    singleLine = !isList,
+                    maxLines = if (!isList) 1 else if (compact || candidates.isNotEmpty()) 3 else 6,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp))
                 if (hint != Res.string.value_label) {
                     val help = stringResource(hint) + if (field.kind == InputKind.RuleSet) "\n" + stringResource(Res.string.tun_rule_set_hint) else ""

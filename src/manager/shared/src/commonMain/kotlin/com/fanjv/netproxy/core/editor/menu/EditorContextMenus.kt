@@ -88,6 +88,8 @@ internal fun SelectionActionToolbar(
     show: () -> Boolean,
     readOnly: Boolean,
     posRect: (TextPosition) -> FloatArray?,
+    topInset: Float,
+    bottomInset: Float,
     onPerform: (EditorContextAction) -> Unit,
 ) {
     if (!show()) return
@@ -112,7 +114,7 @@ internal fun SelectionActionToolbar(
     // 位置在 layout 阶段（calculatePosition）读实时几何——posRect 内含 scrollX/scrollY，若在组合阶段读会订阅逐帧滚动、
     // 使本悬浮条每帧重组（项目纪律：帧率状态只在 draw/layout 读，见 MagnifierOverlay 的 offset{} 锚）。上锚取选区首行顶、
     // 翻下时用末行底；水平单行选区取两端中点、多行/无选区对齐起点。posRect 为 null（行未测量）时退到编辑器左上角兜底。
-    val provider = remember(start, end, hasSel, gapPx, marginPx) {
+    val provider = remember(start, end, hasSel, gapPx, marginPx, topInset, bottomInset) {
         object : PopupPositionProvider {
             override fun calculatePosition(
                 anchorBounds: IntRect,
@@ -120,7 +122,9 @@ internal fun SelectionActionToolbar(
                 layoutDirection: LayoutDirection,
                 popupContentSize: IntSize,
             ): IntOffset {
-                val startR = posRect(start) ?: return IntOffset(anchorBounds.left, anchorBounds.top)
+                val top = (anchorBounds.top + topInset.toInt()).coerceAtLeast(0)
+                val bottom = minOf(windowSize.height, anchorBounds.bottom - bottomInset.toInt())
+                val startR = posRect(start) ?: floatArrayOf(anchorBounds.width / 2f, topInset, topInset)
                 val endR = if (hasSel) posRect(end) else startR
                 val anchorTopY = startR[1]
                 val anchorBottomY = endR?.get(2) ?: startR[2]
@@ -129,7 +133,7 @@ internal fun SelectionActionToolbar(
                     start.line == end.line && endR != null -> (startR[0] + endR[0]) / 2f
                     else -> startR[0]
                 }
-                return toolbarTopLeft(
+                val position = toolbarTopLeft(
                     anchorCenterX = anchorBounds.left + centerX,
                     anchorTopY = anchorBounds.top + anchorTopY,
                     anchorBottomY = anchorBounds.top + anchorBottomY,
@@ -140,6 +144,8 @@ internal fun SelectionActionToolbar(
                     gap = gapPx,
                     margin = marginPx,
                 )
+                val maxY = (bottom - marginPx - popupContentSize.height).coerceAtLeast(top)
+                return position.copy(y = position.y.coerceIn(top, maxY))
             }
         }
     }

@@ -12,6 +12,9 @@
     <string name="policy_edit_group">Изменить группу</string>
     <string name="policy_group_name">Название группы</string>
     <string name="policy_group_type">Тип группы</string>
+    <string name="policy_type_selector">Ручной выбор</string>
+    <string name="policy_type_urltest">Автотест</string>
+    <string name="policy_type_loadbalance">Балансировка нагрузки</string>
     <string name="policy_create_subscription_groups">Создать из подписок</string>
     <string name="policy_subscription_group_suffix">Подписка</string>
     <string name="policy_subscription_groups_created">Создано групп: %1$d</string>
@@ -45,8 +48,6 @@
     <string name="subscriptions_read_failed">Не удалось прочитать подписки</string>
     <string name="apps_read_failed">Не удалось прочитать настройки прокси для приложений</string>
     <string name="app_name">NetProxy</string>
-    <string name="tray_show">Открыть NetProxy</string>
-    <string name="tray_exit">Выйти из NetProxy</string>
     <string name="settings">Настройки</string>
     <string name="about">О приложении</string>
     <string name="save_text">Сохранить</string>
@@ -81,9 +82,6 @@
     <string name="dashboard_upload">Отдача</string>
     <string name="dashboard_traffic">Отдача %1$s · Приём %2$s</string>
     <string name="dashboard_outbound_mode">Режим маршрутизации</string>
-    <string name="dashboard_mode_rule">По правилам</string>
-    <string name="dashboard_mode_proxy">Прокси</string>
-    <string name="dashboard_mode_direct">Напрямую</string>
     <string name="dashboard_mode_unknown">Неизвестно</string>
     <string name="dashboard_current_node">Текущий узел</string>
     <string name="dashboard_not_selected">Не выбран</string>

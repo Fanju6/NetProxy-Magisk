@@ -12,6 +12,9 @@
     <string name="policy_edit_group">编辑策略组</string>
     <string name="policy_group_name">组名</string>
     <string name="policy_group_type">策略组类型</string>
+    <string name="policy_type_selector">手动选择</string>
+    <string name="policy_type_urltest">自动测速</string>
+    <string name="policy_type_loadbalance">负载均衡</string>
     <string name="policy_create_subscription_groups">按订阅创建</string>
     <string name="policy_subscription_group_suffix">订阅</string>
     <string name="policy_subscription_groups_created">已创建 %1$d 个策略组</string>
@@ -20,18 +23,18 @@
     <string name="policy_add_auto_summary">按测速结果选择节点，不自动切换到直连</string>
     <string name="policy_group_duplicate">组名已被占用。</string>
     <string name="policy_group_members">出站成员</string>
-    <string name="policy_group_all_providers">使用全部 Provider</string>
-    <string name="policy_group_providers">指定 Provider</string>
+    <string name="policy_group_all_providers">使用全部资源</string>
+    <string name="policy_group_providers">指定资源</string>
     <string name="policy_group_default">默认成员</string>
     <string name="policy_group_default_auto">首个可用成员</string>
-    <string name="policy_group_test_url">测速 URL（可选）</string>
+    <string name="policy_group_test_url">测速地址（可选）</string>
     <string name="policy_group_test_interval">测速间隔，例如 3m</string>
     <string name="policy_group_include">包含过滤（正则）</string>
     <string name="policy_group_exclude">排除过滤（正则）</string>
     <string name="policy_group_no_sources">未选择</string>
     <string name="policy_group_sources">成员来源</string>
     <string name="policy_group_behavior">选择与测速</string>
-    <string name="policy_group_filters">Provider 筛选</string>
+    <string name="policy_group_filters">资源节点筛选</string>
     <string name="policy_group_selected_count">已选择 %1$d 项</string>
     <string name="policy_group_no_choices">没有可选项</string>
     <string name="policy_empty">尚未配置策略组</string>
@@ -47,8 +50,6 @@
 
     <!-- 通用 -->
     <string name="app_name">NetProxy</string>
-    <string name="tray_show">打开 NetProxy</string>
-    <string name="tray_exit">退出 NetProxy</string>
     <string name="settings">设置</string>
     <string name="about">关于</string>
     <string name="save_text">保存</string>
@@ -87,9 +88,6 @@
     <string name="dashboard_upload">上传</string>
     <string name="dashboard_traffic">上传 %1$s · 下载 %2$s</string>
     <string name="dashboard_outbound_mode">出站模式</string>
-    <string name="dashboard_mode_rule">规则</string>
-    <string name="dashboard_mode_proxy">代理</string>
-    <string name="dashboard_mode_direct">直连</string>
     <string name="dashboard_mode_unknown">未知</string>
     <string name="dashboard_current_node">当前节点</string>
     <string name="dashboard_not_selected">未选择</string>

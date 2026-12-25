@@ -12,6 +12,9 @@
     <string name="policy_edit_group">Editar grupo de políticas</string>
     <string name="policy_group_name">Nome do grupo</string>
     <string name="policy_group_type">Tipo do grupo</string>
+    <string name="policy_type_selector">Seleção manual</string>
+    <string name="policy_type_urltest">Teste automático</string>
+    <string name="policy_type_loadbalance">Balanceamento de carga</string>
     <string name="policy_create_subscription_groups">Criar a partir de assinaturas</string>
     <string name="policy_subscription_group_suffix">Assinatura</string>
     <string name="policy_subscription_groups_created">Grupos criados: %1$d</string>
@@ -45,8 +48,6 @@
     <string name="subscriptions_read_failed">Não é possível ler as assinaturas</string>
     <string name="apps_read_failed">Não é possível ler a configuração de proxy de apps</string>
     <string name="app_name">NetProxy</string>
-    <string name="tray_show">Abrir NetProxy</string>
-    <string name="tray_exit">Sair do NetProxy</string>
     <string name="settings">Configurações</string>
     <string name="about">Sobre</string>
     <string name="save_text">Salvar</string>
@@ -81,9 +82,6 @@
     <string name="dashboard_upload">Upload</string>
     <string name="dashboard_traffic">Upload %1$s · Download %2$s</string>
     <string name="dashboard_outbound_mode">Modo de saída</string>
-    <string name="dashboard_mode_rule">Regra</string>
-    <string name="dashboard_mode_proxy">Proxy</string>
-    <string name="dashboard_mode_direct">Direto</string>
     <string name="dashboard_mode_unknown">Desconhecido</string>
     <string name="dashboard_current_node">Nó atual</string>
     <string name="dashboard_not_selected">Não selecionado</string>
