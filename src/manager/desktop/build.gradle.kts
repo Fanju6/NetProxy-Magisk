@@ -68,6 +68,7 @@ compose.desktop {
     application {
         mainClass = "com.fanjv.netproxy.desktop.MainKt"
         jvmArgs += "-Dnetproxy.client.version=${rootProject.extra["netproxyClientVersion"]}"
+        if (System.getProperty("os.name").startsWith("Windows")) jvmArgs += "--enable-native-access=ALL-UNNAMED"
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Deb)
             packageName = "NetProxy"

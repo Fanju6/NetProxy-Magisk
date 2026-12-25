@@ -117,6 +117,7 @@ fun NetProxyApp(
     textStyles: TextStyles = MiuixTheme.textStyles,
     remote: Boolean = false,
     keepActiveInBackground: Boolean = false,
+    windowChrome: @Composable () -> Unit = {},
 ) {
     val theme by appearance.state.collectAsStateWithLifecycle()
     val system = LocalDensity.current
@@ -143,6 +144,7 @@ fun NetProxyApp(
             colorSpec = ThemeColorSpec.entries.firstOrNull { it.name == theme.colorSpec } ?: AppThemeDefaults.colorSpec,
             textStyles = textStyles,
         ) {
+            windowChrome()
             val capabilities = availability?.capabilities
             val navigator = rememberNavigator(Route.Main)
             val backdrop = rememberBlurBackdrop()

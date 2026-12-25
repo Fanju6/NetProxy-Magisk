@@ -65,6 +65,7 @@ fun main() = application {
                 appearance = appearance,
                 display = display,
                 version = version,
+                windowChrome = { WindowsTitleBar(parent) },
                 readConnection = { withContext(Dispatchers.IO) { connections.read() ?: ApiConnection.Default } },
                 filePicker = { nodes ->
                     { group ->
