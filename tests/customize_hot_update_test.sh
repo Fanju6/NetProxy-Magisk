@@ -24,7 +24,7 @@ export MOCK_STATE="$WORKDIR/state"
 # 只替换测试状态目录；所有被测函数直接取自生产脚本。
 awk '
   /^readonly / { print }
-  /^print_title\(\)/ { emit = 1 }
+  /^print_error\(\)/ { emit = 1 }
   /^check_install_dirs \|\|/ { exit }
   /^if \[ "\$BACKGROUND" = true \]; then/ { exit }
   emit { print }
@@ -139,19 +139,6 @@ assert_inbound() {
 # 参数: $1 模块文件，$2 快照来源节点 tag。
 # 返回: 0=JSON 快照匹配，1=内容不一致或文件不可读。
 assert_module() { assert_value "$1" "$(module_fixture "$2")"; }
-
-test_title_spacing() (
-  for title in '准备安装' '安装 NetProxy 管理器' '安装模块' '安装完成'; do
-    { print_title "$title"; print_step '内容'; } > "$WORKDIR/title"
-    awk '
-      NR == 1 || NR == 5 { if ($0 != "") exit 1 }
-      NR == 2 { border = $0 }
-      NR == 4 { if ($0 != border) exit 1 }
-      NR == 6 { if ($0 != "▶ 内容") exit 1 }
-      END { if (NR != 6) exit 1 }
-    ' "$WORKDIR/title"
-  done
-)
 
 test_install_choices() (
   [ ! -e "$USER_HOME" ]
@@ -297,8 +284,7 @@ test_manager_install() (
   }
   dumpsys() { printf 'unexpected dumpsys call\n' >> "$CALL_LOG"; return 1; }
   if install_bundled_manager > "$WORKDIR/manager"; then exit 1; fi
-  grep -Fq '安装 NetProxy 管理器' "$WORKDIR/manager"
-  grep -Fq '缺少' "$WORKDIR/manager"
+  grep -Fq '安装包缺少 NetProxy 管理器 APK' "$WORKDIR/manager"
   [ ! -s "$CALL_LOG" ]
   : > "$STAGE/NetProxy.apk"
   if install_bundled_manager > "$WORKDIR/manager"; then exit 1; fi
@@ -321,7 +307,7 @@ test_manager_install() (
   install_bundled_manager > "$WORKDIR/manager"
   grep -Fq '管理器安装失败' "$WORKDIR/manager"
   grep -Fq 'INSTALL_FAILED_UPDATE_INCOMPATIBLE' "$WORKDIR/manager"
-  grep -Fq '未卸载或清除现有应用' "$WORKDIR/manager"
+  grep -Fq '保留原应用并继续安装模块' "$WORKDIR/manager"
   [ ! -e "$STAGE/NetProxy.apk" ]
   printf 'manager fixture\n' > "$STAGE/NetProxy.apk"
   rm() { return 1; }
@@ -587,6 +573,10 @@ test_installer_entrypoints() (
   [ ! -e "$LIVE" ]
   [ ! -e "$STAGE/NetProxy.apk" ]
   [ -z "$(find "$STAGE/tmp" -name 'install-*' -print)" ]
+  # 首装只输出版本、安装方式、管理器结果、配置检查与生效提示。
+  [ "$(wc -l < "$WORKDIR/install-output")" -eq 5 ]
+  grep -Fxq -- '- NetProxy package' "$WORKDIR/install-output"
+  grep -Fxq -- '- 全新安装' "$WORKDIR/install-output"
   grep -Fq '管理器安装成功' "$WORKDIR/install-output"
   grep -Fq '请重启设备应用新版本' "$WORKDIR/install-output"
   assert_inbound "$STAGE/.home/config/singbox/inbound.json" package
@@ -606,6 +596,7 @@ test_installer_entrypoints() (
 
   reset_modules
   run_foreground
+  grep -Fxq -- '- 保留现有数据' "$WORKDIR/install-output"
   assert_inbound "$USER_HOME/config/singbox/inbound.json" current
   assert_value "$LIVE/module.prop" version=current
 
@@ -657,7 +648,6 @@ test_installer_entrypoints() (
   ! grep -q '^resume$' "$CALL_LOG"
 )
 
-test_title_spacing
 test_install_choices
 test_snapshot_modes
 test_program_data_isolation

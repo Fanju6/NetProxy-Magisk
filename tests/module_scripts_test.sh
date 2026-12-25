@@ -114,7 +114,7 @@ check_install_choices() {
   grep -q '保留现有数据' "$MODULE_DIR/customize.sh"
   grep -q '全新安装' "$MODULE_DIR/customize.sh"
   grep -q 'install_bundled_manager' "$MODULE_DIR/customize.sh"
-  grep -q 'print_title "安装 NetProxy 管理器"' "$MODULE_DIR/customize.sh"
+  grep -q '管理器安装成功' "$MODULE_DIR/customize.sh"
   grep -q '\[ -s "\$MODPATH/NetProxy.apk" \]' "$MODULE_DIR/customize.sh"
   grep -q 'pm install -r "\$MODPATH/NetProxy.apk"' "$MODULE_DIR/customize.sh"
   ! grep -Eq 'getevent|choose_volume_option|am start -a android.intent.action.VIEW' "$MODULE_DIR/customize.sh"
