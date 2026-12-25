@@ -361,15 +361,16 @@ func TestCoreGroupsFixedWindowPublishesLatestWithoutRPC(t *testing.T) {
 			}
 			begin := time.Now()
 			send("first")
-			tick := time.NewTicker(30 * time.Millisecond)
+			send("latest")
+			tick := time.NewTicker(groupCoalesceInterval / 4)
 			defer tick.Stop()
 			deadline := time.NewTimer(2 * time.Second)
 			defer deadline.Stop()
 			for {
 				select {
 				case <-f.groupFlush:
-					if time.Since(begin) < 230*time.Millisecond {
-						t.Fatal("未遵循 250ms 固定窗口")
+					if time.Since(begin) < groupCoalesceInterval-time.Millisecond {
+						t.Fatal("未遵循策略组固定窗口")
 					}
 					f.flushGroups()
 					goto published

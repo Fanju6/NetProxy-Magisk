@@ -176,6 +176,7 @@ class PolicyViewModel(
 
     private fun applyRuntime(snapshot: PolicySnapshot, newTest: Pair<String, ManualPolicyTest>? = null) {
         val current = mutable.value
+        if (newTest == null && current.data.runtimeConfirmed && current.data.runtime == snapshot) return
         var delays = current.data.delays
         val tests = current.manualTests.filterValues { snapshot.live && it.coreIdentity == snapshot.coreIdentity }
             .toMutableMap()
@@ -187,7 +188,9 @@ class PolicyViewModel(
             }
             for (group in snapshot.groups) {
                 val test = tests[group.tag] ?: continue
-                val fresh = group.items.filter(test::isNew).associate { it.tag to it.delay }
+                val fresh = buildMap {
+                    for (item in group.items) if (test.isNew(item)) put(item.tag, item.delay)
+                }
                 if (fresh.isEmpty()) continue
                 val results = delays.groups[group.tag].orEmpty() + fresh
                 delays = delays.copy(groups = delays.groups + (group.tag to results))

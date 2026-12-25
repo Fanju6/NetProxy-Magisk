@@ -28,6 +28,6 @@ async function watch(address, secret, signal, receive) {
 
 通过 AbortController 取消。临时故障可指数退避重连（例如 1 至 15 秒），401 / 403 不重试。无事件历史、无断点续传。断线即停止显示实时速率，重连后等待新的快照，不假设各主题到达顺序。
 
-每个事件的 data 行本身是完整响应对象。先检查 schema、ok 和 code。status 为服务状态；traffic.available 为 false 时清空速率，只有 started_at_millis 与 status.core_started_at_millis 相同且非零才能合并。groups 为完整策略组快照，运行时变化可在 250 毫秒窗口内合并。subscriptions 包含全部 Catalog 分组摘要，不含编辑凭据。
+每个事件的 data 行本身是完整响应对象。先检查 schema、ok 和 code。status 为服务状态；traffic.available 为 false 时清空速率，只有 started_at_millis 与 status.core_started_at_millis 相同且非零才能合并。groups 为完整策略组快照，运行时变化可在 40 毫秒窗口内合并。subscriptions 包含全部 Catalog 分组摘要，不含编辑凭据。
 
 <!-- api:events -->

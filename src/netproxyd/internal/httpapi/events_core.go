@@ -67,6 +67,8 @@ func (h *eventHub) readNative() (host.ServiceState, error) {
 	return h.stateCache.read(h.server.options.StateFile, host.ReadServiceState)
 }
 
+const groupCoalesceInterval = 40 * time.Millisecond
+
 type coreFeed struct {
 	h              *eventHub
 	messages       chan coreEvent
@@ -350,9 +352,9 @@ func (f *coreFeed) consume(event coreEvent) bool {
 		if f.groupFlush == nil {
 			// 首帧启动固定窗口，后续帧只替换最新状态，不延长截止时间。
 			if f.groupTimer == nil {
-				f.groupTimer = time.NewTimer(250 * time.Millisecond)
+				f.groupTimer = time.NewTimer(groupCoalesceInterval)
 			} else {
-				f.groupTimer.Reset(250 * time.Millisecond)
+				f.groupTimer.Reset(groupCoalesceInterval)
 			}
 			f.groupFlush = f.groupTimer.C
 		}
