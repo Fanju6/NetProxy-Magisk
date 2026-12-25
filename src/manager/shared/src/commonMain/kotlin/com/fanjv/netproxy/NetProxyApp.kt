@@ -224,7 +224,7 @@ fun NetProxyApp(
                                             if (!reconnect) address = readConnection().address
                                         }
                                         ModuleSettingsScreen(viewModel { models.settings() }, back, preferences, installer,
-                                            address, readConnection, reconnect = {
+                                            address, readConnection, access::disconnect, reconnect = {
                                                 access.reconnect(it)
                                                 address = it.address
                                             }) { candidate ->
@@ -274,7 +274,12 @@ fun NetProxyApp(
                             }
                         }
                     }
-                    ApiConnectionDialog(reconnect, { pendingConnection ?: readConnection() }, access::reconnect, remote, pendingConnection != null) {
+                    val notice = when {
+                        pendingConnection == null -> null
+                        availability?.available == false -> stringResource(Res.string.module_clear_reconnect)
+                        else -> stringResource(Res.string.api_saved_reconnect)
+                    }
+                    ApiConnectionDialog(reconnect, { pendingConnection ?: readConnection() }, access::reconnect, remote, notice) {
                         reconnect = false
                         pendingConnection = null
                     }

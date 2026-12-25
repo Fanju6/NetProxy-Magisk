@@ -54,6 +54,16 @@ class ConfigRepository(
         client.put(configPath(target), buildJsonObject { put("reset", true); put("revision", revision) })
     }
 
+    suspend fun resetInstance(): String =
+        client.get("/info").data.jsonObject.getValue("instance_id").jsonPrimitive.content
+
+    suspend fun clearData(instance: String) {
+        client.post("/service/reset", buildJsonObject {
+            put("instance_id", instance)
+            put("confirm", true)
+        })
+    }
+
     suspend fun latestRelease(channel: UpdateChannel): OfficialRelease {
         val query = if (channel == UpdateChannel.Nightly) mapOf("channel" to "nightly") else emptyMap()
         return client.read<OfficialRelease>("/updates/latest", query).copy(channel = channel)

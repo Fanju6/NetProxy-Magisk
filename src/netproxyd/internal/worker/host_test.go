@@ -38,7 +38,7 @@ func TestHostKeepsPIDUntilHTTPDrainCompletes(t *testing.T) {
 	}
 	markStaleWorker(t, options.PIDFile)
 	started, draining, release := make(chan struct{}), make(chan struct{}), make(chan struct{})
-	options.RunServer = func(ctx context.Context, _ <-chan struct{}) error {
+	options.RunServer = func(ctx context.Context, _ <-chan struct{}, _ func() func()) error {
 		close(started)
 		<-ctx.Done()
 		close(draining)
@@ -80,7 +80,7 @@ func TestBrokenModuleSuspendsTasksButKeepsHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	options.NetworkEvaluate = func(context.Context, string, string) error { return nil }
-	options.RunServer = func(context.Context, <-chan struct{}) error { return nil }
+	options.RunServer = func(context.Context, <-chan struct{}, func() func()) error { return nil }
 	delays := make(chan time.Duration, 2)
 	options.NewTimer = func(delay time.Duration) Timer {
 		delays <- delay

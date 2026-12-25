@@ -740,6 +740,12 @@
     <string name="module_saved">ZIP сохранён в «Загрузки». Если менеджер root-прав не открылся, установите модуль вручную.</string>
     <string name="module_update_failed">Не удалось скачать, проверить или открыть пакет. Повторите попытку или откройте страницу релизов.</string>
     <string name="module_current">В этом канале нет новых версий</string>
+    <string name="module_reset">Сброс</string>
+    <string name="module_clear_all">Удалить все данные</string>
+    <string name="module_clear">Удалить</string>
+    <string name="module_cleared">Все данные удалены</string>
+    <string name="module_clear_reconnect">Данные удалены. API использует стандартный ключ и принимает только локальные подключения. Включите удалённый доступ заново на целевом устройстве.</string>
+    <string name="module_clear_confirm">Ядро на %1$s остановится, автозапуск отключится. Все настройки, узлы, подписки, журналы и кеш будут удалены без возможности восстановления.\n\nAPI вернётся к стандартному ключу и адресу %2$s. Удалённый доступ прекратится.</string>
     <string name="module_restore">Восстановить настройки</string>
     <string name="module_reset_confirm">Сбросить %1$s? Настройки раздела будут заменены, служба может перезапуститься. Узлы, подписки и ключ API сохранятся.</string>
     <string name="module_restored">Настройки восстановлены</string>

@@ -45,12 +45,10 @@ class HostApi(private val fields: JsonObject, val revision: String) {
     // 监听通配符不是连接地址。远程客户端不能把设备的回环地址当作自己的地址。
     fun connectionAfterSave(current: ApiConnection, value: ApiSettings): ApiConnection? {
         val address = current.address.trimEnd('/')
-        val authority = address.substringAfter("://")
-        val host = if (authority.startsWith('[')) authority.substringBefore(']') + "]" else authority.substringBefore(':')
         val bind = requireNotNull(value.bindHost)
         val port = value.port.toInt()
         val next = when {
-            address.startsWith("http://") && host in listOf("127.0.0.1", "[::1]", "localhost") -> "http://${if (bind == "0.0.0.0") "127.0.0.1" else bind}:$port"
+            current.isLoopback -> "http://${if (bind == "0.0.0.0") "127.0.0.1" else bind}:$port"
             initial.bindHost == "0.0.0.0" && bind != "0.0.0.0" -> return null
             address.endsWith(":${initial.port}") -> address.substringBeforeLast(':') + ":$port"
             else -> address // 反向代理对外使用独立的端口。

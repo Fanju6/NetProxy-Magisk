@@ -744,6 +744,12 @@
     <string name="module_saved">ZIP saved to Downloads. If the root manager did not open, install it manually.</string>
     <string name="module_update_failed">Could not download, verify or open the package. Retry or use the releases page.</string>
     <string name="module_current">No update available on this channel</string>
+    <string name="module_reset">Reset</string>
+    <string name="module_clear_all">Clear all data</string>
+    <string name="module_clear">Clear</string>
+    <string name="module_cleared">All data cleared</string>
+    <string name="module_clear_reconnect">All data cleared. The API now uses the default key and only accepts local connections. Re-enable remote access on the target device to connect remotely.</string>
+    <string name="module_clear_confirm">This stops the core on %1$s, disables automatic startup and deletes all settings, nodes, subscriptions, logs and caches. This cannot be undone.\n\nThe API will use the default key and listen only on %2$s. Remote access will be lost.</string>
     <string name="module_restore">Restore defaults</string>
     <string name="module_reset_confirm">Reset %1$s? Current settings in this section will be replaced and the service may restart. Nodes, subscriptions and management API credentials are kept.</string>
     <string name="module_restored">Defaults restored</string>

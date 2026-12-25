@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -107,7 +108,7 @@ fun ManagerWindowLayout(
                 content(titleAlpha)
             }
         }
-        if (wide) {
+        if (wide) key(destinations) {
             GlassNavigationRail(
                 items = destinations.map {
                     val label = stringResource(it.labelRes)

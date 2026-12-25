@@ -70,13 +70,30 @@ func RunProcess(ctx context.Context, options Options, logger *log.Logger) error 
 			}
 		}
 	}()
-	serverDone := make(chan error, 1)
-	go func() { serverDone <- options.RunServer(processContext, serverWake) }()
-	err = Run(processContext, options, taskWake, logger)
+	// 清除数据时保持宿主锁，等待订阅、网络匹配和统计全部退出再替换目录。
+	var stopTasks context.CancelFunc
+	taskDone := make(chan error, 1)
+	startTasks := func() {
+		taskCtx, stop := context.WithCancel(processContext)
+		stopTasks = stop
+		go func() {
+			err := Run(taskCtx, options, taskWake, logger)
+			if err != nil {
+				cancel()
+			}
+			taskDone <- err
+		}()
+	}
+	startTasks()
+	serverErr := options.RunServer(processContext, serverWake, func() func() {
+		stopTasks()
+		err = <-taskDone
+		return startTasks
+	})
 	cancel()
-	serverErr := <-serverDone
+	stopTasks()
 	<-wakeDone
-	return errors.Join(err, serverErr)
+	return errors.Join(err, <-taskDone, serverErr)
 }
 
 func prepareProcessEnvironment() error {

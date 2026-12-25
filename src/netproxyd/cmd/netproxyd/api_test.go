@@ -5,8 +5,10 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -70,6 +72,67 @@ func awaitAPIHost(t *testing.T, config moduleconfig.APIConfig) map[string]any {
 	}
 }
 
+func TestAPIResetRebindsAfterResponse(t *testing.T) {
+	path, config, options, listener := apiHostConfig(t)
+	if err := listener.Close(); err != nil {
+		t.Fatal(err)
+	}
+	options.Telemetry = nil
+	next := config
+	next.Secret = "reset-test-only"
+	configFile, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	done := make(chan error, 1)
+	go func() {
+		done <- runAPIServer(ctx, path, options, nil, func(context.Context) error {
+			return os.WriteFile(path, []byte(strings.Replace(string(configFile), config.Secret, next.Secret, 1)), 0600)
+		}, func(err error) { t.Error(err) })
+	}()
+	defer func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+	}()
+	first := awaitAPIHost(t, config)["instance_id"].(string)
+	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
+	subscribe, _ := http.NewRequestWithContext(ctx, "GET", config.LocalURL()+"/api/v1/events?topics=subscriptions", nil)
+	subscribe.Header.Set("Authorization", "Bearer "+config.Secret)
+	events, err := client.Do(subscribe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer events.Body.Close()
+	if events.StatusCode != http.StatusOK {
+		t.Fatal(events.Status)
+	}
+	reset := func(secret string, want int) {
+		req, _ := http.NewRequestWithContext(ctx, "POST", config.LocalURL()+"/api/v1/service/reset", strings.NewReader(`{"confirm":true,"instance_id":"`+first+`"}`))
+		req.Header.Set("Authorization", "Bearer "+secret)
+		req.Header.Set("Content-Type", "application/json")
+		res, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var result struct {
+			Code string `json:"code"`
+		}
+		if err := json.UnmarshalRead(res.Body, &result); err != nil || res.StatusCode != want || want == 200 && result.Code != "service.reset" {
+			t.Fatal(res.Status, result.Code, err)
+		}
+	}
+	reset(config.Secret, 200)
+	if awaitAPIHost(t, next)["instance_id"] == first {
+		t.Fatal("重置未更新实例身份")
+	}
+	reset(config.Secret, 401)
+	reset(next.Secret, 409)
+}
+
 func TestAPIServerRecoversWithoutWake(t *testing.T) {
 	for _, failure := range []string{"occupied_port", "missing_config"} {
 		t.Run(failure, func(t *testing.T) {
@@ -85,7 +148,7 @@ func TestAPIServerRecoversWithoutWake(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			done, reported := make(chan error, 1), make(chan error, 8)
 			go func() {
-				done <- runAPIServer(ctx, path, options, nil, func(err error) { reported <- err })
+				done <- runAPIServer(ctx, path, options, nil, nil, func(err error) { reported <- err })
 				close(done)
 			}()
 			t.Cleanup(func() {

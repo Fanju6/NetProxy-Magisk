@@ -578,6 +578,61 @@
         }
       }
     },
+    "/service/reset": {
+      "post": {
+        "tags": ["服务"],
+        "operationId": "resetService",
+        "summary": "清除全部数据",
+        "description": "不可撤销。停止核心，清除配置、资源、缓存和日志，并按全新安装恢复默认数据。服务端 API 恢复默认密钥，仅监听 127.0.0.1:9090。须先从 GET /info 读取当前实例并由用户确认；实例变化返回 409。连接中断时不可自动重试。",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "instance_id": { "type": "string", "minLength": 1 },
+                  "confirm": { "const": true }
+                },
+                "required": ["instance_id", "confirm"]
+              },
+              "example": { "instance_id": "1234567890abcdef1234567890abcdef", "confirm": true }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "已重置，管理接口将重新监听",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "service.reset" },
+                    "message": { "type": "string" },
+                    "data": {
+                      "type": "object",
+                      "properties": { "reset": { "const": true } },
+                      "required": ["reset"]
+                    }
+                  },
+                  "required": ["schema", "ok", "code", "message", "data"]
+                },
+                "example": {
+                  "schema": 1, "ok": true, "code": "service.reset",
+                  "message": "已清除全部数据", "data": { "reset": true }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/mode": {
       "get": {
         "tags": [

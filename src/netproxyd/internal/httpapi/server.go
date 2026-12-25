@@ -38,7 +38,13 @@ const (
 	maxOperationTime = 10 * time.Minute
 )
 
+const resetRoute = "POST /api/v1/service/reset"
+
+var ErrReload = errors.New("重新加载管理接口")
+
 type Server struct {
+	ResetData   func(context.Context) error
+	resets      sync.WaitGroup
 	onRoute     func(string)
 	options     host.Options
 	config      moduleconfig.APIConfig
@@ -87,6 +93,7 @@ func newServer(options host.Options, config moduleconfig.APIConfig, onRoute func
 	s.options.TransferContext = s.lifetime
 	s.version, s.versionCode = options.Version, options.Build
 	s.route("GET /api/v1/info", 5*time.Second, false, s.info)
+	s.route(resetRoute, time.Minute, false, s.reset)
 	s.registerResources()
 	s.registerApps()
 	s.handle("GET /api/v1/events", s.streamEvents)
@@ -138,11 +145,13 @@ func (s *Server) serveListener(ctx context.Context, listener net.Listener) error
 	done := make(chan error, 1)
 	go func() { done <- server.Serve(listener) }()
 	var serveErr error
-	finished := false
+	finished, reload := false, false
 	select {
 	case serveErr = <-done:
 		finished = true
 	case <-ctx.Done():
+	case <-s.lifetime.Done():
+		reload = true
 	}
 	s.admissionMu.Lock()
 	s.stopping.Store(true)
@@ -158,6 +167,18 @@ func (s *Server) serveListener(ctx context.Context, listener net.Listener) error
 	if !finished {
 		serveErr = <-done
 	}
+	s.resets.Wait()
+	s.drain()
+	if !errors.Is(serveErr, http.ErrServerClosed) {
+		err = errors.Join(err, serveErr)
+	}
+	if reload && err == nil && ctx.Err() == nil {
+		return ErrReload
+	}
+	return err
+}
+
+func (s *Server) drain() {
 	s.inFlight.Wait()
 	s.eventMu.Lock()
 	hub := s.events
@@ -165,10 +186,38 @@ func (s *Server) serveListener(ctx context.Context, listener net.Listener) error
 	if hub != nil {
 		<-hub.done
 	}
-	if !errors.Is(serveErr, http.ErrServerClosed) {
-		err = errors.Join(err, serveErr)
+}
+
+func (s *Server) reset(ctx context.Context, r *http.Request) (contract.Result, error) {
+	if _, err := resourceQuery(r); err != nil {
+		return contract.Result{}, err
 	}
-	return err
+	var request struct {
+		Confirm  bool   `json:"confirm"`
+		Instance string `json:"instance_id"`
+	}
+	if err := decodeRequest(r, &request); err != nil {
+		return contract.Result{}, err
+	}
+	if !request.Confirm || request.Instance == "" {
+		return contract.Result{}, invalid("需要明确确认清除当前设备的全部数据")
+	}
+	if request.Instance != s.instance {
+		return contract.Result{}, &contract.Error{Code: "config.conflict", Message: "服务实例已更换，请重新确认"}
+	}
+	// 封闭旧实例并排空读写和事件流；无论结果如何都用磁盘上的配置重新监听。
+	s.admissionMu.Lock()
+	busyNow := s.ResetData == nil || s.stopping.Swap(true)
+	s.admissionMu.Unlock()
+	if busyNow {
+		return contract.Result{}, busy()
+	}
+	s.stopEvents()
+	s.drain()
+	if err := s.ResetData(ctx); err != nil {
+		return contract.Result{}, err
+	}
+	return contract.Success("service.reset", "已清除全部数据", map[string]bool{"reset": true}), nil
 }
 
 func (s *Server) allowBrowser(w http.ResponseWriter, r *http.Request) bool {
@@ -262,9 +311,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeResult(w, http.StatusServiceUnavailable, contract.Result{Schema: 1, Code: "api.stopping", Message: "后台管理服务正在停止"})
 		return
 	}
-	s.inFlight.Add(1)
+	group := &s.inFlight
+	if r.Method+" "+r.URL.Path == resetRoute {
+		group = &s.resets
+	}
+	group.Add(1)
 	s.admissionMu.Unlock()
-	defer s.inFlight.Done()
+	defer group.Done()
 	s.mux.ServeHTTP(w, r)
 }
 
@@ -304,7 +357,7 @@ func (s *Server) route(pattern string, budget time.Duration, expensive bool, han
 			s.fail(w, ctx, err)
 			return
 		}
-		if pattern != "GET /api/v1/info" && !strings.Contains(pattern, "/android/") {
+		if pattern != resetRoute && pattern != "GET /api/v1/info" && !strings.Contains(pattern, "/android/") {
 			host.RecordActivity(ctx, s.options)
 		}
 		status := http.StatusOK

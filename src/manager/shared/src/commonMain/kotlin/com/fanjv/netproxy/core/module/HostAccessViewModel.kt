@@ -67,6 +67,12 @@ class HostAccessViewModel(
         }
     }
 
+    fun disconnect() {
+        refreshJob?.cancel()
+        addressProbe?.cancel()
+        publish(HostAvailability(ApiConnectionState.UNAVAILABLE))
+    }
+
     fun refresh() {
         if (reconnecting || refreshJob?.isActive == true) return
         refreshJob = viewModelScope.launch {

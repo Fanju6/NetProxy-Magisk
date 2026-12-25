@@ -3,6 +3,7 @@ package com.fanjv.netproxy.navigation
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import com.fanjv.netproxy.core.ui.component.LocalManagerWindow
@@ -20,7 +21,8 @@ fun ManagerHomePager(
     destinations: List<AppDestination>,
     state: MainPagerState,
     page: @Composable (AppDestination, Dp, Boolean) -> Unit,
-) {
+) = key(destinations) {
+    // 断开连接时主页面从四项变为两项，分页器和导航条不能沿用旧索引。
     val compact = LocalManagerWindow.current == ManagerWindow.Compact
     ManagerHomeScaffold(destinations, state.selectedPage, { state.animateToPage(it) }) { modifier, bottomPadding ->
         HorizontalPager(

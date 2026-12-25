@@ -27,11 +27,14 @@ import com.fanjv.netproxy.shared.resources.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 
-private data class ResetRequest(val target: String, val title: String, val revision: String)
+private data class ResetRequest(val target: String?, val title: String, val revision: String)
 
 @Composable
 internal fun ModuleSettingsScreen(
@@ -41,6 +44,7 @@ internal fun ModuleSettingsScreen(
     installer: ReleaseInstaller?,
     address: String,
     readConnection: suspend () -> ApiConnection,
+    disconnect: () -> Unit,
     reconnect: suspend (ApiConnection) -> Unit,
     connect: (ApiConnection?) -> Unit,
 ) {
@@ -48,13 +52,15 @@ internal fun ModuleSettingsScreen(
     val snackbar = rememberAppSnackbarHostState()
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
-    var request by remember { mutableStateOf<ResetRequest?>(null) }
+    var request by remember(address) { mutableStateOf<ResetRequest?>(null) }
     val localInstaller = installer?.takeIf { it.platform == host?.platform }
     var channel by remember(preferences) { mutableStateOf(preferences.updateChannel) }
     val currentBuild = host?.takeIf { it.available }?.build
     var offer by remember(address, host?.build, host?.platform, channel) { mutableStateOf<OfficialRelease?>(null) }
     var checking by remember(address, currentBuild, host?.platform, channel) { mutableStateOf(false) }
     val restored = stringResource(Res.string.module_restored)
+    val clearAll = stringResource(Res.string.module_clear_all)
+    val cleared = stringResource(Res.string.module_cleared)
     val ready = !busy && host?.available == true
     val settings by viewModel.state.collectAsStateWithLifecycle()
     val autoStart = host?.available == true && host.capabilities?.autoStart == true
@@ -139,7 +145,7 @@ internal fun ModuleSettingsScreen(
             },
         ))
 
-        groupedCardSection("restore", { stringResource(Res.string.module_restore) }, listOf(
+        groupedCardSection("restore", { stringResource(Res.string.module_reset) }, listOf(
             "singbox/config.json" to Res.string.singbox_main_config,
             "inbound" to Res.string.inbound_settings,
             "netproxy/wifi" to Res.string.network_matching,
@@ -150,6 +156,13 @@ internal fun ModuleSettingsScreen(
                     run { request = ResetRequest(target, title, viewModel.resetRevision(target)) }
                 })
             }
+        } + CardItem("clearAll") {
+            BasicComponent(
+                title = clearAll,
+                titleColor = BasicComponentDefaults.titleColor(MiuixTheme.colorScheme.error),
+                enabled = ready && address.isNotBlank() && !settings.isSaving,
+                onClick = { run { request = ResetRequest(null, clearAll, viewModel.resetInstance()) } },
+            )
         })
     }
     api?.let { original ->
@@ -170,16 +183,30 @@ internal fun ModuleSettingsScreen(
         }
     }
     request?.let { pending ->
-        AppDialog(true, title = stringResource(Res.string.module_restore), onDismissRequest = { request = null }) {
+        val all = pending.target == null
+        AppDialog(true, title = if (all) clearAll else stringResource(Res.string.module_restore), onDismissRequest = { request = null }) {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(stringResource(Res.string.module_reset_confirm, pending.title))
+                Text(if (all) stringResource(Res.string.module_clear_confirm, address, ApiConnection.Default.address.removePrefix("http://"))
+                    else stringResource(Res.string.module_reset_confirm, pending.title))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     AppDialogButton(stringResource(Res.string.common_cancel), modifier = Modifier.weight(1f), onClick = { request = null })
-                    AppDialogButton(stringResource(Res.string.common_confirm), modifier = Modifier.weight(1f),
+                    AppDialogButton(stringResource(if (all) Res.string.module_clear else Res.string.common_confirm), modifier = Modifier.weight(1f),
                         role = DialogActionRole.Destructive, enabled = ready, onClick = {
                             request = null
                             run {
-                                if (viewModel.reset(pending.target, pending.revision)) scope.launch { snackbar.showSnackbar(restored) }
+                                if (pending.target != null) {
+                                    if (viewModel.reset(pending.target, pending.revision)) scope.launch { snackbar.showSnackbar(restored) }
+                                } else {
+                                    val current = readConnection()
+                                    viewModel.clearData(pending.revision)
+                                    if (current.isLoopback && confirmConnection(ApiConnection.Default, reconnect)) {
+                                        viewModel.refresh(includeWifi = false)
+                                        scope.launch { snackbar.showSnackbar(cleared) }
+                                    } else {
+                                        disconnect()
+                                        connect(if (current.isLoopback) ApiConnection.Default else current.copy(secret = ""))
+                                    }
+                                }
                             }
                         })
                 }

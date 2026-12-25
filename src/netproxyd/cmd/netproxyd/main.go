@@ -105,6 +105,9 @@ func run(ctx context.Context, args []string) error {
 		logger.Print(logfile.FormatEntry(logfile.Entry{Level: "ERROR", Component: component, Event: event, Result: "failed", Message: err.Error()}))
 	}
 	opts.Initialize = func(ctx context.Context) error {
+		if err := recoverReset(layout); err != nil {
+			return err
+		}
 		if err := initializeHome(layout, m.Platform); err != nil {
 			return err
 		}
@@ -113,7 +116,21 @@ func run(ctx context.Context, args []string) error {
 		}
 		return ctx.Err()
 	}
-	opts.RunServer = func(ctx context.Context, wake <-chan struct{}) error {
+	opts.RunServer = func(ctx context.Context, wake <-chan struct{}, pauseTasks func() func()) error {
+		reset := func(ctx context.Context) error {
+			if current, err := moduleconfig.LoadAPI(opts.HostConfig); err == nil {
+				listener, err := reserveResetAddress(current, moduleconfig.DefaultModule().API)
+				if err != nil {
+					return err
+				}
+				if listener != nil {
+					defer listener.Close()
+				}
+			}
+			resume := pauseTasks()
+			defer resume()
+			return resetHome(ctx, layout, m)
+		}
 		if m.Platform.Desktop() {
 			defer func() {
 				shutdown, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
@@ -122,30 +139,32 @@ func run(ctx context.Context, args []string) error {
 					report("service", "service.shutdown", err)
 				}
 			}()
-			return runAPIServer(ctx, opts.HostConfig, m, wake, func(err error) { report("api", "api.listen", err) })
+		} else {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithCancel(ctx)
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				var delay time.Duration
+				if reason == "boot" {
+					delay = time.Minute
+				}
+				host.RepairGoogleConnectivity(ctx, m, delay)
+			}()
+			defer func() { cancel(); <-done }()
 		}
-		ctx, cancel := context.WithCancel(ctx)
-		done := make(chan struct{})
-		go func() {
-			defer close(done)
-			var delay time.Duration
-			if reason == "boot" {
-				delay = time.Minute
-			}
-			host.RepairGoogleConnectivity(ctx, m, delay)
-		}()
-		defer func() { cancel(); <-done }()
-		return runAPIServer(ctx, opts.HostConfig, m, wake, func(err error) { report("api", "api.listen", err) })
+		return runAPIServer(ctx, opts.HostConfig, m, wake, reset, func(err error) { report("api", "api.listen", err) })
 	}
 	return worker.RunProcess(ctx, opts, logger)
 }
 
-func runAPIServer(ctx context.Context, path string, options host.Options, wake <-chan struct{}, report func(error)) error {
+func runAPIServer(ctx context.Context, path string, options host.Options, wake <-chan struct{}, reset func(context.Context) error, report func(error)) error {
 	return runAPIHost(ctx, path, wake, report, func(ctx context.Context, config moduleconfig.APIConfig) error {
 		server, err := httpapi.New(options, config)
 		if err != nil {
 			return err
 		}
+		server.ResetData = reset
 		return server.Serve(ctx)
 	})
 }
@@ -174,6 +193,11 @@ func runAPIHost(ctx context.Context, path string, wake <-chan struct{}, report f
 		cancel()
 		cancel, done = nil, nil
 		if ctx.Err() != nil {
+			return
+		}
+		if errors.Is(err, httpapi.ErrReload) {
+			timer.Reset(0)
+			retry = timer.C
 			return
 		}
 		// 启动 goroutine 不代表监听成功，短暂退出不能重置退避。
@@ -211,11 +235,6 @@ func runAPIHost(ctx context.Context, path string, wake <-chan struct{}, report f
 		if ctx.Err() != nil {
 			continue
 		}
-		config, err := moduleconfig.LoadAPI(path)
-		if err != nil {
-			failed(err)
-			continue
-		}
 		// wake 与退出可同时就绪，已结束的实例不能被误判为相同配置仍在运行。
 		select {
 		case err := <-done:
@@ -226,6 +245,11 @@ func runAPIHost(ctx context.Context, path string, wake <-chan struct{}, report f
 			timer.Stop()
 			retry = nil
 		default:
+		}
+		config, err := moduleconfig.LoadAPI(path)
+		if err != nil {
+			failed(err)
+			continue
 		}
 		if cancel != nil && config.Equal(active) {
 			delay, lastError = time.Second, ""
@@ -239,10 +263,14 @@ func runAPIHost(ctx context.Context, path string, wake <-chan struct{}, report f
 			if ctx.Err() != nil {
 				return err
 			}
-			if err != nil {
+			if err != nil && !errors.Is(err, httpapi.ErrReload) {
 				report(err)
 			}
+			// 收尾期间可能完成配置变更或重置，重新读取最终配置。
 			delay, lastError = time.Second, ""
+			timer.Reset(0)
+			retry = timer.C
+			continue
 		}
 		if ctx.Err() != nil {
 			continue

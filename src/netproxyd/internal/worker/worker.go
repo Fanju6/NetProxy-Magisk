@@ -81,7 +81,7 @@ type Options struct {
 	NewTimer                TimerFactory
 	CoreRunning             func() bool
 	Initialize              func(context.Context) error
-	RunServer               func(context.Context, <-chan struct{}) error
+	RunServer               func(context.Context, <-chan struct{}, func() func()) error
 	Telemetry               interface {
 		Run(context.Context, func() bool, func())
 		Notify()

@@ -24,7 +24,7 @@ fun ApiConnectionDialog(
     readConnection: suspend () -> ApiConnection,
     connect: suspend (ApiConnection) -> Unit,
     remote: Boolean = false,
-    serverSaved: Boolean = false,
+    notice: String? = null,
     onDismiss: () -> Unit,
 ) {
     var address by remember { mutableStateOf("") }
@@ -54,7 +54,7 @@ fun ApiConnectionDialog(
     }
     AppBottomSheet(show, title, dismiss) {
         Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (serverSaved) Text(stringResource(Res.string.api_saved_reconnect))
+            if (notice != null) Text(notice)
             TextField(colors = dialogTextFieldColors(error.isNotBlank()), value = address, onValueChange = { address = it; error = "" },
                 label = stringResource(if (remote) Res.string.web_api_address else Res.string.module_address),
                 singleLine = true, enabled = loaded && !connecting,

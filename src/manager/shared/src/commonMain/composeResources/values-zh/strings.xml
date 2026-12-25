@@ -770,6 +770,12 @@
     <string name="module_saved">模块已保存到下载目录。如未打开 Root 管理器，请手动安装。</string>
     <string name="module_update_failed">无法获取、校验或打开安装包，请重试或从发布页下载。</string>
     <string name="module_current">当前通道暂无更新</string>
+    <string name="module_reset">重置</string>
+    <string name="module_clear_all">清除全部数据</string>
+    <string name="module_clear">清除</string>
+    <string name="module_cleared">已清除全部数据</string>
+    <string name="module_clear_reconnect">数据已清除。管理 API 已恢复默认密钥，只允许本机连接。远程访问需在目标设备上重新开启。</string>
+    <string name="module_clear_confirm">将停止 %1$s 上的核心，关闭开机自启，删除所有配置、节点、订阅、日志和缓存。此操作无法撤销。\n\n管理 API 将恢复默认密钥，仅监听 %2$s。远程连接将断开。</string>
     <string name="module_restore">恢复默认配置</string>
     <string name="module_reset_confirm">重置%1$s？将覆盖该项的所有设置，服务可能重启。节点、订阅和管理 API 凭据会保留。</string>
     <string name="module_restored">已恢复默认配置</string>

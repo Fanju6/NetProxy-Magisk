@@ -269,6 +269,19 @@ func unexpectedExit(state ServiceState, pid int) bool {
 	return pid > 0 && state.PID == int64(pid) && state.State == "ready" && state.ReadyAt > 0
 }
 
+// StopForReset 在数据替换结束前阻止其他入口启动核心。损坏的旧配置不能阻止重置。
+func StopForReset(ctx context.Context, options Options) (func(), error) {
+	lock, err := acquireLifecycleLock(options.StateFile)
+	if err != nil {
+		return nil, err
+	}
+	if err := StopService(ctx, options); err != nil {
+		lock.release()
+		return nil, err
+	}
+	return lock.release, nil
+}
+
 // StopService 终止 sing-box 并清理所有可重建运行时配置。
 func StopService(_ context.Context, options Options) error {
 	if err := ensureLifecycleStateDir(options); err != nil {

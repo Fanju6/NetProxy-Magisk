@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"path/filepath"
@@ -53,6 +54,26 @@ func TestPublicReleaseLookup(t *testing.T) {
 	fixture.payload = "{}"
 	if w, _ := resourceRequest(t, server, "GET", "/api/v1/updates/latest?channel=nightly", ""); w.Code != 502 {
 		t.Fatal(w.Code)
+	}
+}
+
+func TestPublicResetRequiresCurrentInstanceAndExplicitConfirmation(t *testing.T) {
+	s := resourceFixture(t)
+	defer s.stopEvents()
+	calls := 0
+	s.ResetData = func(context.Context) error { calls++; return nil }
+	const path = "/api/v1/service/reset"
+	for body, status := range map[string]int{
+		`{}`: 400, `{"confirm":true}`: 400, `{"instance_id":"x","confirm":false}`: 400, `{"instance_id":"old","confirm":true}`: 409,
+	} {
+		if w, _ := resourceRequest(t, s, "POST", path, body); w.Code != status || calls != 0 {
+			t.Fatal(w.Code, calls)
+		}
+	}
+	body := resourceJSON(t, map[string]any{"confirm": true, "instance_id": s.instance})
+	resourceAssertSuccess(t, s, "POST", path, body, "service.reset", nil)
+	if w, _ := resourceRequest(t, s, "POST", path, body); w.Code != 503 || calls != 1 {
+		t.Fatal("不得重复执行", w.Code, calls)
 	}
 }
 

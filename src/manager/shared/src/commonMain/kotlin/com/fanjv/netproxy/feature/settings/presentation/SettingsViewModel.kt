@@ -69,6 +69,16 @@ class SettingsViewModel(
         repository.apply("netproxy/api", previous.content(value), previous.revision)
     }
 
+    suspend fun resetInstance() = repository.resetInstance()
+
+    suspend fun clearData(instance: String) {
+        repository.clearData(instance)
+        refreshJob?.cancel()
+        wifiSnapshot = null
+        autoStartSnapshot = null
+        mutableState.value = SettingsUiState()
+    }
+
     suspend fun resetRevision(target: String) = repository.readSnapshot(target).revision
 
     suspend fun reset(target: String, revision: String): Boolean {

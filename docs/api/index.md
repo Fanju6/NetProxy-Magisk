@@ -16,6 +16,7 @@ Linux 支持 TUN 和 eBPF，Windows 只支持 TUN。三端均支持网络匹配�
 
 - `GET /updates/latest`：通过 `channel=stable`（默认，正式版）或 `channel=nightly`（测试版）获取 `version` 和数字 `version_code`。仅构建号高于宿主 `/info` 返回值时提示更新；同名测试版也以构建号区分。未知通道返回 400，所选通道的清单不可用时返回 502，不切换到其他通道。接口不下载或执行安装包。
 - `PUT /configs/{target}`：以 `{"revision":"读取时的版本","reset":true}` 重置单项。仅支持 `singbox/config.json`、`inbound`、`netproxy/wifi`，路径中斜杠编码为 `%2F`。不可同时提交 content；支持相同请求体的 validate。版本冲突返回 409，不自动重试。
+- `POST /service/reset`：**不可撤销**。从 `GET /info` 读取 `data.instance_id`，向用户展示目标设备和删除范围，确认后提交 `{"instance_id":"当前实例 ID","confirm":true}`。停止核心，删除配置、节点、订阅、日志和缓存，恢复默认本地组并关闭开机自启。管理 API 恢复为 `127.0.0.1:9090`、默认密钥 `NETPROXY` 和默认跨域设置。仅本机可直接重连，远程需在设备上重新配置。409 或断连时禁止自动重发。实例 ID 用于防止误操作，不能替代鉴权。
 
 配置表单和 JSON 补全应以 `capabilities.tun_fields` 为准。Windows 和 Linux 返回受管 TUN 的字段白名单；Android 省略此字段，使用内核原生字段。该限制不影响主配置的其他入站。网卡候选项来自同一响应的 `data.interfaces`，由 Android 和 Linux 宿主提供，不读取浏览器或管理器所在设备的网卡。
 

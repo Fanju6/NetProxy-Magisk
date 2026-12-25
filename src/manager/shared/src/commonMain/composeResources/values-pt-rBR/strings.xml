@@ -744,6 +744,12 @@
     <string name="module_saved">ZIP salvo em Downloads. Se o gerenciador root não abrir, instale o módulo manualmente.</string>
     <string name="module_update_failed">Falha ao baixar, verificar ou abrir o pacote. Tente novamente ou use a página de versões.</string>
     <string name="module_current">Nenhuma atualização disponível neste canal</string>
+    <string name="module_reset">Redefinir</string>
+    <string name="module_clear_all">Apagar todos os dados</string>
+    <string name="module_clear">Apagar</string>
+    <string name="module_cleared">Todos os dados foram apagados</string>
+    <string name="module_clear_reconnect">Dados apagados. A API voltou à chave padrão e aceita apenas conexões locais. Para acessar remotamente, reative o acesso no dispositivo de destino.</string>
+    <string name="module_clear_confirm">O núcleo em %1$s será parado, a inicialização automática será desativada e todas as configurações, nós, assinaturas, registros e caches serão apagados. Esta ação é irreversível.\n\nA API voltará à chave padrão e escutará apenas em %2$s. O acesso remoto será interrompido.</string>
     <string name="module_restore">Restaurar padrões</string>
     <string name="module_reset_confirm">Redefinir %1$s? As configurações desta seção serão substituídas e o serviço poderá reiniciar. Nós, assinaturas e credenciais da API serão mantidos.</string>
     <string name="module_restored">Padrões restaurados</string>
