@@ -69,7 +69,7 @@ Requires an `arm64-v8a` Android device with Magisk, KernelSU, or APatch. Traffic
 
 TUN is selected by default. Choose eBPF under **Settings → Inbound settings**. See [Installation and Upgrades](https://www.netproxy.store/guide/installation) for device requirements and installation options.
 
-1. Download `NetProxy_<version>_<build>.zip` from [Releases](https://github.com/NetProxy-Project/NetProxy/releases). It includes the module and Android Manager.
+1. Download `NetProxy_<version>_<build>_android_arm64.zip` from [Releases](https://github.com/NetProxy-Project/NetProxy/releases). It includes the module and Android Manager.
 2. Flash it in your root manager, choose how to retain data and whether to install the Android Manager, then wait for installation to finish.
 3. Open the Android Manager to connect to the module automatically. Import nodes or add a subscription in **Resources**.
 4. In **Proxies**, keep automatic selection or choose a default node. Start the service from **Dashboard**.

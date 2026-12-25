@@ -67,7 +67,7 @@ sudo dnf install ./NetProxy_*_linux_amd64.rpm
 
 ## 安装包
 
-Release 与 CI 统一提供 `NetProxy_<版本>_<构建号>.zip`，包含模块和当前源码构建的 Android 管理器 APK。模块自更新也下载此包，安装器将自动尝试更新管理器。
+Release 与 CI 统一提供 `NetProxy_<版本>_<构建号>_android_arm64.zip`，包含模块和当前源码构建的 Android 管理器 APK。模块自更新也下载此包，安装器将自动尝试更新管理器。
 
 ## 刷入模块
 

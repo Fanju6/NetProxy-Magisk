@@ -17,7 +17,7 @@ const prop = `id=netproxy\nversion=${identity.tag}\nversionCode=${identity.count
 test('正式 tag 与正 int32 构建号决定两个仓库的命名', () => {
   assert.equal(sourceRepository, 'NetProxy-Project/NetProxy')
   assert.equal(distributionRepository, 'NetProxy-Project/NetProxy-KernelSU')
-  assert.equal(identity.sourceName, 'NetProxy_v8.6.0_1200.zip')
+  assert.equal(identity.sourceName, 'NetProxy_v8.6.0_1200_android_arm64.zip')
   assert.equal(identity.distributionName, 'netproxy-1200-v8.6.0.zip')
   for (const tag of ['nightly', 'v8.6.0-beta.1', '--help', '', undefined]) {
     assert.throws(() => releaseIdentity(tag, 1200))
@@ -49,7 +49,7 @@ test('源 Release 必须已正式发布，包名和摘要都有效', () => {
   for (const release of [undefined, { ...published, draft: true }, { ...published, prerelease: true },
     { ...published, published_at: null }, { ...published, tag_name: 'v8.5.1' },
     { ...published, assets: [] }, { ...published, assets: [source, { ...source, name: 'debug.zip' }] },
-    { ...published, assets: [{ ...source, name: 'NetProxy_v8.6.0_1199.zip' }] },
+    { ...published, assets: [{ ...source, name: 'NetProxy_v8.6.0_1199_android_arm64.zip' }] },
     { ...published, assets: [{ ...source, digest: null }] },
   ]) assert.throws(() => sourceAsset(release, identity))
 })

@@ -349,7 +349,7 @@ V9 不读取或迁移旧布局。Android 安装器仅使用独立的 Home，程�
 - `verify.yml` 面向 Pull Request 与手动源码验证，只读取公开源码并按变更范围执行 Native、Android、Windows、Linux、Web 生产构建或文档检查；Linux 本地打包验证后即丢弃。验证任务不得读取签名、发布、Telegram 或统计 Secrets，不得上传或发布产物。只有 `main` 上的 `ci.yml` 和 tag 发布工作流可以构建签名管理器与模块包。
 - CI 变更范围从同分支上次成功验证的提交计算，不能只比较本次 push：前一轮被取消或失败的改动仍须验证；基线不可用时执行全部检查。仅改测试、周更工具或文档不发布开发包；共享层改动验证 Android 与 Web。
 - 版本计数与更新日志所需的 checkout 保留完整提交历史；可使用 `blob:none` 或稀疏检出减少历史文件下载。
-- Linux DEB/RPM、Windows MSI 与 Android ZIP 使用相同版本和提交数；桌面安装包不进入 KernelSU 分发或模块更新清单。`NetProxy_<版本>_<构建号>.zip` 必须包含本次构建的管理器 APK。APK 只在首次解压检查时必需，覆盖安装后清理，热切换校验不得要求它仍然存在。
+- Linux DEB/RPM、Windows MSI 与 Android ZIP 使用相同版本和提交数；桌面安装包不进入 KernelSU 分发或模块更新清单。`NetProxy_<版本>_<构建号>_android_arm64.zip` 必须包含本次构建的管理器 APK。APK 只在首次解压检查时必需，覆盖安装后清理，热切换校验不得要求它仍然存在。
 - 已有 nightly 预发布原地更新：先上传新包，再更新说明，最后清理旧模块包与桌面安装包。nightly 标签仅用作固定下载入口，不随构建移动；实际构建源码以发布说明中的提交链接为准，不使用 GitHub 自动生成的 Source code 压缩包。查询确认不存在才创建，不删除已有 Release；正式标签不受影响。
 - 模块使用 ZIP 容器和 XZ 9 压缩，根目录唯一的 `module.prop` 必须使用 Store，供 KernelSU 索引读取；汇合任务以 Store 追加 APK 与 `bin/android-platform.dex`，以 Deflate 追加 `webroot/`，不重新压缩核心。
 - Web 管理器统一构建自 `src/manager/web`。同次构建的模块包和 Pages 共用 `web-panel` 产物。主分支按源码与构建输入精确缓存，纯文档变更或手动部署在未命中时重新构建。PR 和正式发布不复用面板产物缓存。分发前校验 Wasm、资源和许可证，不分发调试 sourcemap；KernelSU 入口为 `webroot/index.html`，文档站使用独立静态入口 `/panel/`，不加载 VitePress 布局或广告脚本。两端均由浏览器直连设备 API，不增加代理后端，也不改模块鉴权配置。

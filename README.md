@@ -65,7 +65,7 @@ Linux x64 根据发行版安装 `.deb` 或 `.rpm`，打开 NetProxy，添加节�
 
 ### Android
 
-从 [Releases](https://github.com/NetProxy-Project/NetProxy/releases) 下载模块包，在 Magisk、KernelSU 或 APatch 中刷入。打开管理器，在“资源”中添加节点或订阅，再到“仪表盘”启动服务。详见[安装说明](https://www.netproxy.store/guide/installation)。
+从 [Releases](https://github.com/NetProxy-Project/NetProxy/releases) 下载 `*_android_arm64.zip` 模块包，在 Magisk、KernelSU 或 APatch 中刷入。打开管理器，在“资源”中添加节点或订阅，再到“仪表盘”启动服务。详见[安装说明](https://www.netproxy.store/guide/installation)。
 
 ## 使用文档
 

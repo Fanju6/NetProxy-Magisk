@@ -19,7 +19,7 @@ export function packageIdentity(tag, count) {
   }
   return {
     tag, count: String(count),
-    sourceName: `NetProxy_${tag}_${count}.zip`,
+    sourceName: `NetProxy_${tag}_${count}_android_arm64.zip`,
     distributionName: `netproxy-${count}-${tag}.zip`,
   }
 }

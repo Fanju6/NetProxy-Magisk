@@ -10,11 +10,13 @@ module="$1"
 notes="$2"
 windows="$3"
 linux="$4"
-test "$linux" = "${module%.zip}_linux_amd64.deb"
+base="${module%_android_arm64.zip}"
+test "$base" != "$module"
+test "$linux" = "${base}_linux_amd64.deb"
 rpm="${linux%.deb}.rpm"
 test -s "$rpm"
 test -s "$linux"
-test "$windows" = "${module%.zip}_windows_x64.msi"
+test "$windows" = "${base}_windows_x64.msi"
 test -s "$windows"
 test -s "$module"
 test -s "$notes"
@@ -34,7 +36,7 @@ if assets=$(gh api "repos/$repo/releases/tags/$tag" --jq '
 
   # 保留其他资产，只移除由构建流程生成的旧模块 ZIP 与桌面安装包。
   while IFS= read -r asset; do
-    if [ "$asset" != "$module" ] && [ "$asset" != "$windows" ] && [ "$asset" != "$linux" ] && [ "$asset" != "$rpm" ] && printf '%s\n' "$asset" | grep -Eq '^NetProxy_v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?_[0-9]+(\.zip|_windows_x64\.msi|_linux_amd64\.(deb|rpm))$'; then
+    if [ "$asset" != "$module" ] && [ "$asset" != "$windows" ] && [ "$asset" != "$linux" ] && [ "$asset" != "$rpm" ] && printf '%s\n' "$asset" | grep -Eq '^NetProxy_v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?_[0-9]+((_android_arm64)?\.zip|_windows_x64\.msi|_linux_amd64\.(deb|rpm))$'; then
       gh release delete-asset "$tag" "$asset" --yes --repo "$repo"
     fi
   done <<EOF

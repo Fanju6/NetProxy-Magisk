@@ -209,7 +209,7 @@ trap 'rm -rf "$TEMP"' EXIT HUP INT TERM
 version="v$(tr -d '\r\n' < "$ROOT/VERSION")"
 commit_count="$(git -C "$ROOT" rev-list --count HEAD)"
 short_sha="$(git -C "$ROOT" rev-parse HEAD | cut -c1-7)"
-assert_contains "$TEMP/metadata" "module_name=NetProxy_${version}_${commit_count}.zip"
+assert_contains "$TEMP/metadata" "module_name=NetProxy_${version}_${commit_count}_android_arm64.zip"
 assert_contains "$TEMP/metadata" "manager_version=${version#v}"
 assert_contains "$TEMP/metadata" "short_sha=$short_sha"
 assert_contains "$TEMP/metadata" "commit_count=$commit_count"
