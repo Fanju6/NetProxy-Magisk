@@ -101,9 +101,11 @@ CI 并行构建模块内容、Android 管理器和 Web 面板。Android 按变�
 
 源码和 nightly 保留在本仓库；正式模块通过 [NetProxy-KernelSU](https://github.com/NetProxy-Project/NetProxy-KernelSU) 的不可变 Release 提供给 KernelSU Modules。展示信息维护在根目录 `module.yaml`、`.github/kernelsu/README.md` 和图标中；官方发布 Action 只同步这些文件，不同步源码。
 
-正式 tag 的发布流程会先用 KernelSU 官方校验器检查完整模块包，随后发布主仓库，再把同一 ZIP 分发到独立仓库。独立分发失败时，在 Actions 中运行“KernelSU 正式版分发”，输入已发布 tag；默认只验证，关闭“只验证，不发布”才会发布。它不重新构建、不重复主仓库发布通知，已发布且摘要一致的版本可以安全重试；不一致时必须停止，不能覆盖不可变版本。
+主仓库正式发布成功后，“KernelSU 正式版分发”独立运行，使用官方校验器检查并分发同一 ZIP。分发失败不影响主仓库下载、自动更新和发布通知。
 
-`DIST_REPO_TOKEN` 使用仅授权分发仓库的 fine-grained PAT：Contents 读写，Administration 只读。`RESOURCE_UPDATE_TOKEN` 仅授权主仓库：Contents、Pull requests 读写。凭据保存在 GitHub Secrets，按有效期轮换，不写入源码。KernelSU Modules App 只需安装到分发仓库；首次正式分发后，由开发者门户提交收录或转移已有模块。
+分发失败时只重试分发任务，不要重新打 tag。也可在 Actions 中手动运行“KernelSU 正式版分发”，输入已发布的正式 tag；默认只验证，关闭“只验证，不发布”才会发布。重试不重新构建，已发布版本只核对不可变状态和摘要，不会覆盖。
+
+`DIST_REPO_TOKEN` 使用仅授权分发仓库的 fine-grained PAT：Contents 读写，可选 Administration 只读以预检不可变发布设置。`RESOURCE_UPDATE_TOKEN` 仅授权主仓库：Contents、Pull requests 读写。凭据保存在 GitHub Secrets，按有效期轮换，不写入源码。KernelSU Modules App 只需安装到分发仓库；首次正式分发后，由开发者门户提交收录或转移已有模块。
 
 ## Pull Request
 

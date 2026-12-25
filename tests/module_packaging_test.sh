@@ -123,9 +123,8 @@ assert_contains "$RELEASE_WORKFLOW" 'extract-release-notes.mjs'
 assert_contains "$RELEASE_WORKFLOW" 'body_path: ${{ runner.temp }}/release-notes.md'
 assert_contains "$RELEASE_WORKFLOW" '>查看更新日志并下载</a>'
 assert_contains "$RELEASE_WORKFLOW" '>直接下载 Android arm64 包</a>'
-assert_contains "$RELEASE_WORKFLOW" 'dry-run: true'
-assert_contains "$RELEASE_WORKFLOW" 'uses: ./.github/workflows/publish-kernelsu.yml'
-assert_not_contains "$RELEASE_WORKFLOW" 'sync-kernelsu|actions: write'
+assert_contains "$RELEASE_WORKFLOW" 'prepare-kernelsu.mjs check "$TAG" "$MODULE_NAME" "$COMMIT_COUNT"'
+assert_not_contains "$RELEASE_WORKFLOW" 'sync-kernelsu|actions: write|DIST_REPO_TOKEN|publish-kernelsu|module-release@'
 [ ! -e "$ROOT/netproxy.json" ]
 [ ! -e "$ROOT/.github/workflows/sync-kernelsu.yml" ]
 assert_contains "$ROOT/module.yaml" 'id: netproxy'
