@@ -228,7 +228,7 @@ Go 生命周期控制器只将 `runtime/config.json` 传给核心。该只读文
 
 - V9 内核字段升级为已有的 `route` 对象补齐缺失的 `find_process: true`，保留显式的 `false`；同时转换 `route.rules[].match_only` → `route_only` 和 `ebpf.shared.default_interface` → `allow_default_upstream_interface`。预检使用临时副本，宿主恢复事务后持锁逐文件原子写入；无变化不写，新旧字段共存时拒绝覆盖。
 - `customize.sh` 在已开机安装时不得提前覆盖 live 模块目录；必须等待管理器写入 `update` 标记后再由脱离安装器 cgroup 的 Shell 完成目录切换。任何校验或切换失败都保留 `modules_update`，交回管理器下次开机处理。保留现有独立数据时不复制用户目录，停服后用新程序复验原配置。
-- Google 联网兼容在冷启动或成功热激活后执行一次，不依赖代理自启或管理器。热激活只在新目录切换并释放安装锁后从后台调用，失败不影响安装，不在回滚、代理启停或重载时执行。红魔等只按完整规格删除 `zte_fw_gms` 精确 UID 规则；ColorOS 16 和 17 只处理已确认的厂商 BPF 程序绑定表、系统标记的自动限制和目标应用独占 UID。保留手动策略、不清空链表、不改共享规则或 DNS。
+- Google 联网兼容由 Android 宿主负责，开机完成一分钟后或成功热激活后检查，不依赖代理自启或管理器。红魔等只按完整规格删除 `zte_fw_gms` 精确 UID 规则。ColorOS 16 和 17 每分钟只读探测已识别的厂商 BPF 绑定表，原宿主跨 KernelSU 软重启存活时也能发现策略回写；每小时刷新目标，命中后重新核验 UID 归属、前台用户和自动限制标记。缓存不能授权删除。仅处理主用户和确认属于主用户的 999 分身，允许 GSF 与目标应用共享 UID，不处理其他共享 UID、手动策略或 DNS。
 - 模块包必须包含 `NetProxy.apk`，由独立 Android 任务通过共享 Action 从当前源码构建，并使用 GitHub Secrets 中的固定密钥签名；不得提交签名材料或手工维护该生成物。安装器自动执行 `pm install -r`，APK 安装失败不卸载应用或清除数据，也不阻塞模块安装。
 
 V9 不读取或迁移旧布局。Android 安装器仅使用独立的 Home，程序目录内存在配置或数据时拒绝覆盖。普通更新保留 Home，安装器不提供破坏性重置选项。管理页单项重置复用带 revision 的配置写入事务；禁止重置管理 API 和 Catalog。候选数据位于暂存程序的私有 `.home`，新宿主首次启动时持锁移入 Home，重置前的独立目录保留为备份。

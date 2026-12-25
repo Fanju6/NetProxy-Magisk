@@ -12,11 +12,11 @@ import (
 )
 
 // ColorOS 16 和 17 共用三类套接字过滤器，只处理匹配的 Google UID，保留默认和通配规则。
-func repairColorOSGoogleFirewall(uids map[uint32]bool) (int, error) {
+func colorOSGoogleMaps(uids map[uint32]bool, remove bool) (int, error) {
 	var removed int
 	var failures error
 	for _, kind := range []string{"wlan", "qcom", "mtk"} {
-		count, err := repairColorOSGoogleMap(kind, uids)
+		count, err := colorOSGoogleMap(kind, uids, remove)
 		removed += count
 		if err != nil && !errors.Is(err, unix.ENOENT) {
 			failures = errors.Join(failures, fmt.Errorf("ColorOS %s: %w", kind, err))
@@ -25,7 +25,7 @@ func repairColorOSGoogleFirewall(uids map[uint32]bool) (int, error) {
 	return removed, failures
 }
 
-func repairColorOSGoogleMap(kind string, uids map[uint32]bool) (int, error) {
+func colorOSGoogleMap(kind string, uids map[uint32]bool, remove bool) (int, error) {
 	prog, err := openPinnedColorOSBPF("/sys/fs/bpf/prog_oplus-netd_skfilter_reject_" + kind + "_uid")
 	if err != nil {
 		return 0, err
@@ -78,6 +78,9 @@ func repairColorOSGoogleMap(kind string, uids map[uint32]bool) (int, error) {
 		}
 		if value != 1 {
 			continue
+		}
+		if !remove {
+			return 1, nil
 		}
 		attr.Value = nil
 		_, err = colorOSBPF(unix.BPF_MAP_DELETE_ELEM, unsafe.Pointer(&attr), unsafe.Sizeof(attr))

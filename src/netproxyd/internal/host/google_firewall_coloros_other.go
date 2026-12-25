@@ -2,6 +2,6 @@
 
 package host
 
-func repairColorOSGoogleFirewall(map[uint32]bool) (int, error) {
+func colorOSGoogleMaps(map[uint32]bool, bool) (int, error) {
 	return 0, nil
 }

@@ -20,9 +20,30 @@ func TestExclusivePackageUIDsSkipsSharedAndSystemUIDs(t *testing.T) {
 		"com.example.unrelated":  10456,
 		"com.example.system":     1000,
 	}
-	got := exclusivePackageUIDs(packages, []string{"com.google.android.gms", "com.android.vending", "com.example.system", "com.example.missing"})
+	got := exclusivePackageUIDs(packages, 0, []string{"com.google.android.gms", "com.android.vending", "com.example.system", "com.example.missing"})
 	if !reflect.DeepEqual(got, map[uint32]bool{10123: true}) {
 		t.Fatalf("unexpected UIDs: %v", got)
+	}
+}
+
+func TestExclusivePackageUIDsCompanion(t *testing.T) {
+	const gms, gsf = "com.google.android.gms", "com.google.android.gsf"
+	for _, tc := range []struct {
+		user     uint32
+		packages map[string]uint32
+		want     map[uint32]bool
+	}{
+		{0, map[string]uint32{gms: 10235, gsf: 10235}, map[uint32]bool{10235: true}},
+		{0, map[string]uint32{gms: 10115, gsf: 10286}, map[uint32]bool{10115: true}},
+		{0, map[string]uint32{gsf: 10286}, map[uint32]bool{}},
+		{0, map[string]uint32{gms: 10235, gsf: 10235, "com.example.other": 10235}, map[uint32]bool{}},
+		{999, map[string]uint32{gms: 99910235, gsf: 99910235}, map[uint32]bool{99910235: true}},
+		{999, map[string]uint32{gms: 10235}, map[uint32]bool{}},
+		{999, map[string]uint32{gms: 99901000}, map[uint32]bool{}},
+	} {
+		if got := exclusivePackageUIDs(tc.packages, tc.user, []string{gms}, gsf); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("user=%d packages=%v got %v, want %v", tc.user, tc.packages, got, tc.want)
+		}
 	}
 }
 

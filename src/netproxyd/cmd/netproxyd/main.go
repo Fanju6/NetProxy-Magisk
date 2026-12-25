@@ -145,11 +145,7 @@ func run(ctx context.Context, args []string) error {
 			done := make(chan struct{})
 			go func() {
 				defer close(done)
-				var delay time.Duration
-				if reason == "boot" {
-					delay = time.Minute
-				}
-				host.RepairGoogleConnectivity(ctx, m, delay)
+				host.WatchGoogleConnectivity(ctx, m, reason == "boot")
 			}()
 			defer func() { cancel(); <-done }()
 		}
