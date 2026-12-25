@@ -46,6 +46,15 @@ $bundledWix = if ($env:WIX) { Join-Path $env:WIX 'bin' } else { Join-Path $manag
 if (Test-Path -LiteralPath "$bundledWix/candle.exe") {
     $env:PATH = "$bundledWix;$env:PATH"
 }
+# 使用 WiX 3 自带的 DTF，安装前检查在当前用户会话内执行。
+$sdk = @("$bundledWix/sdk", "$bundledWix/../SDK") | Where-Object { Test-Path "$_/MakeSfxCA.exe" } | Select-Object -First 1
+if (!$sdk) { throw 'Missing WiX 3 SDK (MakeSfxCA).' }
+$sdk = (Resolve-Path -LiteralPath $sdk).Path
+$dtf = "$sdk\Microsoft.Deployment.WindowsInstaller.dll"
+Invoke-Build "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" @('/nologo', '/target:library', '/codepage:65001',
+    "/reference:$dtf", "/out:$run\ManagerCheck.dll", "$PSScriptRoot\ManagerCheck.cs")
+Invoke-Build "$sdk/MakeSfxCA.exe" @("$run\ManagerCheck.CA.dll", "$sdk\x64\sfxca.dll", "$run\ManagerCheck.dll",
+    $dtf, "$PSScriptRoot\CustomAction.config")
 Copy-Item -LiteralPath "$desktop/build/compose/binaries/main/app/NetProxy" -Destination $stage -Recurse
 
 $image = Join-Path $stage 'NetProxy'
@@ -95,7 +104,7 @@ foreach ($folder in 'ProgramMenuFolder', 'DesktopFolder') {
 }
 $imageXml.Save("$run/Image.wxs")
 Invoke-Build candle.exe @('-nologo', '-arch', 'x64', '-ext', 'WixUtilExtension', "-dImage=$image", "-dHost=$hostExe", "-dHostDirectory=$hostDirectory",
-    "-dIcon=$desktop/build/icons/NetProxy.ico", "-dBanner=$desktop/build/icons/Setup.bmp", "-dManagerFile=$($managerFile.Id)", "-dVersion=$msiVersion", "-dDisplayVersion=$version",
+    "-dManagerCheck=$run\ManagerCheck.CA.dll", "-dIcon=$desktop/build/icons/NetProxy.ico", "-dBanner=$desktop/build/icons/Setup.bmp", "-dManagerFile=$($managerFile.Id)", "-dVersion=$msiVersion", "-dDisplayVersion=$version",
     '-out', "$run\", "$PSScriptRoot/Product.wxs", "$PSScriptRoot/InstallerUI.wxs", "$run/Image.wxs")
 Invoke-Build light.exe @('-nologo', '-ext', 'WixUtilExtension', '-ext', 'WixUIExtension', '-cultures:zh-cn',
     '-out', "$run/NetProxy-$msiVersion.msi", "$run/Product.wixobj", "$run/InstallerUI.wixobj", "$run/Image.wixobj")
@@ -120,10 +129,17 @@ while ($row = $view.Fetch()) {
 }
 if ($sequence.ContainsKey('OpenManager')) { throw 'Silent installs must not launch the desktop manager.' }
 $previous = 0
-foreach ($action in 'InstallInitialize', 'StopServices', 'InstallExecute', 'RemoveExistingProducts', 'ProcessComponents',
+foreach ($action in 'CostFinalize', 'PrepareManager', 'InstallValidate', 'InstallInitialize', 'StopServices', 'InstallExecute', 'RemoveExistingProducts', 'ProcessComponents',
                     'InstallFiles', 'ApplyDataMode', 'StartServices', 'InstallFinalize') {
     if ($sequence[$action] -le $previous) { throw "Missing or out-of-order MSI action: $action" }
     $previous = $sequence[$action]
+}
+# 不能在用户确认更新前退出管理器，也不能等到后台被停止才提示占用。
+$view = $database.OpenView('SELECT `Action` FROM `InstallUISequence` ORDER BY `Sequence`')
+$view.Execute()
+$steps = while ($row = $view.Fetch()) { $row.StringData(1) }
+if (($steps -match '^(Setup|PrepareManager|ExecuteAction)$') -join ',' -ne 'Setup,PrepareManager,ExecuteAction') {
+    throw 'Missing or out-of-order manager check in the installer UI.'
 }
 $view = $database.OpenView("SELECT `Directory_Parent` FROM `Directory` WHERE `Directory` = 'INSTALLDIR'")
 $view.Execute()
@@ -154,5 +170,19 @@ if (!$view.Fetch()) { throw 'Missing installer dialog for applications still usi
 $view = $database.OpenView("SELECT `Target` FROM `CustomAction` WHERE `Action` = 'ApplyDataMode'")
 $view.Execute()
 if ($view.Fetch().StringData(1) -ne 'install-preserve') { throw 'Unsafe install mode.' }
+# 在临时目录试运行包内检查，验证 WiX 能加载入口。不要执行安装或接触真实管理器。
+$installer.UILevel = 2
+$session = $installer.OpenPackage("$run\NetProxy-$msiVersion.msi", 0)
+try {
+    foreach ($action in 'CostInitialize', 'FileCost', 'CostFinalize') {
+        if ($session.DoAction($action) -ne 1) { throw "MSI preflight failed: $action" }
+    }
+    $session.TargetPath('INSTALLDIR') = "$run\probe\"
+    if ($session.TargetPath('INSTALLDIR') -ne "$run\probe\" -or $session.DoAction('PrepareManager') -ne 1) {
+        throw 'MSI manager preflight failed.'
+    }
+} finally {
+    [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($session)
+}
 Copy-Item -LiteralPath "$run/NetProxy-$msiVersion.msi" -Destination $artifact
 Get-FileHash -LiteralPath $artifact -Algorithm SHA256

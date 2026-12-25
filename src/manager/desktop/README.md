@@ -12,7 +12,7 @@ Linux x64 完整检出使用 JDK 25、Go、Node.js、Android SDK、systemd-analy
 
 1. Windows 11 x64 打开 `*_windows_x64.msi`，确认「安装」或「更新」并按系统提示授权。安装包内置 Java、管理器、netproxyd、sing-box 与默认规则，升级保留已有数据。完成时可直接打开 NetProxy；静默安装不会启动管理器。MSI 未做 Authenticode 签名，请核对来源。
 2. MSI 注册并启动 NetProxy 服务，系统启动时自动运行后台，无需登录或打开管理器。首次安装不会接管网络。导入节点后在仪表盘启动 TUN，按需在设置中开启「开机自启」。
-3. 更新或卸载前请保存编辑并关闭管理器。MSI 负责停止后台、更新或移除服务，保留 `%ProgramData%\NetProxy` 中的数据。后台停止时等待请求收尾并关闭核心，异常终止由 Job Object 清理受管进程。需要手动维护时使用管理员 PowerShell 的 `Get-Service NetProxy`、`Restart-Service NetProxy` 或 `Stop-Service NetProxy`。
+3. 更新前请保存编辑。点击「更新」后，安装器会请求退出安装目录中的 NetProxy 管理器；若仍在运行，请手动退出后重试。静默安装或卸载前请先退出管理器。MSI 负责停止后台、更新或移除服务，保留 `%ProgramData%\NetProxy` 中的数据。后台停止时等待请求收尾并关闭核心，异常终止由 Job Object 清理受管进程。需要手动维护时使用管理员 PowerShell 的 `Get-Service NetProxy`、`Restart-Service NetProxy` 或 `Stop-Service NetProxy`。
 
 ## 管理器与在线面板
 
@@ -23,7 +23,7 @@ Linux x64 完整检出使用 JDK 25、Go、Node.js、Android SDK、systemd-analy
 
 ## Windows 从源码构建
 
-在完整 Git 检出的仓库根目录，使用 Windows x64、PowerShell 7、JDK 25、Go（版本见 go.mod）和 WiX 3.14 或兼容工具链：
+在完整 Git 检出的仓库根目录，使用 Windows x64、PowerShell 7、JDK 25、Go（版本见 go.mod）、.NET Framework 4.x 自带的 C# 编译器和 WiX 3.14（含 SDK）或兼容工具链：
 
 ```powershell
 .\src\packaging\windows\package.ps1 -OutputDirectory .\dist
