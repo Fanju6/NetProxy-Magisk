@@ -84,21 +84,15 @@ jobs:
         with:
           node-version: 24
 
-      - name: 下载本次运行的完整模块包
+      - name: 下载本次构建的全部安装包
         uses: actions/download-artifact@v8
         with:
-          name: module-package
+          pattern: '{module,windows,linux}-package'
+          merge-multiple: true
 
-      - uses: actions/download-artifact@v8
-        with:
-          name: windows-package
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: linux-package
-
-      - name: 核对桌面安装包版本与构建号
+      - name: 核对安装包版本与构建号
         run: |
+          test -s "$MODULE_NAME"
           test -s "$WINDOWS_NAME"
           test -s "$LINUX_NAME"
           test -s "$RPM_NAME"

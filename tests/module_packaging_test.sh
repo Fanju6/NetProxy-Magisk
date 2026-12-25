@@ -62,6 +62,10 @@ assert_contains "$VERIFY_SCRIPT" './cmd/netproxyd'
 assert_contains "$DEVELOPER_VERIFY_SCRIPT" 'quick|android|docs|full'
 assert_contains "$PR_VERIFY_WORKFLOW" 'pull_request:'
 assert_contains "$BUILD_ACTION" 'sh tests/verify.sh quick'
+assert_contains "$BUILD_ACTION" 'NETPROXY_VERIFY_API=1'
+assert_contains "$ROOT/tests/ci_verify.sh" 'check-api.mjs" --go-all'
+assert_contains "$CI_WORKFLOW" 'test -s "${LINUX_NAME%.deb}.rpm"'
+assert_contains "$RELEASE_WORKFLOW" 'test -s "$RPM_NAME"'
 assert_contains "$PR_VERIFY_WORKFLOW" "verify-only: 'true'"
 assert_contains "$PR_VERIFY_WORKFLOW" 'uses: ./.github/actions/build-web'
 assert_contains "$PR_VERIFY_WORKFLOW" "build-manager: 'false'"
@@ -186,9 +190,9 @@ assert_not_contains "$CI_WORKFLOW" 'github.event.head_commit.message'
 assert_not_contains "$CI_WORKFLOW" 'full_name|lite_name'
 for workflow in "$CI_WORKFLOW" "$RELEASE_WORKFLOW"; do
   assert_contains "$workflow" 'uses: ./.github/workflows/build-module.yml'
-  assert_contains "$workflow" 'name: module-package'
-  assert_contains "$workflow" 'name: windows-package'
-  assert_contains "$workflow" 'name: linux-package'
+  assert_contains "$workflow" "pattern: '{module,windows,linux}-package'"
+  assert_contains "$workflow" 'merge-multiple: true'
+  assert_contains "$workflow" 'test -s "$MODULE_NAME"'
   assert_contains "$workflow" 'test -s "$WINDOWS_NAME"'
   assert_contains "$workflow" 'test -s "$LINUX_NAME"'
   for secret in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do

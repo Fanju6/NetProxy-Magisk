@@ -22,6 +22,12 @@ outputs:
   web:
     description: Web 生产构建输入是否改变
     value: ${{ steps.changes.outputs.web }}
+  windows:
+    description: Windows 构建输入是否改变
+    value: ${{ steps.changes.outputs.windows }}
+  linux:
+    description: Linux 构建输入是否改变
+    value: ${{ steps.changes.outputs.linux }}
   docs:
     description: '文档站是否受影响'
     value: ${{ steps.changes.outputs.docs }}

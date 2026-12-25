@@ -5,10 +5,7 @@ on:
     branches: [main]
     paths:
       - 'VERSION'
-      - 'src/defaults/**'
-      - 'src/packaging/**'
-      - 'src/netproxyd/**'
-      - 'src/manager/**'
+      - 'src/**'
       - 'docs/**'
       - 'LICENSE'
       - 'NOTICE'
@@ -16,15 +13,7 @@ on:
       - '.github/actions/**'
       - '.github/scripts/**'
       - '.github/resources.json'
-      - '.github/workflows/ci.yml'
-      - '.github/workflows/build-module.yml'
-      - '.github/workflows/build-windows.yml'
-      - '.github/workflows/build-linux.yml'
-      - '.github/workflows/release.yml'
-      - '.github/workflows/publish-kernelsu.yml'
-      - '.github/workflows/update-resources.yml'
-      - '.github/workflows/verify.yml'
-      - '.github/workflows/docs.yml'
+      - '.github/workflows/**'
       - '.gitattributes'
       - '.github/kernelsu/**'
       - 'module.yaml'
@@ -43,8 +32,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     outputs:
-      windows: ${{ steps.detect.outputs.module }}
-      linux: ${{ steps.detect.outputs.module }}
+      windows: ${{ steps.detect.outputs.windows }}
+      linux: ${{ steps.detect.outputs.linux }}
       core: ${{ steps.detect.outputs.core }}
       android: ${{ steps.detect.outputs.android }}
       web: ${{ steps.detect.outputs.web }}

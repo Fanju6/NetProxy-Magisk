@@ -3,7 +3,7 @@ import { appendFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
 function allChecks() {
-  return { module: true, core: true, android: true, web: true, docs: true }
+  return { module: true, core: true, android: true, web: true, windows: true, linux: true, docs: true }
 }
 
 export function classifyChanges(paths) {
@@ -17,18 +17,28 @@ export function classifyChanges(paths) {
     '.github/workflows/build-windows.yml', '.github/workflows/build-linux.yml', '.github/workflows/build-module.yml', '.github/workflows/release.yml', '.github/workflows/publish-kernelsu.yml') ||
     scripts.some(path => !path.endsWith('.test.mjs') && !/^\.github\/scripts\/(update-|render-update-report|check-ebpf-schema|telemetry-dashboard)/.test(path))
   const daemon = touches('src/netproxyd/')
-  const shared = paths.some(path => /^src\/manager\/(?!android\/|web\/|desktop\/|shared\/src\/desktop)/.test(path))
-  const android = build || daemon || shared || touches('src/manager/android/', 'src/defaults/config/', 'src/defaults/inbound/')
-  // Web 同时打包 Android 提供的许可和图标。
-  const web = shared || touches('src/manager/web/', 'src/manager/android/src/main/assets/',
-    'src/manager/android/src/main/res/drawable-nodpi/netproxy_icon_artwork.png',
-    'LICENSE', 'NOTICE', 'VERSION', '.github/actions/build-manager/',
+  // 只排除已知的专属源码集；新目录默认由所有客户端验证。
+  const sourceSets = new Set(paths.filter(path => path.startsWith('src/manager/')).map(path => {
+    const [, , project, dir, source] = path.split('/')
+    return project === 'shared' && dir === 'src' ? source?.replace(/(Main|HostTest|Test)$/, '') : project
+  }))
+  const shared = [...sourceSets].some(name => !['android', 'desktop', 'web', 'jvmCommon', 'skiko', 'wasmJs'].includes(name))
+  const jvm = shared || sourceSets.has('jvmCommon')
+  const android = build || daemon || jvm || sourceSets.has('android') || touches('src/defaults/config/', 'src/defaults/inbound/')
+  // Skiko、许可和图标同时参与 Web 与桌面打包。
+  const skiko = shared || sourceSets.has('skiko') || touches('src/manager/android/src/main/assets/',
+    'src/manager/android/src/main/res/drawable-nodpi/netproxy_icon_artwork.png', 'LICENSE', 'NOTICE', 'VERSION')
+  const web = skiko || sourceSets.has('wasmJs') || sourceSets.has('web') || touches('.github/actions/build-manager/',
     '.github/actions/build-web/', '.github/scripts/stage-web-panel.sh')
-  const module = android || web || touches('src/packaging/', 'src/defaults/', 'src/manager/desktop/', 'src/manager/shared/src/desktop')
+  const desktop = build || jvm || skiko || sourceSets.has('desktop') || touches('src/defaults/') ||
+    paths.some(path => path.startsWith('src/netproxyd/') && !path.startsWith('src/netproxyd/android-platform/'))
+  const windows = desktop || touches('src/packaging/windows/')
+  const linux = desktop || touches('src/packaging/linux/')
+  const module = android || web || desktop || touches('src/packaging/')
   const core = build || daemon || scripts.length > 0 || touches('VERSION', 'src/defaults/', 'src/packaging/android/', 'tests/', 'module.yaml',
     '.github/kernelsu/', '.github/workflows/update-resources.yml', 'docs/public/openapi.json', 'docs/scripts/check-api.mjs')
   const docs = touches('docs/', '.github/workflows/docs.yml')
-  return { module, core, android, web, docs }
+  return { module, core, android, web, windows, linux, docs }
 }
 
 export function lastVerifiedCommit(env, run = execFileSync) {

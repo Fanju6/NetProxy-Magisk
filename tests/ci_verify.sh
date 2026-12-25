@@ -24,7 +24,11 @@ build_binaries() {
   telemetry=$(node "$ROOT/.github/scripts/telemetry-flags.mjs")
   (
     cd "$NATIVE_DIR"
-    go test ./...
+    if [ "${NETPROXY_VERIFY_API:-0}" = 1 ]; then
+      node "$ROOT/docs/scripts/check-api.mjs" --go-all
+    else
+      go test ./...
+    fi
     go vet ./...
     CGO_ENABLED=0 go build -trimpath -buildvcs=false -pgo=auto \
       -ldflags="-X main.target=android" -o "$HOST_BIN" ./cmd/netproxyd

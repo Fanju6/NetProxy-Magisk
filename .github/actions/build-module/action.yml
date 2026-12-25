@@ -51,12 +51,6 @@ runs:
         cache: npm
         cache-dependency-path: docs/package-lock.json
 
-    - name: 验证 HTTP 与 SSE 契约
-      shell: bash
-      run: |
-        npm ci --prefix docs --ignore-scripts --no-audit --no-fund
-        node docs/scripts/check-api.mjs --go
-
     - name: 构建发布验证用 Linux 核心
       if: inputs.verify-only != 'true' && startsWith(github.ref, 'refs/tags/v')
       shell: bash
@@ -66,6 +60,12 @@ runs:
         node .github/scripts/build-core.mjs linux "$core"
         "$core" version
         echo "NETPROXY_TEST_SINGBOX=$core" >> "$GITHUB_ENV"
+
+    - name: 准备 HTTP 与 SSE 契约校验
+      shell: bash
+      run: |
+        npm ci --prefix docs --ignore-scripts --no-audit --no-fund
+        echo "NETPROXY_VERIFY_API=1" >> "$GITHUB_ENV"
 
     - name: 仅执行源码验证
       if: inputs.verify-only == 'true'

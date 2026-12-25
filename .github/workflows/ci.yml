@@ -6,23 +6,12 @@ on:
     branches: [main]
     paths:
       - 'docs/**'
-      - '.github/workflows/docs.yml'
       - 'VERSION'
-      - 'src/defaults/**'
-      - 'src/packaging/**'
-      - 'src/netproxyd/**'
-      - 'src/manager/**'
+      - 'src/**'
       - 'LICENSE'
       - 'NOTICE'
       - 'tests/**'
-      - '.github/workflows/ci.yml'
-      - '.github/workflows/build-module.yml'
-      - '.github/workflows/build-windows.yml'
-      - '.github/workflows/build-linux.yml'
-      - '.github/workflows/release.yml'
-      - '.github/workflows/publish-kernelsu.yml'
-      - '.github/workflows/update-resources.yml'
-      - '.github/workflows/verify.yml'
+      - '.github/workflows/**'
       - '.github/actions/**'
       - '.github/scripts/**'
       - '.github/kernelsu/**'
@@ -130,21 +119,15 @@ jobs:
           sparse-checkout: .github/scripts
           persist-credentials: false
 
-      - name: 下载本次运行的完整模块包
+      - name: 下载本次构建的全部安装包
         uses: actions/download-artifact@v8
         with:
-          name: module-package
+          pattern: '{module,windows,linux}-package'
+          merge-multiple: true
 
-      - uses: actions/download-artifact@v8
-        with:
-          name: windows-package
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: linux-package
-
-      - name: 核对桌面安装包版本与构建号
+      - name: 核对安装包版本与构建号
         run: |
+          test -s "$MODULE_NAME"
           test -s "$WINDOWS_NAME"
           test -s "$LINUX_NAME"
           test -s "${LINUX_NAME%.deb}.rpm"

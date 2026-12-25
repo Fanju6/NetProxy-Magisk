@@ -348,9 +348,10 @@ V9 不读取或迁移旧布局。Android 安装器仅使用独立的 Home，程�
 
 - 带预发布后缀的版本仍校验模块身份，以 GitHub Pre-release 发布，不生成稳定更新清单，不发送正式通知，也不进入 KernelSU 正式分发。
 
-- CI 与 Release 通过 `build-module.yml` 并行构建五部分：Go/Shell 验证与模块压缩、固定签名 APK 与框架辅助 DEX、Web 生产面板，以及独立的 Windows x64 MSI 和 Linux x64 DEB。打包校验辅助程序固定的公开证书指纹。前三项汇合为唯一模块包，三种安装包全部成功才发布，发布任务不重新编译或打包。
+- CI 与 Release 通过 `build-module.yml` 并行构建五部分：Go/Shell 验证与模块压缩、固定签名 APK 与框架辅助 DEX、Web 生产面板，以及独立的 Windows x64 MSI 和 Linux x64 DEB、RPM。打包校验辅助程序固定的公开证书指纹。前三项汇合为唯一模块包；发布阶段只下载和核对同次构建的 ZIP、MSI、DEB、RPM，缺一不可，不重新编译或打包。
 - `verify.yml` 面向 Pull Request 与手动源码验证，只读取公开源码并按变更范围执行 Native、Android、Windows、Linux、Web 生产构建或文档检查；Linux 本地打包验证后即丢弃。验证任务不得读取签名、发布、Telegram 或统计 Secrets，不得上传或发布产物。只有 `main` 上的 `ci.yml` 和 tag 发布工作流可以构建签名管理器与模块包。
-- CI 变更范围从同分支上次成功验证的提交计算，不能只比较本次 push：前一轮被取消或失败的改动仍须验证；基线不可用时执行全部检查。仅改测试、周更工具或文档不发布开发包；共享层改动验证 Android 与 Web。
+- CI 变更范围从同分支上次成功验证的提交计算，不能只比较本次 push：前一轮被取消或失败的改动仍须验证；基线不可用时执行全部检查。仅改测试、周更工具或文档不发布开发包；PR 按 Gradle 源码集验证：`commonMain` 覆盖全部客户端，`jvmCommonMain` 覆盖 Android 和桌面，`skikoMain` 覆盖桌面和 Web。平台专属代码单独验证，共用图标、许可等仍覆盖引用方。
+- 模块构建和 PR 核心验证在一次 Go 全量测试中采集 HTTP 与 SSE 样本，并按 OpenAPI 校验；独立文档部署只运行契约所需的 Go 测试。
 - 版本计数与更新日志所需的 checkout 保留完整提交历史；可使用 `blob:none` 或稀疏检出减少历史文件下载。
 - Linux DEB/RPM、Windows MSI 与 Android ZIP 使用相同版本和提交数；桌面安装包不进入 KernelSU 分发或模块更新清单。`NetProxy_<版本>_<构建号>_android_arm64.zip` 必须包含本次构建的管理器 APK。APK 只在首次解压检查时必需，覆盖安装后清理，热切换校验不得要求它仍然存在。
 - 已有 nightly 预发布原地更新：先上传全部安装包，成功后发布同一构建号的 `update.json`，再更新说明，最后清理旧模块包与桌面安装包。nightly 标签仅用作固定下载入口，不随构建移动；实际构建源码以发布说明中的提交链接为准，不使用 GitHub 自动生成的 Source code 压缩包。查询确认不存在才创建，不删除已有 Release；正式标签不受影响。
