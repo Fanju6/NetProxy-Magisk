@@ -2,6 +2,39 @@
 
 本页收录正式版本和有独立版本号的预发布；不记录每次 `nightly` 构建。
 
+## 版本 9.1.0
+
+### 请求与流量统计
+
+- Android、Windows、Linux 和 Web 面板新增「设置 → 网络活动」。在「请求」中搜索活动或已关闭的连接，查看匹配规则、出站和代理链，支持断开单条或全部活动连接。
+- 「流量统计」支持按日、周、月查看用量，按应用、域名或节点查看排行。默认开启，记录仅保存在运行后台的设备上，保留当月及前两个月。可在右上角菜单关闭统计或清空记录。
+
+### 平台与入站
+
+- Windows 和 Linux 新增应用代理黑白名单、进程分流和 Wi-Fi 网络匹配。支持显示应用图标，Windows 可搜索已保存的 Wi-Fi。
+- Linux 新增 RPM 安装包和实验性 eBPF 入站，默认仍为 TUN。Android 和 Linux 可在入站设置中开启或关闭 TUN 自动重定向。
+- Windows 安装器支持中文，修复覆盖更新时误报需要重启的问题。窗口标题栏和边框跟随主题，Linux 支持拖动顶栏空白区域。
+- 移除系统托盘。关闭窗口即退出管理器，后台和代理继续运行。
+
+### 安装与更新
+
+- 三个平台更新时自动保留数据。修复 Android 保留数据升级时卡在配置校验的问题，模块包文件名新增 `_android_arm64.zip` 后缀。
+- 「设置 → 服务与更新」集中管理开机自启、客户端连接和服务端 API，支持单独恢复配置或清除全部数据。**清除全部数据会删除节点和订阅，重置管理地址和密钥，并断开远程连接。**
+- 支持选择正式版或测试版通道。原生管理器下载并校验安装包后交给系统安装；Android 尝试调用 KernelSU、APatch 或 Magisk，跳转失败时可手动安装下载目录中的 ZIP。Web 面板提供发布页入口。
+
+### 日常体验
+
+- 代理页优先显示内核已有延迟，嵌套策略组共享测速结果，跳过拦截出站。
+- 加快 Web 首屏加载，减少仪表盘流量图的动画开销。修复部分设备不显示内网 IP、快速双击资源卡片闪退的问题。
+- 优化 JSON 编辑器补全提示，长按全选和 Ctrl+A 均保留当前阅读位置。
+
+### 升级说明
+
+- 从 9.0.0 可直接升级，建议先[备份配置和资源](https://www.netproxy.store/guide/maintenance)。三端统一使用 sing-box `v1.15.0-beta.6-reF1nd`，支持 Tailscale，不包含独立 WireGuard 端点。使用该端点的自定义配置请先调整。
+- 自动迁移路由解析字段 `match_only` → `route_only` 和 eBPF 共享入站字段 `default_interface` → `allow_default_upstream_interface`。已有 `route` 缺少 `find_process` 时补为 `true`，保留显式设置的 `false`。
+- 全新安装或重置主配置时，三端的 Service API 和 Clash API 默认密钥统一为 `NETPROXY`。保留配置升级不会替换已有密钥。
+- 请同步更新管理器与后台。第三方客户端将 `/android/apps` 和 `/android/icons/{key}` 改为 `/apps` 和 `/apps/icons/{key}`，使用 `identifier` 匹配应用。详见 [API 文档](https://www.netproxy.store/api/)。
+
 ## 版本 9.0.0
 
 ### 桌面端
