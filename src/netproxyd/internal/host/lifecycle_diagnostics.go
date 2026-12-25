@@ -26,6 +26,49 @@ type lifecycleFailure struct {
 func (e *lifecycleFailure) Error() string { return e.message }
 func (e *lifecycleFailure) Unwrap() error { return e.cause }
 
+// 只归类本次启动的主错误，不能让后续清理失败覆盖原始原因。
+func startFailureReason(stage string, err error) string {
+	if err == nil {
+		return ""
+	}
+	reason := ""
+	if f, ok := errors.AsType[*lifecycleFailure](err); ok {
+		err = f.cause
+		reason = strings.TrimPrefix(f.code, "service.")
+		switch reason {
+		case "core_exit":
+			return reason
+		case "core_fatal":
+			// 子进程的 bind 错误没有 Go errno，只能从本次 FATAL 摘要识别。
+			message := strings.ToLower(f.message)
+			switch {
+			case strings.Contains(message, "address already in use"), strings.Contains(message, "only one usage of each socket address"):
+				return "port_in_use"
+			case strings.Contains(message, "initial rule-set"), strings.Contains(message, "initialize rule-set"):
+				return "rule_set"
+			case strings.Contains(message, "permission denied"), strings.Contains(message, "operation not permitted"), strings.Contains(message, "access is denied"):
+				return "permission_denied"
+			}
+			return reason
+		}
+	}
+	switch {
+	case errors.Is(err, syscall.EADDRINUSE):
+		return "port_in_use"
+	case errors.Is(err, os.ErrPermission):
+		return "permission_denied"
+	case reason != "":
+		return reason
+	case stage == "prepare":
+		return "prepare_failed"
+	case stage == "check":
+		return "config_invalid"
+	case stage == "state":
+		return "state_write"
+	}
+	return "other"
+}
+
 func readyFailure(err error) *lifecycleFailure {
 	failure := &lifecycleFailure{"service.api_unavailable", "控制接口未返回可用状态", err}
 	if response, ok := errors.AsType[*serviceapi.HTTPError](err); ok {

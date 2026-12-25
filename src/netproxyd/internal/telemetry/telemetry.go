@@ -59,6 +59,7 @@ type properties struct {
 	Trigger        string `json:"trigger,omitzero"`
 	Result         string `json:"result,omitzero"`
 	FailureStage   string `json:"failure_stage,omitzero"`
+	FailureReason  string `json:"failure_reason,omitzero"`
 	DurationMillis *int64 `json:"duration_ms,omitzero"`
 	UptimeSeconds  *int64 `json:"uptime_seconds,omitzero"`
 	ExitKind       string `json:"exit_kind,omitzero"`
@@ -184,21 +185,19 @@ func (r *Reporter) features() (p properties) {
 	}
 	if c, err := inbound.LoadFor(r.layout.InboundConfig(), platform.OS(r.platform)); err == nil {
 		p.Backend = c.Backend
-		if r.platform == "android" {
-			p.AppProxy = &c.App.Enabled
-			if c.Backend == "ebpf" {
-				if native, err := c.EBPFOptions(); err == nil {
-					_, shared := native.EffectiveEnablement()
-					p.SharedNetwork = &shared
-				}
+		p.AppProxy = &c.App.Enabled
+		if r.platform == "android" && c.Backend == "ebpf" {
+			if native, err := c.EBPFOptions(); err == nil {
+				_, shared := native.EffectiveEnablement()
+				p.SharedNetwork = &shared
 			}
 		}
 	}
 	return
 }
 
-// RecordStart 仅接收真实启动尝试的结果和固定阶段，不接收错误文本。
-func (r *Reporter) RecordStart(now time.Time, duration time.Duration, trigger, backend, stage string, success bool) error {
+// RecordStart 的空原因表示启动成功；未知错误码只计入其他失败。
+func (r *Reporter) RecordStart(now time.Time, duration time.Duration, trigger, backend, stage, reason string) error {
 	if r == nil {
 		return nil
 	}
@@ -207,10 +206,19 @@ func (r *Reporter) RecordStart(now time.Time, duration time.Duration, trigger, b
 		return errors.New("无效的统计启动参数")
 	}
 	result := "failure"
-	if success {
+	switch reason {
+	case "":
 		result, stage = "success", ""
+	case "prepare_failed", "config_invalid", "launch_failed", "cgroup_failed", "state_write", "mode_sync_failed",
+		"core_exit", "core_fatal", "port_in_use", "rule_set", "permission_denied",
+		"api_auth", "api_timeout", "api_refused", "api_version", "api_unavailable", "no_instance":
+	default:
+		reason = "other"
 	}
-	return r.record(now, "core_start", properties{Trigger: trigger, Backend: backend, Result: result, FailureStage: stage, DurationMillis: new(max(0, duration.Milliseconds()))})
+	return r.record(now, "core_start", properties{
+		Trigger: trigger, Backend: backend, Result: result, FailureStage: stage, FailureReason: reason,
+		DurationMillis: new(max(0, duration.Milliseconds())),
+	})
 }
 
 func (r *Reporter) RecordExit(now time.Time, uptime time.Duration, backend, kind string) error {

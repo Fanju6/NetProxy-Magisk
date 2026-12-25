@@ -174,8 +174,8 @@ func startCore(ctx context.Context, options Options, trigger string, prepared Pr
 	attemptedAt := time.Now()
 	stage := "state"
 	defer func() {
-		if ctx.Err() == nil {
-			_ = options.Telemetry.RecordStart(time.Now(), time.Since(attemptedAt), trigger, prepared.Backend, stage, err == nil)
+		if options.Telemetry != nil && ctx.Err() == nil {
+			_ = options.Telemetry.RecordStart(time.Now(), time.Since(attemptedAt), trigger, prepared.Backend, stage, startFailureReason(stage, err))
 		}
 	}()
 	if prepared.Config == "" {

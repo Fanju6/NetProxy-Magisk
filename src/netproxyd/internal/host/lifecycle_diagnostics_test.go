@@ -4,16 +4,45 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/serviceapi/apitest"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
+
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/serviceapi/apitest"
 )
+
+func TestStartFailureReason(t *testing.T) {
+	fatal := func(message string) error {
+		return &lifecycleFailure{"service.core_fatal", message, readyFailure(syscall.ECONNREFUSED)}
+	}
+	for _, tc := range []struct {
+		stage string
+		err   error
+		want  string
+	}{
+		{"state", nil, ""},
+		{"check", errors.New("invalid fixture"), "config_invalid"},
+		{"launch", os.ErrPermission, "permission_denied"},
+		{"ready", readyFailure(context.DeadlineExceeded), "api_timeout"},
+		{"ready", readyFailure(syscall.ECONNREFUSED), "api_refused"},
+		{"ready", &lifecycleFailure{"service.core_exit", "", syscall.ECONNREFUSED}, "core_exit"},
+		{"ready", errors.Join(fatal("listen tcp: bind: address already in use"), os.ErrPermission), "port_in_use"},
+		{"ready", fatal("bind: Only one usage of each socket address is normally permitted."), "port_in_use"},
+		{"ready", fatal("initial rule-set: private.example: operation not permitted"), "rule_set"},
+		{"ready", fatal("create tun: permission denied"), "permission_denied"},
+		{"ready", fatal("private.example"), "core_fatal"},
+	} {
+		if got := startFailureReason(tc.stage, tc.err); got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.stage, got, tc.want)
+		}
+	}
+}
 
 func TestReadinessDiagnosticsKeepStatusNotResponseBody(t *testing.T) {
 	if !serviceProcessAlive(os.Getpid()) {
@@ -36,7 +65,7 @@ func TestReadinessDiagnosticsKeepStatusNotResponseBody(t *testing.T) {
 				t.Fatal("unusable endpoint reported ready")
 			}
 			code, reason := operationFailure(err)
-			if code != test.code || !strings.Contains(reason, "HTTP "+strconv.Itoa(test.status)) || strings.Contains(reason, "private-response-marker") {
+			if code != test.code || startFailureReason("ready", err) != strings.TrimPrefix(test.code, "service.") || !strings.Contains(reason, "HTTP "+strconv.Itoa(test.status)) || strings.Contains(reason, "private-response-marker") {
 				t.Fatalf("unexpected probe diagnostics: %s %s", code, reason)
 			}
 		})
@@ -147,6 +176,9 @@ func TestCoreLogEvidenceAndFailureState(t *testing.T) {
 	}
 	failure := checkpoint.failure(path, cause)
 	err = failServiceStart(options, 0, 0, "service.ready_failed", "", failure)
+	if got := startFailureReason("ready", err); got != "core_fatal" {
+		t.Fatalf("start reason: %s", got)
+	}
 	if !errors.Is(err, cause) {
 		t.Fatalf("original error lost: %v", err)
 	}

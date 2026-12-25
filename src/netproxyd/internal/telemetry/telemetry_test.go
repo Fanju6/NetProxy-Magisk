@@ -38,11 +38,11 @@ func TestStartFailureStages(t *testing.T) {
 	for _, stage := range []string{"prepare", "check", "launch", "cgroup", "state", "ready", "mode"} {
 		t.Run(stage, func(t *testing.T) {
 			r := testReporter(t)
-			if err := r.RecordStart(time.Now(), time.Second, "manual", "tun", stage, false); err != nil {
+			if err := r.RecordStart(time.Now(), time.Second, "manual", "tun", stage, "private.example:1234"); err != nil {
 				t.Fatal(err)
 			}
 			pending := loadState(t, r).Pending
-			if len(pending) != 1 || pending[0].Properties.FailureStage != stage || pending[0].Properties.Result != "failure" {
+			if len(pending) != 1 || pending[0].Properties.FailureStage != stage || pending[0].Properties.FailureReason != "other" || pending[0].Properties.Result != "failure" {
 				t.Fatalf("启动阶段未保留: %+v", pending)
 			}
 		})
@@ -152,7 +152,7 @@ func TestBoundedQueueTTLAndStartProperties(t *testing.T) {
 	now := time.Now()
 	_, _ = r.RecordActive(now)
 	for range 80 {
-		if err := r.RecordStart(now, 2*time.Second, "manual", "tun", "ready", false); err != nil {
+		if err := r.RecordStart(now, 2*time.Second, "manual", "tun", "ready", "port_in_use"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -161,13 +161,13 @@ func TestBoundedQueueTTLAndStartProperties(t *testing.T) {
 		t.Fatal("队列未优先保留活跃事件")
 	}
 	e := s.Pending[1]
-	if e.Properties.FailureStage != "ready" || e.Properties.DurationMillis == nil || *e.Properties.DurationMillis != 2000 || e.Properties.Result != "failure" {
+	if e.Properties.FailureStage != "ready" || e.Properties.FailureReason != "port_in_use" || e.Properties.DurationMillis == nil || *e.Properties.DurationMillis != 2000 || e.Properties.Result != "failure" {
 		t.Fatalf("启动失败属性错误: %+v", e)
 	}
-	if err := r.RecordStart(now, time.Second, "manual", "tun", "raw secret error", false); err == nil {
+	if err := r.RecordStart(now, time.Second, "manual", "tun", "raw secret error", "core_exit"); err == nil {
 		t.Fatal("接受了任意错误文本")
 	}
-	if err := r.RecordStart(now.Add(retention+time.Hour), time.Second, "manual", "tun", "state", true); err != nil {
+	if err := r.RecordStart(now.Add(retention+time.Hour), time.Second, "manual", "tun", "state", ""); err != nil {
 		t.Fatal(err)
 	}
 	s = loadState(t, r)
@@ -217,7 +217,7 @@ func TestStartDoesNotEvictActiveEventsWhenQueueFull(t *testing.T) {
 		}
 	}
 	before := loadState(t, r).Pending
-	if err := r.RecordStart(now, time.Second, "manual", "tun", "ready", false); err != nil {
+	if err := r.RecordStart(now, time.Second, "manual", "tun", "ready", "api_timeout"); err != nil {
 		t.Fatal(err)
 	}
 	after := loadState(t, r).Pending
@@ -243,7 +243,7 @@ func TestUploadSnapshotDoesNotOverwriteConcurrentCLI(t *testing.T) {
 		if err := json.Unmarshal(content, &batch); err != nil || batch.Token != r.token || len(batch.Batch) != 1 || batch.Batch[0].UUID != original.UUID || batch.Batch[0].Properties.DistinctID == "" || batch.Batch[0].Properties.RootFramework != "kernelsu" || batch.Batch[0].Properties.AndroidAPI != "36" || batch.Batch[0].Properties.KernelSeries != "6.6" || batch.Batch[0].Properties.Manufacturer != "oneplus" {
 			t.Errorf("事件快照或 UUID 改变: %v", err)
 		}
-		if err := r.RecordStart(now, time.Second, "manual", "tun", "ready", true); err != nil {
+		if err := r.RecordStart(now, time.Second, "manual", "tun", "ready", ""); err != nil {
 			t.Error(err)
 		}
 		w.WriteHeader(http.StatusOK)
@@ -624,9 +624,12 @@ func TestDeviceSnapshot(t *testing.T) {
 					t.Fatal(err)
 				}
 				data := string(b)
-				if target == "android" {
+				if file == r.layout.InboundConfig() && target == "android" {
 					data = strings.Replace(data, `"backend": "tun"`, `"backend": "ebpf"`, 1)
 					data = strings.Replace(data, `"bypass_apps": []`, `"bypass_apps": ["0:private.example"]`, 1)
+				} else if file == r.layout.InboundConfig() {
+					data = strings.Replace(data, `"enabled": false`, `"enabled": true`, 1)
+					data = strings.Replace(data, `"bypass_apps": []`, `"bypass_apps": ["private.example.exe"]`, 1)
 				}
 				if err := os.WriteFile(file, []byte(data), 0600); err != nil {
 					t.Fatal(err)
@@ -640,11 +643,14 @@ func TestDeviceSnapshot(t *testing.T) {
 			if p.Platform != target || p.Arch == "" || p.AutoStart == nil || *p.AutoStart {
 				t.Fatal("通用字段错误", p)
 			}
+			if p.AppProxy == nil || *p.AppProxy != (target != "android") {
+				t.Fatal("应用代理开关错误", p)
+			}
 			if target == "android" {
-				if p.Backend != "ebpf" || p.AppProxy == nil || *p.AppProxy || p.SharedNetwork == nil || *p.SharedNetwork {
+				if p.Backend != "ebpf" || p.SharedNetwork == nil || *p.SharedNetwork {
 					t.Fatal("Android 开关错误", p)
 				}
-			} else if p.Backend != "tun" || p.AppProxy != nil || p.SharedNetwork != nil {
+			} else if p.Backend != "tun" || p.SharedNetwork != nil {
 				t.Fatal("桌面事件误带 Android 字段", p)
 			}
 			raw, err := os.ReadFile(r.statePath)
@@ -659,7 +665,7 @@ func TestCoreEvents(t *testing.T) {
 	r := testReporter(t)
 	now := time.Now()
 	for _, trigger := range []string{"manual", "restart", "boot", "config", "recovery"} {
-		if err := r.RecordStart(now, 0, trigger, "tun", "state", true); err != nil {
+		if err := r.RecordStart(now, 0, trigger, "tun", "state", ""); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -668,7 +674,7 @@ func TestCoreEvents(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if r.RecordExit(now, 0, "tun", "raw error") == nil || r.RecordStart(now, 0, "file path", "tun", "mode", false) == nil || r.RecordExit(now, 0, "node name", "signal") == nil {
+	if r.RecordExit(now, 0, "tun", "raw error") == nil || r.RecordStart(now, 0, "file path", "tun", "mode", "mode_sync_failed") == nil || r.RecordExit(now, 0, "node name", "signal") == nil {
 		t.Fatal("接受了非枚举值")
 	}
 	events := loadState(t, r).Pending
@@ -679,7 +685,7 @@ func TestCoreEvents(t *testing.T) {
 		p := e.Properties
 		switch e.Name {
 		case "core_start":
-			if p.DurationMillis == nil || *p.DurationMillis != 0 || p.FailureStage != "" || p.Trigger == "" || p.UptimeSeconds != nil {
+			if p.DurationMillis == nil || *p.DurationMillis != 0 || p.FailureStage != "" || p.FailureReason != "" || p.Trigger == "" || p.UptimeSeconds != nil {
 				t.Fatal("启动字段错误", p)
 			}
 		case "core_unexpected_exit":
