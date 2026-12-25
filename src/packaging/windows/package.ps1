@@ -126,8 +126,11 @@ while ($row = $view.Fetch()) {
     if ($action -eq 'PrepareManager' -and $row.StringData(2) -cne 'NOT UPGRADINGPRODUCTCODE AND (Installed OR WIX_UPGRADE_DETECTED)') {
         throw 'Nested uninstall must not run the manager check twice.'
     }
-    if ($action -in 'UsePackagedFiles', 'InstallExecute' -and $row.StringData(2) -cne 'WIX_UPGRADE_DETECTED') {
+    if ($action -eq 'UsePackagedFiles' -and $row.StringData(2) -cne 'WIX_UPGRADE_DETECTED') {
         throw "$action must only execute on upgrade."
+    }
+    if ($action -in 'StopServices', 'InstallExecute', 'RemoveExistingProducts' -and $row.StringData(2)) {
+        throw "$action must be unconditional for both fresh installs and upgrades (MSI 2613)."
     }
 }
 if ($sequence.ContainsKey('OpenManager')) { throw 'Silent installs must not launch the desktop manager.' }
