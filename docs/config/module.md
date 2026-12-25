@@ -32,7 +32,7 @@ Windows 对应 `%ProgramData%\NetProxy\config\netproxy.json`，Linux 对应 `/va
 
 ### `api`
 
-管理 API 的监听地址、Bearer 密钥和 CORS 来源。「设置 → 后台管理 → 后台 API 设置」只更新监听地址（含端口）和密钥，保留 CORS。服务重新监听后，在「管理器连接」填写可访问的新地址与密钥。`0.0.0.0` 是监听地址，不是管理器的连接地址。默认配置及安全边界见 [HTTP API](/config/http-api)。
+管理 API 的监听地址、Bearer 密钥和 CORS 来源。「设置 → 服务与更新 → 后台 API 设置」只更新监听地址（含端口）和密钥，保留 CORS。服务重新监听后，在「管理器连接」填写可访问的新地址与密钥。`0.0.0.0` 是监听地址，不是管理器的连接地址。默认配置及安全边界见 [HTTP API](/config/http-api)。
 
 ### `auto_start`
 

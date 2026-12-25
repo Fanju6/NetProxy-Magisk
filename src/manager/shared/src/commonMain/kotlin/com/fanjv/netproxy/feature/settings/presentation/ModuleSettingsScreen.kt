@@ -16,26 +16,36 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.fanjv.netproxy.core.config.OfficialRelease
+import com.fanjv.netproxy.core.config.ReleaseInstaller
 import com.fanjv.netproxy.core.ui.component.*
 import com.fanjv.netproxy.core.ui.userMessage
 import com.fanjv.netproxy.shared.resources.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 
 private data class ResetRequest(val target: String, val title: String, val revision: String)
 
 @Composable
-internal fun ModuleSettingsScreen(viewModel: SettingsViewModel, back: () -> Unit, connect: () -> Unit) {
+internal fun ModuleSettingsScreen(
+    viewModel: SettingsViewModel,
+    back: () -> Unit,
+    installer: ReleaseInstaller?,
+    connect: () -> Unit,
+) {
     val host = LocalHostAvailability.current
     val snackbar = rememberAppSnackbarHostState()
     val uri = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var request by remember { mutableStateOf<ResetRequest?>(null) }
-    var release by remember(host?.version) { mutableStateOf<OfficialRelease?>(null) }
+    val localInstaller = installer?.takeIf { it.platform == host?.platform }
+    var release by remember(host?.build, host?.platform) { mutableStateOf<OfficialRelease?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    var offer by remember(host?.build, host?.platform) { mutableStateOf(false) }
     val restored = stringResource(Res.string.module_restored)
     val ready = !busy && host?.available == true
     val settings by viewModel.state.collectAsStateWithLifecycle()
@@ -83,12 +93,24 @@ internal fun ModuleSettingsScreen(viewModel: SettingsViewModel, back: () -> Unit
                 ArrowPreference(
                     title = stringResource(Res.string.module_latest),
                     summary = when {
+                        checking -> stringResource(Res.string.module_checking)
                         latest == null -> host?.version?.takeIf { it.isNotBlank() }
-                        current == null -> latest.version
+                        current == null -> latest.tag
                         current >= latest.build -> stringResource(Res.string.module_current)
-                        else -> stringResource(Res.string.module_available, latest.version)
+                        else -> stringResource(Res.string.module_available, latest.tag)
                     },
-                    enabled = ready, onClick = { run { release = viewModel.latestRelease() } },
+                    enabled = ready, onClick = {
+                        run {
+                            checking = true
+                            try {
+                                val update = viewModel.latestRelease()
+                                release = update
+                                offer = localInstaller != null && current != null && update.build > current
+                            } finally {
+                                checking = false
+                            }
+                        }
+                    },
                 )
             },
             CardItem("releases") {
@@ -110,6 +132,13 @@ internal fun ModuleSettingsScreen(viewModel: SettingsViewModel, back: () -> Unit
             }
         })
     }
+    val update = release
+    if (offer && update != null && localInstaller != null) {
+        ReleaseDialog(update, localInstaller) { message ->
+            offer = false
+            if (message != null) scope.launch { snackbar.showSnackbar(message, withDismissAction = true) }
+        }
+    }
     api?.let { previous ->
         ApiConnectionDialog(true, { previous.connection() }, { viewModel.saveApi(previous, it) },
             editHost = true, onDismiss = { api = null })
@@ -128,6 +157,47 @@ internal fun ModuleSettingsScreen(viewModel: SettingsViewModel, back: () -> Unit
                             }
                         })
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReleaseDialog(release: OfficialRelease, installer: ReleaseInstaller, dismiss: (String?) -> Unit) {
+    val android = installer.platform == "android"
+    var downloading by remember { mutableStateOf(false) }
+    var progress by remember { mutableStateOf(0) }
+    val saved = stringResource(Res.string.module_saved)
+    val failed = stringResource(Res.string.module_update_failed)
+    if (downloading) {
+        LaunchedEffect(release) {
+            try {
+                installer.install(release) { progress = it }
+                dismiss(if (android) saved else null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                dismiss(failed)
+            }
+        }
+    }
+    AppDialog(true, title = stringResource(Res.string.module_available, release.tag),
+        summary = stringResource(if (android) Res.string.module_install_android else Res.string.module_install_desktop),
+        onDismissRequest = { dismiss(null) }) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (downloading) {
+                LinearProgressIndicator(progress = { progress / 100f })
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                AppDialogButton(stringResource(Res.string.common_cancel), modifier = Modifier.weight(1f),
+                    onClick = { dismiss(null) })
+                AppDialogButton(
+                    if (downloading) "$progress%" else stringResource(
+                        if (android) Res.string.dashboard_download else Res.string.common_update
+                    ),
+                    modifier = Modifier.weight(1f), role = DialogActionRole.Primary, enabled = !downloading,
+                    onClick = { downloading = true },
+                )
             }
         }
     }

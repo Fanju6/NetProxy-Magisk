@@ -9,7 +9,14 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 @kotlinx.serialization.Serializable
-data class OfficialRelease(val version: String, @kotlinx.serialization.SerialName("version_code") val build: Long)
+data class OfficialRelease(val version: String, @kotlinx.serialization.SerialName("version_code") val build: Long) {
+    val tag get() = version.removePrefix("Module ")
+}
+
+class ReleaseInstaller(
+    val platform: String,
+    val install: suspend (OfficialRelease, (Int) -> Unit) -> Unit,
+)
 
 /** 模块与 sing-box 配置的事务读取、校验和写入入口。 */
 class ConfigRepository(

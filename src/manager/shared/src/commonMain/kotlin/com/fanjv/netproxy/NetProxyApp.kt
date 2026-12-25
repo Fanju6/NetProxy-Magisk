@@ -26,6 +26,7 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.fanjv.netproxy.core.api.ApiConnection
+import com.fanjv.netproxy.core.config.ReleaseInstaller
 import com.fanjv.netproxy.core.di.NetProxyViewModelFactory
 import com.fanjv.netproxy.core.module.HostAccessViewModel
 import com.fanjv.netproxy.core.ui.component.AppSnackbarHost
@@ -117,6 +118,7 @@ fun NetProxyApp(
     textStyles: TextStyles = MiuixTheme.textStyles,
     remote: Boolean = false,
     keepActiveInBackground: Boolean = false,
+    installer: ReleaseInstaller? = null,
     windowChrome: @Composable () -> Unit = {},
 ) {
     val theme by appearance.state.collectAsStateWithLifecycle()
@@ -213,8 +215,10 @@ fun NetProxyApp(
                                 }
                             }
                             entry<Route.ModuleSettings> {
-                                ManagerReadablePane {
-                                    ModuleSettingsScreen(viewModel { models.settings() }, back) { reconnect = true }
+                                ManagerPageFrame {
+                                    ManagerReadablePane {
+                                        ModuleSettingsScreen(viewModel { models.settings() }, back, installer) { reconnect = true }
+                                    }
                                 }
                             }
                             entry<Route.NetworkMatching> {
