@@ -150,4 +150,27 @@ func TestColorOSGoogleFirewallGuards(t *testing.T) {
 	if !colorOSGooglePolicyUnset("null\n") || !colorOSGooglePolicyUnset("0") {
 		t.Fatal("known unset policy values rejected")
 	}
+	if !slices.Equal(googleFirewallPackages(false), []string{"com.google.android.gms", "com.google.android.gsf", "com.android.vending"}) {
+		t.Fatalf("unexpected non-ColorOS Google packages: %v", googleFirewallPackages(false))
+	}
+	if !slices.Equal(googleFirewallPackages(true), []string{"com.google.android.gms", "com.google.android.gsf", "com.android.vending", "com.google.android.configupdater"}) {
+		t.Fatalf("unexpected ColorOS Google packages: %v", googleFirewallPackages(true))
+	}
+	for _, tc := range []struct {
+		user, restric, userControl string
+		want                       bool
+	}{
+		{"0\n", "1\n", "null\n", true},
+		{"0", "1", "0", true},
+		{"999", "1", "null", false},
+		{"0", "0", "null", false},
+		{"0", "null", "null", false},
+		{"0", "1", "1", false},
+		{"0", "1", "4", false},
+		{"0", "1", "", false},
+	} {
+		if got := colorOSGoogleCanRepair(tc.user, tc.restric, tc.userControl); got != tc.want {
+			t.Errorf("user=%q restric=%q userControl=%q: got %t, want %t", tc.user, tc.restric, tc.userControl, got, tc.want)
+		}
+	}
 }

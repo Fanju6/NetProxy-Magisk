@@ -26,6 +26,21 @@ func TestExclusivePackageUIDsSkipsSharedAndSystemUIDs(t *testing.T) {
 	}
 }
 
+func TestExclusivePackageUIDsRetainsAllowedSharedUID(t *testing.T) {
+	packages := map[string]uint32{
+		"com.google.android.gms":           10235,
+		"com.google.android.gsf":           10235,
+		"com.android.vending":              10241,
+		"com.google.android.configupdater": 10240,
+		"com.example.unrelated":            10240,
+	}
+	targets := []string{"com.google.android.gms", "com.google.android.gsf", "com.android.vending", "com.google.android.configupdater"}
+	got := exclusivePackageUIDs(packages, targets)
+	if !reflect.DeepEqual(got, map[uint32]bool{10235: true, 10241: true}) {
+		t.Fatalf("unexpected UIDs: %v", got)
+	}
+}
+
 func TestPackageQueryPreservesCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()

@@ -44,11 +44,7 @@ func RepairGoogleConnectivity(ctx context.Context, options Options, delay time.D
 	}
 	ctx, cancel = context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	packages := []string{"com.google.android.gms", "com.android.vending"}
-	if colorOS {
-		packages = append(packages, "com.google.android.configupdater")
-	}
-	uids, err := inbound.ResolveExclusivePackageUIDs(ctx, 0, packages...)
+	uids, err := inbound.ResolveExclusivePackageUIDs(ctx, 0, googleFirewallPackages(colorOS)...)
 	if err != nil {
 		logService(options, "WARN", "module.google_firewall", "failed", "无法确认 Google 应用 UID，未修改防火墙")
 		return
@@ -80,22 +76,38 @@ func colorOSGoogleFirewall(brand, rom string) bool {
 	return (brand == "oneplus" || brand == "oppo" || brand == "realme") && (major == "V16" || major == "V17")
 }
 
+func googleFirewallPackages(colorOS bool) []string {
+	// 补齐与 com.google.android.gms 共享 com.google.uid.shared 的 gsf，
+	// 避免 ResolveExclusivePackageUIDs 将 GMS UID 误判为与目标集合外包共享而剔除。
+	packages := []string{"com.google.android.gms", "com.google.android.gsf", "com.android.vending"}
+	if colorOS {
+		packages = append(packages, "com.google.android.configupdater")
+	}
+	return packages
+}
+
 func canRepairColorOSGoogle(ctx context.Context) bool {
 	currentUser, err := exec.CommandContext(ctx, "/system/bin/am", "get-current-user").Output()
-	if err != nil || strings.TrimSpace(string(currentUser)) != "0" {
+	if err != nil {
 		return false
 	}
 	blocked, err := exec.CommandContext(ctx, "/system/bin/settings", "--user", "0", "get", "secure", "google_restric_info").Output()
-	if err != nil || strings.TrimSpace(string(blocked)) != "1" {
+	if err != nil {
 		return false
 	}
-	for _, name := range []string{"oplus_user_change_gms_network_control", "oplus_comm_trafficmonitor_gms_network_control"} {
-		value, err := exec.CommandContext(ctx, "/system/bin/settings", "get", "global", name).Output()
-		if err != nil || !colorOSGooglePolicyUnset(string(value)) {
-			return false
-		}
+	// ColorOS 16 系统默认将 oplus_comm_trafficmonitor_gms_network_control 设为 1，
+	// 仅根据 oplus_user_change_gms_network_control 判断用户是否手动配置了联网策略。
+	userControl, err := exec.CommandContext(ctx, "/system/bin/settings", "get", "global", "oplus_user_change_gms_network_control").Output()
+	if err != nil {
+		return false
 	}
-	return true
+	return colorOSGoogleCanRepair(string(currentUser), string(blocked), string(userControl))
+}
+
+func colorOSGoogleCanRepair(currentUser, googleRestricInfo, userChangeGMSControl string) bool {
+	return strings.TrimSpace(currentUser) == "0" &&
+		strings.TrimSpace(googleRestricInfo) == "1" &&
+		colorOSGooglePolicyUnset(userChangeGMSControl)
 }
 
 func colorOSGooglePolicyUnset(value string) bool {
