@@ -9,6 +9,8 @@
     <MediaTemplate EmbedCab="yes" />
     <Icon Id="NetProxy.ico" SourceFile="$(var.Icon)" />
     <Property Id="ARPPRODUCTICON" Value="NetProxy.ico" />
+    <!-- InstallValidate 早于 StopServices，避免 Restart Manager 把服务持有的 sing-box 误判为需要重启系统。 -->
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="ProgramFiles64Folder">
         <Directory Id="INSTALLDIR" Name="NetProxy" />

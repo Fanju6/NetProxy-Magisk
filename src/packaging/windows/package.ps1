@@ -127,8 +127,16 @@ foreach ($table in 'ServiceInstall', 'ServiceControl') {
     $row = $view.Fetch()
     if (!$row) { throw "Missing NetProxy in $table" }
     if ($table -eq 'ServiceInstall' -and $row.IntegerData(5) -ne 2) { throw 'Service is not automatic.' }
-    if ($table -eq 'ServiceControl' -and $row.IntegerData(3) -ne 163) { throw 'Incorrect service lifecycle.' }
+    if ($table -eq 'ServiceControl' -and ($row.IntegerData(3) -ne 163 -or $row.IntegerData(5) -ne 1)) {
+        throw 'MSI must wait for the NetProxy service to stop before replacing files.'
+    }
 }
+$view = $database.OpenView("SELECT Value FROM Property WHERE Property = 'MSIRESTARTMANAGERCONTROL'")
+$view.Execute()
+if ($view.Fetch().StringData(1) -cne 'Disable') { throw 'Restart Manager must not try to close the managed core.' }
+$view = $database.OpenView("SELECT Dialog FROM Dialog WHERE Dialog = 'FilesInUse'")
+$view.Execute()
+if (!$view.Fetch()) { throw 'Missing installer dialog for applications still using files.' }
 $view = $database.OpenView("SELECT `Action` FROM `InstallExecuteSequence` WHERE `Action` = 'ApplyDataMode'")
 $view.Execute()
 if (!$view.Fetch()) { throw 'Missing data mode installer sequence.' }

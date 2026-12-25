@@ -20,7 +20,6 @@
       <DialogRef Id="ErrorDlg" />
       <DialogRef Id="FatalError" />
       <DialogRef Id="FilesInUse" />
-      <DialogRef Id="MsiRMFilesInUse" />
       <DialogRef Id="UserExit" />
       <DialogRef Id="CancelDlg" />
       <ProgressText Action="ApplyDataMode">正在准备配置和用户数据</ProgressText>
@@ -32,7 +31,7 @@
         <Control Id="First" Type="Text" Transparent="yes" X="20" Y="62" Width="270" Height="36" Text="将安装管理器和后台服务。首次安装不会自动开启代理。">
           <Condition Action="hide">Installed OR WIX_UPGRADE_DETECTED</Condition>
         </Control>
-        <Control Id="Upgrade" Type="Text" Transparent="yes" X="20" Y="62" Width="270" Height="36" Text="后台服务将重启，现有配置、节点和订阅会保留。">
+        <Control Id="Upgrade" Type="Text" Transparent="yes" X="20" Y="62" Width="270" Height="36" Text="请先保存并退出管理器。更新会重启后台服务，保留配置、节点和订阅。">
           <Condition Action="hide">NOT Installed AND NOT WIX_UPGRADE_DETECTED</Condition>
         </Control>
         <Control Id="Start" Type="PushButton" X="154" Y="111" Width="68" Height="22" Default="yes" ElevationShield="yes" Text="[SetupVerb]">
