@@ -55,7 +55,7 @@ if (!stream.ok) throw new Error(String(stream.status))
 
 浏览器原生 EventSource 不能附加 Bearer，请用 fetch 流。重连后等待完整快照；写入结果未知时回读核对，不自动重发。配置保存沿用 revision。
 
-`GET /api/v1/info` 会在可用时返回 `device_ipv4`，表示模块宿主网卡的私网或链路本地 IPv4，优先选系统默认网络接口。通过回环地址或局域网地址连接使用同一规则；没有可用地址时省略。
+`GET /api/v1/info` 的 `device_ipv4` 优先返回宿主默认网络接口的单播 IPv4，即使该地址不在私网地址段内。其他网卡仅提供私网或链路本地地址作为回退。没有可用地址时省略此字段。该值与客户端连接地址无关，不表示管理 API 允许通过此地址访问。
 
 `GET /api/v1/service` 和 SSE `traffic` 的 `status` 直接返回 `memory_percent`，表示 sing-box 已用内存占设备总内存的百分比，缺少采样时为 `null`。这与 `/info` 中的 netproxyd 自身运行时内存诊断指标无关。
 

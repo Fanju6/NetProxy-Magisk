@@ -12,15 +12,18 @@ type lanIPv4 struct {
 }
 
 func (best *lanIPv4) consider(ip netip.Addr, active bool, metric uint32) {
-	if !ip.Is4() || (!ip.IsPrivate() && !ip.IsLinkLocalUnicast()) {
+	if !ip.Is4() {
 		return
 	}
+	// 默认网络也可能分配非私网地址，其他网卡只回退到私网或链路本地地址。
 	priority := 1
+	if ip.IsPrivate() || (active && ip.IsGlobalUnicast()) {
+		priority++
+	} else if !ip.IsLinkLocalUnicast() {
+		return
+	}
 	if active {
 		priority += 2
-	}
-	if ip.IsPrivate() {
-		priority++
 	}
 	if priority > best.priority || (priority == best.priority && metric < best.metric) {
 		*best = lanIPv4{ip.String(), priority, metric}

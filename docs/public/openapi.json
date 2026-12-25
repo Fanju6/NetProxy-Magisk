@@ -3590,7 +3590,7 @@
           "device_ipv4": {
             "type": "string",
             "format": "ipv4",
-            "description": "模块宿主可用网卡的私网或链路本地 IPv4，优先默认网络接口；与请求地址无关，无可用地址时省略。"
+            "description": "优先返回宿主默认网络接口的单播 IPv4，不限私网地址段；其他网卡仅回退到私网或链路本地地址。与请求地址无关，无可用地址时省略。"
           },
           "capabilities": {
             "type": "object",
