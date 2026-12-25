@@ -85,6 +85,27 @@ class EditorEngineTest {
     }
 
     @Test
+    fun selectAllKeepsItsOriginUntilEditingOrNavigating() {
+        val e = EditorEngine((1..300).joinToString("\n"))
+        e.setSelection(TextPosition(120, 1), TextPosition(120, 3))
+        val origin = e.selection
+        e.selectAll()
+        e.selectAll()
+        assertEquals(origin, e.selectAllOrigin)
+        assertEquals(e.getText(), e.selectedText())
+
+        e.requestReveal()
+        assertNull(e.selectAllOrigin)
+        e.selectAll()
+        e.setCursor(TextPosition(30, 1))
+        assertNull(e.selectAllOrigin)
+        e.selectAll()
+        e.insert("replacement")
+        assertNull(e.selectAllOrigin)
+        assertEquals("replacement", e.getText())
+    }
+
+    @Test
     fun commitTextClearsComposingAndReportsOffsets() {
         val e = EditorEngine("")
         e.insert("你好")

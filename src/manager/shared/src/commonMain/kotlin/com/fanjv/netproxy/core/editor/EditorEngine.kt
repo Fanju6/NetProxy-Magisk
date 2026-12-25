@@ -50,7 +50,16 @@ class EditorEngine(initialText: String = "") {
     // 只存归一化选区时 Shift+左/上 的第二步会塌成光标、无法继续反向扩选（B1）。单一 state 承载而非
     // anchor/head/selection 三份：selection/caret 皆为派生读，单写点让「selection == normalized(anchor,head)」
     // 按构造成立，同帧读 selection 与 caret 也不会撕裂（出自同一次快照读取）。
-    private var directional: TextRange by mutableStateOf(TextRange.cursor(TextPosition(0, 0)))
+    private var directional by mutableStateOf(TextRange.cursor(TextPosition(0, 0)))
+
+    // 全选只扩展选区，视口与触屏操作条仍锚定在发起位置，直到下一次定位。
+    internal var selectAllOrigin: TextRange? by mutableStateOf(null)
+        private set
+
+    private fun updateSelection(range: TextRange) {
+        directional = range
+        selectAllOrigin = null
+    }
 
     /** 归一化选区（start ≤ end；空选区 = 光标）。快照 state 派生：组合中读取自动订阅。 */
     val selection: TextRange get() = directional.normalized()
@@ -71,6 +80,7 @@ class EditorEngine(initialText: String = "") {
         private set
 
     fun requestReveal() {
+        selectAllOrigin = null
         revealTick++
     }
 
@@ -194,7 +204,7 @@ class EditorEngine(initialText: String = "") {
             markReplaceDirty(start.line, e.removed, e.inserted)
             buffer.replace(TextRange(start, end), e.inserted)
         }
-        directional = TextRange(buffer.positionAt(step.selection.anchor), buffer.positionAt(step.selection.head))
+        updateSelection(TextRange(buffer.positionAt(step.selection.anchor), buffer.positionAt(step.selection.head)))
         syncHistory()
         maybeNotify()
     }
@@ -439,7 +449,7 @@ class EditorEngine(initialText: String = "") {
         }
         composing = null
         desiredColumn = null
-        directional = TextRange(buffer.positionAt(aOff), buffer.positionAt(hOff))
+        updateSelection(TextRange(buffer.positionAt(aOff), buffer.positionAt(hOff)))
         val selAfter = SelectionState(aOff, hOff)
         history.beginGroup()
         for (edit in applied) history.record(edit, selBefore, selAfter, EditKind.Other)
@@ -458,7 +468,7 @@ class EditorEngine(initialText: String = "") {
     // --- 选择 --------------------------------------------------------------------------------
 
     fun setSelection(a: TextPosition, b: TextPosition, keepComposing: Boolean = false) {
-        directional = TextRange(buffer.clamp(a), buffer.clamp(b))
+        updateSelection(TextRange(buffer.clamp(a), buffer.clamp(b)))
         if (!keepComposing) composing = null
         desiredColumn = null
         history.breakMerge() // 显式定位是语义断点：其后键入不并入此前的输入单元
@@ -469,14 +479,18 @@ class EditorEngine(initialText: String = "") {
 
     /** 保持 anchor 不动、把 head 移到 [to]，选区随之伸缩（Shift+方向键、手柄 / 拖拽扩选、视觉行上下移动）。 */
     fun extendSelectionTo(to: TextPosition) {
-        directional = TextRange(anchor, buffer.clamp(to))
+        updateSelection(TextRange(anchor, buffer.clamp(to)))
         composing = null
         desiredColumn = null
         history.breakMerge() // 与 setSelection 同理：选区变动后不再并入此前的输入单元
         maybeNotify()
     }
 
-    fun selectAll() = setSelection(TextPosition(0, 0), buffer.endPosition())
+    fun selectAll() {
+        val origin = selectAllOrigin ?: selection
+        setSelection(TextPosition(0, 0), buffer.endPosition())
+        if (!selection.isEmpty) selectAllOrigin = origin
+    }
 
     // --- 编辑原语 ----------------------------------------------------------------------------
 
@@ -819,7 +833,7 @@ class EditorEngine(initialText: String = "") {
 
     /** 折叠光标到 [p]：编辑原语把选区收敛为插入点时用（composing/desiredColumn 由调用方清）。 */
     private fun collapseCaret(p: TextPosition) {
-        directional = TextRange.cursor(p)
+        updateSelection(TextRange.cursor(p))
     }
 
     private fun cursorAfterInsert(insertStart: TextPosition, newCursorPosition: Int, insertedEnd: TextPosition): TextPosition {

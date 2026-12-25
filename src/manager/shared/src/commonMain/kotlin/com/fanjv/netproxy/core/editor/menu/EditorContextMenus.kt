@@ -109,8 +109,9 @@ internal fun SelectionActionToolbar(
     val density = LocalDensity.current
     val gapPx = with(density) { MENU_GAP.roundToPx() }
     val marginPx = with(density) { MENU_MARGIN.roundToPx() }
-    val start = sel.start
-    val end = sel.end
+    val anchor = engine.selectAllOrigin ?: sel
+    val start = anchor.start
+    val end = anchor.end
     // 位置在 layout 阶段（calculatePosition）读实时几何——posRect 内含 scrollX/scrollY，若在组合阶段读会订阅逐帧滚动、
     // 使本悬浮条每帧重组（项目纪律：帧率状态只在 draw/layout 读，见 MagnifierOverlay 的 offset{} 锚）。上锚取选区首行顶、
     // 翻下时用末行底；水平单行选区取两端中点、多行/无选区对齐起点。posRect 为 null（行未测量）时退到编辑器左上角兜底。

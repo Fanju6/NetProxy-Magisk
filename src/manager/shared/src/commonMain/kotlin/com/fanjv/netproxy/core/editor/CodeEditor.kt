@@ -898,6 +898,7 @@ internal fun CodeEditor(
             lastTick = tick
             lastVh = liveRevealedHeight
             lastVw = viewportWidth
+            if (engine.selectAllOrigin != null) return@collect
             if (!explicit) {
                 if (!shrank) return@collect
                 val scrolling = draggingHolder[0] ||
@@ -1950,7 +1951,8 @@ internal fun CodeEditor(
                     result = result,
                     selectedIndex = completionSelectedIndex,
                     caret = engine.caret,
-                    colors = colors,
+                    topInset = topContentInsetPx,
+                    bottomInset = with(density) { bottomContentInset.toPx() },
                     posRect = { caretRectLive.value(it) },
                     onSelect = { completionSelectedIndex = it },
                     onAccept = acceptCompletion,
