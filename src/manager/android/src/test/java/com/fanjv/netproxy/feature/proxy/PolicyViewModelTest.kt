@@ -23,6 +23,7 @@ import com.fanjv.netproxy.feature.proxy.presentation.displayName
 import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -34,8 +35,6 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -215,7 +214,7 @@ class PolicyViewModelTest {
     }
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    @Test fun nestedGroupShowsLoadingAndOnlyTestedLeavesTimeOut() = runTest {
+    @Test fun nestedGroupShowsLoadingAndOnlyTestedLeavesTimeOut() = runTest(timeout = 5.seconds) {
         fun nested(live: Boolean) = snapshot(live = live).replaceFirst("\"tag\":\"Example/日本\",\"type\":\"vless\"", "\"tag\":\"Auto\",\"type\":\"urltest\"")
         val transport = object : TestApiTransport() {
             override suspend fun respond(request: ApiTestRequest): ModuleHttpResponse = when {
@@ -226,17 +225,17 @@ class PolicyViewModelTest {
         }
         val vm = PolicyViewModel(PolicyRepository(NetProxyApiClient(transport, backgroundScope)), backgroundScope)
         vm.setVisible(true)
-        suspend fun awaitState(predicate: (PolicyState) -> Boolean) = withContext(Dispatchers.Default) {
-            withTimeout(5_000) { vm.state.first(predicate) }
-        }
-        awaitState { it.live }
+        // 在测试调度器上观察状态，避免跨线程等待时虚拟时钟先跳到测速截止时间。
+        vm.state.first { it.live }
         fun latency() = vm.state.value.run { latency(snapshot!!.groups.last().items.single()) }
         assertEquals(null, latency())
         vm.delay("Work / 组")
-        awaitState { it.manualTests.isNotEmpty() }
+        vm.state.first { it.manualTests.isNotEmpty() }
         assertEquals("testing...", latency())
-        advanceTimeBy(16_001L)
-        awaitState { it.manualTests.isEmpty() }
+        advanceTimeBy(15_999L)
+        assertEquals("testing...", latency())
+        advanceTimeBy(2L)
+        vm.state.first { it.manualTests.isEmpty() }
         assertEquals("timeout", latency())
         assertTrue(vm.state.value.manualTests.isEmpty())
         vm.setVisible(false)
