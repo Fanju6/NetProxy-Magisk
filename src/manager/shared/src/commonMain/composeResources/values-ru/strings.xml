@@ -757,6 +757,4 @@
     <string name="api_origins">Разрешённые источники</string>
     <string name="api_origins_hint">Укажите по одному источнику в строке, включая протокол и порт. Пустое поле или * разрешает все источники.</string>
     <string name="api_saved_reconnect">Настройки сервера сохранены. Проверьте адрес и ключ для подключения.</string>
-    <string name="desktop_apps_hint">По имени исполняемого файла. Исключённые приложения подключаются напрямую.</string>
-    <string name="linux_apps_hint">По имени исполняемого файла. Linux может не распознать процессы других пользователей.</string>
 </resources>

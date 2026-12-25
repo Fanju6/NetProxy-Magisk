@@ -194,11 +194,6 @@ fun InboundSettingsScreen(
                         if (capabilities?.appProxy != true && capabilities?.processProxy != true) null else CardItem("apps") {
                             ArrowPreference(
                                 title = stringResource(Res.string.proxy_apps),
-                                summary = when {
-                                    LocalHostAvailability.current?.platform == "linux" -> stringResource(Res.string.linux_apps_hint)
-                                    capabilities.processProxy -> stringResource(Res.string.desktop_apps_hint)
-                                    else -> null
-                                },
                                 enabled = enabled,
                                 onClick = { if (state.editable) commitAction { navigator.push(Route.Apps) } }
                             )

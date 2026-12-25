@@ -787,6 +787,4 @@
     <string name="api_origins">跨域访问来源</string>
     <string name="api_origins_hint">每行一个来源，含协议和端口。留空或填 * 允许全部。</string>
     <string name="api_saved_reconnect">服务端已保存，未能确认新连接。请核对地址与密钥。</string>
-    <string name="desktop_apps_hint">按可执行文件名匹配，绕过代理的应用使用直连。</string>
-    <string name="linux_apps_hint">按可执行文件名匹配。Linux 可能无法识别其他用户的进程。</string>
 </resources>
