@@ -42,10 +42,12 @@ Windows 和 Linux 管理器默认连接 `http://127.0.0.1:9090`，密钥为 `NET
 
 ## Linux x64（实验性）
 
-适用于使用 systemd 的 Debian 12+、Ubuntu 24.04+ 桌面系统，需要 X11 或 XWayland、`/dev/net/tun` 和内核 nftables 支持。下载 [Releases](https://github.com/NetProxy-Project/NetProxy/releases) 中的 `_linux_amd64.deb`，在普通用户的终端执行（当前目录只保留一个对应安装包）：
+适用于使用 systemd 的 Debian 12+、Ubuntu 24.04+ 或 Fedora 系桌面系统，需要 X11 或 XWayland、`/dev/net/tun` 和内核 nftables 支持。下载 [Releases](https://github.com/NetProxy-Project/NetProxy/releases) 中的 `_linux_amd64.deb` 或 `_linux_amd64.rpm`，在普通用户的终端执行（当前目录只保留一个对应安装包）：
 
 ```sh
 sudo apt install ./NetProxy_*_linux_amd64.deb
+# Fedora 系使用以下命令代替 apt
+sudo dnf install ./NetProxy_*_linux_amd64.rpm
 ```
 
 安装后直接从应用菜单打开 NetProxy，不需要加入服务组。不要用 sudo 启动图形界面。
@@ -53,7 +55,7 @@ sudo apt install ./NetProxy_*_linux_amd64.deb
 - systemd 启动 `netproxyd.service`，管理器自动连接。首次安装不接管流量，导入节点后从仪表盘启动。设置中的开机启动决定后台启动时是否同时启动内核，关闭窗口不会停止代理。
 - 默认 TUN 要求 `auto_route` 和 `auto_redirect`。eBPF 为实验性选项，需内核、网卡及系统安全策略支持。避免与其他透明代理同时运行。
 - 连接失败时用 `systemctl status netproxyd` 检查后台，并核对 `/var/lib/netproxy/config/netproxy.json` 中 `api` 对象的地址和密钥。
-- 升级或卸载前请先停止代理。用 `sudo apt remove netproxy` 卸载，独立数据目录和系统账户保留。
+- 升级或卸载前请先停止代理。用 `sudo apt remove netproxy` 或 `sudo dnf remove netproxy` 卸载，独立数据目录和系统账户保留。
 
 ## Android 安装前准备
 

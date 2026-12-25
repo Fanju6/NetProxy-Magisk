@@ -2,9 +2,9 @@
 
 ## Linux x64
 
-使用 systemd 的 Debian/Ubuntu 桌面可通过 `sudo apt install ./NetProxy_*_linux_amd64.deb` 安装。安装或升级时可选择保留全部数据、重置配置并保留节点订阅，或全新安装清除数据。安装后直接打开管理器，无需加入服务组或重新登录。
+使用 systemd 的 Debian/Ubuntu 桌面可通过 `sudo apt install ./NetProxy_*_linux_amd64.deb` 安装。Fedora 系桌面使用 `sudo dnf install ./NetProxy_*_linux_amd64.rpm`。升级自动保留原数据。安装后直接打开管理器，无需加入服务组或重新登录。
 
-Linux x64 完整检出使用 JDK 25、Go、Node.js、Android SDK、systemd-analyze 和 dpkg-deb，运行 `bash src/packaging/linux/package.sh`。脚本解包验证服务单元、权限、API 与真实内核配置，不启动 TUN。
+Linux x64 完整检出使用 JDK 25、Go、Node.js、Android SDK、systemd-analyze、dpkg-deb 和 rpmbuild，运行 `bash src/packaging/linux/package.sh`。脚本解包验证服务单元、权限、API 与真实内核配置，不启动 TUN。
 
 ## Windows 安装与使用
 

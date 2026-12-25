@@ -61,7 +61,7 @@ NetProxy 是基于 sing-box 的跨平台透明代理工具，支持 Android、Wi
 
 ### Linux x64
 
-Debian / Ubuntu 下载并安装 Linux x64 `.deb`，打开 NetProxy，添加节点后启动服务。详见[安装说明](https://www.netproxy.store/guide/installation)。
+Linux x64 根据发行版安装 `.deb` 或 `.rpm`，打开 NetProxy，添加节点后启动服务。详见[安装说明](https://www.netproxy.store/guide/installation)。
 
 ### Android
 

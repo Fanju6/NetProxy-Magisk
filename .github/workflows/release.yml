@@ -69,6 +69,7 @@ jobs:
       MODULE_NAME: ${{ needs.build.outputs.module_name }}
       WINDOWS_NAME: NetProxy_${{ needs.build.outputs.version }}_${{ needs.build.outputs.commit_count }}_windows_x64.msi
       LINUX_NAME: NetProxy_${{ needs.build.outputs.version }}_${{ needs.build.outputs.commit_count }}_linux_amd64.deb
+      RPM_NAME: NetProxy_${{ needs.build.outputs.version }}_${{ needs.build.outputs.commit_count }}_linux_amd64.rpm
     steps:
       - name: 拉取发布脚本与更新日志
         uses: actions/checkout@v7
@@ -100,6 +101,7 @@ jobs:
         run: |
           test -s "$WINDOWS_NAME"
           test -s "$LINUX_NAME"
+          test -s "$RPM_NAME"
 
       - name: 校验模块包与发布身份
         env:
@@ -149,6 +151,7 @@ jobs:
             ${{ env.MODULE_NAME }}
             ${{ env.WINDOWS_NAME }}
             ${{ env.LINUX_NAME }}
+            ${{ env.RPM_NAME }}
             ${{ env.PRERELEASE == 'false' && 'update.json' || '' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -169,7 +172,8 @@ jobs:
             <a href="${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ github.ref_name }}">查看更新日志并下载</a>
             <a href="${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}/${{ env.MODULE_NAME }}">直接下载模块包</a>
             <a href="${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}/${{ env.WINDOWS_NAME }}">下载 Windows x64 安装包</a>
-            <a href="${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}/${{ env.LINUX_NAME }}">下载 Linux x64 安装包</a>
+            <a href="${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}/${{ env.LINUX_NAME }}">下载 Linux x64 DEB</a>
+            <a href="${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}/${{ env.RPM_NAME }}">下载 Linux x64 RPM</a>
 
   kernelsu:
     name: 分发至 KernelSU Modules

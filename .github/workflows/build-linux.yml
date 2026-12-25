@@ -29,6 +29,9 @@ jobs:
           distribution: temurin
           java-version: 25
       - uses: gradle/actions/setup-gradle@v6
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends rpm
       - name: 构建并验证 Linux 安装包
         env:
           NETPROXY_TELEMETRY_REQUIRED: ${{ inputs.upload && '1' || '0' }}
@@ -39,7 +42,9 @@ jobs:
         if: inputs.upload
         with:
           name: linux-package
-          path: linux-package/*.deb
+          path: |
+            linux-package/*.deb
+            linux-package/*.rpm
           if-no-files-found: error
           compression-level: 0
           retention-days: 3

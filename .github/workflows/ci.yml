@@ -147,6 +147,7 @@ jobs:
         run: |
           test -s "$WINDOWS_NAME"
           test -s "$LINUX_NAME"
+          test -s "${LINUX_NAME%.deb}.rpm"
 
       - name: 发布 Pre-release 到 GitHub Release
         id: nightly

@@ -11,6 +11,8 @@ notes="$2"
 windows="$3"
 linux="$4"
 test "$linux" = "${module%.zip}_linux_amd64.deb"
+rpm="${linux%.deb}.rpm"
+test -s "$rpm"
 test -s "$linux"
 test "$windows" = "${module%.zip}_windows_x64.msi"
 test -s "$windows"
@@ -27,19 +29,19 @@ if assets=$(gh api "repos/$repo/releases/tags/$tag" --jq '
   else .assets[] | select(.state == "uploaded") | .name end' 2>&1); then
   # nightly 标签只用作固定下载入口，不随构建推送；实际源码由发布说明标明。
   # 模块文件名按版本和提交计数生成，但同一次提交重试时可能与旧附件同名；必须覆盖，不能只更新说明。
-  gh release upload "$tag" "$module" "$windows" "$linux" --clobber --repo "$repo"
+  gh release upload "$tag" "$module" "$windows" "$linux" "$rpm" --clobber --repo "$repo"
   gh release edit "$tag" --title "$title" --notes-file "$notes" --repo "$repo"
 
   # 保留其他资产，只移除由构建流程生成的旧模块 ZIP 与桌面安装包。
   while IFS= read -r asset; do
-    if [ "$asset" != "$module" ] && [ "$asset" != "$windows" ] && [ "$asset" != "$linux" ] && printf '%s\n' "$asset" | grep -Eq '^NetProxy_v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?_[0-9]+(\.zip|_windows_x64\.msi|_linux_amd64\.deb)$'; then
+    if [ "$asset" != "$module" ] && [ "$asset" != "$windows" ] && [ "$asset" != "$linux" ] && [ "$asset" != "$rpm" ] && printf '%s\n' "$asset" | grep -Eq '^NetProxy_v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?_[0-9]+(\.zip|_windows_x64\.msi|_linux_amd64\.(deb|rpm))$'; then
       gh release delete-asset "$tag" "$asset" --yes --repo "$repo"
     fi
   done <<EOF
 $assets
 EOF
 elif printf '%s\n' "$assets" | grep -Eq '^gh: .*\(HTTP 404\)$'; then
-  gh release create "$tag" --target "$commit" --prerelease --latest=false --title "$title" --notes-file "$notes" --repo "$repo" "$module" "$windows" "$linux"
+  gh release create "$tag" --target "$commit" --prerelease --latest=false --title "$title" --notes-file "$notes" --repo "$repo" "$module" "$windows" "$linux" "$rpm"
 else
   printf '%s\n' "$assets" >&2
   exit 1
