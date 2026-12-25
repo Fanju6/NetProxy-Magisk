@@ -6,7 +6,7 @@
 /data/adb/netproxy/config/netproxy.json
 ```
 
-Windows 对应 `%ProgramData%\NetProxy\config\netproxy.json`，Linux 对应 `/var/lib/netproxy/config/netproxy.json`。三端均支持开机自启，Wi-Fi 策略仅限 Android。默认出站模式位于 [sing-box 主配置](./singbox#出站模式)。
+Windows 对应 `%ProgramData%\NetProxy\config\netproxy.json`，Linux 对应 `/var/lib/netproxy/config/netproxy.json`。三端均支持开机自启，支持按 Wi-Fi 名称切换策略。默认出站模式位于 [sing-box 主配置](./singbox#出站模式)。
 
 默认内容：
 
@@ -32,7 +32,7 @@ Windows 对应 `%ProgramData%\NetProxy\config\netproxy.json`，Linux 对应 `/va
 
 ### `api`
 
-管理 API 的监听地址、Bearer 密钥和 CORS 来源。默认配置及安全边界见 [HTTP API](/config/http-api)。
+管理 API 的监听地址、Bearer 密钥和 CORS 来源。「设置 → 后台管理 → 后台 API 设置」只更新监听地址（含端口）和密钥，保留 CORS。服务重新监听后，在「管理器连接」填写可访问的新地址与密钥。`0.0.0.0` 是监听地址，不是管理器的连接地址。默认配置及安全边界见 [HTTP API](/config/http-api)。
 
 ### `auto_start`
 
@@ -58,8 +58,8 @@ Wi-Fi 自动策略只改变运行时实际模式和 DNS 接管参数，不覆盖
 
 ## 修改与检查
 
-通过 `/api/v1/configs/netproxy` 读取或替换整份 JSON。只修改 Wi-Fi 或开机自启时，使用 `netproxy/wifi` 或 `netproxy/auto_start`，候选内容分别为 `{"wifi": {...}}` 与 `{"auto_start": true}`。分区必需，不能用 `{}` 删除或携带其他顶层字段。原生策略组的运行时选择使用策略组 API。
+通过 `/api/v1/configs/netproxy` 读取或替换整份 JSON。只修改管理 API、Wi-Fi 或开机自启时，使用 `netproxy/api`、`netproxy/wifi` 或 `netproxy/auto_start`，候选内容分别为 `{"api": {...}}`、`{"wifi": {...}}` 与 `{"auto_start": true}`。分区必需，不能用 `{}` 删除或携带其他顶层字段。原生策略组的运行时选择使用策略组 API。
 
-配置 API 返回 `content` 和 `revision`。两个模块分区各自使用独立 revision；保存时在同一个 `netproxy.json.lock` 内合并最新文件，保留其他分区。同分区冲突返回 `config.conflict`，需要重新读取，不能借用新 revision 重试旧草稿。
+配置 API 返回 `content` 和 `revision`。各配置分区各自使用独立 revision；保存时在同一个 `netproxy.json.lock` 内合并最新文件，保留其他分区。同分区冲突返回 `config.conflict`，需要重新读取，不能借用新 revision 重试旧草稿。
 
 节点和订阅不保存在 `netproxy.json`，而是在 `data/catalog/` 中维护。

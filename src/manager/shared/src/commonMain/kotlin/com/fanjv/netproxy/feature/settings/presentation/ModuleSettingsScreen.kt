@@ -3,6 +3,9 @@ package com.fanjv.netproxy.feature.settings.presentation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +38,13 @@ internal fun ModuleSettingsScreen(viewModel: SettingsViewModel, back: () -> Unit
     var release by remember(host?.version) { mutableStateOf<OfficialRelease?>(null) }
     val restored = stringResource(Res.string.module_restored)
     val ready = !busy && host?.available == true
+    val settings by viewModel.state.collectAsStateWithLifecycle()
+    val autoStart = host?.available == true && host.capabilities?.autoStart == true
+    var api by remember { mutableStateOf<SettingsViewModel.HostApi?>(null) }
+    LaunchedEffect(autoStart) { if (autoStart) viewModel.refresh(includeWifi = false) }
+    LaunchedEffect(settings.error) {
+        if (settings.error.isNotBlank()) snackbar.showSnackbar(settings.error, withDismissAction = true)
+    }
 
     fun run(action: suspend () -> Unit) {
         if (busy) return
@@ -53,9 +63,19 @@ internal fun ModuleSettingsScreen(viewModel: SettingsViewModel, back: () -> Unit
     }
 
     SettingsList(stringResource(Res.string.module_management), back, { AppSnackbarHost(snackbar) }) {
-        groupedCardSection("host", { stringResource(Res.string.settings_section_general) }, listOf(
+        groupedCardSection("host", { stringResource(Res.string.settings_section_general) }, listOfNotNull(
+            if (!autoStart) null else CardItem("autoStart") {
+                SwitchPreference(title = stringResource(Res.string.auto_start),
+                    summary = stringResource(Res.string.auto_start_summary), checked = settings.autoStartEnabled,
+                    enabled = ready && settings.hasLoaded && !settings.isSaving && !settings.isLoading,
+                    onCheckedChange = viewModel::setAutoStartEnabled)
+            },
             CardItem("connect") {
                 ArrowPreference(title = stringResource(Res.string.module_api_connection), enabled = !busy, onClick = connect)
+            },
+            CardItem("api") {
+                ArrowPreference(title = stringResource(Res.string.host_api), enabled = ready,
+                    onClick = { run { api = viewModel.readApi() } })
             },
             CardItem("check") {
                 val current = host?.build
@@ -89,6 +109,10 @@ internal fun ModuleSettingsScreen(viewModel: SettingsViewModel, back: () -> Unit
                 })
             }
         })
+    }
+    api?.let { previous ->
+        ApiConnectionDialog(true, { previous.connection() }, { viewModel.saveApi(previous, it) },
+            editHost = true, onDismiss = { api = null })
     }
     request?.let { pending ->
         AppDialog(true, title = stringResource(Res.string.module_restore), onDismissRequest = { request = null }) {

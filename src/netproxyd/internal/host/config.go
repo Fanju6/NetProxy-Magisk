@@ -52,7 +52,7 @@ var configSections = []string{
 }
 
 func configSection(target string) string {
-	if section, found := strings.CutPrefix(target, "netproxy/"); found && (section == "wifi" || section == "auto_start") {
+	if section, found := strings.CutPrefix(target, "netproxy/"); found && (section == "api" || section == "wifi" || section == "auto_start") {
 		return section
 	}
 	if section, found := strings.CutPrefix(target, "inbound/"); found && (section == "backend" || section == "root_policy" || section == "app" || section == "ebpf" || section == "tun") {
@@ -698,7 +698,7 @@ func ResolveConfig(options Options, target string) (string, error) {
 		}
 	}
 	switch target {
-	case "netproxy", "netproxy/wifi", "netproxy/auto_start":
+	case "netproxy", "netproxy/api", "netproxy/wifi", "netproxy/auto_start":
 		return options.HostConfig, nil
 	case "inbound", "inbound/backend", "inbound/root_policy", "inbound/app", "inbound/ebpf", "inbound/tun":
 		return options.InboundConfig, nil

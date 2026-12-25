@@ -5,7 +5,6 @@ import top.yukonga.miuix.kmp.icon.symbol.Router
 import top.yukonga.miuix.kmp.icon.symbol.Wlan
 import top.yukonga.miuix.kmp.icon.symbol.MindMap
 import top.yukonga.miuix.kmp.icon.symbol.Processor
-import top.yukonga.miuix.kmp.icon.symbol.Power
 import top.yukonga.miuix.kmp.icon.symbol.Settings
 import androidx.compose.foundation.lazy.LazyListScope
 import com.fanjv.netproxy.core.ui.component.BackIconButton
@@ -24,13 +23,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fanjv.netproxy.shared.resources.*
 import com.fanjv.netproxy.core.ui.component.BlurredBar
 import com.fanjv.netproxy.core.ui.component.LocalHostAvailability
@@ -47,7 +43,6 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import com.fanjv.netproxy.core.ui.component.AppTopAppBar as TopAppBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
@@ -55,19 +50,10 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 @Composable
 fun SettingsScreen(
     bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
-    isActive: Boolean = true,
-    viewModel: SettingsViewModel,
 ) {
-    val settings by viewModel.state.collectAsStateWithLifecycle()
     val availability = LocalHostAvailability.current
     val capabilities = availability?.capabilities
-    val available = availability?.available == true && capabilities?.autoStart == true
     val navigator = LocalNavigator.current
-
-    LifecycleResumeEffect(isActive, available) {
-        if (isActive && available) viewModel.refresh(includeWifi = false)
-        onPauseOrDispose { }
-    }
 
     SettingsList(stringResource(Res.string.settings)) {
         groupedCardSection(
@@ -138,23 +124,6 @@ fun SettingsScreen(
             keyPrefix = "settings_general",
             title = { stringResource(Res.string.settings_section_general) },
             items = buildList {
-                if (available) add(CardItem("autoStart") {
-                    SwitchPreference(
-                        title = stringResource(Res.string.auto_start),
-                        summary = stringResource(Res.string.auto_start_summary),
-                        startAction = {
-                            Icon(
-                                imageVector = MiuixIcons.Symbol.Power.toImageVector(),
-                                contentDescription = null,
-                                modifier = Modifier.padding(end = 6.dp),
-                                tint = colorScheme.onBackground
-                            )
-                        },
-                        checked = settings.autoStartEnabled,
-                        enabled = settings.hasLoaded,
-                        onCheckedChange = { viewModel.setAutoStartEnabled(it) }
-                    )
-                })
                 add(CardItem("module") {
                     ArrowPreference(
                         title = stringResource(Res.string.module_management),

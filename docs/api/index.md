@@ -4,7 +4,7 @@
 
 [接口参考](/api/reference) · [OpenAPI 3.1.2](/openapi.json) · [连接与安全](/config/http-api)
 
-V9 的宿主配置目标为 `netproxy`、`netproxy/wifi` 和 `netproxy/auto_start`。先读取 `GET /api/v1/info` 返回的 `capabilities` 对象，按 `inbound_backends`、`app_proxy`、`auto_start`、`network_matching`、`tun_auto_redirect` 展示功能。
+V9 的宿主配置目标为 `netproxy`、`netproxy/api`、`netproxy/wifi` 和 `netproxy/auto_start`。先读取 `GET /api/v1/info` 返回的 `capabilities` 对象，按 `inbound_backends`、`app_proxy`、`auto_start`、`network_matching`、`tun_auto_redirect` 展示功能。
 
 ## 首次连接
 
@@ -24,7 +24,7 @@ export NETPROXY_API=http://127.0.0.1:9090/api/v1
 curl "$NETPROXY_API/info" -H "Authorization: Bearer $NETPROXY_TOKEN"
 ```
 
-网页应用应使用用户当次提供的密钥，并限制目标地址。跨设备请先设置监听地址和来源白名单。HTTP 不能验证服务端身份或保护传输内容，局域网中的第三方可能获取全部管理权限。宿主不向客户端交付密钥。
+网页应用应使用用户当次提供的密钥，并限制目标地址。跨设备请先设置监听地址和来源白名单。HTTP 不能验证服务端身份或保护传输内容，局域网中的第三方可能获取全部管理权限。已授权的配置读取可包含密钥，禁止记录响应正文。
 
 ## 调用约定
 

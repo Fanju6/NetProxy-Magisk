@@ -313,7 +313,7 @@ private fun ManagerHome(
             AppDestination.Subscriptions -> SubscriptionsScreen(
                 padding, active, nodes, viewModel { models.subscriptions() }, filePicker(nodes),
             )
-            AppDestination.Settings -> SettingsScreen(padding, active, viewModel { models.settings() })
+            AppDestination.Settings -> SettingsScreen(padding)
         }
     }
 }

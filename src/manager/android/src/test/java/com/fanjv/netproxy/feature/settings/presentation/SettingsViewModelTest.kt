@@ -32,6 +32,27 @@ import java.util.concurrent.CopyOnWriteArrayList
 class SettingsViewModelTest {
     @get:Rule val folder = TemporaryFolder()
 
+    @Test fun serverSettingsPreserveOriginsAndUseTheirOwnRevision() = runBlocking {
+        val client = NetProxyApiClient(transport = TestApiTransport { request ->
+            assertEquals("netproxy/api", request.target)
+            if (request.method == "GET") {
+                val content = """{"api":{"listen":"127.0.0.1:9090","secret":"","allow_origins":["https://panel.example"]}}"""
+                apiSuccess("""{"revision":"prev","content":${Json.encodeToString(content)}}""")
+            } else {
+                assertEquals("prev", request.text("revision"))
+                val api = Json.parseToJsonElement(request.text("content")).jsonObject.getValue("api").jsonObject
+                assertEquals(JsonPrimitive("127.0.0.1:19090"), api["listen"])
+                assertEquals(JsonPrimitive("new-token"), api["secret"])
+                assertEquals("""["https://panel.example"]""", api["allow_origins"].toString())
+                apiSuccess("""{"revision":"changed"}""")
+            }
+        })
+        val vm = SettingsViewModel(ConfigRepository(client), this)
+        val previous = vm.readApi()
+        assertEquals("", previous.connection().secret)
+        vm.saveApi(previous, ApiConnection("127.0.0.1:19090", "new-token"))
+    }
+
     private inner class Network {
         var wifi = WifiPolicySettings()
         var autoStart = true

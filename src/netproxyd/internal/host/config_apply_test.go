@@ -703,9 +703,20 @@ func TestModulePartitionsPreserveIndependentRevisions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	api, err := ReadConfig(options, "netproxy/api")
+	if err != nil {
+		t.Fatal(err)
+	}
+	update := []byte(`{"api":{"listen":"127.0.0.1:19191","secret":"example-key","allow_origins":["https://panel.example"]}}`)
+	if _, err := ApplyConfigContent(t.Context(), options, "netproxy/api", update, false, api["revision"]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ApplyConfigContent(t.Context(), options, "netproxy/api", update, false, api["revision"]); !errors.Is(err, ErrConfigConflict) {
+		t.Fatal("错误接受过期的 API 配置", err)
+	}
 	afterSelection, _ := ReadConfig(options, "netproxy/wifi")
 	if afterSelection["revision"] != wifi["revision"] {
-		t.Fatal("内部选择写入改变了未修改的 Wi-Fi revision")
+		t.Fatal("API 写入改变了未修改的 Wi-Fi revision")
 	}
 	source := writeSectionSource(t, `{"wifi":{"enabled":false,"mode":"blacklist","blacklist":["Home"],"whitelist":["Office"],"proxy_on_non_wifi":false}}`)
 	revision, err := ApplyConfig(t.Context(), options, "netproxy/wifi", source, false, wifi["revision"])
@@ -720,7 +731,7 @@ func TestModulePartitionsPreserveIndependentRevisions(t *testing.T) {
 		t.Fatal(err)
 	}
 	module, err := moduleconfig.LoadModule(options.HostConfig)
-	if err != nil || module.AutoStart || module.WiFi.ProxyOnNonWiFi || !module.WiFi.Equal(moduleconfig.WiFiPolicy{Mode: "blacklist", Blacklist: []string{"Home"}, Whitelist: []string{"Office"}}) {
+	if err != nil || module.API.Listen != "127.0.0.1:19191" || module.AutoStart || module.WiFi.ProxyOnNonWiFi || !module.WiFi.Equal(moduleconfig.WiFiPolicy{Mode: "blacklist", Blacklist: []string{"Home"}, Whitelist: []string{"Office"}}) {
 		t.Fatalf("分区写入覆盖了其他设置: %+v %v", module, err)
 	}
 	if _, err := ApplyConfig(t.Context(), options, "netproxy/wifi", source, false, wifi["revision"]); !errors.Is(err, ErrConfigConflict) {
@@ -739,6 +750,8 @@ func TestModulePartitionsRejectDeletionAndInvalidValues(t *testing.T) {
 		{"netproxy/wifi", `{"wifi":{},"selection":{"group_id":"wrong"}}`},
 		{"netproxy/auto_start", `{}`}, {"netproxy/auto_start", `{"auto_start":null}`},
 		{"netproxy/auto_start", `{"auto_start":1}`},
+		{"netproxy/api", `{}`}, {"netproxy/api", `{"api":{"listen":"127.0.0.1:0"}}`},
+		{"netproxy/api", `{"api":{"secret":"short"}}`},
 	} {
 		if _, err := ApplyConfig(t.Context(), options, test.target, writeSectionSource(t, test.content), false, ""); err == nil {
 			t.Fatalf("接受了无效分区: %+v", test)

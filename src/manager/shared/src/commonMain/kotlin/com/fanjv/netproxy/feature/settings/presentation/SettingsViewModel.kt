@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.fanjv.netproxy.core.config.ConfigurationWrites
 import com.fanjv.netproxy.core.ui.userMessage
 import com.fanjv.netproxy.core.config.ConfigRepository
+import com.fanjv.netproxy.core.api.ApiConnection
+import kotlinx.serialization.json.*
 import com.fanjv.netproxy.feature.settings.data.applyAutoStart
 import com.fanjv.netproxy.feature.settings.data.applyWifi
 import com.fanjv.netproxy.feature.settings.data.readAutoStart
@@ -56,6 +58,24 @@ class SettingsViewModel(
     fun setWifiSsids(values: List<String>) = edit { it.withSsids(values.distinct()) }
     fun setProxyOnNonWifi(value: Boolean) = edit { it.copy(proxyOnNonWifi = value) }
     suspend fun latestRelease() = repository.latestRelease()
+
+    suspend fun readApi() = repository.readSnapshot("netproxy/api").let { snapshot ->
+        HostApi(Json.parseToJsonElement(snapshot.content).jsonObject["api"]?.jsonObject ?: JsonObject(emptyMap()), snapshot.revision)
+    }
+
+    suspend fun saveApi(previous: HostApi, value: ApiConnection) {
+        val api = buildJsonObject {
+            previous.fields.forEach { (k, v) -> put(k, v) }
+            put("listen", value.address)
+            put("secret", value.secret)
+        }
+        repository.apply("netproxy/api", buildJsonObject { put("api", api) }.toString(), previous.revision)
+    }
+
+    class HostApi(val fields: JsonObject, val revision: String) {
+        fun connection() = ApiConnection(fields["listen"]?.jsonPrimitive?.content ?: ApiConnection.Default.address.removePrefix("http://"),
+            fields["secret"]?.jsonPrimitive?.content ?: ApiConnection.Default.secret)
+    }
 
     suspend fun resetRevision(target: String) = repository.readSnapshot(target).revision
 
