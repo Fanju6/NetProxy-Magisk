@@ -36,6 +36,36 @@ class ReleaseDownloadTest {
         }
     }
 
+    @Test fun nightlyUsesFixedTagAndExactVersionedPackage() {
+        val nightly = OfficialRelease("Module v9.1.0-beta.1", 1236, UpdateChannel.Nightly)
+        assertEquals("nightly", nightly.downloadTag)
+        assertEquals("v9.1.0-beta.1 (#1236)", nightly.displayVersion)
+        for (target in ReleasePackage.entries) {
+            val name = "NetProxy_v9.1.0-beta.1_1236_${target.suffix}"
+            val published = metadata(name)
+                .replaceFirst("v9.1.0", "nightly")
+                .replaceFirst("false", "true")
+            assertEquals(name, releaseAsset(published, nightly, target).name)
+            for (bad in listOf(
+                published.replace("nightly", "v9.1.0-beta.1"),
+                published.replace("1236", "1237"), published.replace("true", "false"),
+                published.replace("false", "true"), published.replace(digest, ""),
+            )) assertFailsWith<Exception> { releaseAsset(bad, nightly, target) }
+            assertFailsWith<Exception> { releaseAsset(published, release, target) }
+            assertFailsWith<Exception> { releaseAsset(metadata(name), nightly, target) }
+        }
+    }
+
+    @Test fun selectedChannelSurvivesReopeningAndDefaultsToStable() {
+        val store = mutableMapOf<String, Int>()
+        fun open() = ManagerPreferences({ key, default -> store[key] ?: default }, store::set)
+        assertEquals(UpdateChannel.Stable, open().updateChannel)
+        open().updateChannel = UpdateChannel.Nightly
+        assertEquals(UpdateChannel.Nightly, open().updateChannel)
+        open().updateChannel = UpdateChannel.Stable
+        assertEquals(UpdateChannel.Stable, open().updateChannel)
+    }
+
     @Test fun onlyCompleteVerifiedContentReaches100Percent() = runBlocking {
         val asset = ReleaseAsset("fixture", 3, digest)
         val out = ByteArrayOutputStream()

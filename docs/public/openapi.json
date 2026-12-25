@@ -23,11 +23,13 @@
           "模块"
         ],
         "operationId": "latestRelease",
-        "summary": "手动检查最新正式版，不下载或执行安装程序",
-        "parameters": [],
+        "summary": "检查所选通道的最新版本，不下载或执行安装程序",
+        "parameters": [
+          { "name": "channel", "in": "query", "description": "正式版或测试版。默认正式版。", "schema": { "type": "string", "enum": ["stable", "nightly"], "default": "stable" }, "example": "nightly" }
+        ],
         "responses": {
           "200": {
-            "description": "手动检查最新正式版，不下载或执行安装程序",
+            "description": "检查所选通道的最新版本，不下载或执行安装程序",
             "content": {
               "application/json": {
                 "schema": {
@@ -74,9 +76,9 @@
                   "schema": 1,
                   "ok": true,
                   "code": "update.latest",
-                  "message": "最新正式版",
+                  "message": "最新版本",
                   "data": {
-                    "version": "v9.0.0",
+                    "version": "Module v9.0.0",
                     "version_code": 1024
                   }
                 }

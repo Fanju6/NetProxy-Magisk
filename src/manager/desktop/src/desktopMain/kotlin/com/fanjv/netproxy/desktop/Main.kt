@@ -20,7 +20,7 @@ import com.fanjv.netproxy.core.config.ReleasePackage
 import com.fanjv.netproxy.core.config.downloadRelease
 import com.fanjv.netproxy.core.module.HostAccessViewModel
 import com.fanjv.netproxy.core.module.LocalHostEnvironment
-import com.fanjv.netproxy.feature.proxy.presentation.PolicyDisplayPreferences
+import com.fanjv.netproxy.core.config.ManagerPreferences
 import com.fanjv.netproxy.feature.theme.presentation.storedTheme
 import com.fanjv.netproxy.shared.resources.Res
 import com.fanjv.netproxy.shared.resources.app_name
@@ -49,7 +49,7 @@ fun main() = application {
         val appearance = remember {
             storedTheme(preferences.get("appearance", null)) { preferences.put("appearance", it) }
         }
-        val display = remember { PolicyDisplayPreferences(preferences::getInt, preferences::putInt) }
+        val managerPreferences = remember { ManagerPreferences(preferences::getInt, preferences::putInt) }
         val scope = rememberCoroutineScope()
         val connections = remember {
             ConnectionStore(
@@ -67,7 +67,7 @@ fun main() = application {
                 models = models,
                 access = access,
                 appearance = appearance,
-                display = display,
+                preferences = managerPreferences,
                 version = version,
                 installer = remember { desktopInstaller(::exitApplication) },
                 windowChrome = { WindowsTitleBar(parent) },

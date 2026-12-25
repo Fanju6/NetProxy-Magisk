@@ -15,7 +15,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import com.fanjv.netproxy.core.config.ManagerPreferences
 import com.fanjv.netproxy.core.config.OfficialRelease
+import com.fanjv.netproxy.core.config.UpdateChannel
 import com.fanjv.netproxy.core.config.ReleaseInstaller
 import com.fanjv.netproxy.core.ui.component.*
 import com.fanjv.netproxy.core.ui.userMessage
@@ -33,19 +35,19 @@ private data class ResetRequest(val target: String, val title: String, val revis
 internal fun ModuleSettingsScreen(
     viewModel: SettingsViewModel,
     back: () -> Unit,
+    preferences: ManagerPreferences,
     installer: ReleaseInstaller?,
     connect: () -> Unit,
 ) {
     val host = LocalHostAvailability.current
     val snackbar = rememberAppSnackbarHostState()
-    val uri = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var request by remember { mutableStateOf<ResetRequest?>(null) }
     val localInstaller = installer?.takeIf { it.platform == host?.platform }
-    var release by remember(host?.build, host?.platform) { mutableStateOf<OfficialRelease?>(null) }
+    var channel by remember(preferences) { mutableStateOf(preferences.updateChannel) }
+    var offer by remember(host?.build, host?.platform, channel) { mutableStateOf<OfficialRelease?>(null) }
     var checking by remember { mutableStateOf(false) }
-    var offer by remember(host?.build, host?.platform) { mutableStateOf(false) }
     val restored = stringResource(Res.string.module_restored)
     val ready = !busy && host?.available == true
     val settings by viewModel.state.collectAsStateWithLifecycle()
@@ -87,25 +89,33 @@ internal fun ModuleSettingsScreen(
                 ArrowPreference(title = stringResource(Res.string.host_api), enabled = ready,
                     onClick = { run { api = viewModel.readApi() } })
             },
+        ), titleTopPadding = firstSectionTitleTopPadding)
+
+        groupedCardSection("updates", { stringResource(Res.string.module_updates) }, listOf(
+            CardItem("channel") {
+                AppDropdown(
+                    title = stringResource(Res.string.module_channel),
+                    items = listOf(stringResource(Res.string.module_stable), stringResource(Res.string.module_nightly)),
+                    selectedIndex = channel.ordinal, enabled = !busy,
+                    onSelectedIndexChange = {
+                        channel = UpdateChannel.entries[it]
+                        preferences.updateChannel = channel
+                    },
+                )
+            },
             CardItem("check") {
                 val current = host?.build
-                val latest = release
+                val upToDate = stringResource(Res.string.module_current)
                 ArrowPreference(
                     title = stringResource(Res.string.module_latest),
-                    summary = when {
-                        checking -> stringResource(Res.string.module_checking)
-                        latest == null -> host?.version?.takeIf { it.isNotBlank() }
-                        current == null -> latest.tag
-                        current >= latest.build -> stringResource(Res.string.module_current)
-                        else -> stringResource(Res.string.module_available, latest.tag)
-                    },
-                    enabled = ready, onClick = {
-                        run {
+                    summary = if (checking) stringResource(Res.string.module_checking) else null,
+                    enabled = ready && current != null, onClick = {
+                        if (current != null) run {
                             checking = true
                             try {
-                                val update = viewModel.latestRelease()
-                                release = update
-                                offer = localInstaller != null && current != null && update.build > current
+                                val update = viewModel.latestRelease(channel)
+                                if (update.build > current) offer = update
+                                else scope.launch { snackbar.showSnackbar(upToDate) }
                             } finally {
                                 checking = false
                             }
@@ -113,11 +123,7 @@ internal fun ModuleSettingsScreen(
                     },
                 )
             },
-            CardItem("releases") {
-                ArrowPreference(title = stringResource(Res.string.module_releases),
-                    onClick = { uri.openUri("https://github.com/NetProxy-Project/NetProxy/releases/latest") })
-            }
-        ), titleTopPadding = firstSectionTitleTopPadding)
+        ))
 
         groupedCardSection("restore", { stringResource(Res.string.module_restore) }, listOf(
             "singbox/config.json" to Res.string.singbox_main_config,
@@ -132,10 +138,9 @@ internal fun ModuleSettingsScreen(
             }
         })
     }
-    val update = release
-    if (offer && update != null && localInstaller != null) {
+    offer?.let { update ->
         ReleaseDialog(update, localInstaller) { message ->
-            offer = false
+            offer = null
             if (message != null) scope.launch { snackbar.showSnackbar(message, withDismissAction = true) }
         }
     }
@@ -163,13 +168,14 @@ internal fun ModuleSettingsScreen(
 }
 
 @Composable
-private fun ReleaseDialog(release: OfficialRelease, installer: ReleaseInstaller, dismiss: (String?) -> Unit) {
-    val android = installer.platform == "android"
+private fun ReleaseDialog(release: OfficialRelease, installer: ReleaseInstaller?, dismiss: (String?) -> Unit) {
+    val uri = LocalUriHandler.current
+    val android = installer?.platform == "android"
     var downloading by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0) }
     val saved = stringResource(Res.string.module_saved)
     val failed = stringResource(Res.string.module_update_failed)
-    if (downloading) {
+    if (downloading && installer != null) {
         LaunchedEffect(release) {
             try {
                 installer.install(release) { progress = it }
@@ -181,8 +187,12 @@ private fun ReleaseDialog(release: OfficialRelease, installer: ReleaseInstaller,
             }
         }
     }
-    AppDialog(true, title = stringResource(Res.string.module_available, release.tag),
-        summary = stringResource(if (android) Res.string.module_install_android else Res.string.module_install_desktop),
+    AppDialog(true, title = stringResource(Res.string.module_available, release.displayVersion),
+        summary = stringResource(when {
+            installer == null -> Res.string.module_open_release
+            android -> Res.string.module_install_android
+            else -> Res.string.module_install_desktop
+        }),
         onDismissRequest = { dismiss(null) }) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (downloading) {
@@ -193,10 +203,18 @@ private fun ReleaseDialog(release: OfficialRelease, installer: ReleaseInstaller,
                     onClick = { dismiss(null) })
                 AppDialogButton(
                     if (downloading) "$progress%" else stringResource(
-                        if (android) Res.string.dashboard_download else Res.string.common_update
+                        if (installer == null || android) Res.string.dashboard_download else Res.string.common_update
                     ),
                     modifier = Modifier.weight(1f), role = DialogActionRole.Primary, enabled = !downloading,
-                    onClick = { downloading = true },
+                    onClick = {
+                        if (installer != null) downloading = true
+                        else {
+                            val opened = runCatching {
+                                uri.openUri("https://github.com/NetProxy-Project/NetProxy/releases/${release.channel.page}")
+                            }
+                            dismiss(if (opened.isFailure) failed else null)
+                        }
+                    },
                 )
             }
         }

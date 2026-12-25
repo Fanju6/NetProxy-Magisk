@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
                 models = app.viewModelFactory,
                 access = access,
                 appearance = app.appearance,
-                display = app.display,
+                preferences = app.managerPreferences,
                 version = BuildConfig.VERSION_NAME,
                 installer = remember { moduleInstaller() },
                 readConnection = app::readConnection,

@@ -61,7 +61,7 @@ import com.fanjv.netproxy.feature.kernel.editor.SingBoxJsonEditScreen
 import com.fanjv.netproxy.feature.kernel.presentation.SingBoxKernelSettingsScreen
 import com.fanjv.netproxy.feature.logs.presentation.LogReportActions
 import com.fanjv.netproxy.feature.logs.presentation.LogsScreen
-import com.fanjv.netproxy.feature.proxy.presentation.PolicyDisplayPreferences
+import com.fanjv.netproxy.core.config.ManagerPreferences
 import com.fanjv.netproxy.feature.proxy.presentation.PolicyGroupEditorScreen
 import com.fanjv.netproxy.feature.proxy.presentation.PolicyScreen
 import com.fanjv.netproxy.feature.routing.presentation.RoutingRulesScreen
@@ -110,7 +110,7 @@ fun NetProxyApp(
     models: NetProxyViewModelFactory,
     access: HostAccessViewModel,
     appearance: ThemeControls,
-    display: PolicyDisplayPreferences,
+    preferences: ManagerPreferences,
     version: String,
     readConnection: suspend () -> ApiConnection,
     filePicker: @Composable (CatalogNodesViewModel) -> (String) -> Unit,
@@ -170,7 +170,7 @@ fun NetProxyApp(
                             entry<Route.Main> {
                                 CompositionLocalProvider(LocalPrimaryTitleAlpha provides titleAlpha) {
                                     ManagerPageFrame(primary = true) {
-                                        ManagerHome(models, nodes, pages, pager, display, filePicker, remote, keepActiveInBackground) { reconnect = true }
+                                        ManagerHome(models, nodes, pages, pager, preferences, filePicker, remote, keepActiveInBackground) { reconnect = true }
                                     }
                                 }
                             }
@@ -217,7 +217,7 @@ fun NetProxyApp(
                             entry<Route.ModuleSettings> {
                                 ManagerPageFrame {
                                     ManagerReadablePane {
-                                        ModuleSettingsScreen(viewModel { models.settings() }, back, installer) { reconnect = true }
+                                        ModuleSettingsScreen(viewModel { models.settings() }, back, preferences, installer) { reconnect = true }
                                     }
                                 }
                             }
@@ -285,7 +285,7 @@ private fun ManagerHome(
     nodes: CatalogNodesViewModel,
     pages: List<AppDestination>,
     pager: MainPagerState,
-    display: PolicyDisplayPreferences,
+    preferences: ManagerPreferences,
     filePicker: @Composable (CatalogNodesViewModel) -> (String) -> Unit,
     remote: Boolean,
     keepActiveInBackground: Boolean,
@@ -317,7 +317,7 @@ private fun ManagerHome(
     ManagerHomePager(pages, pager) { destination, padding, active ->
         when (destination) {
             AppDestination.Dashboard -> Dashboard(dashboard, padding, onReconnect)
-            AppDestination.Nodes -> PolicyScreen(padding, active, checkNotNull(policy), display)
+            AppDestination.Nodes -> PolicyScreen(padding, active, checkNotNull(policy), preferences)
             AppDestination.Subscriptions -> SubscriptionsScreen(
                 padding, active, nodes, viewModel { models.subscriptions() }, filePicker(nodes),
             )

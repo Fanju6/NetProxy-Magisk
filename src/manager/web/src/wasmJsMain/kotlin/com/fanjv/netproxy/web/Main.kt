@@ -24,7 +24,7 @@ import com.fanjv.netproxy.core.api.ModuleDownloadTarget
 import com.fanjv.netproxy.core.module.HostAccessViewModel
 import com.fanjv.netproxy.core.module.HostAvailability
 import com.fanjv.netproxy.core.module.HostEnvironment
-import com.fanjv.netproxy.feature.proxy.presentation.PolicyDisplayPreferences
+import com.fanjv.netproxy.core.config.ManagerPreferences
 import com.fanjv.netproxy.web.resources.Res as WebRes
 import com.fanjv.netproxy.web.resources.netproxy_ui
 import org.jetbrains.compose.resources.Font
@@ -38,7 +38,7 @@ fun main() {
     ) {
         val version = remember { clientVersion() }
         val appearance = remember { storedTheme(readPreference("appearance")) { writePreference("appearance", it) } }
-        val display = remember { PolicyDisplayPreferences(
+        val preferences = remember { ManagerPreferences(
             { key, fallback -> readPreference("node-display-$key")?.toIntOrNull() ?: fallback },
             { key, value -> writePreference("node-display-$key", value.toString()) },
         ) }
@@ -61,7 +61,7 @@ fun main() {
                     models = models,
                     access = access,
                     appearance = appearance,
-                    display = display,
+                    preferences = preferences,
                     version = version,
                     readConnection = { environment.connection },
                     filePicker = { nodes ->

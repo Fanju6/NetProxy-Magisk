@@ -1,5 +1,6 @@
 package com.fanjv.netproxy.feature.proxy.presentation
 
+import com.fanjv.netproxy.core.config.ManagerPreferences
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -88,7 +89,7 @@ fun PolicyScreen(
     bottomPadding: Dp,
     isActive: Boolean,
     viewModel: PolicyViewModel,
-    preferences: PolicyDisplayPreferences,
+    preferences: ManagerPreferences,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current

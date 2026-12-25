@@ -10,7 +10,7 @@ import com.fanjv.netproxy.core.module.LocalHostEnvironment
 import com.fanjv.netproxy.core.module.ServiceRepository
 import com.fanjv.netproxy.feature.logs.data.LogRepository
 import com.fanjv.netproxy.feature.proxy.data.PolicyDelayStore
-import com.fanjv.netproxy.feature.proxy.presentation.PolicyDisplayPreferences
+import com.fanjv.netproxy.core.config.ManagerPreferences
 import com.fanjv.netproxy.feature.theme.presentation.storedTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
@@ -29,9 +29,9 @@ internal class AppContainer(context: Context) {
         val store = preferences("settings")
         storedTheme(store.getString("appearance", null)) { store.edit { putString("appearance", it) } }
     }
-    val display by lazy {
+    val managerPreferences by lazy {
         val store = preferences("node_display")
-        PolicyDisplayPreferences(store::getInt) { key, value -> store.edit { putInt(key, value) } }
+        ManagerPreferences(store::getInt) { key, value -> store.edit { putInt(key, value) } }
     }
     val viewModelFactory by lazy {
         val store = preferences("policy_delays")

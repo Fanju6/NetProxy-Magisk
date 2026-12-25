@@ -8,9 +8,19 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
+enum class UpdateChannel(val page: String) {
+    Stable("latest"), Nightly("tag/nightly")
+}
+
 @kotlinx.serialization.Serializable
-data class OfficialRelease(val version: String, @kotlinx.serialization.SerialName("version_code") val build: Long) {
+data class OfficialRelease(
+    val version: String,
+    @kotlinx.serialization.SerialName("version_code") val build: Long,
+    @kotlinx.serialization.Transient val channel: UpdateChannel = UpdateChannel.Stable,
+) {
     val tag get() = version.removePrefix("Module ")
+    val displayVersion get() = if (channel == UpdateChannel.Nightly) "$tag (#$build)" else tag
+    val downloadTag get() = if (channel == UpdateChannel.Nightly) "nightly" else tag
 }
 
 class ReleaseInstaller(
@@ -44,7 +54,10 @@ class ConfigRepository(
         client.put(configPath(target), buildJsonObject { put("reset", true); put("revision", revision) })
     }
 
-    suspend fun latestRelease(): OfficialRelease = client.read("/updates/latest")
+    suspend fun latestRelease(channel: UpdateChannel): OfficialRelease {
+        val query = if (channel == UpdateChannel.Nightly) mapOf("channel" to "nightly") else emptyMap()
+        return client.read<OfficialRelease>("/updates/latest", query).copy(channel = channel)
+    }
 
     suspend fun check() {
         client.post("/service/check")

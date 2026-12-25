@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.fanjv.netproxy.core.config.ConfigurationWrites
 import com.fanjv.netproxy.core.ui.userMessage
 import com.fanjv.netproxy.core.config.ConfigRepository
+import com.fanjv.netproxy.core.config.UpdateChannel
 import com.fanjv.netproxy.core.api.ApiConnection
 import kotlinx.serialization.json.*
 import com.fanjv.netproxy.feature.settings.data.applyAutoStart
@@ -57,7 +58,7 @@ class SettingsViewModel(
     fun setWifiSsidMode(value: String) = edit { it.copy(mode = value) }
     fun setWifiSsids(values: List<String>) = edit { it.withSsids(values.distinct()) }
     fun setProxyOnNonWifi(value: Boolean) = edit { it.copy(proxyOnNonWifi = value) }
-    suspend fun latestRelease() = repository.latestRelease()
+    suspend fun latestRelease(channel: UpdateChannel) = repository.latestRelease(channel)
 
     suspend fun readApi() = repository.readSnapshot("netproxy/api").let { snapshot ->
         HostApi(Json.parseToJsonElement(snapshot.content).jsonObject["api"]?.jsonObject ?: JsonObject(emptyMap()), snapshot.revision)

@@ -39,13 +39,14 @@ private val client by lazy {
     OkHttpClient.Builder().followSslRedirects(false).readTimeout(30, TimeUnit.SECONDS).build()
 }
 
-// 只接受官方最新正式版。管理 API 不提供下载地址，也不决定安装包的校验值。
+// 通道由用户选定。管理 API 不提供下载地址，也不决定安装包的校验值。
 internal fun releaseAsset(metadata: String, release: OfficialRelease, target: ReleasePackage): ReleaseAsset {
     val published = json.decodeFromString<GitHubRelease>(metadata)
-    val tag = published.tag_name
-    require(!published.draft && !published.prerelease && tag.matches(Regex("""v\d+\.\d+\.\d+""")))
-    require(release.tag == tag && release.build > 0)
-    val name = "NetProxy_${tag}_${release.build}_${target.suffix}"
+    val nightly = release.channel == UpdateChannel.Nightly
+    require(!published.draft && published.prerelease == nightly && published.tag_name == release.downloadTag)
+    val pattern = if (nightly) Regex("""v\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?""") else Regex("""v\d+\.\d+\.\d+""")
+    require(release.tag.matches(pattern) && release.build > 0)
+    val name = "NetProxy_${release.tag}_${release.build}_${target.suffix}"
     return published.assets.single { it.name == name }.also {
         require(it.size in 1..512L * 1024 * 1024 && it.digest.orEmpty().matches(Regex("sha256:[0-9a-f]{64}")))
     }
@@ -90,7 +91,8 @@ suspend fun downloadRelease(
     progress: (Int) -> Unit,
     deliver: suspend (File) -> Unit,
 ) = withContext(Dispatchers.IO) {
-    val asset = fetch("https://api.github.com/repos/$repository/releases/latest") { body ->
+    val endpoint = if (release.channel == UpdateChannel.Nightly) "tags/nightly" else "latest"
+    val asset = fetch("https://api.github.com/repos/$repository/releases/$endpoint") { body ->
         require(!body.source().request(512 * 1024L))
         releaseAsset(body.string(), release, target)
     }
@@ -99,7 +101,7 @@ suspend fun downloadRelease(
     val file = File(folder, asset.name)
     var delivered = false
     try {
-        fetch("https://github.com/$repository/releases/download/${release.tag}/${asset.name}") { body ->
+        fetch("https://github.com/$repository/releases/download/${release.downloadTag}/${asset.name}") { body ->
             file.outputStream().use { output -> asset.copyVerified(body.byteStream(), output, progress) }
         }
         currentCoroutineContext().ensureActive()
