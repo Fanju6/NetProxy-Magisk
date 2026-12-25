@@ -125,7 +125,6 @@ fun PolicyScreen(
             group.copy(items = members)
         }
     }
-    val canTest = state.live && !state.operating && current?.tag !in state.manualTests
     val canManageCurrent = !state.stale && !state.operating && current?.type in policyGroupTypes
     val subscriptionSuffix = stringResource(Res.string.policy_subscription_group_suffix)
 
@@ -135,7 +134,7 @@ fun PolicyScreen(
         entries = listOf(DropdownEntry(items = listOf(
                                 DropdownItem(
                                     text = stringResource(Res.string.node_test_current_group),
-                                    enabled = canTest && current?.items?.any { it.runtimeAvailable } == true,
+                                    enabled = state.canTest(current),
                                     onClick = { current?.let { viewModel.delay(it.tag) } },
                                 ),
                                 DropdownItem(
@@ -402,6 +401,6 @@ fun PolicyGroup.displayMembers(sort: Int, live: Boolean): List<PolicyMember> = w
         val keyed = items.map { it to it.displayName.lowercase() }
         keyed.sortedWith(compareBy({ if (sort == 2) it.first.type else "" }, { it.second })).map { it.first }
     }
-    3 -> if (live) items.sortedBy { it.delay.takeIf { delay -> delay > 0 } ?: Int.MAX_VALUE } else items
+    3 -> if (live) items.sortedBy { if (it.supportsDelay && it.delay > 0) it.delay else Int.MAX_VALUE } else items
     else -> items
 }

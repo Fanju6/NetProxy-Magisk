@@ -242,6 +242,42 @@ class PolicyViewModelTest {
         assertEquals(null, latency())
     }
 
+    @Test fun blockRemainsSelectableButNeverHoldsUpDirectTest() = runTest(timeout = 5.seconds) {
+        fun groups(live: Boolean, direct: Int = 0) = snapshot(
+            live = live, delay = 1, directDelay = direct, delayTime = Instant.now().epochSecond + direct,
+        ).replace("\"type\":\"vless\"", "\"type\":\"block\"")
+        val result = CompletableDeferred<Unit>()
+        val transport = object : TestApiTransport() {
+            override suspend fun respond(request: ApiTestRequest): ModuleHttpResponse = when {
+                request.path == "/policy-groups/delay" -> apiSuccess("{}", "policy.delay_requested")
+                else -> apiSuccess(groups(request.query["source"] != "config"))
+            }
+            override suspend fun watch(topics: Set<String>, consume: suspend (ModuleEvent) -> Unit) {
+                result.await()
+                consume(ModuleEvent("groups", apiSuccess(groups(true, 24)).content))
+                awaitCancellation()
+            }
+        }
+        val vm = PolicyViewModel(PolicyRepository(NetProxyApiClient(transport, backgroundScope)), backgroundScope)
+        vm.setVisible(true)
+        val initial = vm.state.first { it.live }
+        val (selector, auto) = initial.snapshot!!.groups
+        val (direct, block) = selector.items
+        assertTrue(initial.canSelect(selector, block))
+        assertFalse(initial.canTest(auto))
+        assertTrue(initial.canTest(selector))
+        assertEquals(0, block.delay)
+        vm.delay(selector.tag)
+        val pending = vm.state.first { it.manualTests.isNotEmpty() }
+        assertEquals(setOf(direct.tag), pending.manualTests.getValue(selector.tag).previous.keys)
+        assertEquals("testing...", pending.latency(direct))
+        assertEquals(null, pending.latency(block))
+        result.complete(Unit)
+        val done = vm.state.first { it.manualTests.isEmpty() }
+        assertEquals("24", done.latency(done.snapshot!!.groups.first().items.first()))
+        assertTrue(done.timedOut.isEmpty())
+    }
+
     @Test fun manualResultMustBeFreshAndBelongToARequestedMember() {
         val previous = PolicyMember("fixture", "socks", delay = 80, delayTime = 200)
         val test = ManualPolicyTest(1234, 200, mapOf(previous.tag to previous))
@@ -399,11 +435,12 @@ class PolicyViewModelTest {
 
     @Test fun delaySortUsesOnlyLivePositiveResults() {
         val original = listOf(PolicyMember("direct", "direct"), PolicyMember("B", "vless", 350),
-            PolicyMember("C", "vless", 12), PolicyMember("D", "vless", -1))
+            PolicyMember("C", "vless", 12), PolicyMember("D", "vless", -1),
+            PolicyMember("deny", "block", 1), PolicyMember("block", "direct", 8))
         val group = PolicyGroup("Proxy", "selector", true, original)
 
         assertEquals(original, group.displayMembers(3, live = false))
-        assertEquals(listOf("C", "B", "direct", "D"), group.displayMembers(3, live = true).map { it.tag })
+        assertEquals(listOf("block", "C", "B", "direct", "D", "deny"), group.displayMembers(3, live = true).map { it.tag })
     }
 
     @Test fun sortingKeepsUnicodeNamesAndProviderOrderForEqualKeys() {

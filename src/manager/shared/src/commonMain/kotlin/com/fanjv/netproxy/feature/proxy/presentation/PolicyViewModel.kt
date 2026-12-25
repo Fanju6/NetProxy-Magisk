@@ -58,12 +58,16 @@ data class PolicyState(
     val stopped: Boolean get() = !stale && data.runtimeConfirmed && data.runtime?.live == false && data.runtime.canSelectOffline
 
     fun latency(member: PolicyMember): String? = when {
-        !live || !member.runtimeAvailable -> null
+        !live || !member.runtimeAvailable || !member.supportsDelay -> null
         manualTests.values.any { member.tag in it.previous } -> "testing..."
         member.tag in timedOut -> "timeout"
         member.delay > 0 -> member.delay.toString()
         else -> null
     }
+
+    fun canTest(group: PolicyGroup?): Boolean = live && !operating && group != null &&
+        group.tag !in manualTests && group.items.any { it.runtimeAvailable } &&
+        data.runtime?.testTargets(group.tag, firstOnly = true)?.isNotEmpty() == true
 
     fun selectedMember(group: PolicyGroup): String =
         if (stale) "" else if (stopped && group.type == "selector") group.configuredDefault else group.selected
@@ -76,14 +80,16 @@ data class PolicyState(
 }
 
 // 内核递归测试引用组，共享的出站按原生标签只跟踪一次。
-internal fun PolicySnapshot.testTargets(group: String): Map<String, PolicyMember> {
+private fun PolicySnapshot.testTargets(group: String, firstOnly: Boolean = false): Map<String, PolicyMember> {
     val groupsByTag = groups.associateBy { it.tag }
     val visited = mutableSetOf<String>()
     val targets = mutableMapOf<String, PolicyMember>()
     fun visit(tag: String) {
         if (!visited.add(tag)) return
         for (item in groupsByTag[tag]?.items.orEmpty()) {
+            if (!item.supportsDelay) continue
             if (item.tag in groupsByTag) visit(item.tag) else targets[item.tag] = item
+            if (firstOnly && targets.isNotEmpty()) return
         }
     }
     visit(group)
@@ -233,6 +239,7 @@ class PolicyViewModel(
                     for (group in snapshot.groups) {
                         val results = buildMap {
                             for (item in group.items) {
+                                if (!item.supportsDelay) continue
                                 val cached = delays.groups[group.tag]?.get(item.tag)
                                 if (item.tag in fresh) put(item.tag, fresh.getValue(item.tag))
                                 else if (cached != null && item.delay > 0 && item.tag !in newTest?.second?.previous.orEmpty()) {
@@ -342,9 +349,8 @@ class PolicyViewModel(
     private fun operate(group: String, testDelay: Boolean = false, action: suspend (Long) -> PolicySnapshot?) {
         val current = mutable.value
         val snapshot = current.snapshot ?: return
-        if (!visible || current.operating || (!current.live && (testDelay || !current.stopped)) ||
-            (testDelay && snapshot.groups.none { it.tag == group && it.items.any { member -> member.runtimeAvailable } })
-        ) return
+        if (!visible || current.operating || (!current.live && (testDelay || !current.stopped))) return
+        if (testDelay && !current.canTest(snapshot.groups.find { it.tag == group })) return
         val generation = visibilityGeneration
         val test = if (testDelay) ManualPolicyTest(
             snapshot.coreIdentity,

@@ -46,7 +46,9 @@ data class PolicyMember(
     @SerialName("url_test_time") val delayTime: Long = 0,
     @Transient val runtimeAvailable: Boolean = false,
     @SerialName("display_name") val name: String = "",
-)
+) {
+    val supportsDelay: Boolean get() = type != "block"
+}
 
 fun PolicySnapshot.withRuntime(
     runtime: PolicySnapshot?,
@@ -68,7 +70,7 @@ fun PolicySnapshot.withRuntime(
                 val active = live.items.getOrNull(index)?.takeIf { it.tag == member.tag } ?: members[member.tag]
                 if (active != null && active.tag == live.selected) selected = active.tag
                 member.copy(
-                    delay = active?.let { displayDelay(configured.tag, it) } ?: 0,
+                    delay = if (active != null && active.supportsDelay) displayDelay(configured.tag, active) else 0,
                     runtimeAvailable = active != null,
                 )
             }
