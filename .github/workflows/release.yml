@@ -164,7 +164,7 @@ jobs:
             <b>${{ github.ref_name }} 正式发布</b>
 
             <a href="${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ github.ref_name }}">查看更新日志并下载</a>
-            <a href="${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}/${{ env.MODULE_NAME }}">直接下载模块包</a>
+            <a href="${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}/${{ env.MODULE_NAME }}">直接下载 Android arm64 包</a>
             <a href="${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}/${{ env.WINDOWS_NAME }}">下载 Windows x64 安装包</a>
             <a href="${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}/${{ env.LINUX_NAME }}">下载 Linux x64 DEB</a>
             <a href="${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}/${{ env.RPM_NAME }}">下载 Linux x64 RPM</a>
