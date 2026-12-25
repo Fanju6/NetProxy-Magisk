@@ -32,10 +32,11 @@ func testDesktopHostScope(t *testing.T, target platform.OS) {
 			t.Fatal(name, err)
 		}
 	}
-	for _, name := range []string{"inbound/app", "inbound/root_policy"} {
-		if _, err := host.ResolveConfig(options, name); err == nil {
-			t.Fatal(name)
-		}
+	if _, err := host.ResolveConfig(options, "inbound/app"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := host.ResolveConfig(options, "inbound/root_policy"); err == nil {
+		t.Fatal("unexpected root_policy")
 	}
 	config := moduleconfig.DefaultModule().API
 	server, err := New(options, config)
@@ -46,12 +47,13 @@ func testDesktopHostScope(t *testing.T, target platform.OS) {
 	_, response := resourceRequest(t, server, "GET", "/api/v1/info", "")
 	var info struct {
 		Capabilities struct {
-			Backends []string `json:"inbound_backends"`
-			Fields   []string `json:"tun_fields"`
-			Redirect bool     `json:"tun_auto_redirect"`
-			Apps     bool     `json:"app_proxy"`
-			Network  bool     `json:"network_matching"`
-			Start    bool     `json:"auto_start"`
+			Backends  []string `json:"inbound_backends"`
+			Fields    []string `json:"tun_fields"`
+			Redirect  bool     `json:"tun_auto_redirect"`
+			Apps      bool     `json:"app_proxy"`
+			Processes bool     `json:"process_proxy"`
+			Network   bool     `json:"network_matching"`
+			Start     bool     `json:"auto_start"`
 		} `json:"capabilities"`
 	}
 	if err := json.Unmarshal(response.Data, &info); err != nil {
@@ -63,7 +65,7 @@ func testDesktopHostScope(t *testing.T, target platform.OS) {
 		slices.Contains(c.Fields, "auto_redirect") != c.Redirect {
 		t.Fatal("受管 TUN 字段与平台不一致", c)
 	}
-	if !slices.Contains(c.Backends, "tun") || slices.Contains(c.Backends, "ebpf") != (target == platform.Linux) || c.Apps || !c.Network || !c.Start {
+	if !slices.Contains(c.Backends, "tun") || slices.Contains(c.Backends, "ebpf") != (target == platform.Linux) || c.Apps || !c.Processes || !c.Network || !c.Start {
 		t.Fatal("桌面端能力声明与路由不一致", c)
 	}
 	for _, test := range []struct {
@@ -73,6 +75,7 @@ func testDesktopHostScope(t *testing.T, target platform.OS) {
 		{"/api/v1/info", "", http.StatusOK},
 		{"/api/v1/info", "https://example.test", http.StatusOK},
 		{"/api/v1/app-policy", "", http.StatusNotFound},
+		{"/api/v1/desktop/apps", "", http.StatusOK},
 	} {
 		r := httptest.NewRequest("GET", "http://"+config.Listen+test.path, nil)
 		r.Header.Set("Authorization", "Bearer "+config.Secret)

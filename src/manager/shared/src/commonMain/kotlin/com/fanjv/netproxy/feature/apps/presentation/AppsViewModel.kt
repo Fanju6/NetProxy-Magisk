@@ -27,13 +27,14 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** 管理 Android 应用清单与模块分应用策略。 */
+/** 系统应用清单与分应用策略。 */
 class AppsViewModel(
     private val repository: AppPolicyRepository,
     private val packageCatalog: AppPackageRepository,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val modelDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val writes: ConfigurationWrites = ConfigurationWrites(scope),
+    val desktop: Boolean = false,
 ) : ViewModel(scope) {
     private val _state = MutableStateFlow(AppsUiState())
     val state: StateFlow<AppsUiState> = _state.asStateFlow()
@@ -62,11 +63,11 @@ class AppsViewModel(
         loadJob = viewModelScope.launch {
             try {
                 if (force) packageCatalog.invalidatePackageListingCaches()
-                val snapshot = coroutineScope {
+                val master = coroutineScope {
                     val config = async {
                         policyMutationMutex.withLock {
                             if (draftConfig != null || _state.value.isSavingPolicy) return@withLock draftConfig ?: confirmedConfig
-                            val result = repository.config()
+                            val result = repository.config(desktop)
                             currentCoroutineContext().ensureActive()
                             if (revision == loadRevision && draftConfig == null && !_state.value.isSavingPolicy) {
                                 confirmedConfig = result
@@ -75,15 +76,21 @@ class AppsViewModel(
                             result
                         }
                     }
-                    val snapshot = async { packageCatalog.snapshot() }
-                    config.await()
-                    snapshot.await()
-                }
-                val master = withContext(Dispatchers.Default) {
-                    snapshot.users.flatMap { user ->
-                        user.apps.map { app ->
-                            currentCoroutineContext().ensureActive()
-                            AppInfoModel(app.packageName, app.label, user.id.toString(), app.system, app.iconKey)
+                    if (desktop) {
+                        val names = packageCatalog.processes()
+                        val policy = config.await()
+                        val all = (policy.proxyApps + policy.bypassApps + names).distinct()
+                        all.map { AppInfoModel(it, it, userId = "") }
+                    } else {
+                        val snapshot = packageCatalog.snapshot()
+                        config.await()
+                        withContext(Dispatchers.Default) {
+                            snapshot.users.flatMap { user ->
+                                user.apps.map { app ->
+                                    currentCoroutineContext().ensureActive()
+                                    AppInfoModel(app.packageName, app.label, user.id.toString(), app.system, app.iconKey)
+                                }
+                            }
                         }
                     }
                 }

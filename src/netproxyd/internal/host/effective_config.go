@@ -9,10 +9,11 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/inbound"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
 )
 
-func writeEffectiveConfig(ctx context.Context, defaults, singBoxDir, destination string, inbounds []jsontext.Value, providers []jsontext.Value) error {
+func writeEffectiveConfig(ctx context.Context, defaults, singBoxDir, destination string, runtime inbound.Runtime, providers []jsontext.Value) error {
 	content, err := os.ReadFile(paths.SingBoxConfig(singBoxDir))
 	if err != nil {
 		return err
@@ -27,8 +28,13 @@ func writeEffectiveConfig(ctx context.Context, defaults, singBoxDir, destination
 	if err := validateConfiguredCatalogProviders(document, providers); err != nil {
 		return err
 	}
+	if runtime.ProcessPolicy != nil {
+		if err := applyProcessPolicy(document, *runtime.ProcessPolicy); err != nil {
+			return err
+		}
+	}
 	for key, entries := range map[string][]jsontext.Value{
-		"inbounds": inbounds, "providers": providers,
+		"inbounds": runtime.Inbounds, "providers": providers,
 	} {
 		if err := appendConfigEntries(document, key, entries); err != nil {
 			return err
@@ -76,6 +82,66 @@ func resolveBundledRules(document map[string]jsontext.Value, defaults string) er
 		return nil
 	}
 	route["rule_set"], err = json.Marshal(rules, json.Deterministic(true))
+	if err != nil {
+		return err
+	}
+	document["route"], err = json.Marshal(route, json.Deterministic(true))
+	return err
+}
+
+// 仅改运行时副本：名单外的流量直连，保留受管 DNS 与用户自建入站的路由。
+func applyProcessPolicy(document map[string]jsontext.Value, policy inbound.AppPolicy) error {
+	whitelist := policy.Mode == "whitelist"
+	names := policy.BypassApps
+	if whitelist {
+		names = policy.ProxyApps
+	} else if len(names) == 0 {
+		return nil
+	}
+	var outbounds []struct {
+		Type string `json:"type"`
+		Tag  string `json:"tag"`
+	}
+	if err := json.Unmarshal(document["outbounds"], &outbounds); err != nil {
+		return err
+	}
+	var direct string
+	for _, outbound := range outbounds {
+		if outbound.Type == "direct" && outbound.Tag != "" {
+			direct = outbound.Tag
+			if direct == "direct" {
+				break
+			}
+		}
+	}
+	if direct == "" {
+		return fmt.Errorf("桌面应用代理需要一个有标签的 direct 出站")
+	}
+	conditions := []map[string]any{{"inbound": inbound.Tag}, {"port": 53, "invert": true}}
+	if len(names) != 0 {
+		conditions = append(conditions, map[string]any{"process_name": names, "invert": whitelist})
+	}
+	rule, err := json.Marshal(map[string]any{"type": "logical", "mode": "and", "rules": conditions,
+		"action": "route", "outbound": direct}, json.Deterministic(true))
+	if err != nil {
+		return err
+	}
+	route := make(map[string]jsontext.Value)
+	if raw, ok := document["route"]; ok {
+		if err = json.Unmarshal(raw, &route); err != nil {
+			return err
+		}
+	}
+	if route == nil {
+		return fmt.Errorf("route 必须是 JSON 对象")
+	}
+	var rules []jsontext.Value
+	if raw, ok := route["rules"]; ok {
+		if err = json.Unmarshal(raw, &rules); err != nil {
+			return err
+		}
+	}
+	route["rules"], err = json.Marshal(append([]jsontext.Value{rule}, rules...))
 	if err != nil {
 		return err
 	}

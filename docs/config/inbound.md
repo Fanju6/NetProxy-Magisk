@@ -25,7 +25,9 @@
 }
 ```
 
-`app` 支持独立分区编辑，候选内容使用 `{"app": {...}}` 包装。名单是 JSON 字符串数组，每项必须为 `<用户ID>:<包名>`。黑名单中的 `bypass_apps` 绕过代理；白名单只代理 `proxy_apps`，不自动加入 UID 0。服务运行时，有效策略变化自动应用；服务停止时只保存。
+`app` 支持独立分区编辑，候选内容使用 `{"app": {...}}` 包装。名单是 JSON 字符串数组。Windows 和 Linux 使用可执行文件名，例如 `browser.exe`；两种模式都只改变运行时直连规则，详见[桌面分应用策略](/guide/transparent-proxy#分应用代理)。
+
+Android 每项必须为 `<用户ID>:<包名>`。黑名单中的 `bypass_apps` 绕过代理；白名单只代理 `proxy_apps`，不自动加入 UID 0。服务运行时，有效策略变化自动应用；服务停止时只保存。
 
 模块通过 Android package service 按用户查询 UID，不持久化 UID 缓存。开启共用策略时，白名单合并到原生 `include_uid`，黑名单合并到 `exclude_uid`，排除规则优先。白名单为空或应用全部不存在，且没有原生 include UID/range 时，本机 UID 流量全部绕过；独立 Root 策略仍可接管 UID 0。关闭共用策略时原生筛选保持不变；原生 package/user 筛选不能与共用策略混用。仅启用 eBPF 共享网络时不查询应用 UID；本机应用名单不筛选热点客户端。
 
@@ -51,7 +53,7 @@ DNS 遵循所选入站的原生设置：eBPF `respect_policy` 遵循 UID 策略�
 
 | 目标 | 内容 | 权限 |
 |---|---|---|
-| `inbound` | 完整五字段包装 | 可编辑 |
+| `inbound` | 完整平台入站配置 | 可编辑 |
 | `inbound/backend` | `{"backend":"tun"}` 或 `{"backend":"ebpf"}` | 可编辑 |
 | `inbound/root_policy` | `{"root_policy":"default"}`、`include` 或 `exclude` | 可编辑 |
 | `inbound/app` | `{"app":{...}}` | 可编辑 |
@@ -61,7 +63,7 @@ DNS 遵循所选入站的原生设置：eBPF `respect_policy` 遵循 UID 策略�
 
 入站分区必需，不能用 `{}` 删除。分区保存只替换自己拥有的字段，保留其他分区和数组顺序。整份保存校验两套参数；启动只校验当前选中分区，不探测未选后端。整份 JSON 损坏会失败，不会回退默认值。
 
-`config list` 将以上六个可编辑目标归为 `category: "inbound"`；只读生成物仍属 `runtime`。运行时准备结果 `Prepare` 返回 `config` 路径和选中的 `backend`。
+`GET /api/v1/configs` 按平台列出可编辑目标，归为 `category: "inbound"`；只读生成物仍属 `runtime`。运行时准备结果 `Prepare` 返回 `config` 路径和选中的 `backend`。
 
 切换候选只需 `{"backend":"tun"}`，参数由保存的 `tun` 对象提供。同分区旧版本返回 `config.conflict`，需要重新读取；修改其他分区不会直接造成冲突。没有 `config ebpf` 配置目标或独立入站命令组。
 

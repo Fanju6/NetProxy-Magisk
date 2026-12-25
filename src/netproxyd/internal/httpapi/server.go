@@ -56,6 +56,7 @@ type Server struct {
 	lifetime    context.Context
 	stopEvents  context.CancelFunc
 	platform    platformQuerier
+	processes   func(context.Context) ([]string, error)
 	appSlots    chan struct{}
 }
 
@@ -78,7 +79,7 @@ func newServer(options host.Options, config moduleconfig.APIConfig, onRoute func
 	if _, err := rand.Read(identity[:]); err != nil {
 		return nil, err
 	}
-	s := &Server{onRoute: onRoute, options: options, config: config, mux: http.NewServeMux(),
+	s := &Server{processes: desktopApps, onRoute: onRoute, options: options, config: config, mux: http.NewServeMux(),
 		instance: hex.EncodeToString(identity[:]), expensive: make(chan struct{}, 4), writeSlots: make(chan struct{}, 8),
 		platform: androidplatform.Client{DEX: paths.New(options.InstallRoot).AndroidPlatformDEX()}, appSlots: make(chan struct{}, 1)}
 	s.lifetime, s.stopEvents = context.WithCancel(context.Background())
@@ -441,7 +442,7 @@ func (s *Server) info(ctx context.Context, r *http.Request) (contract.Result, er
 	metrics.Read(memory)
 	android := s.options.Platform == platform.Android
 	backends := []string{"tun"}
-	capabilities := map[string]any{"app_proxy": android, "network_matching": true, "auto_start": true,
+	capabilities := map[string]any{"app_proxy": android, "process_proxy": s.options.Platform.Desktop(), "network_matching": true, "auto_start": true,
 		"tun_auto_redirect": s.options.Platform.AutoRedirect()}
 	if android || s.options.Platform == platform.Linux {
 		backends = []string{"ebpf", "tun"}

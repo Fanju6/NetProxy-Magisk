@@ -96,6 +96,25 @@ class AppsViewModelTest {
         !state.value.requiresPolicyReload && !state.value.hasPendingPolicy
     }
 
+    @Test fun desktopListsRunningAndSavedExecutablesWithoutAndroidPrefixes() = runTest {
+        val transport = Transport()
+        transport.config = transport.config.copy(proxyApps = listOf("closed.exe"))
+        val packages = AppPackageRepository(NetProxyApiClient(TestApiTransport { request ->
+            assertEquals("/desktop/apps", request.path)
+            apiSuccess("""["browser.exe","browser.exe"]""")
+        }))
+        val vm = AppsViewModel(AppPolicyRepository(ConfigRepository(NetProxyApiClient(transport))),
+            packages, backgroundScope, Dispatchers.Unconfined, desktop = true)
+        vm.load()
+        val state = withContext(Dispatchers.Default) { vm.loaded() }
+        assertEquals(setOf("closed.exe", "browser.exe"), state.allApps.map { it.id }.toSet())
+        assertEquals(setOf("browser.exe"), state.clipboardSelection("browser.exe"))
+        vm.toggle("browser.exe")
+        assertTrue(withContext(Dispatchers.Default) { vm.flushPolicy() })
+        assertEquals(setOf("browser.exe", "closed.exe"), transport.config.proxyApps.toSet())
+        assertEquals(1, transport.writes)
+    }
+
     @Test fun oneSnapshotLoadsAllUsersInParallelWithPolicy() = runBlocking {
         val transport = Transport()
         val policyEntered = CompletableDeferred<Unit>()

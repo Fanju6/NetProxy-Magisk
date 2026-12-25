@@ -158,7 +158,7 @@ fun AppsScreen(
     val listState = rememberLazyListState()
     val searchListState = rememberLazyListState()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    for (currentList in listOf(listState, searchListState)) {
+    if (!viewModel.desktop) for (currentList in listOf(listState, searchListState)) {
         LaunchedEffect(currentList, apps.masterAppList, lifecycle) {
             snapshotFlow {
                 val active = (currentList === listState) != searching
@@ -228,22 +228,22 @@ fun AppsScreen(
                 onClick = { viewModel.setProxySettings(false) }),
         )),
         DropdownEntry(items = listOf(
-            DropdownItem(text = stringResource(Res.string.settings), children = listOf(
+            DropdownItem(text = stringResource(Res.string.settings), children = listOfNotNull(
                 DropdownItem(text = stringResource(Res.string.app_proxy_mode_blacklist), enabled = ready, selected = ready && apps.appProxyMode == "blacklist",
                     onClick = { viewModel.setProxySettings(apps.appProxyEnabled, "blacklist") }),
                 DropdownItem(text = stringResource(Res.string.app_proxy_mode_whitelist), enabled = ready, selected = ready && apps.appProxyMode == "whitelist",
                     onClick = { viewModel.setProxySettings(apps.appProxyEnabled, "whitelist") }),
-                DropdownItem(text = stringResource(Res.string.show_system_apps), selected = apps.showSystemApps,
+                if (viewModel.desktop) null else DropdownItem(text = stringResource(Res.string.show_system_apps), selected = apps.showSystemApps,
                     onClick = { viewModel.setShowSystemApps(!apps.showSystemApps) }),
                 DropdownItem(text = stringResource(Res.string.app_selected_first), selected = apps.appSelectedFirst,
                     onClick = { viewModel.setSelectedFirst(!apps.appSelectedFirst) }),
                 DropdownItem(text = stringResource(Res.string.app_reverse_sort), selected = apps.appReverseSort,
                     onClick = { viewModel.setReverseSort(!apps.appReverseSort) }),
-                DropdownItem(text = stringResource(Res.string.app_show_package_name), selected = apps.appShowPackageName,
+                if (viewModel.desktop) null else DropdownItem(text = stringResource(Res.string.app_show_package_name), selected = apps.appShowPackageName,
                     onClick = { viewModel.setShowPackageName(!apps.appShowPackageName) }),
             )),
-            DropdownItem(text = stringResource(Res.string.apps_actions), children = listOf(
-                DropdownItem(text = stringResource(Res.string.apps_smart), onClick = {
+            DropdownItem(text = stringResource(Res.string.apps_actions), children = listOfNotNull(
+                if (viewModel.desktop) null else DropdownItem(text = stringResource(Res.string.apps_smart), onClick = {
                     when {
                         !ready || !apps.hasLoadedApps || apps.isFilteringApps -> notify(Res.string.apps_not_ready)
                         apps.allApps.isEmpty() -> notify(Res.string.no_apps_found)
@@ -411,7 +411,7 @@ private fun AppItem(
             enabled = enabled,
             onClick = onClick.takeIf { enabled },
             startAction = {
-                Box(
+                if (app.userId.isNotEmpty()) Box(
                     modifier = Modifier
                         .requiredWidth(56.dp)
                         .padding(start = 12.dp)
@@ -424,7 +424,7 @@ private fun AppItem(
                 }
             },
             endActions = {
-                if (app.userId != "0") {
+                if (app.userId.isNotEmpty() && app.userId != "0") {
                     StatusTag(
                         label = stringResource(
                             Res.string.app_users_label,
@@ -452,7 +452,7 @@ private fun AppItem(
                 maxLines = 1,
                 softWrap = false
             )
-            if (showPackageName) {
+            if (showPackageName && app.userId.isNotEmpty()) {
                 Text(
                     text = app.packageName,
                     modifier = Modifier.basicMarquee(),

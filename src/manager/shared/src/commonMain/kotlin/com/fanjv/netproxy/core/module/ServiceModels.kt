@@ -15,6 +15,7 @@ enum class ApiConnectionState { READY, UNAVAILABLE, UNAUTHORIZED }
 data class HostCapabilities(
     @SerialName("inbound_backends") val inboundBackends: List<String> = emptyList(),
     @SerialName("app_proxy") val appProxy: Boolean = false,
+    @SerialName("process_proxy") val processProxy: Boolean = false,
     @SerialName("network_matching") val networkMatching: Boolean = false,
     @SerialName("auto_start") val autoStart: Boolean = false,
     @SerialName("tun_fields") val tunFields: Set<String>? = null,

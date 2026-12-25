@@ -48,7 +48,7 @@ NetProxy 是基于 sing-box 的跨平台透明代理工具，支持 Android、Wi
 - **透明代理**：Android、Linux 支持 TUN 和 eBPF，Windows 使用 TUN。Android eBPF 也支持热点和 USB 共享网络。
 - **节点与订阅**：导入节点链接、文本、Clash YAML 或 sing-box JSON，管理订阅筛选、请求头和自动更新。
 - **策略组与测速**：切换节点、测试延迟，使用自动选择或自定义策略组。
-- **分应用代理**：Android 支持黑名单、白名单和多用户应用。
+- **分应用代理**：Android 按用户和应用接管；Windows、Linux 按可执行文件名设置黑白名单。
 - **配置与诊断**：编辑 sing-box 配置和代理规则，查看日志并导出诊断信息。
 
 ## 安装与开始使用

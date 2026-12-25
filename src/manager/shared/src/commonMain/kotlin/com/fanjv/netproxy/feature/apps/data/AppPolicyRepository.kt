@@ -12,9 +12,11 @@ class AppPolicyRepository(
 ) {
     private val json = Json { encodeDefaults = true }
 
-    suspend fun config(): AppProxyConfig {
+    suspend fun config(desktop: Boolean = false): AppProxyConfig {
         val snapshot = configs.readSnapshot("inbound/app")
-        val app = json.parseToJsonElement(snapshot.content).jsonObject.getValue("app").jsonObject
+        val document = json.parseToJsonElement(snapshot.content).jsonObject
+        if (desktop && document.isEmpty()) return AppProxyConfig(revision = snapshot.revision)
+        val app = document.getValue("app").jsonObject
         require(app.keys == setOf("enabled", "mode", "proxy_apps", "bypass_apps")) { "模块返回的应用策略字段不完整" }
         return json.decodeFromJsonElement(AppProxyConfig.serializer(), app)
             .copy(revision = snapshot.revision)

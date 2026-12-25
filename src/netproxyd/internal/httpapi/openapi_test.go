@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/contract"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/platform"
 )
 
 func TestPublicContract(t *testing.T) {
@@ -28,15 +29,24 @@ func TestPublicContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := resourceFixture(t)
-	_, err = newServer(f.options, f.config, func(pattern string) {
-		method, path, found := strings.Cut(pattern, " /api/v1")
-		if !found || spec.Paths[path][strings.ToLower(method)] == nil {
-			t.Errorf("missing operation %s", pattern)
+	registered := make(map[string]bool)
+	for _, target := range []platform.OS{platform.Android, platform.Windows, platform.Linux} {
+		f.options.Platform = target
+		s, err := newServer(f.options, f.config, func(pattern string) {
+			if registered[pattern] {
+				return
+			}
+			registered[pattern] = true
+			method, path, found := strings.Cut(pattern, " /api/v1")
+			if !found || spec.Paths[path][strings.ToLower(method)] == nil {
+				t.Errorf("missing operation %s", pattern)
+			}
+			delete(spec.Paths[path], strings.ToLower(method))
+		})
+		if err != nil {
+			t.Fatal(err)
 		}
-		delete(spec.Paths[path], strings.ToLower(method))
-	})
-	if err != nil {
-		t.Fatal(err)
+		s.stopEvents()
 	}
 	for path, methods := range spec.Paths {
 		for method := range methods {
@@ -138,6 +148,22 @@ func recordExchange(t *testing.T, pattern string, query map[string][]string, sta
 	}
 	if err := json.MarshalWrite(file, sample); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestPublicDesktopApps(t *testing.T) {
+	f := resourceFixture(t)
+	options := f.options
+	options.Platform = platform.Windows
+	s, err := New(options, f.config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.stopEvents()
+	s.processes = func(context.Context) ([]string, error) { return []string{"browser.exe"}, nil }
+	_, response := resourceRequest(t, s, "GET", "/api/v1/desktop/apps", "")
+	if string(response.Data) != `["browser.exe"]` {
+		t.Fatal(string(response.Data))
 	}
 }
 

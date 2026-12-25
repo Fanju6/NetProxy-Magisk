@@ -10,7 +10,7 @@ data class AppInfoModel(
     val isSystem: Boolean = false,
     val iconKey: String = "",
 ) {
-    val id: String get() = "$userId:$packageName"
+    val id: String get() = if (userId.isEmpty()) packageName else "$userId:$packageName"
 }
 
 @Immutable
@@ -59,7 +59,7 @@ fun AppsUiState.smartSelection(domestic: Map<String, Boolean>): SmartSelection {
 
 fun AppsUiState.clipboardSelection(text: String): Set<String> {
     val installed = masterAppList.mapTo(hashSetOf()) { it.id }
-    return text.lineSequence().map { it.trim() }.map { if (':' in it) it else "0:$it" }
+    return text.lineSequence().map { it.trim() }.map { if (it in installed || ':' in it) it else "0:$it" }
         .filterTo(linkedSetOf()) { it in installed }
 }
 

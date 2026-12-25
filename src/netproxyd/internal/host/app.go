@@ -149,7 +149,7 @@ func prepareRuntime(ctx context.Context, options Options, offline bool) (Prepare
 		return PrepareResult{}, err
 	}
 	configPath := paths.RuntimeConfig(options.RuntimeDir)
-	if err := writeEffectiveConfig(ctx, paths.New(options.InstallRoot).Defaults(), options.SingBoxDir, configPath, built.Runtime.Inbounds, runtime.Providers); err != nil {
+	if err := writeEffectiveConfig(ctx, paths.New(options.InstallRoot).Defaults(), options.SingBoxDir, configPath, built.Runtime, runtime.Providers); err != nil {
 		return PrepareResult{}, err
 	}
 	for _, ref := range built.MissingPackages {

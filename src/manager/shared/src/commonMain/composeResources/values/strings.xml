@@ -742,4 +742,6 @@
     <string name="host_api">Server API</string>
     <string name="host_listen">Listen address and port</string>
     <string name="host_api_hint">Use 127.0.0.1, [::1] or 0.0.0.0 with a port. 0.0.0.0 exposes HTTP to the LAN. Use a strong key and reconnect after saving.</string>
+    <string name="desktop_apps_hint">Match by executable name. Apps that bypass the proxy use a direct connection.</string>
+    <string name="linux_apps_hint">Match by executable name. Linux may not identify processes owned by other users.</string>
 </resources>

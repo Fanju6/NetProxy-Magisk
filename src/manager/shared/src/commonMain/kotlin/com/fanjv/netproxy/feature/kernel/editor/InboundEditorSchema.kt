@@ -69,7 +69,7 @@ fun editorSchema(root: JsonObject, documentId: String, capabilities: HostCapabil
                     put("type", "array")
                     put("items", buildJsonObject {
                         put("type", "string")
-                        put("pattern", "^[0-9]+:[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*$")
+                        if (capabilities?.processProxy != true) put("pattern", "^[0-9]+:[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*$")
                     })
                 })
             })
@@ -85,11 +85,12 @@ fun editorSchema(root: JsonObject, documentId: String, capabilities: HostCapabil
         capabilities?.appProxy == false -> listOf("backend", "ebpf", "tun")
         else -> properties.keys.toList()
     }
-    require(fields.all { it in properties })
+    val editable = if (capabilities?.processProxy == true && documentId == "inbound") fields + "app" else fields
+    require(editable.all { it in properties })
     return buildJsonObject {
         put("\$defs", definitions)
         put("type", "object")
-        put("properties", JsonObject(properties.filterKeys { it in fields }))
+        put("properties", JsonObject(properties.filterKeys { it in editable }))
         put("required", JsonArray(fields.map(::JsonPrimitive)))
         put("additionalProperties", false)
     }

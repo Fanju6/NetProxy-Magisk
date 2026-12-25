@@ -131,7 +131,7 @@
                     "instance_id": "example",
                     "pid": 1234,
                     "platform": "android",
-                    "capabilities": { "inbound_backends": ["ebpf", "tun"], "app_proxy": true, "network_matching": true, "auto_start": true, "tun_auto_redirect": true },
+                    "capabilities": { "inbound_backends": ["ebpf", "tun"], "app_proxy": true, "process_proxy": false, "network_matching": true, "auto_start": true, "tun_auto_redirect": true },
                     "memory": {
                       "heap_alloc_bytes": 0,
                       "heap_inuse_bytes": 0,
@@ -2304,6 +2304,50 @@
         }
       }
     },
+    "/desktop/apps": {
+      "get": {
+        "tags": [
+          "平台"
+        ],
+        "operationId": "listDesktopApps",
+        "summary": "列出桌面应用进程名",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "列出桌面应用进程名",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "desktop.apps" },
+                    "message": { "type": "string" },
+                    "data": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "desktop.apps",
+                  "message": "列出桌面应用进程名",
+                  "data": ["browser.exe"]
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/app-policy": {
       "get": {
         "tags": [
@@ -3551,10 +3595,11 @@
           "capabilities": {
             "type": "object",
             "description": "客户端按当前宿主实际支持的能力展示功能，不根据操作系统名称推断。",
-            "required": ["inbound_backends", "app_proxy", "network_matching", "auto_start", "tun_auto_redirect"],
+            "required": ["inbound_backends", "app_proxy", "process_proxy", "network_matching", "auto_start", "tun_auto_redirect"],
             "properties": {
               "inbound_backends": { "type": "array", "items": { "type": "string", "enum": ["ebpf", "tun"] }, "minItems": 1, "uniqueItems": true },
               "app_proxy": { "type": "boolean" },
+              "process_proxy": { "type": "boolean" },
               "network_matching": { "type": "boolean" },
               "auto_start": { "type": "boolean" },
               "tun_auto_redirect": { "type": "boolean" },

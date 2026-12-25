@@ -1,5 +1,6 @@
 {
   "backend": "tun",
+  "app": { "enabled": false, "mode": "blacklist", "proxy_apps": [], "bypass_apps": [] },
   "tun": {
     "type": "tun",
     "tag": "netproxy-in",

@@ -5,6 +5,7 @@ import (
 	json "encoding/json/v2"
 	"os"
 	"slices"
+	"strings"
 
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/platform"
 )
@@ -26,6 +27,7 @@ func ParseFor(content []byte, target platform.OS) (Config, error) {
 		return Parse(content)
 	}
 	var document struct {
+		App     jsontext.Value `json:"app"`
 		EBPF    jsontext.Value `json:"ebpf"`
 		Backend string         `json:"backend"`
 		TUN     jsontext.Value `json:"tun"`
@@ -37,6 +39,22 @@ func ParseFor(content []byte, target platform.OS) (Config, error) {
 		return Config{}, validationError("inbound.config_invalid", "ebpf", "Windows 不支持 eBPF")
 	}
 	config := Config{Backend: document.Backend, TUN: document.TUN, EBPF: document.EBPF, target: target}
+	if document.App != nil {
+		if err := json.Unmarshal(document.App, &config.App, json.RejectUnknownMembers(true)); err != nil {
+			return Config{}, validationError("inbound.config_invalid", "app", err.Error())
+		}
+		app := config.App
+		if (app.Mode != "blacklist" && app.Mode != "whitelist") || app.ProxyApps == nil || app.BypassApps == nil {
+			return Config{}, validationError("inbound.app_mode_invalid", "app", "请指定名单模式与应用列表")
+		}
+		for _, names := range [][]string{app.ProxyApps, app.BypassApps} {
+			for _, name := range names {
+				if strings.TrimSpace(name) == "" || strings.ContainsAny(name, "/\\\x00\r\n") {
+					return Config{}, validationError("inbound.config_invalid", "app", "请使用可执行文件名，不要填写路径")
+				}
+			}
+		}
+	}
 	if config.EBPF != nil || config.Backend == "ebpf" {
 		if err := config.validateSection("ebpf"); err != nil {
 			return Config{}, err

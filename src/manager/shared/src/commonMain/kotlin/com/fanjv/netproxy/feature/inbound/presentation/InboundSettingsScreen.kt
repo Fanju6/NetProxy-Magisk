@@ -169,12 +169,10 @@ fun InboundSettingsScreen(
                     }
                 ))
                 if (state.snapshot != null) {
-                    if (tunOnly) groupedCardSection("general", { stringResource(Res.string.inbound_general) }, listOf(
-                        CardItem("backend") { BasicComponent(title = stringResource(Res.string.inbound_backend), summary = "TUN") },
-                    ), titleTopPadding = firstSectionTitleTopPadding)
-                    else groupedCardSection("general", { stringResource(Res.string.inbound_general) }, (listOfNotNull(
+                    groupedCardSection("general", { stringResource(Res.string.inbound_general) }, (listOfNotNull(
                         CardItem("backend") {
-                            OverlayDropdownPreference(
+                            if (tunOnly) BasicComponent(title = stringResource(Res.string.inbound_backend), summary = "TUN")
+                            else OverlayDropdownPreference(
                                 title = stringResource(Res.string.inbound_backend),
                                 items = listOf("eBPF", "TUN"),
                                 selectedIndex = if (state.backend == "tun") 1 else 0,
@@ -193,9 +191,14 @@ fun InboundSettingsScreen(
                                 onSelectedIndexChange = { viewModel.setRootPolicy(policies[it]) }
                             )
                         },
-                        if (capabilities?.appProxy != true) null else CardItem("apps") {
+                        if (capabilities?.appProxy != true && capabilities?.processProxy != true) null else CardItem("apps") {
                             ArrowPreference(
                                 title = stringResource(Res.string.proxy_apps),
+                                summary = when {
+                                    LocalHostAvailability.current?.platform == "linux" -> stringResource(Res.string.linux_apps_hint)
+                                    capabilities.processProxy -> stringResource(Res.string.desktop_apps_hint)
+                                    else -> null
+                                },
                                 enabled = enabled,
                                 onClick = { if (state.editable) commitAction { navigator.push(Route.Apps) } }
                             )

@@ -228,7 +228,9 @@ fun NetProxyApp(
                             }
                             entry<Route.Apps> {
                                 HostPage(Res.string.proxy_apps, Res.string.apps_read_failed, back) {
-                                    AppsScreen(onBack = back, viewModel = viewModel { models.apps() })
+                                    AppsScreen(onBack = back, viewModel = viewModel(key = "apps-$capabilities") {
+                                        models.apps(capabilities?.processProxy == true)
+                                    })
                                 }
                             }
                             entry<Route.RoutingRules> {

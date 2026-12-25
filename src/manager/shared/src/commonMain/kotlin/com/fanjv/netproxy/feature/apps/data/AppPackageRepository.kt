@@ -31,6 +31,8 @@ class AppPackageRepository(private val client: NetProxyApiClient) {
     }
     private var generation = Generation()
 
+    suspend fun processes(): List<String> = client.read("/desktop/apps")
+
     suspend fun classify(): Map<String, Boolean> {
         val result = client.read<AndroidAppsSnapshot>("/android/apps", mapOf("smart" to "true"))
         return buildMap {
