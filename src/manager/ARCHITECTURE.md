@@ -7,7 +7,8 @@
 ## 设计目标
 
 - 共享层负责业务交互、导航与状态呈现。各平台入口只组合依赖及适配系统能力。
-- 更新通道保存在本地，`/updates/latest` 默认查询正式版，`?channel=nightly` 查询测试版。只提示更高构建号的版本，切换通道不触发安装。仅原生客户端可在用户确认后下载本机安装包，独立从官方 GitHub Release 核对通道、版本、构建号、平台、大小和 SHA-256（测试版固定标签 `nightly`，文件名用实际版本），不使用宿主返回的 URL 或管理 API 凭据。桌面交给系统安装器，Android 导出模块 ZIP，不增加远程安装 API。
+- 更新通道保存在本地，`/updates/latest` 默认查询正式版，`?channel=nightly` 查询测试版。只提示更高构建号的版本，切换通道不触发安装。仅原生客户端可在用户确认后下载本机安装包，独立从官方 GitHub Release 核对通道、版本、构建号、平台、大小和 SHA-256（测试版固定标签 `nightly`，文件名用实际版本），不使用宿主返回的 URL 或管理 API 凭据。桌面交给系统安装器，不增加远程安装 API。
+- Android 10 起，先通过 MediaStore 将已校验的模块 ZIP 发布到下载目录，再在前台交给 KernelSU、APatch（`ACTION_VIEW`）或 Magisk（`com.topjohnwu.magisk.intent.FLASH`）。只向指定接收方临时授予该文件的读取权限，多目标用系统选择器。跳转不代表安装成功，取消或无法跳转时仍可手动安装。
 - 节点、订阅、服务与配置的事实源位于 NetProxy 模块。
 - 页面不直接读写 `/data/adb`，也不通过 PID 猜测服务状态。
 - 所有模块业务通过 HTTP API，管理器不申请 Root、不执行 Shell。

@@ -740,8 +740,8 @@
     <string name="module_available">Nova versão: %1$s</string>
     <string name="module_checking">Verificando atualizações…</string>
     <string name="module_install_desktop">Após a verificação, o gerenciador será fechado e o instalador será aberto. A atualização interrompe o proxy por um instante e mantém as configurações.</string>
-    <string name="module_install_android">Salve o módulo em Downloads. Instale o ZIP pelo Magisk, KernelSU ou APatch.</string>
-    <string name="module_saved">Módulo salvo em Downloads. Instale pelo gerenciador de módulos.</string>
+    <string name="module_install_android">Após baixar e verificar o ZIP, tentaremos abrir o gerenciador root para você confirmar a instalação.</string>
+    <string name="module_saved">ZIP salvo em Downloads. Se o gerenciador root não abrir, instale o módulo manualmente.</string>
     <string name="module_update_failed">Falha ao baixar, verificar ou abrir o pacote. Tente novamente ou use a página de versões.</string>
     <string name="module_current">Nenhuma atualização disponível neste canal</string>
     <string name="module_restore">Restaurar padrões</string>

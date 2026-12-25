@@ -766,8 +766,8 @@
     <string name="module_available">发现新版本 %1$s</string>
     <string name="module_checking">正在检查更新…</string>
     <string name="module_install_desktop">下载并校验安装包后，将退出管理器并打开系统安装程序。更新会暂时中断代理，现有配置将保留。</string>
-    <string name="module_install_android">将完整模块保存到下载目录。请在 Magisk、KernelSU 或 APatch 中安装此 ZIP。</string>
-    <string name="module_saved">模块已保存到下载目录，请在模块管理器中安装</string>
+    <string name="module_install_android">下载并校验模块后，将尝试打开 Root 管理器，由你确认安装。</string>
+    <string name="module_saved">模块已保存到下载目录。如未打开 Root 管理器，请手动安装。</string>
     <string name="module_update_failed">无法获取、校验或打开安装包，请重试或从发布页下载。</string>
     <string name="module_current">当前通道暂无更新</string>
     <string name="module_restore">恢复默认配置</string>

@@ -740,8 +740,8 @@
     <string name="module_available">Update available: %1$s</string>
     <string name="module_checking">Checking for updates…</string>
     <string name="module_install_desktop">After verification, the manager will close and the system installer will open. Updating briefly interrupts the proxy and keeps your settings.</string>
-    <string name="module_install_android">Save the full module to Downloads. Install the ZIP in Magisk, KernelSU or APatch.</string>
-    <string name="module_saved">Module saved to Downloads. Install it in your module manager.</string>
+    <string name="module_install_android">Download and verify the module ZIP, then open the root manager to confirm installation.</string>
+    <string name="module_saved">ZIP saved to Downloads. If the root manager did not open, install it manually.</string>
     <string name="module_update_failed">Could not download, verify or open the package. Retry or use the releases page.</string>
     <string name="module_current">No update available on this channel</string>
     <string name="module_restore">Restore defaults</string>
