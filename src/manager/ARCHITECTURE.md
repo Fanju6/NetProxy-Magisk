@@ -1,6 +1,6 @@
 # 架构说明
 
-本文说明 NetProxy Android / Web / Windows / Linux Manager 的代码边界、数据流和扩展原则。它不是模块实现文档；模块侧命令与 JSON 字段以当前模块 API 契约为准。
+Android、Windows、Linux 与 Web 管理器共用页面、业务逻辑和 API 客户端。本文说明共享代码与平台适配的边界，后台接口以 [OpenAPI](../../docs/public/openapi.json) 为准。
 
 跨组件事实源、Catalog、Provider、sing-box 运行时与发布边界见仓库根目录的 [ARCHITECTURE.md](../../ARCHITECTURE.md)，自动化编码约束见 [AGENTS.md](../../AGENTS.md)。
 
@@ -9,9 +9,9 @@
 - 共享层负责业务交互、导航与状态呈现。各平台入口只组合依赖及适配系统能力。
 - 更新通道保存在本地，`/updates/latest` 默认查询正式版，`?channel=nightly` 查询测试版。只提示更高构建号的版本，切换通道不触发安装。仅原生客户端可在用户确认后下载本机安装包，独立从官方 GitHub Release 核对通道、版本、构建号、平台、大小和 SHA-256（测试版固定标签 `nightly`，文件名用实际版本），不使用宿主返回的 URL 或管理 API 凭据。桌面交给系统安装器，不增加远程安装 API。
 - Android 10 起，先通过 MediaStore 将已校验的模块 ZIP 发布到下载目录，再在前台交给 KernelSU、APatch（`ACTION_VIEW`）或 Magisk（`com.topjohnwu.magisk.intent.FLASH`）。只向指定接收方临时授予该文件的读取权限，多目标用系统选择器。跳转不代表安装成功，取消或无法跳转时仍可手动安装。
-- 节点、订阅、服务与配置的事实源位于 NetProxy 模块。
+- 节点、订阅、服务与配置由所连接的 `netproxyd` 管理。
 - 页面不直接读写 `/data/adb`，也不通过 PID 猜测服务状态。
-- 所有模块业务通过 HTTP API，管理器不申请 Root、不执行 Shell。
+- 所有后台业务通过 HTTP API，管理器不申请 Root、不执行 Shell。
 - 功能域可以独立测试和演进，避免共享的全能 Repository 或 ViewModel。
 
 ## 分层
@@ -30,9 +30,9 @@ Go Worker HTTP API
 
 ### `core`
 
-仪表盘、代理、资源、设置及其子页位于 `shared/src/commonMain`，三端共用页面、ViewModel、API 客户端及 SSE 快照。JSON 编辑器也在共享层，包括画布、高亮、查找、补全、内置 Schema 加载、校验及配置保存。`jvmCommonMain` 复用 Android 与桌面端的 OkHttp、响应解码、节点文件读取与十进制校验。`skikoMain` 复用浏览器与桌面端的着色器、图标、组合输入、诊断下载及会话生命周期。Android 保留原生输入连接、文件导入和凭据存储；Web 使用 ComposeViewport、浏览器输入会话、文件选择和 Fetch。管理器通过 API 读取宿主的应用、图标和网卡候选，不枚举客户端网卡。受管 TUN 的表单、JSON 补全与校验共同使用宿主声明的 `tun_fields`。外观偏好共用 JSON 格式，存储介质按平台选择，诊断包通过同一脱敏 API 生成，下载及系统分享由平台处理。
+仪表盘、代理、资源、设置及其子页位于 `shared/src/commonMain`，各平台共用页面、ViewModel、API 客户端及 SSE 快照。JSON 编辑器也在共享层，包括画布、高亮、查找、补全、内置 Schema 加载、校验及配置保存。`jvmCommonMain` 复用 Android 与桌面端的 OkHttp、响应解码、节点文件读取与十进制校验。`skikoMain` 复用浏览器与桌面端的着色器、图标、组合输入、诊断下载及会话生命周期。Android 保留原生输入连接、文件导入和凭据存储；Web 使用 ComposeViewport、浏览器输入会话、文件选择和 Fetch。管理器通过 API 读取宿主的应用、图标和网卡候选，不枚举客户端网卡。受管 TUN 的表单、JSON 补全与校验共同使用宿主声明的 `tun_fields`。外观偏好共用 JSON 格式，存储介质按平台选择，诊断包通过同一脱敏 API 生成，下载及系统分享由平台处理。
 
-主导航的目的地、Pager 行为、图标和页面由三端共享，代理页面布局偏好分别持久化在 Android 应用存储、桌面用户偏好和浏览器本地存储。关于页共用着色器源码、颜色、动画、滚动淡出与链接文案；Android 用 RuntimeShader、Web 用 Skiko 绘制同一效果。
+主导航的目的地、Pager 行为、图标和页面由各平台共享，代理页面布局偏好分别持久化在 Android 应用存储、桌面用户偏好和浏览器本地存储。关于页共用着色器源码、颜色、动画、滚动淡出与链接文案；Android 用 RuntimeShader、Web 用 Skiko 绘制同一效果。
 
 窗口适配基于界面缩放前的实际 dp：宽度至少 840 dp，或宽度至少 600 dp 且高宽比小于 1.2 时使用宽屏导航；达到 1200 dp 默认展开侧栏。宽屏主页面使用 MIUIX GlassNavigationRail，共用 760 dp 内容宽度上限；顶部胶囊与应用栏共用一行，展开侧栏后恢复页标题。宽屏玻璃侧栏浮在全窗口路由上方，只有各页的前景内容避让侧栏，背景和过渡贯穿窗口。普通子页打开时侧栏仍可用，但不高亮主页面。策略组、订阅、节点和 JSON 编辑器也复用这个布局。保存期间阻止侧栏切页；JSON 编辑器使用导航旁的全部工作宽度，通过侧栏离开时仍检查未保存改动。缩放窗口不重建 NavDisplay 返回栈。
 

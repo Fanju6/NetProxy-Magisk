@@ -1,11 +1,11 @@
 ---
 layout: home
-description: Android sing-box 透明代理模块，支持 eBPF 与 TUN、节点与订阅管理、分应用代理及共享网络接管。
+description: 在 Android、Windows 或 Linux 上使用 sing-box 透明代理，通过本机管理器或 Web 面板管理节点、分流与请求。
 
 hero:
   name: NetProxy
-  text: Android sing-box 透明代理模块
-  tagline: 支持 eBPF 与 TUN 接管流量，统一管理节点、订阅、分应用代理与运行状态。
+  text: 跨平台透明代理
+  tagline: 支持 Android、Windows 和 Linux，可用本机管理器或 Web 面板控制。
   image:
     src: /N.svg
     alt: NetProxy 标志
@@ -17,24 +17,30 @@ hero:
       text: 快速开始
       link: /guide/quick-start
     - theme: alt
-      text: 排查问题
-      link: /guide/faq
+      text: 管理面板
+      link: https://netproxy.store/panel/
 
 features:
-  - title: 透明代理
-    details: 支持 eBPF 与 TUN 入站，接管本机及共享网络流量。
-  - title: 节点与订阅
-    details: 管理本地节点和订阅，支持导入、筛选、自动更新、测速、编辑与导出。
-  - title: 分应用代理
-    details: 按 Android 用户分别配置应用黑白名单，兼容多用户、应用分身和工作资料。
-  - title: Wi-Fi 自动策略
-    details: 结合 SSID 与真实出口判断，在 Wi-Fi、移动数据和双连接场景下自动评估出站模式。
-  - title: Android 管理器
-    details: 查看运行状态、切换策略组、管理订阅并导出诊断包。
-  - title: 灵活配置
-    details: 在管理器中调整常用选项，也可编辑完整的 sing-box 配置。
+  - title: 导入节点
+    details: 从订阅、单节点链接或本地文件添加资源，测试延迟并切换节点。
+    link: /guide/nodes-subscriptions
+  - title: 设置分流
+    details: 指定哪些应用使用代理，或按域名、地址和端口选择出站。
+    link: /guide/transparent-proxy
+  - title: 查看流量
+    details: 查看单个请求走了哪条线路，按应用、域名或节点对比用量。
+    link: /guide/activity
+  - title: 连接另一台设备
+    details: 区分管理器的连接地址与服务端的监听地址，设置密钥和访问范围。
+    link: /config/http-api
+  - title: 更新与恢复
+    details: 选择更新通道、备份数据，或只重置出问题的配置。
+    link: /guide/maintenance
+  - title: 排查问题
+    details: 从连接失败、启动报错或分流不符入手，定位第一条有效错误。
+    link: /guide/faq
 ---
 
-<img class="home-screenshot" src="/Screenshot.jpg" alt="NetProxy Android 管理器界面" />
+<img class="home-screenshot" src="/Screenshot.jpg" alt="NetProxy 仪表盘、代理、资源和设置" />
 
 感谢每一位支持 NetProxy 的伙伴。[去通路工坊看看股东名册](/mascot/supporters)。

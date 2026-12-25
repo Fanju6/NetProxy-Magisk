@@ -1,150 +1,49 @@
-# sing-box 配置
+# sing-box 配置与运行时
 
-NetProxy 的 sing-box 配置位于：
+要修改内核行为，打开 **设置 → 内核配置**。主配置保存在 `config/singbox/config.json`，其中已包含 `Proxy`、`Auto`、`direct`、`block` 四个出站。资源页提供节点，不会替你生成这些策略组。
 
-```text
-/data/adb/netproxy/config/singbox/
-```
+## 选对编辑入口
 
-## 目录结构
+| 要修改的内容 | 修改位置 |
+| --- | --- |
+| DNS 服务器和解析顺序 | `dns` |
+| 路由、规则集、默认出口 | `route`，常用规则可直接用[代理规则](/config/routing) |
+| 选择器、自动测速、其他出站 | `outbounds`，也可用[策略组编辑器](/config/policy-groups) |
+| 额外的 mixed、HTTP 等入站 | `inbounds`，与[受管入站](/config/inbound)分开 |
+| 控制接口、缓存 | `services` 和 `experimental` |
+| 下载规则等使用的 HTTP 客户端 | `http_clients` |
+| 日志级别 | `log` |
 
-```text
-config/singbox/
-├── config.json    # 唯一静态主配置
-└── inbound.json   # 受管入站设置
+分区是同一文件的编辑视图。例如 DNS 编辑器只接受 `{"dns":{...}}`，不能同时提交 `route`。对于可删除的主配置分区，`{}` 表示移除该分区，不等于 `null`。要同时改多个分区，请使用「完整配置」。
 
-data/catalog/
-└── <group-id>/    # 节点与订阅 Provider
+保存前会结合资源和受管入站校验。若其他客户端已修改同一分区，重新读取后再合并，不要直接覆盖。
 
-runtime/           # 启动时生成的运行时配置
-```
+## 运行时配置从哪里来
 
-## 静态主配置
+| 来源 | 加入运行时的内容 |
+| --- | --- |
+| `config/singbox/config.json` | 主配置中的 DNS、路由、出站、独立入站和控制接口 |
+| `config/singbox/inbound.json` | 当前选中的受管入站和应用策略 |
+| `data/catalog/` | 本地分组与订阅对应的 Provider |
 
-`config.json` 按 sing-box 顶层字段组织配置：
+后台在启动或重载前生成一份 `runtime/config.json`。它是**只读结果**，不要当作主配置导回。直接导回会重复定义受管入站或资源。
 
-- `log`：日志设置。
-- `experimental`：缓存、Clash API 和外部 UI。
-- `dns`：DNS 服务器与 DNS 路由。
-- `inbounds`：用户自定义入站。
-- `route`：路由规则、规则集和出站选择。
-- `http_clients`：HTTP Client 设置。
-- `services`：Service API。
+替换整份配置前请备份。不要重复定义受管 TUN、eBPF，或占用 `netproxy-in` 标签。保留唯一的 `type: "api"` 服务、有效的监听地址、端口和非空密钥；保留 Clash API 供模式控制使用。[管理 API 与内核 API](/config/http-api)互相独立。
 
-运行时节点 Provider、Auto / Select / Proxy 选择器和受管透明代理入站由 Native 组件生成，不应在主配置中重复定义。主配置可添加 mixed、HTTP 等其他入站，但不能额外定义受管 eBPF/TUN 或占用 `netproxy-in`；冲突会明确报错。主配置可以增加独立命名的自定义出站和[策略分组](./policy-groups)。
+## 出站模式
 
-### 日志
+`experimental.clash_api.default_mode` 省略时默认为 `Rule`。仪表盘按原名显示配置里的模式，实际行为由 DNS 和路由中的 `clash_mode` 条件决定。只改名称不会生成相应的规则。
 
-```json
-"log": {
-  "disabled": false,
-  "level": "info",
-  "output": "stderr",
-  "timestamp": true
-}
-```
-
-核心日志由 NetProxy 接收并追加到 `/data/adb/netproxy/logs/sing-box.log`，模块操作记录在同目录的 `service.log`。管理器“日志”页可查看、清空和导出；读取与导出会脱敏。
-
-`output` 使用 `stderr`；省略时使用内核默认 stderr。其他值会被配置检查拒绝，请在“设置 → 内核配置 → 主配置 → 日志”中修改，不会自动转换旧设置。`level`、`disabled` 和 `timestamp` 按 sing-box 原生行为生效。
-
-重启服务保留核心日志。下次启动前，文件达到 4 MiB 时轮转，保留两份备份；运行中不轮转，因此这不是实时容量上限。清空会同时删除备份，不影响核心继续写入。原始日志仅供 Root 读取，分享问题时请使用脱敏诊断包。
-
-### 出站模式
-
-`experimental.clash_api.default_mode` 保存默认模式，省略时默认为 `Rule`。可选模式由主配置中路由与 DNS 规则的 `clash_mode` 条件和默认模式共同决定，支持自定义名称。
-
-默认规则提供 `Rule`（规则）、`Proxy`（代理）和 `Direct`（直连）。模式的实际行为由对应规则决定；仅添加名称不会自动创建代理或直连规则。
-
-自定义配置应在规则中显式保留希望长期使用的模式。只作为 `default_mode` 存在、未被规则引用的名称，在改为其他默认模式后将不再出现在列表中。
-
-```sh
-mode
-mode Proxy
-```
-
-管理器读取主配置中的模式列表。切换模式会原子保存 `default_mode`；服务运行时，通过 API 应用当前网络策略并确认结果，不重载核心。同步失败会明确提示默认模式已经保存，运行中的核心未确认同步。
-
-Wi-Fi 策略只临时使用 `Direct` 或保存的默认模式，不写回主配置。sing-box 缓存仍正常使用；启动或重载后，NetProxy 会在服务就绪前校准实际模式，避免缓存覆盖默认模式或残留上次网络的绕过状态。
-
-### 默认配置来源
-
-默认配置参考 [CHIZI-0618 的上游配置](https://gist.github.com/CHIZI-0618/35f59df7b17bf66ea988d775aaf76152/a950e96dbe9bea70a1cd7905c9d74b21bf0d86a0)。默认 DNS 和路由按域名优先级分流，保留原生规则集和 HTTP Client，由内核按规则需要查询进程信息；observability 不额外默认开启。
-
-仅保留以下部署差异：
-
-- 核心日志默认只记录 `warn` 及以上级别，排查连接细节时可将 `level` 改为 `info`。模块接管标准输出和错误输出。
-- mixed 入站和两个 API 仅监听本机，默认端口为 `7080`、`9092`（Clash）与 `9091`（Service）。
-- 不复制上游的示例 Provider、出站和 eBPF 入站，继续由 Catalog 与 `config/singbox/inbound.json` 生成。只输出选中的 eBPF 或 TUN，应用与接口策略按所选后端的原生语义生效。
-- 路由末尾显式保留 `Rule` 的 Proxy 兜底，与原 `route.final` 行为一致，便于修改默认模式后继续切回规则模式。
-- 规则模式下，DNS 通过 `geosite/category-ads-all` 拒绝广告查询，启用 `no_drop` 避免高频拒绝转为静默丢包。路由另外使用含 IP 规则的 AWAvenue。
-
-默认内置 9 个规则集，由内核按 URL 后缀推断格式，默认每 24 小时更新。保留配置升级时，新包覆盖同名文件，其他离线规则保留。SRS 规则使用 `geosite/` 与 `geoip/` 标签，内置文件放在 `rules/remote/geosite/` 与 `rules/remote/geoip/`。保留个人主配置时不会自动替换其规则标签；如需采用新默认规则，应同时更新主配置和入站 `ebpf.local.bypass_rule_set`、`ebpf.shared.bypass_rule_set`，默认绕过标签均为 `geoip/cn`。TUN 的接管/绕过规则集按其原生字段单独配置。
-
-### 在管理器中编辑
-
-进入“设置 → 内核配置”，在“主配置”中分别打开 DNS、入站、路由等分区，也可以打开“完整配置”。分区是主配置的编辑视图，不是另一个磁盘文件。
-
-DNS 编辑器只显示 `{"dns": {...}}`。保存时 Go 只替换 `dns`，其他分区保持不变；不能在 DNS 编辑器中写入 `route` 等其他顶层字段。将内容改为 `{}` 会删除该分区，`null` 与删除不是一回事。
-
-保存会检查读取时的版本。同一分区已被其他客户端修改时，会提示重新加载，防止覆盖他人的修改；其他分区更新不会阻止当前分区保存。
-
-### 更换整份配置
-
-先备份 `config.json`，再通过“完整配置”提交候选文件。校验时会一起加载 Catalog 与当前选中入站运行时，失败不替换当前配置。
-
-上游通用配置不能保证直接可用：需要保留 NetProxy 的控制 API，避免与自动生成的出站和入站重复，并确认规则路径相对于 `config/singbox/` 有效。`rules/` 不会内嵌到主配置中。
-
-选择“保留现有数据”不会用默认值覆盖用户主配置。配置不完整时请先备份，参见[安装与升级](/guide/installation)。
+手动切换会保存默认模式。[网络匹配](/guide/wifi-policy)只改变实际使用的模式，不写回默认值。两者不同时，先检查当前网络。
 
 ## 规则集
 
-- `route.rule_set` 支持原生 inline、local、remote 规则集。自定义分流直接写入 `route.rules` 和 `dns.rules`。
-- `./rules/remote/`：内置规则的相对路径，启动时映射到程序目录的 `defaults/rules/remote/`。在线更新写入核心缓存，不修改安装包。
+`route.rule_set` 支持 `inline`、`local` 和 `remote`。内置的远程规则使用 `initial_path` 指定随程序提供的初始文件；`./rules/remote/` 在运行时映射到安装包的 `defaults/rules/remote/`。在线更新写入内核缓存，不改安装包。
 
-保留配置升级不会改写主配置。若要使用精简后的默认规则，可在「设置 → 服务与更新」中重置主配置。
+新增远程规则集时，确保首次启动能下载，或提供有效的初始文件。替换规则集标签后，也要检查 TUN 的地址规则集和 eBPF 的 `bypass_rule_set` 是否仍引用原标签。
 
-## Catalog 与运行时
+## 日志
 
-节点与订阅事实源位于：
+默认 `log.level` 为 `warn`，排障时可临时改成 `info`。`output` 省略或使用 `stderr`。内核日志和后台日志分别在数据目录的 `logs/sing-box.log`、`logs/service.log`。分享前优先在 **设置 → 日志** 导出脱敏诊断包。
 
-```text
-/data/adb/netproxy/data/catalog/<group-id>/
-```
-
-每个分组通常包含 `meta.json` 和 `provider.json`。服务停止时仍可通过模块 API 读取 Catalog，不需要读取运行时文件。
-
-NetProxy 将主配置与 Catalog 投影、当前受管入站装配成一份 sing-box 生效配置。启动与重载只读取 `runtime/config.json`；配置检查在隔离目录装配并检查候选配置。
-
-生效配置可通过只读目标 `runtime/config.json` 查看。它会随 Catalog、选择状态和入站设置重新生成，不应直接编辑或在安装时保留。可编辑的核心配置仍是 `config/singbox/config.json`。
-
-切换到单文件运行时需要通过模块安装流程停止旧实例，再由新版本启动。不能在旧实例还使用分片启动参数时只替换控制器并发送重载信号。
-
-## 临时运行状态
-
-短生命周期状态位于内存文件系统：
-
-```text
-/dev/netproxy/
-├── service.json       # 当前启动周期的服务状态
-├── worker.pid         # 后台 Worker PID
-├── subscriptions/     # 正在执行的订阅进度与取消标记
-├── delay/             # 离线测速临时会话
-└── wifi_state         # 最近一次 Wi-Fi 策略结果
-```
-
-这些文件在重启后可重新建立，不属于 sing-box 配置，也不会显示在内核配置编辑器中。`service.json` 只表示当前启动周期；连接、流量和实际节点仍以运行中的 API 为准。
-
-## API
-
-- Service API：默认 `127.0.0.1:9091`。在 `services` 中配置唯一的 `type: "api"`，指定 `listen`、`listen_port`（1–65535）与非空 `secret`。管理器通过模块连接，不需要另填密钥。
-- Clash API：`127.0.0.1:9092`，供兼容的第三方 Clash 客户端连接。
-- 两个 API 的默认密钥均为 `NETPROXY`，可分别修改。Service API 变更在核心启动或重载就绪后生效，不影响 netproxyd 的管理密钥。
-
-Service API 使用 HTTP。建议仅监听回环地址。通配地址 `0.0.0.0` 和 `::` 分别通过 `127.0.0.1` 和 `::1` 连接，但会对外开放监听；不要将默认密钥暴露在网络上。
-
-两个 API 均默认只监听 loopback。固定配置位于主配置的 `experimental.clash_api` 和 `services`，替换主配置时不要移除或随意更改它们，否则管理器可能无法连接核心。
-
-## 检查配置
-
-管理器配置编辑器会先写候选文件，再执行 sing-box 检查和原子替换。不要手动修改 `runtime/`；需要调整 sing-box 行为时，应使用管理器内核配置。
+默认配置参考 [CHIZI-0618 的上游配置](https://gist.github.com/CHIZI-0618/35f59df7b17bf66ea988d775aaf76152/a950e96dbe9bea70a1cd7905c9d74b21bf0d86a0)。

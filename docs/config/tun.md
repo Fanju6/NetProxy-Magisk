@@ -1,58 +1,33 @@
----
-description: NetProxy TUN 入站的原生参数、接口筛选、DNS 接管、路由范围与 pre-match 绕过规则。
----
-
 # TUN 原生参数
 
-TUN 是 sing-box 的透明代理入站，使用 `auto_route` 自动配置路由。Android 和 Linux 默认启用 `auto_redirect`。参数保存在 `config/singbox/inbound.json` 的 `tun` 对象；切换方法见 [入站配置](/config/inbound)。
+三个平台都默认使用 TUN。配置在 `config/singbox/inbound.json` 的 `tun` 对象里。保留 `type: "tun"`、`tag: "netproxy-in"` 和 `auto_route: true`。
 
 ## 默认参数
 
-```json
-{
-  "tun": {
-    "type": "tun",
-    "tag": "netproxy-in",
-    "interface_name": "netproxy",
-    "address": ["172.19.0.1/30"],
-    "auto_route": true,
-    "auto_redirect": true,
-    "include_interface": ["lo"],
-    "dns_mode": "hijack"
-  }
-}
-```
+- **Android**：接口 `netproxy`，开启 `auto_redirect`，`include_interface` 默认只有 `lo`，`strict_route` 由内核决定。
+- **Windows**：接口 `NetProxy`，开启 `strict_route`，不支持 `auto_redirect`。
+- **Linux**：接口 `netproxy`，同时开启 `strict_route` 和 `auto_redirect`。
 
-受管 TUN 要求保留 `type`、`tag` 和 `auto_route: true`。Android 和 Linux 可在入站设置中关闭自动重定向，此时只依靠系统路由，可能影响共享网络和绑定特定接口的应用。Windows 不支持此选项。三端默认只接管 IPv4；需要时可手动添加 IPv6 地址开启入站接管。移除 IPv6 地址只改变入站接管，不关闭系统 IPv6。
+三端默认地址为 `172.19.0.1/30`，`dns_mode` 为 `hijack`。默认只接管 IPv4。增加 IPv6 地址前先确认系统和上游支持；移除地址不等于关闭系统 IPv6。
 
-默认不固定 `mtu`、`strict_route`、marks、NFQUEUE 编号、路由表或规则编号，沿用锁定内核的原生默认；不输出 `stack`，也不提供 system/gvisor/mixed 选择器。主配置默认使用 `route.auto_detect_interface: true` 防止回环，修改后必须满足其他有效的出口绑定条件。`auto_redirect` 与 `default_mark` / `routing_mark` 的真实冲突会在组合检查时失败。
+Android 和 Linux 可以在入站设置关闭自动重定向，改为只依靠路由接管。绑定接口的应用、共享网络的行为可能随之改变。Windows 和 Linux 可编辑的字段以后台返回的 `capabilities.tun_fields` 为准。
 
 ## 常用范围
 
-| 原生字段 | 用途与边界 |
-|---|---|
-| `dns_mode` | 默认 `hijack`；`disabled` 关闭接管，`native` 留给完整编辑，不代表 Android 系统全局 DNS |
-| `dns_address` | 默认由上游推导 |
-| `include_interface` / `exclude_interface` | 按实际接口先包含、再排除；不建立 local/shared/hybrid 别名 |
-| `route_address` / `route_address_set` | 接管目标 CIDR 或 IP 规则集 |
-| `route_exclude_address` / `route_exclude_address_set` | 绕过目标 CIDR 或 IP 规则集 |
-| `include_mac_address` / `exclude_mac_address` | 下游 MAC 筛选，两者互斥 |
-| `strict_route` | 按原生行为控制严格路由，也影响绑定接口流量，不只是防泄漏 |
-| `mtu` / `udp_timeout` | 高级参数，默认不额外指定 MTU |
+- **接口**：`include_interface` 指定纳入的接口，`exclude_interface` 再排除不需要的接口。
+- **地址**：`route_address` 和 `route_address_set` 指定接管的 CIDR 或 IP 规则集。绕过目标用 `route_exclude_address` 和 `route_exclude_address_set`。
+- **设备**：按下游 MAC 筛选时，`include_mac_address` 与 `exclude_mac_address` 只能选一项。
+- **DNS**：`dns_mode` 为 `disabled` 时不接管。`native` 不代表 Android 系统全局 DNS。`dns_address` 默认由内核推导。
+- **严格路由**：`strict_route` 也影响绑定特定接口的应用。`mtu` 默认由内核决定。
 
-共用应用策略按用户解析 UID 后合并到 TUN 原生 UID 字段，不承诺用本机 UID 筛选热点客户端。CIDR、规则集、UID/range、MAC、NAT 等参数都使用当前核心的原生字段，不使用 `TUN_*` 别名。
+## Android 共享网络
 
 默认的 `"include_interface": ["lo"]` 仅接管手机本机流量，不接管 USB 或热点转发；`lo` 不是只代理 loopback 目标。需要同时接管本机和共享网络时，可保留 `lo` 并加入实际下游接口，或移除此限制以纳入全部接口。电脑已有代理时，可用 `"exclude_interface": ["rndis0"]` 排除对应 USB 共享接口；接口名以设备实际名称为准。电脑使用手机共享 DNS 时，手机代发的 DNS 查询仍属于本机流量。
 
-端口绕过在主配置 `route` 中使用 `action: "bypass"` 与 pre-match，规则必须放在会终止 pre-match 的 sniff 等规则之前；它不是 TUN inbound 字段，不会自动注入隐藏规则或生成第四份运行时配置。
-
 ## 检查与排障
 
-```text
-config read inbound/tun
-config check
-service status
-logs show core 100
-```
+- 默认 `route.auto_detect_interface: true` 用来避免出口回环。修改时需提供有效的出口绑定。
+- 自动重定向与非零 `routing_mark` 或 `default_mark` 可能冲突。端口绕过使用主配置的 `action: "bypass"` 预匹配规则，放在会终止预匹配的 `sniff` 等规则之前，不是 TUN 入站字段。
+- 保存通过但无法启动时，检查系统的 TUN 与路由支持。Android 自动重定向还要检查 iptables/ip6tables 和 NFQUEUE，Linux 检查 nftables。到 **设置 → 日志** 对照启动时间排查。
 
-没有 `tun status` 命令。配置 check 通过不等于设备具备 TUN、iptables/ip6tables、NFQUEUE 或 IPv6 TPROXY 能力，实际启动与清理仍需在目标设备验证。启动失败不会自动改用 eBPF；停止后仅 PID 消失也不能证明路由、TUN 或接管规则已清理。
+切换方式和应用筛选见[入站配置](/config/inbound)。

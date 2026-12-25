@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import config from '../.vitepress/config.mts'
@@ -58,9 +58,23 @@ describe('文档导航', () => {
         // /panel/ 由 Pages 工作流追加，不是 VitePress 路由。
         if (!item.link || item.link === '/panel/') continue
         const path = resolve(import.meta.dirname, '..', item.link.slice(1))
-        expect(existsSync(`${path}.md`) || existsSync(resolve(path, 'index.md')), item.link).toBe(true)
+        const target = item.link.endsWith('.json')
+          ? existsSync(resolve(import.meta.dirname, '../public', item.link.slice(1)))
+          : existsSync(`${path}.md`) || existsSync(resolve(path, 'index.md'))
+        expect(target, item.link).toBe(true)
       }
     }
     check(config.themeConfig.nav)
+    for (const items of Object.values(config.themeConfig.sidebar)) check(items)
+  })
+})
+
+describe('配置参考', () => {
+  it('netproxy.json 示例与安装模板一致', () => {
+    const page = readFileSync(new URL('../config/module.md', import.meta.url), 'utf8')
+    const template = readFileSync(new URL('../../src/defaults/config/netproxy.json', import.meta.url), 'utf8')
+    const example = page.match(/```json\s+([\s\S]*?)```/)
+    expect(example).not.toBeNull()
+    expect(JSON.parse(example[1])).toEqual(JSON.parse(template))
   })
 })

@@ -1,3 +1,7 @@
+---
+search: false
+---
+
 # 6.x → 7.x 历史升级指南
 
 ::: warning 历史资料

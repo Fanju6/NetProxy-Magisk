@@ -1,14 +1,17 @@
-# netproxy.json
+# 全局设置与配置文件
 
-`netproxy.json` 是宿主设置的持久文件，位于：
+先选对配置，再改参数。以下路径都相对于[各平台的数据目录](/guide/maintenance#安装位置和用户数据)，不是安装程序所在目录。
 
-```text
-/data/adb/netproxy/config/netproxy.json
-```
+- `config/netproxy.json`：全局偏好。在「服务与更新」改自启和管理 API；在「网络匹配」改 Wi-Fi 策略；在「流量统计」改记录开关。
+- [config/singbox/inbound.json](/config/inbound)：在「入站设置」改入站后端、接管范围和应用名单。
+- [config/singbox/config.json](/config/singbox)：在「内核配置」改 DNS、路由、出站和内核 API。「代理规则」和策略组编辑器修改的也是这份文件。
+- `data/catalog/`：在「资源」管理节点和订阅。
 
-Windows 对应 `%ProgramData%\NetProxy\config\netproxy.json`，Linux 对应 `/var/lib/netproxy/config/netproxy.json`。三端均支持开机自启，支持按 Wi-Fi 名称切换策略。默认出站模式位于 [sing-box 主配置](./singbox#出站模式)。
+`runtime/config.json` 是运行时生成物，只用来核对结果，不要直接编辑。
 
-默认内容：
+## netproxy.json
+
+以下为全新安装的默认值。更新保留的文件不一定与示例相同。
 
 ```json
 {
@@ -29,42 +32,22 @@ Windows 对应 `%ProgramData%\NetProxy\config\netproxy.json`，Linux 对应 `/va
 }
 ```
 
-## 基础配置
-
-### `api`
-
-管理 API 的监听地址、Bearer 密钥和 CORS 来源。「设置 → 服务与更新 → 后台 API 设置」只更新监听地址（含端口）和密钥，保留 CORS。服务重新监听后，在「管理器连接」填写可访问的新地址与密钥。`0.0.0.0` 是监听地址，不是管理器的连接地址。默认配置及安全边界见 [HTTP API](/config/http-api)。
-
-### `auto_start`
-
-开机是否自动启动服务：`true` 启用，`false` 禁用。默认值为 `false`。桌面系统后台由操作系统管理，此开关决定后台启动时是否同时启动代理内核。单独保存不会启动、停止或重载当前内核。
-
-### `traffic_statistics`
-
-是否按应用、域名和节点记录流量统计，默认 `true`。通过管理器的「流量统计」菜单或 `netproxy/traffic_statistics` 分区保存 `{"traffic_statistics": false}` 即可暂停，立即生效，无需重启内核。暂停不会删除历史记录，清空统计也不会修改开关。统计数据保存在 `data/usage.db`，保留当月及之前两个月。
-
-### 节点选择
-
-- 策略组在原生 `config/singbox/config.json` 中定义，选择由核心缓存持久化。
-- 订阅更新后手动节点消失时回退到同组 Auto，不会回退到 `direct`。
-
-管理器在服务停止时也可保存选择，启动后自动应用。服务运行时通过 API 切换；若切换失败，已保存选择仍保留，命令会明确报告运行时未同步，不会自动重载核心。
-
-## Wi-Fi 自动策略
-
-- `wifi.enabled=false` 关闭策略，`true` 启用；关闭不清空名单或改变名单模式。
-- `wifi.mode="blacklist"` 绕过黑名单 Wi-Fi，`"whitelist"` 仅对白名单 Wi-Fi 使用基础模式。
-- `wifi.blacklist` 与 `wifi.whitelist` 独立保存为 JSON 字符串数组，如 `["家庭 Wi-Fi", "Office"]`，名称精确匹配并保留空格、大小写和逗号。
-- `wifi.proxy_on_non_wifi=true` 表示非 Wi-Fi 网络使用基础模式；`false` 表示使用 Direct，策略关闭时忽略此项。
-
-Wi-Fi 自动策略只改变运行时实际模式和 DNS 接管参数，不覆盖主配置的 `experimental.clash_api.default_mode` 或保存的入站偏好。Worker 按实际出口读取 SSID；绕过网络需要主配置首条为 `Direct` 直连规则。DNS 参数变化时会原位重载，其他情况只按需切换模式。
-
-完整触发规则与排查方法见 [Wi-Fi 自动策略](/guide/wifi-policy)。
+| 字段 | 含义 |
+| --- | --- |
+| `auto_start` | 后台启动时是否同时启动代理。不立即改变正在运行的服务 |
+| `traffic_statistics` | 是否记录[流量统计](/guide/activity)。修改立即生效，不清除历史 |
+| `api.listen` | 监听 IP 与端口，不含协议。客户端连接时要加 `http://` |
+| `api.secret` | 管理 API 的 Bearer 密钥，独立于两个内核接口 |
+| `api.allow_origins` | 允许的网页来源。空数组表示全部允许，详见[管理地址与密钥](/config/http-api) |
+| `wifi.enabled` | 开启[网络匹配](/guide/wifi-policy)。关闭后保留名单 |
+| `wifi.mode` | `blacklist` 命中时直连；`whitelist` 未命中时直连 |
+| `wifi.blacklist`、`wifi.whitelist` | 独立的 SSID 数组。每项 1 至 32 个 UTF-8 字节，不含控制字符 |
+| `wifi.proxy_on_non_wifi` | 开启匹配时，非 Wi-Fi 网络使用默认模式（`true`）或直连（`false`） |
 
 ## 修改与检查
 
-通过 `/api/v1/configs/netproxy` 读取或替换整份 JSON。只修改一项时，使用 `netproxy/api`、`netproxy/wifi`、`netproxy/auto_start` 或 `netproxy/traffic_statistics`，候选内容仅包含对应的顶层字段。分区必需，不能用 `{}` 删除或携带其他顶层字段。原生策略组的运行时选择使用策略组 API。
+推荐在管理器里按项保存。直接改磁盘文件前先备份并停止后台，保留文件权限，避免与后台同时写入。
 
-配置 API 返回 `content` 和 `revision`。各配置分区各自使用独立 revision；保存时在同一个 `netproxy.json.lock` 内合并最新文件，保留其他分区。同分区冲突返回 `config.conflict`，需要重新读取，不能借用新 revision 重试旧草稿。
+第三方客户端先用 `GET /api/v1/configs` 查询目标。`netproxy` 表示整份文件；单项使用 `netproxy/api`、`netproxy/wifi`、`netproxy/auto_start` 或 `netproxy/traffic_statistics`。例如关闭自启时，分区内容为 `{"auto_start":false}`，不能传空对象或附带其他分区。
 
-节点和订阅不保存在 `netproxy.json`，而是在 `data/catalog/` 中维护。
+使用读取该目标时取得的 `revision` 校验和保存。遇到 `config.conflict` 应重新读取并比较，不能直接拿新版本号覆盖。见 [API 配置写入示例](/api/#修改配置)。

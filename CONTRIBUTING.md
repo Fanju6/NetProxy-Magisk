@@ -1,10 +1,10 @@
 # 参与贡献
 
-感谢你为 NetProxy 提交改进。本仓库同时包含模块、原生组件 和 Android 管理器，请把修改限制在对应目录，并说明是否改变跨组件契约。
+感谢你为 NetProxy 提交改进。仓库包含共享管理器、Go 后台、默认配置、各平台安装包和文档站。先看[系统边界](ARCHITECTURE.md#系统边界)，将改动限制在对应目录，并说明是否改变跨组件契约。
 
 目录见 [README](README.md) 的「源码结构」。协作与编码约定见 [AGENTS.md](AGENTS.md)；涉及跨组件行为时查阅[架构与契约](ARCHITECTURE.md)的对应章节，客户端内部分层见 [管理器架构](src/manager/ARCHITECTURE.md)。
 
-修改 HTTP 或 SSE 时，同步更新 [OpenAPI](docs/public/openapi.json)、Go 实现和 Android 调用方。仓库根目录运行 `npm ci --prefix docs` 后执行 `node docs/scripts/check-api.mjs --go`，核对路由、请求、响应和事件。
+修改 HTTP 或 SSE 时，同步更新 [OpenAPI](docs/public/openapi.json)、Go 实现和共享管理器调用方。仓库根目录运行 `npm ci --prefix docs` 后执行 `node docs/scripts/check-api.mjs --go`，核对路由、请求、响应和事件。
 
 ## sing-box 内核
 
@@ -79,7 +79,11 @@ JavaScript 脚本必须配备 `*.test.mjs`，在 `npm run check` 中执行。
 
 请通过 GitHub 的“缺陷报告”表单提交可复现问题，并附完整版本、设备环境和最小复现步骤。Issue 公开可见，禁止提交订阅地址、节点凭据、请求头、Token、签名文件或未脱敏诊断数据；优先使用管理器导出的脱敏诊断包。
 
-## Android 管理器
+## 多端管理器
+
+Android、Windows、Linux 和 Web 共用 [管理器工程](src/manager/README.md)。页面、状态和 API 调用优先在共享层修改，系统集成在各平台验证。桌面构建见 [Windows 与 Linux 打包](src/manager/desktop/README.md)。
+
+### Android 管理器
 
 CI 并行构建模块内容、Android 管理器和 Web 面板。Android 按变更范围在同一次 Gradle 调用中执行 Android 单元测试、Lint 和 Release 构建，并启用构建缓存。管理器任务同时构建框架辅助 DEX；模块汇合 APK、DEX 和 Web 面板，文档站 `/panel/` 复用同次构建的面板。管理器 APK 使用 GitHub Secrets 提供的固定密钥签名，发布阶段仅将其追加到标准包，不重复编译或压缩；该 APK 和签名材料不提交到仓库。Android 源码改动会同时触发模块重打包。CI 管理器版本带提交短哈希，不显示安装来源或签名警告；使用同一固定密钥的后续构建可以覆盖升级。构建需要 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS` 和 `ANDROID_KEY_PASSWORD`，纯验证任务不需要签名材料。修改 Android 源码仍需在提交前完成本地构建；涉及 Root、模块命令、快捷设置磁贴、多用户与应用分身、Navigation 动画或 eBPF 时还需真机验证。
 

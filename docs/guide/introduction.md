@@ -1,44 +1,22 @@
----
-description: NetProxy 的透明代理、节点与订阅、分应用代理、共享网络和管理入口。
----
+# 平台与功能
 
-# 项目介绍
+NetProxy 用 sing-box 接管设备流量。你可以让日常网站直连、指定域名走某个节点，或只让选中的应用使用代理。
 
-NetProxy 是面向 Android Root 设备的 sing-box 透明代理模块。它支持 eBPF 与 TUN 入站，提供 Android 管理器，用于管理节点、订阅、分应用代理、Wi-Fi 策略与运行状态。
+**在需要接管流量的设备上安装 NetProxy。** 例如，要在电脑上管理手机的代理，只需在手机安装模块，在电脑打开 Web 面板。此时走代理的是手机，电脑的网络不会跟着改变。
 
-## 适用环境
+## 选哪个版本
 
-- `arm64-v8a` Android 设备；使用管理器需 Android 8.0（API 26）或更高版本
-- Magisk、KernelSU 或 APatch
-- 满足所选入站要求的内核与网络能力
+| 运行代理的设备 | 默认入站 | 其他能力 | 安装 |
+| --- | --- | --- | --- |
+| Android | TUN | eBPF、按用户选择应用、热点和 USB 共享接管 | [Root 模块](/guide/installation#android) |
+| Windows | TUN | 按进程分流、搜索已保存的 Wi-Fi | [MSI](/guide/installation#windows) |
+| Linux | TUN | 实验性 eBPF、按进程分流 | [DEB 或 RPM](/guide/installation#linux) |
 
-全新安装默认使用 [TUN + auto_redirect](/config/tun) 接管本机流量，也可在入站设置中切换为 eBPF。TUN 需要设备支持相应路由、iptables/ip6tables 与 NFQUEUE 能力。eBPF 的要求因数据平面而异，可通过 [eBPF 能力探测](/config/ebpf#能力探测)检查。各入站的要求与切换行为见[入站配置](/config/inbound)。
-
-## 能做什么
-
-- 导入、编辑、导出和测速本地节点
-- 添加订阅，配置筛选、请求头、下载超时和自动更新
-- 使用规则、代理、直连三种默认模式
-- 按 Android 用户配置分应用代理
-- 接管热点或 LAN 下游设备流量
-- 按 Wi-Fi 名称与真实出口自动调整运行模式
-- 编辑 sing-box 静态配置并查看生成的运行时配置
-- 查看结构化模块日志与 sing-box 核心日志，导出脱敏诊断包
-
-## 管理入口
-
-| 入口 | 适用场景 |
-|---|---|
-| Android 管理器 | 日常状态、节点、订阅、入站设置、网络匹配、配置和日志 |
-| 模块 API | 自动化和故障排查 |
-
-持久节点和订阅在服务停止时仍可管理；流量、连接、实际出站模式和运行时选择等信息在核心运行后由 API 提供。
+本机管理器和 [Web 面板](https://netproxy.store/panel/) 都能管理节点、订阅、策略组和规则。可用的入站能力取决于**运行代理的设备**，而不是打开面板的浏览器。
 
 ## 从哪里开始
 
-1. 阅读[安装与升级](/guide/installation)。
-2. 按[快速开始](/guide/quick-start)完成第一次导入和启动。
-3. 需要切换入站、应用筛选或热点接管时阅读[透明代理与分应用策略](/guide/transparent-proxy)。
-4. 遇到问题时按[常见问题与诊断](/guide/faq)收集信息。
-
-模块设置、入站参数和配置文件布局见[配置参考](/config/module)。
+- **第一次使用**：[安装](/guide/installation) → [导入节点并验证连接](/guide/quick-start)。
+- **已经在运行**：[查看请求](/guide/activity)，确认流量经过哪个节点，再调整[代理规则](/config/routing)。
+- **准备跨设备管理**：先在目标设备上设置[管理地址与密钥](/config/http-api)。
+- **开发自己的客户端**：从 [REST API 与实时事件](/api/) 开始，无需调用平台命令。

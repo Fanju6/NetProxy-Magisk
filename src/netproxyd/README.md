@@ -1,21 +1,18 @@
 # netproxyd
 
-`netproxyd` 是唯一 Go 宿主，统一提供本机 HTTP、调度和生命周期管理。
+Android 模块、Windows 系统服务和 Linux systemd 服务共用的 Go 后台。它通过 [HTTP API](../../docs/api/index.md) 和 SSE 为原生管理器与 Web 面板提供服务。
 
-跨组件职责、Catalog/Provider 状态和公开接口边界见仓库根目录的 [ARCHITECTURE.md](../../ARCHITECTURE.md)。
+- 管理 sing-box 启停、运行状态、请求和流量统计。
+- 保存配置、校验候选内容，并用受管入站与资源生成运行时配置。
+- 下载订阅、转换节点并维护 Provider；处理网络匹配和定时任务。
 
-初始代码从 `Fanju6/Proxylink@4812c95` 的 NetProxy 专属分支迁入，并包含迁移时尚未提交的 Service API 快照能力；后续只在本仓库维护。公共 Proxylink 继续保留通用转换工具定位。
+跨组件职责和状态边界见 [ARCHITECTURE.md](../../ARCHITECTURE.md)。初始代码源于 `Fanju6/Proxylink@4812c95` 的 NetProxy 分支，后续在本仓库维护。
 
-它负责以下需要类型化配置、HTTP 或 Protobuf 的能力：
+## 运行边界
 
-- 将节点链接、文件和订阅转换为 sing-box Provider；
-- 校验、检查和原子修改 Provider；
-- 下载订阅并解析 HTTP 元数据；
-- 调用 reF1nd sing-box Service API。
+安装后由平台启动后台。`netproxyd stop` 关闭后台及内核，`netproxyd check` 离线校验配置。日常启停代理使用管理 API。桌面安装器使用 `install-preserve`，Android 安装脚本使用 `install-stage-*` 和 `install-commit-stage`；安装命令不供管理器调用。
 
-直接运行 `bin/netproxyd`；`stop` 关闭整个模块，`check` 只校验。日常启停代理通过 HTTP 接口完成。平台安装器专用的 `install-preserve`、`install-nodes` 和 `install-fresh` 由 MSI、debconf 调用；Android 安装脚本使用 `install-stage-*` 与 `install-commit-stage` 准备并晋升候选数据。这些命令不供管理器使用。
-
-设备路径由 `internal/paths.Layout` 推导。校验和诊断使用模块私有 `tmp/`；配置恢复依赖 `data/transactions/config/`，不要手动删除。下文 PGO 采样的 ADB 传输目录仅为开发示例，不是守护进程的运行依赖。
+设备路径由 `internal/paths.Layout` 推导。校验和诊断使用后台私有 `tmp/`；配置恢复依赖 `data/transactions/config/`，不要手动删除。下文 PGO 采样的 ADB 传输目录仅为开发示例，不是守护进程的运行依赖。
 
 ## 验证
 

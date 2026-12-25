@@ -5,7 +5,7 @@ const siteUrl = 'https://www.netproxy.store'
 
 export default defineConfig({
   title: 'NetProxy',
-  description: 'Android sing-box 透明代理模块，支持 eBPF 与 TUN、节点与订阅、分应用代理和共享网络。',
+  description: '基于 sing-box 的跨平台透明代理，支持 Android、Windows、Linux 和 Web 管理面板。',
   lang: 'zh-CN',
   base: '/',
   markdown: { config: apiReference },
@@ -61,7 +61,7 @@ export default defineConfig({
             text: '项目',
             items: [
               { text: '设备统计', link: '/statistics' },
-              { text: '设计理念', link: '/guide/philosophy' }
+              { text: '运行原理', link: '/guide/philosophy' }
             ]
           },
           {
@@ -91,6 +91,7 @@ export default defineConfig({
           { text: '接口参考', link: '/api/reference' },
           { text: '数据模型', link: '/api/models' },
           { text: '实时事件', link: '/api/events' },
+          { text: '连接与流量统计', link: '/api/activity' },
           { text: '错误码与恢复', link: '/api/errors' },
           { text: '连接与安全', link: '/config/http-api' },
           { text: 'OpenAPI 3.1', link: '/openapi.json' }
@@ -113,32 +114,28 @@ export default defineConfig({
         {
           text: '开始使用',
           items: [
-            { text: '项目介绍', link: '/guide/introduction' },
-            { text: '安装与升级', link: '/guide/installation' },
-            { text: '快速开始', link: '/guide/quick-start' }
+            { text: '平台与功能', link: '/guide/introduction' },
+            { text: '下载与安装', link: '/guide/installation' },
+            { text: '第一次连接', link: '/guide/quick-start' }
           ]
         },
         {
           text: '日常使用',
           items: [
-            { text: 'Android 管理器', link: '/guide/android-manager' },
-            { text: '节点与订阅', link: '/guide/nodes-subscriptions' },
-            { text: '透明代理与分应用策略', link: '/guide/transparent-proxy' },
-            { text: 'Wi-Fi 自动策略', link: '/guide/wifi-policy' },
+            { text: '管理器与 Web 面板', link: '/guide/manager' },
+            { text: '节点、订阅与测速', link: '/guide/nodes-subscriptions' },
+            { text: '应用代理与网络共享', link: '/guide/transparent-proxy' },
+            { text: 'Wi-Fi 自动切换', link: '/guide/wifi-policy' },
+            { text: '请求与流量统计', link: '/guide/activity' }
           ]
         },
         {
-          text: '进阶与支持',
+          text: '维护与排障',
           items: [
-            { text: '常见问题与诊断', link: '/guide/faq' },
-            { text: '设计理念', link: '/guide/philosophy' }
-          ]
-        },
-        {
-          text: '历史',
-          items: [
-            { text: '7.2 → 8.0 架构迁移', link: '/guide/compare-v7-v8' },
-            { text: '6.x → 7.x 升级指南', link: '/guide/upgrade-v7' }
+            { text: '更新、备份与重置', link: '/guide/maintenance' },
+            { text: 'Android 模块与磁贴', link: '/guide/android-manager' },
+            { text: '故障排查', link: '/guide/faq' },
+            { text: '运行原理', link: '/guide/philosophy' }
           ]
         }
       ],
@@ -146,14 +143,14 @@ export default defineConfig({
         {
           text: '配置参考',
           items: [
-            { text: 'module.json', link: '/config/module' },
+            { text: '全局设置 netproxy.json', link: '/config/module' },
             { text: '入站配置', link: '/config/inbound' },
-            { text: 'eBPF 原生参数', link: '/config/ebpf' },
             { text: 'TUN 原生参数', link: '/config/tun' },
+            { text: 'eBPF 原生参数', link: '/config/ebpf' },
             { text: 'sing-box 配置与运行时', link: '/config/singbox' },
             { text: '路由与 DNS', link: '/config/routing' },
-            { text: '策略分组配置', link: '/config/policy-groups' },
-            { text: 'HTTP API', link: '/config/http-api' },
+            { text: '策略组', link: '/config/policy-groups' },
+            { text: '管理地址与密钥', link: '/config/http-api' },
           ]
         }
       ],
@@ -177,7 +174,21 @@ export default defineConfig({
       message: '基于 GPL-3.0 许可证发布 · <a href="/privacy">隐私政策</a>',
       copyright: 'Copyright © 2024-present Fanju'
     },
-    search: { provider: 'local' },
+    search: {
+      provider: 'local',
+      options: {
+        translations: {
+          button: { buttonText: '搜索文档', buttonAriaLabel: '搜索文档' },
+          modal: {
+            displayDetails: '显示详细内容',
+            resetButtonTitle: '清空搜索',
+            backButtonTitle: '返回',
+            noResultsText: '没有找到相关内容',
+            footer: { selectText: '打开', navigateText: '选择', closeText: '关闭' }
+          }
+        }
+      }
+    },
     outline: { label: '本页内容', level: [2, 3] },
     docFooter: { prev: '上一页', next: '下一页' },
     lastUpdated: { text: '最后更新' },

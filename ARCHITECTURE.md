@@ -7,8 +7,8 @@
 ```text
 Android / Windows / Linux / Web 管理器 → HTTP REST + SSE → netproxyd → sing-box
 Go 领域函数 → sing-box Service API（核心状态与控制）
-service.sh → bin/netproxyd → 初始化、调度与 HTTP 监听
-action.sh → bin/netproxyd → 启动宿主及核心，或仅切换核心
+Android service.sh / Windows 系统服务 / Linux systemd → netproxyd → 初始化、调度与 HTTP 监听
+Android action.sh → bin/netproxyd → 启动宿主及核心，或仅切换核心
 ```
 
 `netproxyd` 是唯一长期 Go 宿主，负责订阅调度、网络事件、厂商联网修复、统计与 HTTP。停止代理核心不关闭宿主；代理配置错误不应阻断修复入口。
@@ -288,10 +288,9 @@ V9 不读取或迁移旧布局。Android 安装器仅使用独立的 Home，程�
 
 ## 客户端边界
 
-**Android**：按 `core/`、`feature/`、`navigation/` 组织。每个功能域拥有自己的 Repository、ViewModel 和 UI state；应用级长生命周期依赖由 `AppContainer` 组合。模块业务只从 `NetProxyApiClient` 发出，页面不读取模块路径或执行 Shell。底部一级入口为「仪表盘 / 代理 / 资源 / 设置」。代理页通过 `/policy-groups` 读取与操作原生策略组；资源页管理 Catalog，不再操作活动组。
+**共享管理器**：Android、Windows、Linux 与 Web 的界面和业务逻辑按 `core/`、`feature/`、`navigation/` 组织。每个功能域拥有自己的 Repository、ViewModel 和 UI state；应用级长生命周期依赖由 `AppContainer` 组合。后台业务只从 `NetProxyApiClient` 发出，页面不读取后台路径或执行 Shell。一级入口为「仪表盘 / 代理 / 资源 / 设置」。代理页通过 `/policy-groups` 读取与操作原生策略组；资源页管理 Catalog。
 
-
-两端的节点和订阅在服务停止时仍可浏览；延迟、流量和当前选择等运行状态在服务 ready 后合并。
+各平台的节点和订阅在服务停止时仍可浏览；延迟、流量和当前选择等运行状态在服务 ready 后合并。
 
 ## Android 管理器
 
