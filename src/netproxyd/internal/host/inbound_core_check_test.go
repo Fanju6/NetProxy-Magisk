@@ -431,7 +431,7 @@ func assertTargetCoreRuntime(t *testing.T, options Options, prepared PrepareResu
 				t.Fatal(err)
 			}
 			vless, ok := document.Outbounds[0].Options.(*option.VLESSOutboundOptions)
-			if !ok || vless.RoutingMark != 0 || vless.BindInterface != "" || vless.Detour != "" ||
+			if !ok || vless.RoutingMark != 0 || vless.BindInterface != "" || vless.Detour.Tag != "" || len(vless.Detour.Parameters) != 0 ||
 				vless.Inet4BindAddress != nil || vless.Inet6BindAddress != nil || vless.NetNs != "" || vless.ProtectPath != "" {
 				t.Fatalf("Provider 序列化改变了匿名 VLESS 的默认拨号条件: %+v", document.Outbounds[0].Options)
 			}

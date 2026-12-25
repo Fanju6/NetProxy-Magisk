@@ -292,7 +292,7 @@
       },
       {
         "action": "resolve",
-        "match_only": true
+        "route_only": true
       },
       {
         "rule_set": "geoip/cn",

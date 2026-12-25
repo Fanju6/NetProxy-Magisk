@@ -23,7 +23,7 @@ eBPF 参数保存在 `config/singbox/inbound.json` 的 `ebpf` 对象。完整结
     "shared": {
       "enabled": false,
       "data_plane": "socket_assign",
-      "default_interface": false,
+      "allow_default_upstream_interface": false,
       "dns_mode": "hijack",
       "interface": ["wlan2"],
       "ipv6": false,
@@ -62,7 +62,7 @@ NetProxy 将两条路径省略或留空的 `data_plane` 均解析为 `socket_ass
 
 ### 默认上游接口（高级）
 
-`shared.default_interface` 默认 `false`：已配置的共享接口成为默认上游时暂时停止共享挂载，恢复为下游后重新挂载。
+`shared.allow_default_upstream_interface` 默认 `false`：已配置的共享接口成为默认上游时暂时停止共享挂载，恢复为下游后重新挂载。
 
 仅当客户端与上游路由器共用一个接口、并将本机作为网关时，才按需开启。开启后，该接口成为默认上游时仍接管来自其他设备的共享流量；本机流量仍由 `local` 控制，仍须填写 `shared.interface`。管理器入口位于入站页的“高级设置”。
 

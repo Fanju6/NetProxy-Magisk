@@ -435,7 +435,7 @@ func TestEBPFEnablementAndDisabledPathProjection(t *testing.T) {
 		`{"shared":{"enabled":true,"interface":""}}`,
 		`{"shared":{"enabled":true,"interface":"wlan2","data_plane":"tc"}}`,
 		`{"shared":{"enabled":true,"interface":"wlan2","dns_mode":"bad"}}`,
-		`{"shared":{"default_interface":"true"}}`,
+		`{"shared":{"allow_default_upstream_interface":"true"}}`,
 		`{"shared":{"enabled":true,"interface":"wlan2","include_mac_address":"bad"}}`,
 		`{"local":{"bypass_port":0}}`,
 		`{"local":{"bypass_port":65536}}`,
@@ -461,7 +461,7 @@ func TestEBPFDataPlanesMatchRuntimeAndPreflight(t *testing.T) {
 	for _, localPlane := range []string{"", "socket_assign", "cgroup"} {
 		for _, sharedPlane := range []string{"", "socket_assign", "packet_rewrite"} {
 			t.Run(localPlane+"/"+sharedPlane, func(t *testing.T) {
-				config := fixture(t, "ebpf", `{"type":"ebpf","tag":"netproxy-in","local":{"enabled":true,"data_plane":"`+localPlane+`"},"shared":{"enabled":true,"interface":"wlan2","data_plane":"`+sharedPlane+`","default_interface":true}}`, "")
+				config := fixture(t, "ebpf", `{"type":"ebpf","tag":"netproxy-in","local":{"enabled":true,"data_plane":"`+localPlane+`"},"shared":{"enabled":true,"interface":"wlan2","data_plane":"`+sharedPlane+`","allow_default_upstream_interface":true}}`, "")
 				before := string(config.EBPF)
 				native, err := config.EBPFOptions()
 				if err != nil {
@@ -487,7 +487,7 @@ func TestEBPFDataPlanesMatchRuntimeAndPreflight(t *testing.T) {
 					wantShared = "socket_assign"
 				}
 				if runtime.Local.DataPlane != wantLocal || runtime.Shared.DataPlane != wantShared ||
-					probe.LocalDataPlane != wantLocal || probe.SharedDataPlane != wantShared || !runtime.Shared.DefaultInterface {
+					probe.LocalDataPlane != wantLocal || probe.SharedDataPlane != wantShared || !runtime.Shared.AllowDefaultUpstreamInterface {
 					t.Fatalf("运行时与预检不一致: runtime=%+v probe=%+v", runtime, probe)
 				}
 				if string(config.EBPF) != before {

@@ -131,7 +131,7 @@ class InboundViewModelTest {
         calls.clear()
         vm.setEbpfDataPlane("local", "socket_assign")
         vm.setEbpfDataPlane("shared", "packet_rewrite")
-        vm.setField("shared.default_interface", JsonPrimitive(true))
+        vm.setField("shared.allow_default_upstream_interface", JsonPrimitive(true))
         assertTrue(calls.none { it.method == "PUT" })
         vm.idle()
         val saved = kotlinx.serialization.json.Json.parseToJsonElement(ebpf).jsonObject
@@ -139,7 +139,7 @@ class InboundViewModelTest {
         assertFalse(saved.objectAt("local").containsKey("cgroup_path"))
         assertEquals("socket_assign", saved.objectAt("local").textAt("data_plane"))
         assertEquals("packet_rewrite", saved.objectAt("shared").textAt("data_plane"))
-        assertEquals(JsonPrimitive(true), saved.objectAt("shared")["default_interface"])
+        assertEquals(JsonPrimitive(true), saved.objectAt("shared")["allow_default_upstream_interface"])
         assertEquals(original.objectAt("shared")["enabled"], saved.objectAt("shared")["enabled"])
         assertEquals(originalTun, tun)
         assertEquals("default", rootPolicy)

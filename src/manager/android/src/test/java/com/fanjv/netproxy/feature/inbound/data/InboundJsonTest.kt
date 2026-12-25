@@ -22,7 +22,7 @@ class InboundJsonTest {
         val original = inboundJson.parseToJsonElement("""
             {"type":"ebpf","tag":"netproxy-in","udp_timeout":"5m",
              "local":{"enabled":true,"data_plane":"cgroup","dns_mode":"respect_policy","include_uid":[0,10001],"exclude_uid":[10002],"include_package":["org.example.app"],"cgroup_path":"/sys/fs/cgroup"},
-             "shared":{"enabled":false,"data_plane":"packet_rewrite","dns_mode":"hijack","interface":["ap0"],"default_interface":true}}
+             "shared":{"enabled":false,"data_plane":"packet_rewrite","dns_mode":"hijack","interface":["ap0"],"allow_default_upstream_interface":true}}
         """).jsonObject
         for ((path, planes) in listOf("local" to LOCAL_EBPF_DATA_PLANES, "shared" to SHARED_EBPF_DATA_PLANES)) {
             for (plane in planes) {
@@ -46,16 +46,16 @@ class InboundJsonTest {
             assertThrows(IllegalArgumentException::class.java) { original.withEbpfDataPlane(path, plane) }
         }
         assertEquals("tc", original.objectAt("local").ebpfDataPlane())
-        assertEquals("tc", original.withPath(listOf("shared", "default_interface"), JsonPrimitive(true)).objectAt("local").ebpfDataPlane())
+        assertEquals("tc", original.withPath(listOf("shared", "allow_default_upstream_interface"), JsonPrimitive(true)).objectAt("local").ebpfDataPlane())
     }
 
     @Test fun ebpfDefaultInterfaceIsOptInAndDoesNotChangeInterfacesOrEnablePaths() {
         val original = inboundJson.parseToJsonElement("""{"enabled":false,"interface":["ap0"],"data_plane":"packet_rewrite"}""").jsonObject
-        assertFalse(original.flagAt("default_interface"))
-        assertFalse(original.containsKey("default_interface"))
-        val changed = original.withFields("default_interface" to JsonPrimitive(true))
-        assertTrue(changed.flagAt("default_interface"))
-        assertEquals(original, changed.withFields("default_interface" to null))
+        assertFalse(original.flagAt("allow_default_upstream_interface"))
+        assertFalse(original.containsKey("allow_default_upstream_interface"))
+        val changed = original.withFields("allow_default_upstream_interface" to JsonPrimitive(true))
+        assertTrue(changed.flagAt("allow_default_upstream_interface"))
+        assertEquals(original, changed.withFields("allow_default_upstream_interface" to null))
     }
 
     @Test fun tunMissingAndEmptyDnsUseNativeDefaultWithoutWritingIt() {

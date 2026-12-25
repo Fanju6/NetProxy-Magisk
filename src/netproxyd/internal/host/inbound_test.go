@@ -52,6 +52,84 @@ func inboundDisk(t *testing.T, options Options) []byte {
 	return content
 }
 
+func TestCoreUpgradeResolveRules(t *testing.T) {
+	options, _, _, _ := inboundApplyFixture(t, "tun", false)
+	path := filepath.Join(options.SingBoxDir, "config.json")
+	original := `{` + testAPIField + `, "route": {"default_interface":"wlan0", "rules":[
+  {"action":"resolve","match_only":true},
+  {"action":"route","domain":"match_only","outbound":"direct"},
+  {"match_only":false, "action":"resolve"}
+]}}`
+	targetCoreWrite(t, path, []byte(original))
+	want := strings.ReplaceAll(original, `"match_only":`, `"route_only":`)
+	check := func(path, expected string) {
+		t.Helper()
+		if data, err := os.ReadFile(path); err != nil || string(data) != expected {
+			t.Fatalf("路由迁移结果异常：%v %s", err, data)
+		}
+	}
+	preview := options
+	if err := upgradeCoreConfig(t.Context(), &preview, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	check(filepath.Join(preview.SingBoxDir, "config.json"), want)
+	check(path, original)
+	if err := InitializeHost(t.Context(), options, ""); err != nil {
+		t.Fatal(err)
+	}
+	check(path, want)
+	if _, err := renameCoreFields([]byte(`{"route":{"rules":[{"match_only":true,"route_only":false}]}}`), false); err == nil {
+		t.Fatal("不应覆盖已有的 route_only")
+	}
+}
+
+func TestSharedUpstreamUpgrade(t *testing.T) {
+	for _, value := range []string{"true", "false", ""} {
+		t.Run("old="+value, func(t *testing.T) {
+			options, original, _, _ := inboundApplyFixture(t, "ebpf", false)
+			const shared = `"shared": {`
+			if value != "" {
+				original = bytes.Replace(original, []byte(shared), []byte(shared+`"default_interface": `+value+`, `), 1)
+				targetCoreWrite(t, options.InboundConfig, original)
+			}
+			withFakeSingBoxResult(t, false, func() {
+				if err := CheckService(t.Context(), options); err != nil {
+					t.Fatal(err)
+				}
+			})
+			if !bytes.Equal(inboundDisk(t, options), original) {
+				t.Fatal("安装预检修改了当前入站配置")
+			}
+			want := bytes.Replace(original, []byte(`"default_interface"`), []byte(`"allow_default_upstream_interface"`), 1)
+			for range 2 {
+				if err := InitializeHost(t.Context(), options, ""); err != nil {
+					t.Fatal(err)
+				}
+				if !bytes.Equal(inboundDisk(t, options), want) {
+					t.Fatal("升级未完整保留入站配置")
+				}
+			}
+		})
+	}
+}
+
+func TestSharedUpstreamUpgradeRejectsInvalidKeys(t *testing.T) {
+	for _, fields := range []string{`"default_interface": "true"`, `"default_interface": false, "allow_default_upstream_interface": true`} {
+		options, original, _, _ := inboundApplyFixture(t, "tun", false)
+		mainPath := filepath.Join(options.SingBoxDir, "config.json")
+		main := []byte(`{"route":{"rules":[{"action":"resolve","match_only":true}]}}`)
+		targetCoreWrite(t, mainPath, main)
+		original = bytes.Replace(original, []byte(`"shared": {`), []byte(`"shared": {`+fields+", "), 1)
+		targetCoreWrite(t, options.InboundConfig, original)
+		if err := InitializeHost(t.Context(), options, ""); err == nil || !bytes.Equal(inboundDisk(t, options), original) {
+			t.Fatal("无效或冲突的共享配置不应被覆盖")
+		}
+		if data, err := os.ReadFile(mainPath); err != nil || !bytes.Equal(data, main) {
+			t.Fatal("入站配置迁移失败时不应改写主配置")
+		}
+	}
+}
+
 func TestAppUpdateRecoversInboundBeforeReadingLatestPolicy(t *testing.T) {
 	fakeAndroidPackages(t)
 	options, _, runtimeContent, _ := inboundApplyFixture(t, "ebpf", false)

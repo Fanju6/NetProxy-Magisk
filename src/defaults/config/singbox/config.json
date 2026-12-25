@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/reF1nd/sing-box/v1.15.0-beta.2-reF1nd/docs/schema.json",
+  "$schema": "https://raw.githubusercontent.com/reF1nd/sing-box/v1.15.0-beta.6-reF1nd/docs/schema.json",
   "log": { "level": "warn", "timestamp": true },
   "experimental": {
     "cache_file": { "enabled": true, "path": "../../data/singbox/cache.db" },
@@ -93,7 +93,7 @@
       { "rule_set": ["geosite/category-ai-!cn", "geosite/google"], "action": "route", "outbound": "Proxy" },
       { "rule_set": ["geosite/apple-cn", "geosite/cn"], "action": "route", "outbound": "direct" },
       { "rule_set": ["geosite/geolocation-!cn"], "action": "route", "outbound": "Proxy" },
-      { "action": "resolve", "match_only": true },
+      { "action": "resolve", "route_only": true },
       { "ip_is_private": true, "action": "route", "outbound": "direct" },
       { "rule_set": "geoip/cn", "action": "route", "outbound": "direct" },
       { "clash_mode": "Rule", "action": "route", "outbound": "Proxy" }

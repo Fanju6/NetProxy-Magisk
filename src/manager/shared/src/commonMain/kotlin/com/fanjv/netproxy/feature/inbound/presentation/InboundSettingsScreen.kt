@@ -348,11 +348,11 @@ private fun LazyListScope.ebpfForm(
         groupedCardSection("ebpf_$path", { stringResource(title) }, items.withProgress(applyingField))
     }
     groupedCardSection("ebpf_advanced", { stringResource(Res.string.inbound_advanced) }, listOf(
-        CardItem("shared.default_interface") {
+        CardItem("shared.allow_default_upstream_interface") {
             SwitchPreference(title = stringResource(Res.string.ebpf_shared_default_interface),
                 summary = stringResource(Res.string.ebpf_shared_default_interface_hint),
-                checked = shared.flagAt("default_interface"), enabled = enabled,
-                onCheckedChange = { vm.setField("shared.default_interface", JsonPrimitive(it)) })
+                checked = shared.flagAt("allow_default_upstream_interface"), enabled = enabled,
+                onCheckedChange = { vm.setField("shared.allow_default_upstream_interface", JsonPrimitive(it)) })
         }
     ).withProgress(applyingField))
 }

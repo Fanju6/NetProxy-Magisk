@@ -133,6 +133,8 @@ jobs:
           (
             unset GOOS GOARCH CGO_ENABLED
             make -C .sing-box-source schema
+            go -C .sing-box-source run -ldflags "$(cat .sing-box-source/release/LDFLAGS)" -tags "$TAGS" \
+              ./cmd/sing-box check -c "$GITHUB_WORKSPACE/src/defaults/config/singbox/config.json"
           )
           node .github/scripts/check-ebpf-schema.mjs .sing-box-source/docs/schema.json
 
