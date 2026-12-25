@@ -36,11 +36,11 @@ class NetProxyViewModelFactory(
     scope: CoroutineScope,
     private val delays: PolicyDelayStore? = null,
     internal val logs: ModuleLogRepository = ModuleLogRepository(api),
+    val service: ServiceRepository = ServiceRepository(api),
 ) {
     private val failures = Channel<Exception>(Channel.CONFLATED)
     internal val saveFailures = failures.receiveAsFlow()
     private val writes = ConfigurationWrites(scope) { failures.trySend(it) }
-    val service = ServiceRepository(api)
     private val config = ConfigRepository(api, awaitPendingWrites = writes::await)
     private val nodes = NodeRepository(api)
     private val subscriptions = SubscriptionRepository(api)
