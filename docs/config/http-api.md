@@ -44,7 +44,7 @@ API 设置与模块设置统一保存在 `config/netproxy.json` 的 `api` 对象
 - 显式设置 `"secret": ""` 会关闭 REST 和 SSE 的鉴权，缺失或 null 则拒绝加载。空密钥或公开默认密钥配合通配 CORS 时，能访问接口的网页可以控制模块，即使只监听本机也有风险。
 - 允许匹配来源的 OPTIONS 预检和私网访问预检。浏览器仍可能要求本地网络权限，或因 HTTPS 页面访问 HTTP 的混合内容策略阻止请求。授权来源不能绕过浏览器限制。
 
-在线管理面板位于 [www.netproxy.store/panel/](https://www.netproxy.store/panel/)，KernelSU 也可从模块内置 WebUI 打开。两者都直连设备，不经网站服务器转发。使用来源白名单时填完整 Origin，不带路径：在线面板为 `https://www.netproxy.store`，官方 KernelSU WebUI 为 `https://mui.kernelsu.org`（其他管理器请核对实际来源）。文档与在线面板共用 Origin，白名单不能只授权 `/panel/`。只在可信网络使用非默认密钥，不将管理 API 映射到公网。
+在线管理面板位于 [netproxy.store/panel/](https://netproxy.store/panel/)，KernelSU 也可从模块内置 WebUI 打开。两者都直连设备，不经网站服务器转发。使用来源白名单时填完整 Origin，不带路径：在线面板以跳转后的地址栏为准（当前为 `https://netproxy.store`），官方 KernelSU WebUI 为 `https://mui.kernelsu.org`（其他管理器请核对实际来源）。文档与在线面板共用 Origin，白名单不能只授权 `/panel/`。只在可信网络使用非默认密钥，不将管理 API 映射到公网。
 
 ## REST 与事件流
 

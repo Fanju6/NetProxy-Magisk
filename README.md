@@ -22,7 +22,7 @@
 <p align="center">
   <a href="https://github.com/NetProxy-Project/NetProxy/releases">下载模块与管理器</a> ·
   <a href="https://www.netproxy.store/">使用文档</a> ·
-  <a href="https://www.netproxy.store/panel/">在线管理面板</a> ·
+  <a href="https://netproxy.store/panel/">在线管理面板</a> ·
   <a href="https://github.com/NetProxy-Project/NetProxy/tree/main/src/manager">管理器源码</a> ·
   <a href="https://t.me/NetProxy_Magisk">Telegram</a>
 </p>

@@ -49,3 +49,10 @@ runs:
       if: steps.cache.outputs.cache-hit != 'true'
       shell: bash
       run: sh .github/scripts/stage-web-panel.sh src/manager/web/build/dist/wasmJs/productionExecutable web-panel
+
+    - name: 验证首屏加载与交互
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        npm install --prefix "$RUNNER_TEMP/panel-check" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.66.0
+        NODE_PATH="$RUNNER_TEMP/panel-check/node_modules" node src/manager/web/check-production.cjs web-panel

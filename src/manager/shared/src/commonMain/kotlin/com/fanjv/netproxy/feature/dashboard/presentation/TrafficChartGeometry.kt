@@ -1,6 +1,7 @@
 package com.fanjv.netproxy.feature.dashboard.presentation
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.lerp
 
 data class TrafficChartGeometry(
     val download: List<Offset>,
@@ -12,53 +13,27 @@ fun trafficChartGeometry(samples: List<TrafficSample>): TrafficChartGeometry {
         val baseline = listOf(Offset(0f, 0f), Offset(1f, 0f))
         return TrafficChartGeometry(baseline, baseline)
     }
-    val maxSpeed = maxOf(
-        samples.maxOf { it.downloadBytesPerSecond },
-        samples.maxOf { it.uploadBytesPerSecond },
-        1L
-    ).toFloat() * 1.15f
+    val maxSpeed = samples.maxOf { maxOf(it.downloadBytesPerSecond, it.uploadBytesPerSecond, 1L) } * 1.15f
     return TrafficChartGeometry(
-        download = normalizedSeries(samples.map { it.downloadBytesPerSecond }, maxSpeed),
-        upload = normalizedSeries(samples.map { it.uploadBytesPerSecond }, maxSpeed)
+        download = normalizedSeries(samples, maxSpeed) { it.downloadBytesPerSecond },
+        upload = normalizedSeries(samples, maxSpeed) { it.uploadBytesPerSecond },
     )
 }
 
-fun interpolateTrafficChartGeometry(
-    from: TrafficChartGeometry,
-    to: TrafficChartGeometry,
-    progress: Float
-): TrafficChartGeometry {
-    val fraction = progress.coerceIn(0f, 1f)
-    if (fraction >= 1f) return to
-    return TrafficChartGeometry(
-        download = interpolateSeries(from.download, to.download, fraction),
-        upload = interpolateSeries(from.upload, to.upload, fraction)
-    )
+fun List<Offset>.chartPoint(from: List<Offset>, index: Int, progress: Float): Offset {
+    val target = this[index]
+    if (progress >= 1f || index >= from.size) return target
+    return lerp(from[index], target, progress.coerceAtLeast(0f))
 }
 
-private fun interpolateSeries(
-    from: List<Offset>,
-    to: List<Offset>,
-    progress: Float
-): List<Offset> = to.mapIndexed { index, target ->
-    val start = from.getOrNull(index) ?: return@mapIndexed target
-    Offset(
-        x = lerp(start.x, target.x, progress),
-        y = lerp(start.y, target.y, progress)
-    )
-}
-
-private fun lerp(start: Float, end: Float, progress: Float): Float =
-    start + (end - start) * progress
-
-private fun normalizedSeries(values: List<Long>, maxSpeed: Float): List<Offset> {
-    if (values.isEmpty()) return listOf(Offset(0f, 0f), Offset(1f, 0f))
-    if (values.size == 1) {
-        val y = values.first().toFloat() / maxSpeed
-        return listOf(Offset(0f, y), Offset(1f, y))
-    }
-    val divisor = (values.lastIndex).toFloat()
-    return values.mapIndexed { index, value ->
-        Offset(index / divisor, (value.toFloat() / maxSpeed).coerceIn(0f, 1f))
+private inline fun normalizedSeries(
+    samples: List<TrafficSample>,
+    maxSpeed: Float,
+    speed: (TrafficSample) -> Long,
+): List<Offset> {
+    val last = samples.lastIndex.coerceAtLeast(1)
+    return List(last + 1) { index ->
+        val value = speed(samples[index.coerceAtMost(samples.lastIndex)])
+        Offset(index.toFloat() / last, (value / maxSpeed).coerceIn(0f, 1f))
     }
 }

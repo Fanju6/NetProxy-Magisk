@@ -1,3 +1,5 @@
+import java.security.MessageDigest
+import java.util.HexFormat
 import org.jetbrains.kotlin.gradle.targets.wasm.binaryen.BinaryenEnvSpec
 import org.jetbrains.kotlin.gradle.targets.wasm.binaryen.BinaryenExec
 import org.jetbrains.kotlin.gradle.targets.wasm.binaryen.BinaryenPlugin
@@ -62,4 +64,33 @@ tasks.named<ProcessResources>("wasmJsProcessResources") {
     }
     inputs.property("netproxyClientVersion", clientVersion)
     filesMatching("index.html") { expand("netproxyVersion" to clientVersion) }
+}
+
+// 两种构建共用 Kotlin 的 webpack 输入目录，同时请求时先打完开发包。
+tasks.named("wasmJsProductionExecutableCompileSync") {
+    mustRunAfter("wasmJsBrowserDevelopmentWebpack")
+}
+
+// 生产入口只引用同一次构建的资源。相对路径同时适用于 /panel/ 和模块 WebView。
+tasks.named<Sync>("wasmJsBrowserDistribution") {
+    exclude("*.map")
+    filesMatching("netproxy.js") {
+        val digest = MessageDigest.getInstance("SHA-256").digest(file.readBytes())
+        name = "netproxy.${HexFormat.of().formatHex(digest, 0, 10)}.js"
+    }
+    doLast {
+        val root = destinationDir
+        val assets = root.listFiles().orEmpty()
+        val script = assets.single { it.extension == "js" }
+        val font = root.walkTopDown().single { it.name == "netproxy_ui.ttf" }
+        val preload = (assets.filter { it.extension == "wasm" }.sortedBy { it.name } + font).joinToString("\n  ") {
+            """<link rel="preload" as="fetch" crossorigin href="./${it.relativeTo(root).invariantSeparatorsPath}">"""
+        }
+        val index = root.resolve("index.html")
+        index.writeText(index.readText().replace(
+            """<script defer src="./netproxy.js">""",
+            """$preload
+  <script defer src="./${script.name}">""",
+        ))
+    }
 }

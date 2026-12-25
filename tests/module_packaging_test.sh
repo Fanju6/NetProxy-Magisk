@@ -233,9 +233,10 @@ cp "$ROOT/src/defaults/config/netproxy.json" "$TEMP/module/defaults/config/"
 cp "$ROOT/src/defaults/config/schema.json" "$TEMP/module/defaults/config/"
 web="$TEMP/web"
 mkdir -p "$web/licenses" "$web/composeResources/catalog"
-printf '%s\n' '<script defer src="./netproxy.js"></script>' > "$web/index.html"
-printf '%s\n' 'anonymous JS fixture' > "$web/netproxy.js"
-printf '%s\n' 'anonymous source map fixture' > "$web/netproxy.js.map"
+web_js=netproxy.0123456789abcdefabcd.js
+printf '<script defer src="./%s"></script>\n' "$web_js" > "$web/index.html"
+printf '%s\n' 'anonymous JS fixture' > "$web/${web_js}"
+printf '%s\n' 'anonymous source map fixture' > "$web/${web_js}.map"
 printf '%s\n' 'anonymous Wasm fixture' > "$web/panel.wasm"
 printf '%s\n' 'anonymous Compose resource fixture' > "$web/composeResources/catalog/strings.cvr"
 cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$web/licenses/"
@@ -245,8 +246,15 @@ if sh "$ROOT/.github/scripts/stage-web-panel.sh" "$web" "$TEMP/unlicensed"; then
 fi
 cp "$ROOT/src/manager/android/src/main/assets/licenses/Scripta-LICENSE.txt" "$web/licenses/"
 
+mv "$web/${web_js}" "$web/netproxy.00000000000000000000.js"
+if sh "$ROOT/.github/scripts/stage-web-panel.sh" "$web" "$TEMP/mismatch"; then
+  printf '%s\n' '入口与脚本指纹不匹配时不能分发面板' >&2
+  exit 1
+fi
+mv "$web/netproxy.00000000000000000000.js" "$web/${web_js}"
+
 sh "$ROOT/.github/scripts/stage-web-panel.sh" "$web" "$TEMP/panel"
-test ! -e "$TEMP/panel/netproxy.js.map"
+test ! -e "$TEMP/panel/${web_js}.map"
 
 sh "$ROOT/.github/scripts/package-module.sh" "$TEMP/module" "$TEMP/output" module.zip > "$TEMP/package.log"
 cp "$TEMP/output/module.zip" "$TEMP/before.zip"
@@ -290,7 +298,7 @@ assert_contains "$TEMP/module.list" 'Path = defaults/config/schema.json'
 assert_not_contains "$TEMP/module.list" 'Path = runtime/'
 assert_contains "$TEMP/module.list" 'Path = NetProxy.apk'
 assert_not_contains "$TEMP/module.list" 'Path = webroot/.*\.map$'
-for file in index.html netproxy.js panel.wasm licenses/LICENSE licenses/NOTICE licenses/Scripta-LICENSE.txt composeResources/catalog/strings.cvr; do
+for file in index.html "$web_js" panel.wasm licenses/LICENSE licenses/NOTICE licenses/Scripta-LICENSE.txt composeResources/catalog/strings.cvr; do
   assert_contains "$TEMP/module.list" "Path = webroot/$file"
   7z x -so "$TEMP/output/module.zip" "webroot/$file" > "$TEMP/extracted"
   cmp "$web/$file" "$TEMP/extracted"

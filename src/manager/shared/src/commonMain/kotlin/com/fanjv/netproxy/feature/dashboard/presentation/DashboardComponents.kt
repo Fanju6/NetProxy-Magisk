@@ -8,7 +8,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -148,6 +149,7 @@ private fun SpeedChart(
     var targetGeometry by remember { mutableStateOf(geometry) }
     val animationProgress = remember { Animatable(1f) }
     LaunchedEffect(geometry) {
+        if (geometry == targetGeometry) return@LaunchedEffect
         fromGeometry = targetGeometry
         targetGeometry = geometry
         animationProgress.snapTo(0f)
@@ -156,68 +158,49 @@ private fun SpeedChart(
             animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing)
         )
     }
-    val animatedGeometry = interpolateTrafficChartGeometry(
-        from = fromGeometry,
-        to = targetGeometry,
-        progress = animationProgress.value
-    )
     val gridColor = colorScheme.onSurfaceVariantActions.copy(alpha = 0.12f)
-    Canvas(modifier = modifier) {
-        for (line in 1..3) {
-            val y = size.height * line / 4f
-            drawLine(
-                color = gridColor,
-                start = Offset(0f, y),
-                end = Offset(size.width, y),
-                strokeWidth = 1.dp.toPx()
-            )
-        }
-
-        fun drawSeries(points: List<Offset>, color: Color, alpha: Float) {
-            if (points.isEmpty()) return
-            val line = Path().apply {
-                val first = points.first()
-                moveTo(first.x * size.width, (1f - first.y) * size.height)
-                for (index in 1 until points.lastIndex) {
-                    val current = points[index]
-                    val next = points[index + 1]
-                    val midpointX = (current.x + next.x) / 2f
-                    val midpointY = (current.y + next.y) / 2f
-                    quadraticTo(
-                        current.x * size.width,
-                        (1f - current.y) * size.height,
-                        midpointX * size.width,
-                        (1f - midpointY) * size.height
+    Spacer(modifier.drawWithCache {
+        val line = Path()
+        val fill = Path()
+        val stroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val down = Brush.verticalGradient(listOf(DownloadColor.copy(alpha = 0.25f), Color.Transparent))
+        val up = Brush.verticalGradient(listOf(UploadColor.copy(alpha = 0.15f), Color.Transparent))
+        // 在绘制阶段读取动画进度，避免每帧重组和创建两组插值点。
+        onDrawBehind {
+            for (index in 1..3) {
+                val y = size.height * index / 4f
+                drawLine(gridColor, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+            }
+            val progress = animationProgress.value
+            val from = fromGeometry
+            val to = targetGeometry
+            fun drawSeries(start: List<Offset>, points: List<Offset>, color: Color, brush: Brush) {
+                line.rewind()
+                fill.rewind()
+                val first = points.chartPoint(start, 0, progress)
+                line.moveTo(first.x * size.width, (1f - first.y) * size.height)
+                var current = points.chartPoint(start, 1, progress)
+                for (index in 2..points.lastIndex) {
+                    val next = points.chartPoint(start, index, progress)
+                    val midpoint = (current + next) / 2f
+                    line.quadraticTo(
+                        current.x * size.width, (1f - current.y) * size.height,
+                        midpoint.x * size.width, (1f - midpoint.y) * size.height,
                     )
+                    current = next
                 }
-                if (points.size > 1) {
-                    val last = points.last()
-                    lineTo(last.x * size.width, (1f - last.y) * size.height)
-                }
+                line.lineTo(current.x * size.width, (1f - current.y) * size.height)
+                fill.addPath(line)
+                fill.lineTo(current.x * size.width, size.height)
+                fill.lineTo(first.x * size.width, size.height)
+                fill.close()
+                drawPath(fill, brush)
+                drawPath(line, color, style = stroke)
             }
-            val fill = Path().apply {
-                addPath(line)
-                lineTo(points.last().x * size.width, size.height)
-                lineTo(points.first().x * size.width, size.height)
-                close()
-            }
-            drawPath(
-                path = fill,
-                brush = Brush.verticalGradient(listOf(color.copy(alpha = alpha), Color.Transparent))
-            )
-            drawPath(
-                path = line,
-                color = color,
-                style = Stroke(
-                    width = 2.dp.toPx(),
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round
-                )
-            )
+            drawSeries(from.download, to.download, DownloadColor, down)
+            drawSeries(from.upload, to.upload, UploadColor, up)
         }
-        drawSeries(animatedGeometry.download, DownloadColor, 0.25f)
-        drawSeries(animatedGeometry.upload, UploadColor, 0.15f)
-    }
+    })
 }
 
 /** 仪表盘中的单行摘要。 */
