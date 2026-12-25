@@ -108,9 +108,23 @@ $row = $view.Fetch()
 if (!$row -or $row.StringData(1) -ne '{F78F1AF6-7DD7-4A87-930B-4C25F1A81260}' -or $row.StringData(2)) {
     throw 'MSI cannot upgrade previous installations across languages.'
 }
-$view = $database.OpenView("SELECT `Action` FROM `InstallExecuteSequence` WHERE `Action` = 'OpenManager'")
+$view = $database.OpenView('SELECT `Action`, `Condition`, `Sequence` FROM `InstallExecuteSequence`')
 $view.Execute()
-if ($view.Fetch()) { throw 'Silent installs must not launch the desktop manager.' }
+$sequence = @{}
+while ($row = $view.Fetch()) {
+    $action = $row.StringData(1)
+    $sequence[$action] = $row.IntegerData(3)
+    if ($action -eq 'InstallExecute' -and $row.StringData(2) -cne 'WIX_UPGRADE_DETECTED') {
+        throw 'Early service shutdown must only execute on upgrade.'
+    }
+}
+if ($sequence.ContainsKey('OpenManager')) { throw 'Silent installs must not launch the desktop manager.' }
+$previous = 0
+foreach ($action in 'InstallInitialize', 'StopServices', 'InstallExecute', 'RemoveExistingProducts', 'ProcessComponents',
+                    'InstallFiles', 'ApplyDataMode', 'StartServices', 'InstallFinalize') {
+    if ($sequence[$action] -le $previous) { throw "Missing or out-of-order MSI action: $action" }
+    $previous = $sequence[$action]
+}
 $view = $database.OpenView("SELECT `Directory_Parent` FROM `Directory` WHERE `Directory` = 'INSTALLDIR'")
 $view.Execute()
 $row = $view.Fetch()
@@ -137,9 +151,6 @@ if ($view.Fetch().StringData(1) -cne 'Disable') { throw 'Restart Manager must no
 $view = $database.OpenView("SELECT Dialog FROM Dialog WHERE Dialog = 'FilesInUse'")
 $view.Execute()
 if (!$view.Fetch()) { throw 'Missing installer dialog for applications still using files.' }
-$view = $database.OpenView("SELECT `Action` FROM `InstallExecuteSequence` WHERE `Action` = 'ApplyDataMode'")
-$view.Execute()
-if (!$view.Fetch()) { throw 'Missing data mode installer sequence.' }
 $view = $database.OpenView("SELECT `Target` FROM `CustomAction` WHERE `Action` = 'ApplyDataMode'")
 $view.Execute()
 if ($view.Fetch().StringData(1) -ne 'install-preserve') { throw 'Unsafe install mode.' }

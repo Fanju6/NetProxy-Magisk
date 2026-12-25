@@ -3,7 +3,7 @@
   <Product Id="*" Name="NetProxy" Manufacturer="NetProxy" Language="2052" Codepage="936"
            Version="$(var.Version)" UpgradeCode="F78F1AF6-7DD7-4A87-930B-4C25F1A81260">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" SummaryCodepage="936" />
-    <MajorUpgrade AllowSameVersionUpgrades="yes" Schedule="afterInstallInitialize"
+    <MajorUpgrade AllowSameVersionUpgrades="yes" Schedule="afterInstallExecute"
                   DowngradeErrorMessage="已安装更高版本的 NetProxy，无法降级。" />
     <UIRef Id="NetProxyUI" />
     <MediaTemplate EmbedCab="yes" />
@@ -36,6 +36,9 @@
     <CustomAction Id="ApplyDataMode" FileKey="HostExe" ExeCommand="install-preserve"
                   Execute="deferred" Impersonate="no" Return="check" />
     <InstallExecuteSequence>
+      <!-- 旧安装包卸载时仍会检查文件占用。在事务内先执行停服，再卸载旧版，最后注册新组件。 -->
+      <StopServices Sequence="1550" />
+      <InstallExecute After="StopServices">WIX_UPGRADE_DETECTED</InstallExecute>
       <Custom Action="ApplyDataMode" After="InstallFiles">NOT REMOVE</Custom>
     </InstallExecuteSequence>
   </Product>
