@@ -40,6 +40,7 @@ import com.fanjv.netproxy.core.ui.component.LocalPrimaryTitleAlpha
 import com.fanjv.netproxy.core.ui.component.ManagerPageFrame
 import com.fanjv.netproxy.core.ui.component.ManagerReadablePane
 import com.fanjv.netproxy.core.ui.component.ManagerWindowLayout
+import com.fanjv.netproxy.core.ui.component.WindowChrome
 import com.fanjv.netproxy.core.ui.component.ApiConnectionDialog
 import com.fanjv.netproxy.core.ui.component.HostPage
 import com.fanjv.netproxy.core.ui.component.managerWindow
@@ -119,7 +120,7 @@ fun NetProxyApp(
     remote: Boolean = false,
     keepActiveInBackground: Boolean = false,
     installer: ReleaseInstaller? = null,
-    windowChrome: @Composable () -> Unit = {},
+    windowChrome: @Composable () -> WindowChrome? = { null },
 ) {
     val theme by appearance.state.collectAsStateWithLifecycle()
     val system = LocalDensity.current
@@ -147,7 +148,7 @@ fun NetProxyApp(
             colorSpec = ThemeColorSpec.entries.firstOrNull { it.name == theme.colorSpec } ?: AppThemeDefaults.colorSpec,
             textStyles = textStyles,
         ) {
-            windowChrome()
+            val chrome = windowChrome()
             val capabilities = availability?.capabilities
             val navigator = rememberNavigator(Route.Main)
             val backdrop = rememberBlurBackdrop()
@@ -162,7 +163,7 @@ fun NetProxyApp(
                     models.saveFailures.collect { snackbar.showSnackbar("$failed: ${it.userMessage()}", withDismissAction = true) }
                 }
                 Scaffold(snackbarHost = { AppSnackbarHost(snackbar) }) {
-                    ManagerWindowLayout(pages, pager, navigator, availability != null) { titleAlpha ->
+                    ManagerWindowLayout(pages, pager, navigator, availability != null, chrome = chrome) { titleAlpha ->
                         NavDisplay(
                             modifier = Modifier.fillMaxSize().then(if (backdrop == null) Modifier else Modifier.layerBackdrop(backdrop)),
                             backStack = navigator.backStack,

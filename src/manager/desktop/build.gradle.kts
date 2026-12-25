@@ -19,6 +19,7 @@ kotlin {
         dependencies {
             implementation(project(":shared"))
             implementation(libs.compose.ui)
+            implementation(libs.jbr.api)
             runtimeOnly(libs.kotlinx.coroutines.swing)
         }
     }
@@ -66,6 +67,8 @@ tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageT
 
 compose.desktop {
     application {
+        // Gradle 守护进程固定使用 Temurin，桌面分发包使用构建环境提供的 JBR SDK。
+        System.getenv("JAVA_HOME")?.let { javaHome = it }
         mainClass = "com.fanjv.netproxy.desktop.MainKt"
         jvmArgs += "-Dnetproxy.client.version=${rootProject.extra["netproxyClientVersion"]}"
         if (System.getProperty("os.name").startsWith("Windows")) jvmArgs += "--enable-native-access=ALL-UNNAMED"

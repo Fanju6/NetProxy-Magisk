@@ -14,6 +14,7 @@ navigationevent = "1.2.0"
 # Compose
 composeBom = "2026.12.00"
 composeMultiplatform = "1.13.0"
+jbrApi = "1.9.0"
 
 # Third-party
 miuix = "0.9.5-rc06"
@@ -23,6 +24,7 @@ coroutinesSwing = "1.11.0"
 okhttp = "5.5.1"
 
 [libraries]
+jbr-api = { module = "org.jetbrains.runtime:jbr-api", version.ref = "jbrApi" }
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "composeMultiplatform" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeMultiplatform" }
 compose-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeMultiplatform" }

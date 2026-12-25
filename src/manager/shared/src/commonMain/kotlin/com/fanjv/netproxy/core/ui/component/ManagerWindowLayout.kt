@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -24,6 +26,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
@@ -43,6 +46,23 @@ import top.yukonga.miuix.kmp.nav.core.LocalNavTransitionScope
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 enum class ManagerWindow { Compact, Medium, Expanded }
+
+class WindowChrome(
+    val controlsWidth: Dp,
+    val buttons: @Composable () -> Modifier,
+    val dragArea: (overNavigation: (Dp) -> Boolean) -> Modifier,
+)
+
+private fun GlassNavigationRailState.shift(controls: Dp): Dp =
+    (collapsedStart - 120.dp).coerceIn(-controls / 2, controls / 2) * (1f - progress)
+
+internal val LocalWindowChrome = staticCompositionLocalOf<WindowChrome?> { null }
+
+@Composable
+internal fun Modifier.windowControls(enabled: Boolean = true): Modifier {
+    val chrome = LocalWindowChrome.current
+    return if (enabled && chrome != null) then(chrome.buttons()) else this
+}
 
 val LocalManagerWindow = staticCompositionLocalOf { ManagerWindow.Compact }
 internal val LocalPrimaryTitleAlpha = staticCompositionLocalOf<() -> Float> { { 1f } }
@@ -66,6 +86,7 @@ fun ManagerWindowLayout(
     pager: MainPagerState,
     navigator: Navigator,
     showNavigation: Boolean,
+    chrome: WindowChrome? = null,
     railExpanded: Boolean = LocalManagerWindow.current == ManagerWindow.Expanded,
     content: @Composable (primaryTitleAlpha: () -> Float) -> Unit,
 ) {
@@ -77,9 +98,20 @@ fun ManagerWindowLayout(
     LaunchedEffect(window, railExpanded) { rail.expanded = railExpanded }
     val backdrop = if (wide) rememberBlurBackdrop() else null
     val titleAlpha = remember(wide, rail) { { if (wide) rail.progress else 1f } }
-    Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
+    val controls = chrome?.controlsWidth ?: 0.dp
+    val overNavigation: (Dp) -> Boolean = remember(rail, controls, wide) {
+        { x ->
+            when {
+                !wide -> false
+                rail.progress == 1f -> x <= GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth
+                rail.progress != 0f -> true
+                else -> x - rail.shift(controls) - rail.collapsedStart in 0.dp..rail.collapsedWidth
+            }
+        }
+    }
+    Box(Modifier.fillMaxSize().then(chrome?.dragArea(overNavigation) ?: Modifier).background(MiuixTheme.colorScheme.surface)) {
         Box(Modifier.fillMaxSize().then(if (backdrop == null) Modifier else Modifier.layerBackdrop(backdrop))) {
-            CompositionLocalProvider(LocalOverlayRail provides rail.takeIf { wide }) {
+            CompositionLocalProvider(LocalOverlayRail provides rail.takeIf { wide }, LocalWindowChrome provides chrome) {
                 content(titleAlpha)
             }
         }
@@ -97,6 +129,10 @@ fun ManagerWindowLayout(
                 },
                 backdrop = backdrop,
                 state = rail,
+                modifier = if (controls == 0.dp) Modifier else Modifier.padding(end = controls).offset {
+                    // 先为系统按钮留位，再尽量居中；右边预留两个页面操作和间距。
+                    IntOffset(rail.shift(controls).roundToPx(), 0)
+                },
             )
         }
     }

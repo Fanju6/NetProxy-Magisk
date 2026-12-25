@@ -1,5 +1,7 @@
 # NetProxy Desktop
 
+桌面发布任务使用 JetBrains Runtime SDK 25（JBRSDK，不含 JCEF）作为 `JAVA_HOME`，由 Compose 打包对应的运行时，用户无需另装 Java。Windows 宽窗将窗口按钮与应用顶栏合并，窄窗和高对比度模式保留系统标题栏。Linux 保留系统窗口装饰，在支持的窗口管理器上可从应用顶栏空白处拖动。普通 JDK 25 仍可构建，缺少 JBR 窗口能力时使用原生窗口。
+
 ## Linux x64
 
 使用 systemd 的 Debian/Ubuntu 桌面可通过 `sudo apt install ./NetProxy_*_linux_amd64.deb` 安装。Fedora 系桌面使用 `sudo dnf install ./NetProxy_*_linux_amd64.rpm`。升级自动保留原数据。安装后直接打开管理器，无需加入服务组或重新登录。

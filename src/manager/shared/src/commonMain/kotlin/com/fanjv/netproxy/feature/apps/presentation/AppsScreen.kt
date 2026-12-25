@@ -70,6 +70,7 @@ import com.fanjv.netproxy.shared.resources.*
 import com.fanjv.netproxy.core.ui.component.BackIconButton
 import com.fanjv.netproxy.core.ui.component.BlurredBar
 import com.fanjv.netproxy.core.ui.component.ManagerMenu
+import com.fanjv.netproxy.core.ui.component.windowControls
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
 import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
@@ -353,7 +354,7 @@ fun AppsScreen(
                 onDismissRequest = { searching = false },
                 scrollMaterialThreshold = GlassSearchOverlayDefaults.VerticalPadding + searchResultTopPadding,
                 label = stringResource(Res.string.search),
-                horizontalInsetsModifier = Modifier.windowInsetsPadding(
+                horizontalInsetsModifier = Modifier.windowControls(searching).windowInsetsPadding(
                     WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
                 searchIcon = MiuixIcons.Symbol.Search.toImageVector(),
                 closeIcon = MiuixIcons.Symbol.Close1.toImageVector(),

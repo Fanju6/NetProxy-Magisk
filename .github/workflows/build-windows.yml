@@ -28,7 +28,7 @@ jobs:
           cache-dependency-path: src/netproxyd/go.sum
       - uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: jetbrains
           java-version: 25
       - uses: gradle/actions/setup-gradle@v6
 

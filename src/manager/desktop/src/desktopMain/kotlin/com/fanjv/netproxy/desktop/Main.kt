@@ -70,7 +70,7 @@ fun main() = application {
                 preferences = managerPreferences,
                 version = version,
                 installer = remember { desktopInstaller(::exitApplication) },
-                windowChrome = { WindowsTitleBar(parent) },
+                windowChrome = { desktopChrome(parent) },
                 readConnection = { withContext(Dispatchers.IO) { connections.read() ?: ApiConnection.Default } },
                 filePicker = { nodes ->
                     { group ->
