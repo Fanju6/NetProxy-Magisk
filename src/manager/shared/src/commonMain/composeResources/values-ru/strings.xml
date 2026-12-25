@@ -783,6 +783,9 @@
     <string name="activity_empty">Нет подходящих запросов</string>
     <string name="activity_disconnect_warning">Будут завершены все активные соединения, даже вне результатов поиска. Загрузки могут прерваться.</string>
     <string name="activity_details">Детали запроса</string>
+    <string name="activity_outbound">Выход</string>
+    <string name="activity_outbound_type">Тип выхода</string>
+    <string name="activity_chain">Цепочка</string>
     <string name="activity_domain">Домен</string>
     <string name="activity_app">Приложение</string>
     <string name="activity_source">Источник</string>

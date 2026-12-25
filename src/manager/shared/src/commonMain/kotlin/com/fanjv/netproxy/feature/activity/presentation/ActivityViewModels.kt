@@ -15,12 +15,13 @@ internal data class UsageState(val query: UsageQuery = UsageQuery(), val report:
 
 internal class UsageViewModel(private val repository: ActivityRepository) : ViewModel() {
     private val query = MutableStateFlow(UsageQuery())
+    val requested = query.asStateFlow()
     private val refresh = MutableStateFlow(0)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val state = combine(query, refresh) { current, _ -> current }.flatMapLatest { current ->
         flow {
-            emit(UsageState(current))
+            // 标签立即响应，日期、图表和排行等同一份报表到达后再一起替换。
             while (true) {
                 val usage = try {
                     repository.usage(current)

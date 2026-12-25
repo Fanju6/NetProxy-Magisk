@@ -787,6 +787,9 @@
     <string name="activity_empty">Nenhuma requisição encontrada</string>
     <string name="activity_disconnect_warning">Todas as conexões ativas serão encerradas, inclusive as fora dos resultados. Downloads podem ser interrompidos.</string>
     <string name="activity_details">Detalhes da requisição</string>
+    <string name="activity_outbound">Saída</string>
+    <string name="activity_outbound_type">Tipo de saída</string>
+    <string name="activity_chain">Cadeia</string>
     <string name="activity_domain">Domínio</string>
     <string name="activity_app">Aplicativo</string>
     <string name="activity_source">Origem</string>

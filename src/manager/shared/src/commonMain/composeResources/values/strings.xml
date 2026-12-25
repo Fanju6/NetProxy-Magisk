@@ -787,6 +787,9 @@
     <string name="activity_empty">No matching requests</string>
     <string name="activity_disconnect_warning">This closes all active connections, including those outside the search results. Downloads may stop.</string>
     <string name="activity_details">Request details</string>
+    <string name="activity_outbound">Outbound</string>
+    <string name="activity_outbound_type">Outbound type</string>
+    <string name="activity_chain">Chain</string>
     <string name="activity_domain">Domain</string>
     <string name="activity_app">App</string>
     <string name="activity_source">Source</string>

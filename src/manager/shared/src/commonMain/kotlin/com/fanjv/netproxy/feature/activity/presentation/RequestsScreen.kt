@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fanjv.netproxy.core.ui.component.*
+import com.fanjv.netproxy.core.ui.formatBytes
 import com.fanjv.netproxy.feature.activity.data.*
 import com.fanjv.netproxy.feature.settings.presentation.SettingsList
 import com.fanjv.netproxy.shared.resources.*
@@ -143,7 +144,7 @@ private fun RequestCard(connection: Connection, onClick: () -> Unit) = with(conn
             Column(Modifier.weight(1.4f)) {
                 Text(transfer(upload, download), style = textStyles.footnote1)
                 val detail = if (active) transfer(uploadRate, downloadRate, true)
-                    else remember(closed) { formatDate(Instant.fromEpochMilliseconds(closed).toString()) }
+                    else connectionDate(closed)
                 Text(detail, style = textStyles.footnote1, color = colorScheme.onSurfaceVariantSummary)
             }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
@@ -158,34 +159,47 @@ private fun RequestCard(connection: Connection, onClick: () -> Unit) = with(conn
 
 @Composable
 private fun RequestDetails(item: Connection, canClose: Boolean, dismiss: () -> Unit, disconnect: () -> Unit) {
-    AppBottomSheet(true, stringResource(Res.string.activity_details), dismiss) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp),
+    val title = stringResource(Res.string.activity_details)
+    // Web 首帧的本地化文本可能尚未加载，等标题就绪再创建弹层。
+    if (title.isEmpty()) return
+    AppBottomSheet(true, title, dismiss) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SelectionContainer {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    fun date(ms: Long) = formatDate(Instant.fromEpochMilliseconds(ms).toString())
-                    listOf(
-                        Res.string.activity_domain to item.domain,
-                        Res.string.activity_app to item.app,
-                        Res.string.activity_source to item.source,
-                        Res.string.activity_target to item.destination,
-                        Res.string.activity_protocol to listOf(item.network, item.protocol).distinct().filter(String::isNotBlank).joinToString(" · "),
-                        Res.string.activity_inbound to item.inbound,
-                        Res.string.activity_rule to item.rule,
-                        Res.string.activity_node to (item.chain + item.outbound).distinct().joinToString(" → "),
-                        Res.string.activity_started to date(item.started),
-                        Res.string.activity_ended to if (item.closed == 0L) "" else date(item.closed),
-                        Res.string.dashboard_total_traffic to transfer(item.upload, item.download),
-                    ).forEach { (label, value) ->
-                        if (value.isNotBlank()) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(stringResource(label), Modifier.weight(0.32f), color = colorScheme.onSurfaceVariantSummary, style = textStyles.body2)
-                            Text(value, Modifier.weight(0.68f), style = textStyles.body2)
-                        }
+                AppContentCard(Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        DetailRow(Res.string.activity_started, connectionDate(item.started))
+                        if (item.closed != 0L) DetailRow(Res.string.activity_ended, connectionDate(item.closed))
+                        DetailRow(Res.string.dashboard_upload, formatBytes(item.upload))
+                        DetailRow(Res.string.dashboard_download, formatBytes(item.download))
+                        DetailRow(Res.string.activity_inbound, item.inbound)
+                        DetailRow(Res.string.log_component_network, item.network.uppercase())
+                        DetailRow(Res.string.activity_source, item.source)
+                        DetailRow(Res.string.activity_target, item.destination)
+                        DetailRow(Res.string.activity_domain, item.domain)
+                        DetailRow(Res.string.activity_protocol, item.protocol)
+                        DetailRow(Res.string.activity_rule, item.rule)
+                        DetailRow(Res.string.activity_outbound, item.outbound)
+                        DetailRow(Res.string.activity_outbound_type, item.outboundType)
+                        DetailRow(Res.string.activity_chain, item.routeChain)
+                        DetailRow(Res.string.activity_app, item.app)
                     }
                 }
             }
             if (canClose) AppDialogButton(stringResource(Res.string.activity_close), disconnect,
                 Modifier.fillMaxWidth(), role = DialogActionRole.Destructive)
         }
+    }
+}
+
+@Composable
+private fun connectionDate(ms: Long) = remember(ms) { formatDate(Instant.fromEpochMilliseconds(ms).toString()) }
+
+@Composable
+private fun DetailRow(label: StringResource, value: String) {
+    if (value.isBlank()) return
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(label), Modifier.weight(0.32f), color = colorScheme.onSurfaceVariantSummary, style = textStyles.body2)
+        Text(value, Modifier.weight(0.68f), style = textStyles.body2)
     }
 }

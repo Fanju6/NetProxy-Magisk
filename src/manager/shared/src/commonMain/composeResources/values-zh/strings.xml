@@ -813,6 +813,9 @@
     <string name="activity_empty">暂无匹配的请求</string>
     <string name="activity_disconnect_warning">将断开所有活动连接，包括搜索结果以外的连接。正在进行的下载可能中断。</string>
     <string name="activity_details">请求详情</string>
+    <string name="activity_outbound">出站</string>
+    <string name="activity_outbound_type">出站类型</string>
+    <string name="activity_chain">代理链</string>
     <string name="activity_domain">域名</string>
     <string name="activity_app">应用</string>
     <string name="activity_source">来源地址</string>

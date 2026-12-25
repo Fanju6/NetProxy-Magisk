@@ -14,6 +14,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Theme
 import top.yukonga.miuix.kmp.icon.symbol.Document
 import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.symbol.toImageVector
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -224,6 +225,7 @@ internal fun SettingsList(
     title: String, back: (() -> Unit)? = null, snackbar: @Composable () -> Unit = {},
     actions: @Composable () -> Unit = {}, tabs: @Composable () -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
+    verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     content: LazyListScope.() -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
@@ -253,6 +255,7 @@ internal fun SettingsList(
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
                     .padding(horizontal = 12.dp),
                 contentPadding = innerPadding,
+                verticalArrangement = verticalArrangement,
                 overscrollEffect = null,
                 content = content,
             )

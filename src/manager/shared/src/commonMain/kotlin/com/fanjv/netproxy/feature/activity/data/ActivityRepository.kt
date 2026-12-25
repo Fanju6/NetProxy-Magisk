@@ -23,6 +23,7 @@ internal data class Connection(
     val app: String,
     val rule: String,
     val outbound: String,
+    @SerialName("outbound_type") val outboundType: String,
     val chain: List<String>,
     @SerialName("started_at_ms") val started: Long,
     @SerialName("closed_at_ms") val closed: Long,
@@ -32,8 +33,10 @@ internal data class Connection(
     @SerialName("download_rate") val downloadRate: Long,
 ) {
     val target get() = domain.ifBlank { destination }
+    // 内核从最终出站开始记录，详情按请求实际经过的顺序展示。
+    val routeChain get() = if (chain.size > 1) chain.asReversed().joinToString(" → ") else ""
     fun matches(query: String) = query.isBlank() ||
-        listOf(domain, destination, source, app, network, protocol, inbound, rule, outbound).any { it.contains(query, true) } ||
+        listOf(domain, destination, source, app, network, protocol, inbound, rule, outbound, outboundType).any { it.contains(query, true) } ||
         chain.any { it.contains(query, true) }
 }
 
