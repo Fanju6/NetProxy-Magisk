@@ -13,6 +13,7 @@ CLAUDE.local.md
 
 # 本地构建的 NetProxy 原生组件
 src/packaging/android/bin/netproxyd
+src/packaging/android/bin/sing-box
 
 # CI 打包时临时生成的含管理器发行资产
 src/packaging/android/NetProxy.apk

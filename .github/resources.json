@@ -105,7 +105,6 @@
     "androidApi": 30
   },
   "singBox": {
-    "path": "src/packaging/android/bin/sing-box",
     "repo": "reF1nd/sing-box",
     "tagPattern": "^v[0-9].*-reF1nd$",
     "currentVersion": "v1.15.0-beta.6-reF1nd",
@@ -115,7 +114,6 @@
       "with_clash_api",
       "badlinkname",
       "tfogo_checklinkname0",
-      "with_wireguard",
       "with_tailscale",
       "with_ebpf"
     ]

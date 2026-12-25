@@ -121,7 +121,7 @@ export function goReport(before, after) {
 }
 
 async function recordKernel(config) {
-  const { repo, path, currentVersion, buildTags } = config.singBox
+  const { repo, currentVersion, buildTags } = config.singBox
   const latestVersion = process.env.LATEST_VERSION
   const release = await api(`repos/${repo}/releases/tags/${latestVersion}`).catch(() => ({}))
   const file = 'src/defaults/config/singbox/config.json'
@@ -129,14 +129,14 @@ async function recordKernel(config) {
   const updated = readFileSync(file, 'utf8').replace(JSON.stringify(read(file).$schema), () => JSON.stringify(url))
   if (JSON.parse(updated).$schema !== url) throw new Error('默认配置 Schema 更新失败')
   writeFileSync(file, updated)
-  const binary = readFileSync(path)
+  const binary = readFileSync('.sing-box-source/sing-box')
   const sha256 = digest(binary)
   console.log('sing-box SHA-256: ' + sha256)
   report('sing-box', {
-    name: 'sing-box 内核', repo, path, currentVersion, latestVersion, buildTags,
+    name: 'sing-box 内核', repo, currentVersion, latestVersion, buildTags,
     releaseUrl: release.html_url, releaseNotes: release.body, publishedAt: release.published_at,
     compareUrl: `https://github.com/${repo}/compare/${currentVersion.split('-next.').at(-1)}...${latestVersion}`,
-    oldSize: Number(process.env.OLD_SIZE), newSize: binary.length, sha256,
+    newSize: binary.length, sha256,
     checks: ['ARM64 架构', '版本信息匹配', '构建标签匹配', 'Go 版本匹配', 'CGO 已启用', '已同步 JSON Schema'],
   })
   config.singBox.currentVersion = latestVersion

@@ -20,9 +20,7 @@ $env:GOOS = 'windows'
 $env:GOARCH = 'amd64'
 $env:GOAMD64 = 'v1'
 $env:CGO_ENABLED = '0'
-$resources = Get-Content "$root/.github/resources.json" -Raw | ConvertFrom-Json
 $telemetry = Invoke-Build node @("$root/.github/scripts/telemetry-flags.mjs")
-$coreVersion = $resources.singBox.currentVersion
 $version = (Get-Content "$root/VERSION" -Raw).Trim()
 if ($version -notmatch '^\d+\.\d+\.\d+(-[A-Za-z0-9.-]+)?$') { throw "Invalid package version: $version" }
 # MSI 只比较三段数字，末段使用与模块相同的提交数，区分同一版本的不同构建。
@@ -67,10 +65,7 @@ Copy-Item -LiteralPath "$root/src/defaults" -Destination $defaults -Recurse
 Remove-Item -LiteralPath "$defaults/inbound/android.json", "$defaults/inbound/linux.json"
 
 Invoke-Build go @('-C', $daemon, 'build', '-mod=readonly', '-trimpath', '-ldflags', "-s -w -X main.version=v$version -X main.build=$build $telemetry", '-o', "$bin/netproxyd.exe", './cmd/netproxyd')
-$coreModule = Invoke-Build go @('-C', $daemon, 'mod', 'download', '-json', "github.com/$($resources.singBox.repo)@$coreVersion") | ConvertFrom-Json
-$core = $coreModule.Dir
-$tags = ($resources.singBox.buildTags | Where-Object { $_ -ne 'with_ebpf' }) -join ','
-Invoke-Build go @('-C', $core, 'build', '-mod=readonly', '-trimpath', '-buildvcs=false', '-tags', $tags, '-ldflags', "-checklinkname=0 -s -w -X github.com/sagernet/sing-box/constant.Version=$($coreVersion.TrimStart('v'))", '-o', "$bin/sing-box.exe", './cmd/sing-box')
+$core = Invoke-Build node @("$root/.github/scripts/build-core.mjs", 'windows', "$bin/sing-box.exe")
 Copy-Item -LiteralPath "$root/LICENSE","$root/NOTICE","$manager/android/src/main/assets/licenses/Scripta-LICENSE.txt" -Destination $image
 $env:NETPROXY_TEST_WINDOWS_BUNDLE = $hostDir
 try { Invoke-Build go @('-C', $daemon, 'test', '-count=1', '-run', '^TestWindowsBundle$', './cmd/netproxyd') }

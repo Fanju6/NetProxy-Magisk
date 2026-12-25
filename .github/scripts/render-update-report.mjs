@@ -105,7 +105,7 @@ function renderSingBox(lines, item) {
   lines.push('#### sing-box 内核', '')
   lines.push(`- 版本：${markdownLink(`${item.currentVersion} → ${item.latestVersion}`, item.releaseUrl || item.compareUrl)}`)
   if (item.publishedAt) lines.push(`- 发布时间：${formatDate(item.publishedAt)}`)
-  lines.push(`- 二进制大小：${formatBytes(item.oldSize)} → ${formatBytes(item.newSize)}`)
+  lines.push(`- 验证构建大小：${formatBytes(item.newSize)}`)
   if (item.sha256) lines.push(`- SHA-256：\`${item.sha256}\``)
   if (Array.isArray(item.buildTags) && item.buildTags.length > 0) {
     lines.push(`- 构建标签：${item.buildTags.map((tag) => `\`${tag}\``).join('、')}`)

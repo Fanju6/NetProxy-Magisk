@@ -35,10 +35,7 @@ export GOTOOLCHAIN="go$(awk '/^go / {print $2; exit}' src/netproxyd/go.mod)"
 telemetry=$(node .github/scripts/telemetry-flags.mjs)
 go -C src/netproxyd build -mod=readonly -trimpath -buildvcs=false -pgo=auto \
   -ldflags="-s -w -buildid= -X main.version=v$version -X main.build=$build $telemetry" -o "$host/bin/netproxyd" ./cmd/netproxyd
-read -r repo tag tags < <(node -e 'const s=require("./.github/resources.json").singBox; console.log(s.repo,s.currentVersion,s.buildTags.join(","))')
-core=$(go -C src/netproxyd mod download -json "github.com/$repo@$tag" | node -p 'JSON.parse(require("fs").readFileSync(0)).Dir')
-go -C "$core" build -mod=readonly -trimpath -buildvcs=false -tags "$tags" \
-  -ldflags="-checklinkname=0 -s -w -X github.com/sagernet/sing-box/constant.Version=${tag#v}" -o "$host/bin/sing-box" ./cmd/sing-box
+core=$(node .github/scripts/build-core.mjs linux "$host/bin/sing-box")
 cp "$core/LICENSE" "$host/SING-BOX-LICENSE.txt"
 install -Dm644 "$pack/netproxyd.service" "$stage/usr/lib/systemd/system/netproxyd.service"
 install -Dm644 "$pack/netproxy.desktop" "$stage/usr/share/applications/netproxy.desktop"

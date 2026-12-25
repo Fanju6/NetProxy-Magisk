@@ -56,7 +56,6 @@ jobs:
           repo="$(jq -r '.singBox.repo' .github/resources.json)"
           pattern="$(jq -r '.singBox.tagPattern' .github/resources.json)"
           current="$(jq -r '.singBox.currentVersion' .github/resources.json)"
-          target="$(jq -r '.singBox.path' .github/resources.json)"
           build_tags="$(jq -r '.singBox.buildTags | join(",")' .github/resources.json)"
           latest="$({
             gh api --paginate "repos/${repo}/tags?per_page=100" --jq '.[].name' |
@@ -79,7 +78,6 @@ jobs:
           echo "changed=$changed" >> "$GITHUB_OUTPUT"
           echo "repo=$repo" >> "$GITHUB_OUTPUT"
           echo "latest_version=$latest" >> "$GITHUB_OUTPUT"
-          echo "target=$target" >> "$GITHUB_OUTPUT"
           echo "build_tags=$build_tags" >> "$GITHUB_OUTPUT"
 
       - name: 配置 Go 环境
@@ -108,16 +106,10 @@ jobs:
           CGO_ENABLED: '1'
           GOOS: android
           GOARCH: arm64
-          SING_BOX_TARGET: ${{ steps.singbox_check.outputs.target }}
           LATEST_VERSION: ${{ steps.singbox_check.outputs.latest_version }}
         shell: bash
         run: |
           set -euo pipefail
-
-          old_size=0
-          if [ -f "$SING_BOX_TARGET" ]; then
-            old_size="$(stat -c '%s' "$SING_BOX_TARGET")"
-          fi
 
           cc="$(node .github/scripts/android-cc.mjs)"
           CC="$cc" make -C .sing-box-source build VERSION="${LATEST_VERSION#v}"
@@ -138,12 +130,11 @@ jobs:
           )
           node .github/scripts/check-ebpf-schema.mjs .sing-box-source/docs/schema.json
 
-          install -m 0755 .sing-box-source/sing-box "$SING_BOX_TARGET"
           install -m 0644 .sing-box-source/docs/schema.json \
             src/manager/shared/src/commonMain/composeResources/files/sing-box.schema.json
           # 外部编辑器读取发布标签下的 Schema，不能指向滚动开发分支。
           git -C .sing-box-source cat-file -e HEAD:docs/schema.json
-          OLD_SIZE="$old_size" node .github/scripts/update-resources.mjs kernel
+          node .github/scripts/update-resources.mjs kernel
           rm -rf .sing-box-source
 
       - name: 同步 NetProxy 原生组件依赖
