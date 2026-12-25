@@ -752,8 +752,9 @@
     <string name="api_management">Gerenciamento da API</string>
     <string name="api_connect">Conectar</string>
     <string name="host_api">Configurações do servidor</string>
-    <string name="host_api_summary">Acesso, porta e chave do dispositivo conectado</string>
-    <string name="api_lan">Permitir acesso pela rede local</string>
+    <string name="host_api_summary">Endereço de escuta, porta e chave do dispositivo conectado</string>
+    <string name="api_address">Endereço de escuta</string>
+    <string name="api_address_invalid">Use 127.0.0.1 ou ::1 para acesso local ou 0.0.0.0 para acesso pela rede local.</string>
     <string name="api_lan_hint">Expõe HTTP sem criptografia a outros dispositivos. Use uma chave forte em uma rede confiável.</string>
     <string name="api_port">Porta de escuta</string>
     <string name="api_port_invalid">Insira uma porta de 1 a 65535.</string>

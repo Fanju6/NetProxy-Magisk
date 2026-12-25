@@ -748,8 +748,9 @@
     <string name="api_management">Управление API</string>
     <string name="api_connect">Подключиться</string>
     <string name="host_api">Настройки сервера</string>
-    <string name="host_api_summary">Доступ, порт и ключ на подключённом устройстве</string>
-    <string name="api_lan">Доступ из локальной сети</string>
+    <string name="host_api_summary">Адрес прослушивания, порт и ключ на подключённом устройстве</string>
+    <string name="api_address">Адрес прослушивания</string>
+    <string name="api_address_invalid">Для локального доступа укажите 127.0.0.1 или ::1, а для доступа по сети укажите 0.0.0.0.</string>
     <string name="api_lan_hint">Другие устройства смогут подключаться по HTTP без шифрования. Используйте надёжный ключ и доверенную сеть.</string>
     <string name="api_port">Порт прослушивания</string>
     <string name="api_port_invalid">Укажите порт от 1 до 65535.</string>

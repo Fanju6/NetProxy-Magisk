@@ -56,13 +56,20 @@ class SettingsViewModelTest {
 
     @Test fun serverSettingsDistinguishListeningAndConnecting() {
         val saved = HostApi(Json.parseToJsonElement("""{"listen":"[::1]:9090","secret":""}""").jsonObject, "rev")
+        assertEquals("::1", saved.initial.address)
         val changed = saved.initial.copy(port = "9092", secret = "new-token")
         val local = ApiConnection("http://[::1]:9090", "")
         assertTrue(saved.content(changed).contains("[::1]:9092"))
         assertEquals(ApiConnection("http://[::1]:9092", "new-token"), saved.connectionAfterSave(local, changed))
-        val lan = changed.copy(lan = true)
+        val lan = changed.copy(address = "0.0.0.0")
         assertTrue(saved.content(lan).contains("0.0.0.0:9092"))
         assertEquals("http://127.0.0.1:9092", saved.connectionAfterSave(local, lan)?.address)
+        val ipv4 = changed.copy(address = "127.0.0.1")
+        assertEquals("http://127.0.0.1:9092", saved.connectionAfterSave(local, ipv4)?.address)
+        assertEquals(saved.content(changed), saved.content(changed.copy(address = " [::1] ")))
+        for (invalid in listOf("", "localhost", "127.0.0.1:9090", "http://127.0.0.1", "192.0.2.1", "::")) {
+            assertThrows(IllegalArgumentException::class.java) { saved.content(changed.copy(address = invalid)) }
+        }
         assertFalse(changed.toString().contains("new-token"))
         for (invalid in listOf("0", "65536", "-1", "", "+80")) assertFalse(changed.copy(port = invalid).validPort)
     }
@@ -72,7 +79,8 @@ class SettingsViewModelTest {
         val next = saved.initial.copy(port = "9092", origins = "https://example.org\n https://example.org \n")
         val remote = ApiConnection("http://192.0.2.8:9090/", "")
         assertEquals("http://192.0.2.8:9092", saved.connectionAfterSave(remote, next)?.address)
-        assertNull(saved.connectionAfterSave(remote, next.copy(lan = false)))
+        assertNull(saved.connectionAfterSave(remote, next.copy(address = "127.0.0.1")))
+        assertNull(saved.connectionAfterSave(remote, next.copy(address = "::1")))
         val proxy = remote.copy(address = "https://proxy.example.org")
         assertEquals(proxy.address, saved.connectionAfterSave(proxy, next)?.address)
         assertTrue(saved.content(next).contains("""["https://example.org"]"""))

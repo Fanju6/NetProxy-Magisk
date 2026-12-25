@@ -752,8 +752,9 @@
     <string name="api_management">API management</string>
     <string name="api_connect">Connect</string>
     <string name="host_api">Server settings</string>
-    <string name="host_api_summary">Listen scope, port and key on the connected device</string>
-    <string name="api_lan">Allow LAN access</string>
+    <string name="host_api_summary">Listening address, port and key on the connected device</string>
+    <string name="api_address">Listening address</string>
+    <string name="api_address_invalid">Use 127.0.0.1 or ::1 for local access, or 0.0.0.0 for LAN access.</string>
     <string name="api_lan_hint">Exposes unencrypted HTTP to other devices. Use a strong key on a trusted network.</string>
     <string name="api_port">Listening port</string>
     <string name="api_port_invalid">Enter a port from 1 to 65535.</string>

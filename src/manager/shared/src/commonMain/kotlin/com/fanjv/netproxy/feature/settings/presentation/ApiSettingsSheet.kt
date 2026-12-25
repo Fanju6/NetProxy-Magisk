@@ -21,13 +21,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassTextField
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Close1
-import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -46,14 +41,10 @@ internal fun ApiSettingsSheet(
     AppBottomSheet(
         show = visible, title = stringResource(Res.string.host_api),
         allowDismiss = !saving, onDismissRequest = dismiss, onDismissFinished = { onDismiss(retry) },
-        startAction = {
-            AppBarButton(onClick = dismiss, enabled = !saving) {
-                Icon(MiuixIcons.Symbol.Close1.toImageVector(), stringResource(Res.string.common_cancel))
-            }
-        },
     ) {
         val focus = LocalFocusManager.current
         val message = when {
+            draft.bindHost == null -> stringResource(Res.string.api_address_invalid)
             !draft.validPort -> stringResource(Res.string.api_port_invalid)
             !draft.validSecret -> stringResource(Res.string.module_secret_invalid)
             else -> error
@@ -61,8 +52,14 @@ internal fun ApiSettingsSheet(
         Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SwitchPreference(title = stringResource(Res.string.api_lan), summary = stringResource(Res.string.api_lan_hint),
-                    checked = draft.lan, enabled = !saving, onCheckedChange = { draft = draft.copy(lan = it); error = "" })
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    GlassTextField(value = draft.address, onValueChange = { draft = draft.copy(address = it); error = "" },
+                        label = stringResource(Res.string.api_address), colors = dialogTextFieldColors(draft.bindHost == null),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                        singleLine = true, enabled = !saving, modifier = Modifier.fillMaxWidth())
+                    if (draft.bindHost == "0.0.0.0") Text(stringResource(Res.string.api_lan_hint),
+                        style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                }
                 GlassTextField(value = draft.port, onValueChange = { draft = draft.copy(port = it); error = "" },
                     label = stringResource(Res.string.api_port), colors = dialogTextFieldColors(!draft.validPort),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -72,34 +69,41 @@ internal fun ApiSettingsSheet(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     visualTransformation = PasswordVisualTransformation(), singleLine = true,
                     enabled = !saving, modifier = Modifier.fillMaxWidth())
-                GlassTextField(value = draft.origins, onValueChange = { draft = draft.copy(origins = it); error = "" },
-                    label = stringResource(Res.string.api_origins), colors = dialogTextFieldColors(),
-                    enabled = !saving, maxLines = 4, singleLine = false, modifier = Modifier.fillMaxWidth())
-                Text(stringResource(Res.string.api_origins_hint), style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    GlassTextField(value = draft.origins, onValueChange = { draft = draft.copy(origins = it); error = "" },
+                        label = stringResource(Res.string.api_origins), colors = dialogTextFieldColors(),
+                        enabled = !saving, maxLines = 4, singleLine = false, modifier = Modifier.fillMaxWidth())
+                    Text(stringResource(Res.string.api_origins_hint), style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                }
             }
             if (message.isNotEmpty()) Text(message, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.error)
-            AppDialogButton(text = stringResource(if (saving) Res.string.routing_saving else Res.string.save_text),
-                modifier = Modifier.fillMaxWidth(), role = DialogActionRole.Primary,
-                enabled = visible && !saving && draft.validPort && draft.validSecret && draft != original.initial,
-                onClick = {
-                    if (saving) return@AppDialogButton
-                    focus.clearFocus()
-                    saving = true
-                    error = ""
-                    scope.launch {
-                        try {
-                            retry = save(draft)
-                            visible = false
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            error = e.userMessage()
-                        } finally {
-                            saving = false
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                AppDialogButton(platformSystemLabel("cancel"), modifier = Modifier.weight(1f),
+                    enabled = !saving, onClick = dismiss)
+                AppDialogButton(text = stringResource(if (saving) Res.string.routing_saving else Res.string.save_text),
+                    modifier = Modifier.weight(1f), role = DialogActionRole.Primary,
+                    enabled = visible && !saving && draft != original.initial &&
+                        draft.bindHost != null && draft.validPort && draft.validSecret,
+                    onClick = {
+                        if (saving) return@AppDialogButton
+                        focus.clearFocus()
+                        saving = true
+                        error = ""
+                        scope.launch {
+                            try {
+                                retry = save(draft)
+                                visible = false
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                error = e.userMessage()
+                            } finally {
+                                saving = false
+                            }
                         }
-                    }
-                })
+                    })
+            }
         }
     }
 }
