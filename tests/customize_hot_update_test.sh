@@ -75,7 +75,10 @@ write_module() {
     'printf "%s\n" "${1:-${NETPROXY_START:-idle}}" >> "$CALL_LOG"' \
     'case "$1" in' \
     '  stop) exit "${TEST_WORKER_STOP:-${TEST_SERVICE_STOP:-0}}" ;;' \
-    '  check) exit "${TEST_CONFIG_CHECK:-0}" ;;' \
+    '  check)' \
+    '    # 模拟 Go 用独立描述符获取同一配置锁，冲突时立即失败，避免测试挂起。' \
+    '    if command -v flock >/dev/null 2>&1; then flock -n "$NETPROXY_HOME/config/netproxy.json.lock" true || exit 1; fi' \
+    '    exit "${TEST_CONFIG_CHECK:-0}" ;;' \
     '  install-stage-preserve) printf "%s\n" "$1" >> "$INSTALL_LOG"; for file in config/schema.json config/netproxy.json config/singbox/inbound.json config/singbox/config.json data/catalog; do [ -e "$NETPROXY_HOME/$file" ] || exit 1; done ;;' \
     '  install-stage-nodes|install-stage-fresh) printf "%s\n" "$1" >> "$INSTALL_LOG"; [ "${TEST_STAGE_FAIL:-false}" != true ] || exit 1; candidate="$MODPATH/.home.pending"; rm -rf "$candidate"; mkdir -p "$candidate"; printf "%s\n" "$1" > "$candidate/staged-mode"; cp -a "$MODPATH/defaults/config" "$candidate/config"; cp "$MODPATH/defaults/inbound/android.json" "$candidate/config/singbox/inbound.json"; if [ "$1" = install-stage-nodes ]; then [ ! -e "$NETPROXY_HOME/data/transactions/config" ] || exit 1; mkdir -p "$candidate/data/catalog"; for group in "$NETPROXY_HOME/data/catalog"/*; do [ -d "$group" ] || continue; [ "${group##*/}" != staging ] || continue; [ ! -L "$group" ] || exit 1; cp -a "$group" "$candidate/data/catalog/" || exit 1; done; [ ! -d "$NETPROXY_HOME/logs" ] || cp -a "$NETPROXY_HOME/logs" "$candidate/logs" || exit 1; else cp -a "$MODPATH/defaults/data" "$candidate/data"; fi ;;' \
     '  install-commit-stage) printf "%s\n" "$1" >> "$INSTALL_LOG"; rm -rf "$MODPATH/.home"; mv "$MODPATH/.home.pending" "$MODPATH/.home" ;;' \
@@ -407,7 +410,7 @@ test_hot_update_guards() (
 test_hot_update_latest_data() (
   command -v flock >/dev/null 2>&1 || exit 0
   reset_modules
-  prepare_home
+  synchronize_user_data
   [ ! -e "$STAGE/.home" ]
   INSTALLER_PID=99999999
   sleep() {
@@ -420,27 +423,25 @@ test_hot_update_latest_data() (
   [ ! -e "$LIVE/.home" ]
 
   reset_modules
-  prepare_home
-  verify_home
+  synchronize_user_data
   export TEST_CONFIG_CHECK=1
   if apply_hot_update; then exit 1; fi
   restore_live_service
   assert_value "$LIVE/module.prop" version=current
   assert_value "$USER_HOME/data/catalog/default/provider.json" latest-provider
   [ -f "$LIVE/update" ]
-  [ "$(grep -Fxc 'check' "$CALL_LOG")" -eq 3 ]
+  [ "$(grep -Fxc 'check' "$CALL_LOG")" -eq 2 ]
   grep -q '^\(resume\|idle\)$' "$CALL_LOG"
 
   reset_modules
   INSTALL_MODE=nodes
-  prepare_home
-  verify_home
+  synchronize_user_data
   printf '%s\n' 'invalid' > "$USER_HOME/data/catalog/default/provider.json"
   export TEST_CONFIG_CHECK=1
   if commit_hot_update; then exit 1; fi
   assert_value "$STAGE/.home/data/catalog/default/provider.json" current-provider
   assert_value "$LIVE/module.prop" version=current
-  [ "$(grep -Fxc 'check' "$CALL_LOG")" -eq 3 ]
+  [ "$(grep -Fxc 'check' "$CALL_LOG")" -eq 2 ]
 
   reset_modules
   rm "$USER_HOME/config/singbox/config.json"
@@ -473,7 +474,10 @@ test_linux_locks() (
     exit 0
   }
   reset_modules
-  with_user_data_locks prepare_home
+  mkdir "$STAGE/.home"
+  if synchronize_user_data; then exit 1; fi
+  rmdir "$STAGE/.home"
+  synchronize_user_data
   catalog_lock="$(find "$USER_HOME/data" -name '.catalog.netproxy-*.lock')"
   inode="$(stat -c '%i' "$catalog_lock")"
   config_inode="$(stat -c '%i' "$USER_HOME/config/netproxy.json.lock")"
@@ -525,10 +529,10 @@ test_native_catalog_lock() (
   cp "$NETPROXY_TEST_SINGBOX" "$STAGE/bin/sing-box"
   chmod +x "$STAGE/bin/sing-box"
   export NETPROXY_STATE_DIR="$WORKDIR/state"
-  verify_home
+  timeout 10 sh -c '. "$1"; MODPATH="$2"; INSTALL_MODE=preserve; synchronize_user_data' sh "$FUNCTIONS" "$STAGE"
   cp "$USER_HOME/config/singbox/config.json" "$WORKDIR/verified.json"
   printf '%s\n' '{invalid' > "$USER_HOME/config/singbox/config.json"
-  if verify_home; then exit 1; fi
+  if verify_home "$USER_HOME"; then exit 1; fi
   assert_value "$USER_HOME/config/singbox/config.json" '{invalid'
 )
 
@@ -620,6 +624,12 @@ test_installer_entrypoints() (
   [ ! -e "$STAGE" ] && [ ! -e "$LIVE/update" ]
   assert_inbound "$LIVE/.home/config/singbox/inbound.json" package
   [ "$(grep -v -E '^(check|install-stage-(preserve|nodes|fresh)|install-commit-stage)$' "$CALL_LOG")" = idle ]
+
+  reset_modules
+  BOOTMODE=true
+  run_foreground
+  [ "$(cat "$CALL_LOG")" = "$(printf 'install-stage-preserve\ncheck')" ]
+  assert_value "$USER_HOME/data/catalog/subscription/provider.json" subscription-provider
 
   reset_modules
   BOOTMODE=true TEST_CONFIG_CHECK=1 TEST_PIDOF=0

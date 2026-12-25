@@ -156,19 +156,18 @@ prepare_home() {
   [ -x "$MODPATH/bin/netproxyd" ] || return 1
   MODPATH="$MODPATH" NETPROXY_HOME="$USER_HOME" "$MODPATH/bin/netproxyd" "install-stage-$INSTALL_MODE" || return 1
   if [ "$INSTALL_MODE" = preserve ]; then
-    verify_home
+    # 保留安装不得让上次残留的候选目录覆盖现有数据。
+    [ ! -e "$MODPATH/.home" ] && [ ! -L "$MODPATH/.home" ]
   else
     verify_home "$MODPATH/.home.pending" || return 1
     MODPATH="$MODPATH" "$MODPATH/bin/netproxyd" install-commit-stage
   fi
 }
 
-# 参数: $1 可选，指定替换前需复验的候选数据目录。
+# 参数: $1 要检查的现有数据目录或候选目录。
 # 返回: 0=新程序可以加载候选数据。check 自行获取生命周期、配置和分组锁。
 verify_home() {
-  local target="$USER_HOME"
-  [ ! -d "$MODPATH/.home" ] || target="$MODPATH/.home"
-  NETPROXY_HOME="${1:-$target}" NETPROXY_STATE_DIR="$MODPATH/tmp/check-state" "$MODPATH/bin/netproxyd" check
+  NETPROXY_HOME="$1" NETPROXY_STATE_DIR="$MODPATH/tmp/check-state" "$MODPATH/bin/netproxyd" check
 }
 
 # 参数: 锁文件列表、--、持锁回调。
@@ -224,9 +223,11 @@ with_user_data_locks() (
 )
 
 # 参数: 无。
-# 返回: 0=当前事务已恢复且快照完成，1=失败。
+# 返回: 0=数据就绪且已通过配置检查，1=失败。
 synchronize_user_data() {
-  with_user_data_locks prepare_home
+  with_user_data_locks prepare_home || return 1
+  # check 会重新打开同一组配置和分组锁，必须先释放安装脚本的锁。
+  [ "$INSTALL_MODE" != preserve ] || verify_home "$USER_HOME"
 }
 
 #######################################
@@ -360,12 +361,10 @@ unzip -o "$ZIPFILE" -x 'META-INF/*' -d "$MODPATH" >/dev/null 2>&1 \
 install_bundled_manager || { print_error "管理器安装步骤失败"; exit 1; }
 print_title "安装模块"
 ui_print "  安装完成前请勿修改模块配置、节点或订阅"
-synchronize_user_data && set_permissions || { print_error "保留用户数据或权限设置失败"; exit 1; }
-if [ "${BOOTMODE:-false}" = true ]; then
-  verify_home > "$INSTALL_TMP/check.log" 2>&1 \
-    || { print_error "配置检查失败，未替换当前模块；请检查安装模式与当前配置"; exit 1; }
-  print_ok "模块配置检查通过"
-fi
+print_step "检查模块配置..."
+synchronize_user_data || { print_error "模块数据准备或配置检查失败，未替换当前模块"; exit 1; }
+set_permissions || { print_error "模块权限设置失败"; exit 1; }
+print_ok "模块配置检查通过"
 
 finish_install
 INSTALL_TMP=
