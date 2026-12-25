@@ -1,6 +1,6 @@
 # NetProxy Desktop
 
-桌面发布任务使用 JetBrains Runtime SDK 25（JBRSDK，不含 JCEF）作为 `JAVA_HOME`，由 Compose 打包对应的运行时，用户无需另装 Java。Windows 宽窗将窗口按钮与应用顶栏合并，窄窗和高对比度模式保留系统标题栏。Linux 保留系统窗口装饰，在支持的窗口管理器上可从应用顶栏空白处拖动。普通 JDK 25 仍可构建，缺少 JBR 窗口能力时使用原生窗口。
+桌面发布任务使用 JetBrains Runtime SDK 25（JBRSDK，不含 JCEF）作为 `JAVA_HOME`，由 Compose 打包对应的运行时，用户无需另装 Java。Windows 始终使用独立的系统标题栏，应用导航在标题栏下方。标题栏与边框跟随应用配色，高对比度模式下使用系统配色。Linux 保留系统窗口装饰，在支持的窗口管理器上可从应用顶栏空白处拖动。普通 JDK 25 仍可构建，缺少 JBR 窗口能力时使用原生窗口。
 
 ## Linux x64
 

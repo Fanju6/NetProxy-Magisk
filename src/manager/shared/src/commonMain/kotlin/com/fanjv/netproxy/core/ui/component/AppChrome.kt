@@ -25,10 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -148,22 +144,8 @@ fun AppTopAppBar(
         }
     }
     val chrome = LocalWindowChrome.current
-    val controls = chrome?.controlsWidth ?: 0.dp
-    var reserved by remember(controls) { mutableStateOf(0.dp) }
-    val bar = if (controls == 0.dp) modifier else {
-        val density = LocalDensity.current
-        val windowWidth = LocalWindowInfo.current.containerSize.width
-        modifier.onGloballyPositioned { coordinates ->
-            // 内容列已有的右侧留白可抵消窗口按钮宽度。
-            val position = coordinates.positionInWindow()
-            val space = windowWidth - position.x - coordinates.size.width
-            reserved = with(density) {
-                if (position.y >= 52.dp.toPx()) 0.dp else (controls - space.coerceAtLeast(0f).toDp()).coerceAtLeast(0.dp)
-            }
-        }
-    }
     GlassTopAppBar(
-        title = title, isContentScrolled = scrolled, modifier = bar,
+        title = title, isContentScrolled = scrolled, modifier = modifier,
         expandable = expandable,
         backdrop = glassBackdrop(backdrop),
         largeTitle = if (expandable) title else "",
@@ -171,7 +153,7 @@ fun AppTopAppBar(
         progressiveBlur = glassBackdrop(backdrop) != null,
         navigationIcon = { if (chrome == null) navigationIcon() else Box(chrome.buttons()) { navigationIcon() } },
         actions = {
-            Row(Modifier.padding(end = reserved).windowControls(), horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)
+            Row(Modifier.windowControls(), horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)
         },
         bottomContent = bottomContent)
 }
