@@ -1,9 +1,7 @@
 package worker
 
 import (
-	"context"
 	"errors"
-	"fmt"
 	"regexp"
 	"slices"
 	"strconv"
@@ -13,15 +11,6 @@ import (
 )
 
 var savedWiFiSecurity = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_/^-]*$`)
-
-// SavedWiFiNetworks 只查询系统保存的名称，不读取密码或主动扫描网络。
-func SavedWiFiNetworks(ctx context.Context) ([]string, error) {
-	output, err := androidCommand(ctx, "cmd", "wifi", "list-networks")
-	if err != nil {
-		return nil, fmt.Errorf("读取已保存 Wi-Fi 失败: %w", err)
-	}
-	return parseSavedWiFiNetworks(output)
-}
 
 func parseSavedWiFiNetworks(output string) ([]string, error) {
 	lines := strings.Split(strings.TrimSpace(output), "\n")

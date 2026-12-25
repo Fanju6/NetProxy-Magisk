@@ -198,7 +198,7 @@ fun NetworkMatchingScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(if (maxHeight < 360.dp) 8.dp else 12.dp)) {
                     if (editing.original == null) {
                         AddWifiNames(
-                            current = wifi.ssids, ready = ready, loadCandidates = if (LocalHostAvailability.current?.platform == "android") viewModel::savedWifiNetworks else null,
+                            current = wifi.ssids, ready = ready, loadCandidates = if (LocalHostAvailability.current?.platform in listOf("android", "windows")) viewModel::savedWifiNetworks else null,
                             onDismiss = { showEditor = false }, onSave = save,
                         )
                     } else {
