@@ -381,6 +381,7 @@ private fun LazyListScope.tunForm(
         textItem("route_exclude_address_set", Res.string.tun_exclude_rule_sets, native, enabled, InputKind.RuleSet, edit),
         CardItem("auto_redirect") {
             SwitchPreference(title = stringResource(Res.string.tun_auto_redirect),
+                summary = stringResource(Res.string.tun_auto_redirect_hint),
                 checked = native.flagAt("auto_redirect"), enabled = enabled,
                 onCheckedChange = { vm.setField("auto_redirect", JsonPrimitive(it)) })
         },

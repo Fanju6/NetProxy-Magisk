@@ -745,3 +745,4 @@
     <string name="desktop_apps_hint">Por nome do executável. Aplicativos excluídos usam conexão direta.</string>
     <string name="linux_apps_hint">Por nome do executável. O Linux pode não identificar processos de outros usuários.</string>
 </resources>
+    <string name="tun_auto_redirect_hint">Use regras do firewall do sistema para redirecionar o tráfego para o TUN.</string>

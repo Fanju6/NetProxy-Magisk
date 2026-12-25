@@ -771,3 +771,4 @@
     <string name="desktop_apps_hint">按可执行文件名匹配，绕过代理的应用使用直连。</string>
     <string name="linux_apps_hint">按可执行文件名匹配。Linux 可能无法识别其他用户的进程。</string>
 </resources>
+    <string name="tun_auto_redirect_hint">使用系统防火墙规则将流量引入 TUN。</string>

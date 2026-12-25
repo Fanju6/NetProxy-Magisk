@@ -745,3 +745,4 @@
     <string name="desktop_apps_hint">Match by executable name. Apps that bypass the proxy use a direct connection.</string>
     <string name="linux_apps_hint">Match by executable name. Linux may not identify processes owned by other users.</string>
 </resources>
+    <string name="tun_auto_redirect_hint">Use system firewall rules to redirect traffic to TUN.</string>
