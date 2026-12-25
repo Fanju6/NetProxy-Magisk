@@ -173,7 +173,7 @@ class AppsViewModelTest {
         vm.load(); vm.loaded()
         assertTrue(vm.state.value.masterAppList.all { it.iconKey.isEmpty() })
         val revision = AppIconCache.revision
-        vm.loadIcons(vm.state.value.masterAppList.map { it.id })
+        vm.loadIcons(vm.state.value.masterAppList.map { it.iconKey })
         assertEquals(0, iconRequests.get())
         assertEquals(revision, AppIconCache.revision)
         vm.toggle("0:alpha.example")
@@ -714,6 +714,21 @@ class AppsViewModelTest {
         dispatcher.drain(); yield()
         assertFalse(vm.state.value.isFilteringApps)
         assertEquals("failed", vm.state.value.error)
+    }
+
+    @Test fun reverseAndSearchReuseTheSortedCatalog() = runBlocking {
+        val vm = model(this, Transport())
+        vm.load()
+        vm.loaded()
+        val master = vm.state.value.masterAppList
+        vm.setShowSystemApps(true)
+        withTimeout(5_000) { vm.state.first { !it.isFilteringApps && it.allApps.size == 3 } }
+        assertSame(master, vm.state.value.allApps)
+        vm.setReverseSort(true)
+        vm.updateSearch("EXAMPLE")
+        val result = withTimeout(5_000) { vm.state.first { !it.isFilteringApps && it.searchResults.size == 3 } }
+        assertSame(master, result.masterAppList)
+        assertEquals(master.reversed(), result.searchResults)
     }
 
     @Test fun cancellationStopsCpuFilteringBeforeTraversingRemainingApps() = runBlocking {

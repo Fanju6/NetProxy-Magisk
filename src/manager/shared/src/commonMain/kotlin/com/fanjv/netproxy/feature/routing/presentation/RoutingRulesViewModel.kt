@@ -7,6 +7,7 @@ import com.fanjv.netproxy.core.ui.userMessage
 import com.fanjv.netproxy.feature.apps.data.AppIconCache
 import com.fanjv.netproxy.feature.apps.data.AppPackageRepository
 import com.fanjv.netproxy.feature.apps.presentation.AppInfoModel
+import com.fanjv.netproxy.feature.apps.presentation.displayApps
 import com.fanjv.netproxy.core.config.policyGroupTypes
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -116,15 +117,7 @@ class RoutingRulesViewModel(
 
     suspend fun installedApps(): List<AppInfoModel> {
         val snapshot = packages.snapshot()
-        return withContext(Dispatchers.Default) {
-            // package_name matches all profiles; use the owner entry when available.
-            snapshot.users.sortedBy { it.id }.asSequence()
-                .flatMap { it.apps.asSequence() }
-                .distinctBy { it.identifier }
-                .map { AppInfoModel(it.identifier, it.label.ifBlank { it.identifier }, iconKey = it.iconKey) }
-                .sortedWith(Comparator<AppInfoModel> { a, b -> a.label.compareTo(b.label, ignoreCase = true) }.thenBy(AppInfoModel::packageName))
-                .toList()
-        }
+        return withContext(Dispatchers.Default) { snapshot.displayApps(perProfile = false) }
     }
 
     suspend fun loadAppIcons(keys: Collection<String>) {

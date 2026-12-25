@@ -317,6 +317,7 @@ class RoutingRulesViewModelTest {
 
         val apps = vm.installedApps()
         assertEquals(listOf("com.android.chrome", "com.example.profile", "com.google.android.gms"), apps.map { it.packageName })
+        assertEquals(apps.map { it.packageName }, apps.map { it.id })
         assertEquals("owner", apps.first().iconKey)
         assertEquals("com.example.profile", apps[1].label)
         assertEquals(apps, vm.installedApps())

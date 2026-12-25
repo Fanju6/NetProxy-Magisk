@@ -22,24 +22,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.flowWithLifecycle
 import com.fanjv.netproxy.shared.resources.*
 import com.fanjv.netproxy.core.ui.component.AppDialogButton
 import com.fanjv.netproxy.core.ui.component.DialogActionRole
 import com.fanjv.netproxy.core.ui.component.dialogTextFieldColors
-import com.fanjv.netproxy.feature.apps.data.AppIconCache
 import com.fanjv.netproxy.feature.apps.presentation.AppIcon
 import com.fanjv.netproxy.feature.apps.presentation.AppInfoModel
+import com.fanjv.netproxy.feature.apps.presentation.LoadVisibleAppIcons
 import com.fanjv.netproxy.feature.routing.model.RuleField
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.collectLatest
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassTextField
@@ -58,7 +53,6 @@ internal fun RoutingAppPicker(
     val search = rememberTextFieldState()
     val query = search.text.toString().trim()
     val listState = rememberLazyListState()
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val initialSelection = remember(initialText) { RuleField.PackageName.values(initialText) }
     var selection by rememberSaveable { mutableStateOf(ArrayList(initialSelection)) }
     val selected = remember(selection) { selection.toSet() }
@@ -75,19 +69,11 @@ internal fun RoutingAppPicker(
         }
     }
     val installed = apps?.getOrNull().orEmpty()
-    val icons = remember(installed) { installed.associate { it.packageName to it.iconKey } }
+    LoadVisibleAppIcons(listState, installed, viewModel::loadAppIcons)
     val matches = remember(installed, query) {
-        if (query.isBlank()) installed else installed.filter {
-            it.label.contains(query, ignoreCase = true) || it.packageName.contains(query, ignoreCase = true)
-        }
+        if (query.isBlank()) installed else installed.filter { it.matches(query) }
     }
     LaunchedEffect(query) { listState.scrollToItem(0) }
-    LaunchedEffect(listState, lifecycle, icons) {
-        snapshotFlow {
-            listState.layoutInfo.visibleItemsInfo.mapNotNull { (it.key as? String)?.let(icons::get) } to AppIconCache.generation
-        }.flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED)
-            .collectLatest { (keys, _) -> viewModel.loadAppIcons(keys) }
-    }
 
     Column(Modifier.heightIn(max = 500.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         GlassTextField(
@@ -121,7 +107,7 @@ internal fun RoutingAppPicker(
                     Text(stringResource(label), Modifier.padding(vertical = 12.dp),
                         style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                 }
-                else -> items(matches, key = AppInfoModel::packageName, contentType = { "app" }) { app ->
+                else -> items(matches, key = AppInfoModel::id, contentType = { "app" }) { app ->
                     CheckboxPreference(
                         title = app.label,
                         summary = app.packageName.takeUnless { it == app.label },

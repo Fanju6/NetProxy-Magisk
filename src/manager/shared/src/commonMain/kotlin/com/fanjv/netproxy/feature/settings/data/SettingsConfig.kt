@@ -1,6 +1,8 @@
 package com.fanjv.netproxy.feature.settings.data
 
 import com.fanjv.netproxy.core.config.ConfigRepository
+import com.fanjv.netproxy.feature.settings.model.ApiSettings
+import com.fanjv.netproxy.feature.settings.model.HostApi
 import com.fanjv.netproxy.feature.settings.model.HostAutoStartConfig
 import com.fanjv.netproxy.feature.settings.model.HostWifiConfig
 import com.fanjv.netproxy.feature.settings.model.WifiPolicySettings
@@ -16,6 +18,14 @@ private val moduleJson = Json {
     encodeDefaults = true
     explicitNulls = false
 }
+
+suspend fun ConfigRepository.readApi(): HostApi = readSnapshot("netproxy/api").let {
+    val fields = moduleJson.parseToJsonElement(it.content).jsonObject["api"]?.jsonObject
+    HostApi(fields ?: JsonObject(emptyMap()), it.revision)
+}
+
+suspend fun ConfigRepository.applyApi(previous: HostApi, value: ApiSettings): String =
+    apply("netproxy/api", previous.content(value), previous.revision)
 
 suspend fun ConfigRepository.readWifi(): HostWifiConfig = readSnapshot("netproxy/wifi").let {
     val content = moduleJson.parseToJsonElement(it.content).jsonObject

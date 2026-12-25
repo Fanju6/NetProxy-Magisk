@@ -38,6 +38,8 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,7 +52,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.CancellationException
 import androidx.compose.ui.Modifier
@@ -108,19 +109,28 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 
 @Composable
+internal fun LoadVisibleAppIcons(
+    list: LazyListState,
+    apps: List<AppInfoModel>,
+    load: suspend (Collection<String>) -> Unit,
+) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val icons = remember(apps) { apps.associate { it.id to it.iconKey } }
+    LaunchedEffect(list, lifecycle, icons, load) {
+        snapshotFlow {
+            list.layoutInfo.visibleItemsInfo.mapNotNull { (it.key as? String)?.let(icons::get) } to AppIconCache.generation
+        }.flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED)
+            .collectLatest { (keys, _) -> load(keys) }
+    }
+}
+
+@Composable
 fun AppIcon(
     app: AppInfoModel,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val iconRevision = AppIconCache.revision
-    var icon by remember(app.id) {
-        mutableStateOf(AppIconCache.cachedIcon(app.iconKey))
-    }
-
-    LaunchedEffect(app.iconKey, iconRevision) {
-        AppIconCache.cachedIcon(app.iconKey)?.let { icon = it }
-    }
+    val icon = remember(app.iconKey, AppIconCache.revision) { AppIconCache.cachedIcon(app.iconKey) }
 
     Box(
         modifier = modifier
@@ -130,7 +140,7 @@ fun AppIcon(
     ) {
         if (icon != null) {
             androidx.compose.foundation.Image(
-                bitmap = icon!!,
+                bitmap = icon,
                 contentDescription = null,
                 modifier = Modifier.requiredSize(40.dp),
                 colorFilter = if (enabled) null else remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) },
@@ -158,20 +168,7 @@ fun AppsScreen(
     var searching by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val searchListState = rememberLazyListState()
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    for (currentList in listOf(listState, searchListState)) {
-        LaunchedEffect(currentList, apps.masterAppList, lifecycle) {
-            snapshotFlow {
-                val active = (currentList === listState) != searching
-                (if (active) currentList.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String } else emptyList()) to AppIconCache.generation
-            }.flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED)
-                .distinctUntilChanged().collectLatest { (visible, _) ->
-                    try { viewModel.loadIcons(visible) }
-                    catch (error: CancellationException) { throw error }
-                    catch (_: Exception) { }
-                }
-        }
-    }
+    LoadVisibleAppIcons(if (searching) searchListState else listState, apps.masterAppList, viewModel::loadIcons)
     LaunchedEffect(LocalLocale.current) { viewModel.load(force = apps.hasLoadedApps) }
     LaunchedEffect(searching) { if (!searching) viewModel.updateSearch("") }
     val commitOnLeave = rememberCommitOnLeave(viewModel::requestPolicyFlush)
@@ -185,6 +182,21 @@ fun AppsScreen(
         apps.appReverseSort) { apps.orderedApps() }
     val results = remember(apps.searchResults, apps.proxiedApps, apps.appSelectedFirst,
         apps.appReverseSort) { apps.orderedApps(apps.searchResults) }
+    fun LazyListScope.appItems(entries: List<AppInfoModel>, search: Boolean = false) {
+        if (apps.error.isNotBlank()) item("error") {
+            Text(apps.error, Modifier.padding(14.dp), color = colorScheme.error)
+        }
+        if (apps.requiresPolicyReload) item("reload") {
+            TextButton(stringResource(Res.string.routing_reload_draft), viewModel::discardPolicyAndReload)
+        }
+        items(entries, key = AppInfoModel::id, contentType = { "app_item" }) { app ->
+            AppItem(app, apps.appShowPackageName, app.id in apps.proxiedApps, 10.dp, enabled = apps.appProxyEnabled) {
+                if (search && apps.appSelectedFirst) searchListState.requestScrollToItem(
+                    searchListState.firstVisibleItemIndex, searchListState.firstVisibleItemScrollOffset)
+                viewModel.toggle(app.id)
+            }
+        }
+    }
     val platform = platformUiActions()
     val snackbar = rememberAppSnackbarHostState()
     val scope = rememberCoroutineScope()
@@ -333,16 +345,7 @@ fun AppsScreen(
                             LazyColumn(state = listState, modifier = Modifier.fillMaxSize().scrollEndHaptic()
                                 .appBarOverscroll(scroll).nestedScroll(scroll.nestedScrollConnection),
                                 contentPadding = contentPadding, overscrollEffect = null) {
-                                if (apps.error.isNotBlank()) item("error") {
-                                    Text(apps.error, Modifier.padding(14.dp), color = colorScheme.error)
-                                }
-                                if (apps.requiresPolicyReload) item("reload") {
-                                    TextButton(stringResource(Res.string.routing_reload_draft), viewModel::discardPolicyAndReload)
-                                }
-                                items(allApps, key = AppInfoModel::id, contentType = { "app_item" }) { app ->
-                                    AppItem(app, apps.appShowPackageName, app.id in apps.proxiedApps, 10.dp,
-                                        enabled = apps.appProxyEnabled) { viewModel.toggle(app.id) }
-                                }
+                                appItems(allApps)
                             }
                         }
                     }
@@ -368,24 +371,10 @@ fun AppsScreen(
                 LazyColumn(state = searchListState, modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(top = top, bottom = bottomPadding + 12.dp),
                     overscrollEffect = null) {
-                    if (apps.error.isNotBlank()) item("error") {
-                        Text(apps.error, Modifier.padding(14.dp), color = colorScheme.error)
-                    }
-                    if (apps.requiresPolicyReload) item("reload") {
-                        TextButton(stringResource(Res.string.routing_reload_draft), viewModel::discardPolicyAndReload)
-                    }
-                    if (apps.appSearchQuery == query && !apps.isFilteringApps &&
-                        query.isNotBlank() && results.isEmpty()) item("empty") {
+                    val ready = apps.appSearchQuery == query && !apps.isFilteringApps
+                    appItems(if (ready) results else emptyList(), search = true)
+                    if (ready && query.isNotBlank() && results.isEmpty()) item("empty") {
                         Text(stringResource(Res.string.search_no_results), Modifier.padding(24.dp))
-                    }
-                    items(if (apps.appSearchQuery == query && !apps.isFilteringApps) results else emptyList(),
-                        key = AppInfoModel::id, contentType = { "app_item" }) { app ->
-                        AppItem(app, apps.appShowPackageName, app.id in apps.proxiedApps, 10.dp,
-                            enabled = apps.appProxyEnabled) {
-                            if (apps.appSelectedFirst) searchListState.requestScrollToItem(
-                                searchListState.firstVisibleItemIndex, searchListState.firstVisibleItemScrollOffset)
-                            viewModel.toggle(app.id)
-                        }
                     }
                 }
             }

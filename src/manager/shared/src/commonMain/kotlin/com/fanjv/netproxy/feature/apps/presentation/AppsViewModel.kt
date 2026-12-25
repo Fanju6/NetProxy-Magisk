@@ -79,17 +79,10 @@ class AppsViewModel(
                     val snapshot = packageCatalog.snapshot()
                     val policy = config.await()
                     withContext(Dispatchers.Default) {
-                        val apps = snapshot.users.flatMap { user ->
-                            val profile = if (desktop) "" else requireNotNull(user.id).toString()
-                            user.apps.map { app ->
-                                currentCoroutineContext().ensureActive()
-                                AppInfoModel(app.identifier, app.label.ifBlank { app.identifier }, profile, app.system, app.iconKey)
-                            }
-                        }
-                        // 保留不再运行的已选进程，清单中的真实名称和图标优先。
-                        if (!desktop) apps else (apps + (policy.proxyApps + policy.bypassApps).map {
-                            AppInfoModel(it, it, userId = "")
-                        }).distinctBy { it.id }
+                        snapshot.displayApps(
+                            perProfile = !desktop,
+                            extra = if (desktop) policy.proxyApps + policy.bypassApps else emptyList(),
+                        )
                     }
                 }
                 currentCoroutineContext().ensureActive()
@@ -229,10 +222,7 @@ class AppsViewModel(
         }
     }
 
-    suspend fun loadIcons(references: List<String>) {
-        val ids = references.toSet()
-        AppIconCache.loadMissing(_state.value.masterAppList.filter { it.id in ids }.map { it.iconKey }, packageCatalog)
-    }
+    suspend fun loadIcons(keys: Collection<String>) = AppIconCache.loadMissing(keys, packageCatalog)
 
     private fun activeItems(
         mode: String,
@@ -269,28 +259,16 @@ suspend fun calculateAppsList(
     snapshot: AppsUiState,
 ): Pair<List<AppInfoModel>, List<AppInfoModel>> {
     val context = currentCoroutineContext()
-    var apps = snapshot.masterAppList
-        .asSequence()
-        .filter {
-            context.ensureActive()
-            snapshot.showSystemApps || !it.isSystem
-        }
-        .toList()
-    apps = apps.sortedWith { left, right ->
+    val visible = if (snapshot.showSystemApps) snapshot.masterAppList else snapshot.masterAppList.filterNot {
         context.ensureActive()
-        appLabelComparator.compare(left, right)
+        it.isSystem
     }
-    if (snapshot.appReverseSort) apps = apps.reversed()
+    val apps = if (snapshot.appReverseSort) visible.asReversed() else visible
     val query = snapshot.appSearchQuery
     val search = if (query.isBlank()) emptyList() else apps.filter {
         context.ensureActive()
-        it.label.contains(query, true) || it.packageName.contains(query, true)
+        it.matches(query)
     }
     context.ensureActive()
     return apps to search
-}
-
-private val appLabelComparator = Comparator<AppInfoModel> { left, right ->
-    val labelComparison = left.label.compareTo(right.label, ignoreCase = true)
-    if (labelComparison != 0) labelComparison else left.id.compareTo(right.id)
 }
