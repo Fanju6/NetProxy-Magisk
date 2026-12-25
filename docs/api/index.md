@@ -4,7 +4,7 @@
 
 [接口参考](/api/reference) · [OpenAPI 3.1.2](/openapi.json) · [连接与安全](/config/http-api)
 
-V9 的宿主配置目标为 `netproxy`、`netproxy/api`、`netproxy/wifi` 和 `netproxy/auto_start`。先读取 `GET /api/v1/info` 返回的 `capabilities` 对象，按 `inbound_backends`、`app_proxy`、`process_proxy`、`auto_start`、`network_matching`、`tun_auto_redirect` 展示功能。
+V9 的宿主配置目标为 `netproxy`、`netproxy/api`、`netproxy/wifi`、`netproxy/auto_start` 和 `netproxy/traffic_statistics`。先读取 `GET /api/v1/info` 返回的 `capabilities` 对象，按 `inbound_backends`、`app_proxy`、`process_proxy`、`auto_start`、`network_matching`、`tun_auto_redirect` 展示功能。
 
 ## 首次连接
 

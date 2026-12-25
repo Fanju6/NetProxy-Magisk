@@ -2758,13 +2758,462 @@
         }
       }
     },
+    "/connections": {
+      "delete": {
+        "tags": [
+          "网络活动"
+        ],
+        "operationId": "disconnectAll",
+        "summary": "断开当前核心的所有连接",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "断开当前核心的所有连接",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": {
+                      "const": 1
+                    },
+                    "ok": {
+                      "const": true
+                    },
+                    "code": {
+                      "const": "connections.closed"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "closed": {
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "closed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "connections.closed",
+                  "message": "已断开连接",
+                  "data": {
+                    "closed": true
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/connections/{id}": {
+      "delete": {
+        "tags": [
+          "网络活动"
+        ],
+        "operationId": "disconnectOne",
+        "summary": "断开指定连接",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "example": "01234567-89ab-4cde-8abc-0123456789ab"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "断开指定连接",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": {
+                      "const": 1
+                    },
+                    "ok": {
+                      "const": true
+                    },
+                    "code": {
+                      "const": "connections.closed"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "closed": {
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "closed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "connections.closed",
+                  "message": "已断开连接",
+                  "data": {
+                    "closed": true
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/traffic/usage": {
+      "get": {
+        "tags": [
+          "网络活动"
+        ],
+        "operationId": "readUsage",
+        "summary": "查看流量统计",
+        "parameters": [
+          {
+            "name": "period",
+            "description": "按服务端当地日期统计，默认日",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "day",
+                "week",
+                "month"
+              ]
+            },
+            "example": "day"
+          },
+          {
+            "name": "offset",
+            "description": "向前偏移的周期数，默认 0",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 92
+            },
+            "example": 0
+          },
+          {
+            "name": "dimension",
+            "description": "与 value 同时指定，按应用、域名或节点筛选",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "app",
+                "domain",
+                "node"
+              ]
+            },
+            "example": "domain"
+          },
+          {
+            "name": "value",
+            "description": "精确匹配，空串表示未知",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "example.org"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "查看流量统计",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": {
+                      "const": 1
+                    },
+                    "ok": {
+                      "const": true
+                    },
+                    "code": {
+                      "const": "traffic.usage"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TrafficUsage"
+                    }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "traffic.usage",
+                  "message": "流量统计",
+                  "data": {
+                    "enabled": true,
+                    "online": true,
+                    "start": "2026-06-21",
+                    "end": "2026-06-21",
+                    "earlier": true,
+                    "total": {
+                      "upload": 1024,
+                      "download": 4096
+                    },
+                    "direct": {
+                      "upload": 0,
+                      "download": 0
+                    },
+                    "bars": [
+                      {
+                        "upload": 1024,
+                        "download": 4096
+                      },
+                      {
+                        "upload": 0,
+                        "download": 0
+                      },
+                      {
+                        "upload": 0,
+                        "download": 0
+                      },
+                      {
+                        "upload": 0,
+                        "download": 0
+                      },
+                      {
+                        "upload": 0,
+                        "download": 0
+                      },
+                      {
+                        "upload": 0,
+                        "download": 0
+                      },
+                      {
+                        "upload": 0,
+                        "download": 0
+                      },
+                      {
+                        "upload": 0,
+                        "download": 0
+                      },
+                      {
+                        "upload": 0,
+                        "download": 0
+                      },
+                      {
+                        "upload": 0,
+                        "download": 0
+                      },
+                      {
+                        "upload": 0,
+                        "download": 0
+                      },
+                      {
+                        "upload": 0,
+                        "download": 0
+                      },
+                      {
+                        "upload": 0,
+                        "download": 0
+                      },
+                      {
+                        "upload": 0,
+                        "download": 0
+                      },
+                      {
+                        "upload": 0,
+                        "download": 0
+                      },
+                      {
+                        "upload": 0,
+                        "download": 0
+                      },
+                      {
+                        "upload": 0,
+                        "download": 0
+                      },
+                      {
+                        "upload": 0,
+                        "download": 0
+                      },
+                      {
+                        "upload": 0,
+                        "download": 0
+                      },
+                      {
+                        "upload": 0,
+                        "download": 0
+                      },
+                      {
+                        "upload": 0,
+                        "download": 0
+                      },
+                      {
+                        "upload": 0,
+                        "download": 0
+                      },
+                      {
+                        "upload": 0,
+                        "download": 0
+                      },
+                      {
+                        "upload": 0,
+                        "download": 0
+                      }
+                    ],
+                    "apps": [
+                      {
+                        "name": "org.example.browser",
+                        "upload": 1024,
+                        "download": 4096
+                      }
+                    ],
+                    "domains": [
+                      {
+                        "name": "example.org",
+                        "upload": 1024,
+                        "download": 4096
+                      }
+                    ],
+                    "nodes": [
+                      {
+                        "name": "Example",
+                        "upload": 1024,
+                        "download": 4096
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "网络活动"
+        ],
+        "operationId": "clearUsage",
+        "summary": "清空历史并保留开关状态",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "清空历史并保留开关状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": {
+                      "const": 1
+                    },
+                    "ok": {
+                      "const": true
+                    },
+                    "code": {
+                      "const": "traffic.cleared"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "enabled"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "traffic.cleared",
+                  "message": "已清空统计",
+                  "data": {
+                    "enabled": true
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/events": {
       "get": {
         "tags": [
           "事件"
         ],
         "operationId": "subscribe",
-        "summary": "订阅实时快照，省略主题表示全部",
+        "summary": "订阅实时快照，连接明细需显式订阅",
         "parameters": [
           {
             "name": "topics",
@@ -2779,7 +3228,8 @@
                   "status",
                   "traffic",
                   "groups",
-                  "subscriptions"
+                  "subscriptions",
+                  "connections"
                 ]
               },
               "minItems": 1
@@ -2804,6 +3254,77 @@
           "default": { "$ref": "#/components/responses/Error" }
         },
         "x-sse-events": {
+          "connections": {
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "schema": {
+                      "const": 1
+                    },
+                    "ok": {
+                      "const": true
+                    },
+                    "code": {
+                      "const": "connections.list"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Connections"
+                    }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                {
+                  "$ref": "#/components/schemas/Error"
+                }
+              ]
+            },
+            "example": {
+              "schema": 1,
+              "ok": true,
+              "code": "connections.list",
+              "message": "连接快照",
+              "data": {
+                "online": true,
+                "total": 1,
+                "items": [
+                  {
+                    "id": "01234567-89ab-4cde-8abc-0123456789ab",
+                    "network": "tcp",
+                    "inbound": "tun-in",
+                    "source": "192.0.2.3:51000",
+                    "destination": "198.51.100.1:443",
+                    "domain": "example.org",
+                    "protocol": "tls",
+                    "app": "org.example.browser",
+                    "rule": "domain_suffix=example.org",
+                    "outbound": "Example",
+                    "outbound_type": "vless",
+                    "chain": [
+                      "Proxy",
+                      "Example"
+                    ],
+                    "started_at_ms": 1782000000000,
+                    "closed_at_ms": 0,
+                    "upload_rate": 128,
+                    "download_rate": 512,
+                    "upload": 1024,
+                    "download": 4096
+                  }
+                ]
+              }
+            }
+          },
           "status": {
             "schema": {
               "oneOf": [
@@ -3944,6 +4465,219 @@
           "progress"
         ]
       },
+      "Connection": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string"
+          },
+          "inbound": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "destination": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "app": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string"
+          },
+          "outbound": {
+            "type": "string"
+          },
+          "outbound_type": {
+            "type": "string"
+          },
+          "chain": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "started_at_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "closed_at_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "upload_rate": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "download_rate": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "upload": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "download": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "network",
+          "inbound",
+          "source",
+          "destination",
+          "domain",
+          "protocol",
+          "app",
+          "rule",
+          "outbound",
+          "outbound_type",
+          "chain",
+          "started_at_ms",
+          "closed_at_ms",
+          "upload_rate",
+          "download_rate",
+          "upload",
+          "download"
+        ]
+      },
+      "Connections": {
+        "type": "object",
+        "properties": {
+          "online": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Connection"
+            }
+          }
+        },
+        "required": [
+          "online",
+          "total",
+          "items"
+        ]
+      },
+      "UsageBytes": {
+        "type": "object",
+        "properties": {
+          "upload": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "download": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "upload",
+          "download"
+        ]
+      },
+      "UsageEntry": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "upload": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "download": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "name",
+          "upload",
+          "download"
+        ]
+      },
+      "TrafficUsage": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "当前流量统计状态。通过 netproxy/traffic_statistics 配置分区修改，默认开启。"
+          },
+          "online": {
+            "type": "boolean"
+          },
+          "start": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          },
+          "earlier": {
+            "type": "boolean"
+          },
+          "total": {
+            "$ref": "#/components/schemas/UsageBytes"
+          },
+          "direct": {
+            "$ref": "#/components/schemas/UsageBytes"
+          },
+          "bars": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsageBytes"
+            }
+          },
+          "apps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsageEntry"
+            }
+          },
+          "domains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsageEntry"
+            }
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsageEntry"
+            }
+          }
+        },
+        "required": [
+          "enabled",
+          "online",
+          "start",
+          "end",
+          "earlier",
+          "total",
+          "direct",
+          "bars",
+          "apps",
+          "domains",
+          "nodes"
+        ]
+      },
       "Traffic": {
         "type": "object",
         "properties": {
@@ -4223,6 +4957,7 @@
       "api.encode_failed"
     ],
     "502": [
+      "connections.unavailable",
       "update.unavailable",
       "node.runtime_sync_failed",
       "mode.runtime_sync_failed",

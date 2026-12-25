@@ -1,5 +1,6 @@
 {
   "auto_start": false,
+  "traffic_statistics": true,
   "api": {
     "listen": "127.0.0.1:9090",
     "secret": "NETPROXY",

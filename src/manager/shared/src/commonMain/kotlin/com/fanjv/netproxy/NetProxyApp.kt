@@ -61,6 +61,8 @@ import com.fanjv.netproxy.feature.inbound.presentation.InboundSettingsScreen
 import com.fanjv.netproxy.feature.kernel.editor.SingBoxJsonEditScreen
 import com.fanjv.netproxy.feature.kernel.presentation.SingBoxKernelSettingsScreen
 import com.fanjv.netproxy.feature.logs.presentation.LogReportActions
+import com.fanjv.netproxy.feature.activity.presentation.RequestsScreen
+import com.fanjv.netproxy.feature.activity.presentation.UsageScreen
 import com.fanjv.netproxy.feature.logs.presentation.LogsScreen
 import com.fanjv.netproxy.core.config.ManagerPreferences
 import com.fanjv.netproxy.feature.proxy.presentation.PolicyGroupEditorScreen
@@ -260,6 +262,16 @@ fun NetProxyApp(
                             entry<Route.ThemeSettings> {
                                 ManagerPageFrame {
                                     ManagerReadablePane { ThemeSettingsScreen(viewModel = appearance) }
+                                }
+                            }
+                            entry<Route.Requests> {
+                                HostPage(Res.string.activity_requests, Res.string.activity_failed, back, 1120.dp) {
+                                    RequestsScreen(viewModel { models.requests() }, back)
+                                }
+                            }
+                            entry<Route.Usage> {
+                                HostPage(Res.string.activity_usage, Res.string.activity_failed, back) {
+                                    UsageScreen(viewModel { models.usage() }, back)
                                 }
                             }
                             entry<Route.Logs> {

@@ -16,6 +16,7 @@ test('模块设置只有 netproxy.json 默认文件，字段使用 JSON 原生�
   assert.equal(existsSync(new URL('src/defaults/config/module.conf', root)), false)
   assert.deepEqual(readJSON('src/defaults/config/netproxy.json'), {
     auto_start: false,
+    traffic_statistics: true,
     api: { listen: '127.0.0.1:9090', secret: 'NETPROXY', allow_origins: [] },
     wifi: { enabled: false, mode: 'blacklist', blacklist: [], whitelist: [], proxy_on_non_wifi: true },
   })
@@ -27,7 +28,7 @@ test('默认配置只提供 Proxy 和 Auto 策略组，并保留模式与 DNS �
   expected.route.default_http_client = 's-download'
   expected.log = { level: 'warn', timestamp: true }
   delete expected.experimental.clash_api.default_mode
-  delete expected.route.find_process
+  assert.equal(config.route.find_process, true)
   expected.experimental.cache_file.path = '../../data/singbox/cache.db'
   expected.experimental.clash_api.external_controller = '127.0.0.1:9092'
   delete expected.experimental.clash_api.external_ui

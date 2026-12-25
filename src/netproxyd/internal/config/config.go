@@ -22,9 +22,10 @@ import (
 )
 
 type HostConfig struct {
-	AutoStart bool       `json:"auto_start"`
-	API       APIConfig  `json:"api"`
-	WiFi      WiFiPolicy `json:"wifi"`
+	AutoStart         bool       `json:"auto_start"`
+	TrafficStatistics bool       `json:"traffic_statistics"`
+	API               APIConfig  `json:"api"`
+	WiFi              WiFiPolicy `json:"wifi"`
 }
 
 type APIConfig struct {
@@ -98,8 +99,9 @@ func (policy WiFiPolicy) Equal(other WiFiPolicy) bool {
 // DefaultModule 返回全新配置使用的唯一默认值集合。
 func DefaultModule() HostConfig {
 	return HostConfig{
-		API:  APIConfig{Listen: DefaultAPIListen, Secret: DefaultAPISecret, AllowOrigins: []string{}},
-		WiFi: WiFiPolicy{Mode: "blacklist", Blacklist: []string{}, Whitelist: []string{}, ProxyOnNonWiFi: true},
+		TrafficStatistics: true,
+		API:               APIConfig{Listen: DefaultAPIListen, Secret: DefaultAPISecret, AllowOrigins: []string{}},
+		WiFi:              WiFiPolicy{Mode: "blacklist", Blacklist: []string{}, Whitelist: []string{}, ProxyOnNonWiFi: true},
 	}
 }
 

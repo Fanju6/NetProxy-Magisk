@@ -1,6 +1,8 @@
 package com.fanjv.netproxy.feature.settings.presentation
 
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Link
+import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
 import top.yukonga.miuix.kmp.icon.symbol.Router
 import top.yukonga.miuix.kmp.icon.symbol.Wlan
 import top.yukonga.miuix.kmp.icon.symbol.MindMap
@@ -22,6 +24,8 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -121,6 +125,27 @@ fun SettingsScreen(
         )
 
         groupedCardSection(
+            keyPrefix = "settings_activity",
+            title = { stringResource(Res.string.activity_section) },
+            items = listOf(
+                CardItem("requests") {
+                    ArrowPreference(title = stringResource(Res.string.activity_requests),
+                        summary = stringResource(Res.string.activity_requests_hint),
+                        startAction = { Icon(MiuixIcons.Symbol.Link.toImageVector(), null,
+                            Modifier.padding(end = 6.dp), tint = colorScheme.onBackground) },
+                        onClick = { navigator.push(Route.Requests) })
+                },
+                CardItem("usage") {
+                    ArrowPreference(title = stringResource(Res.string.activity_usage),
+                        summary = stringResource(Res.string.activity_usage_hint),
+                        startAction = { Icon(MiuixIcons.Symbol.GlobalVpn.toImageVector(), null,
+                            Modifier.padding(end = 6.dp), tint = colorScheme.onBackground) },
+                        onClick = { navigator.push(Route.Usage) })
+                },
+            ),
+        )
+
+        groupedCardSection(
             keyPrefix = "settings_general",
             title = { stringResource(Res.string.settings_section_general) },
             items = buildList {
@@ -195,7 +220,12 @@ fun SettingsScreen(
 }
 
 @Composable
-internal fun SettingsList(title: String, back: (() -> Unit)? = null, snackbar: @Composable () -> Unit = {}, content: LazyListScope.() -> Unit) {
+internal fun SettingsList(
+    title: String, back: (() -> Unit)? = null, snackbar: @Composable () -> Unit = {},
+    actions: @Composable () -> Unit = {}, tabs: @Composable () -> Unit = {},
+    listState: LazyListState = rememberLazyListState(),
+    content: LazyListScope.() -> Unit,
+) {
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
     Scaffold(
@@ -205,6 +235,8 @@ internal fun SettingsList(title: String, back: (() -> Unit)? = null, snackbar: @
                 TopAppBar(
                     title = title,
                     navigationIcon = { if (back != null) BackIconButton(onClick = back) },
+                    actions = { actions() },
+                    bottomContent = tabs,
                     scrollBehavior = scrollBehavior
                 )
             }
@@ -213,6 +245,7 @@ internal fun SettingsList(title: String, back: (() -> Unit)? = null, snackbar: @
     ) { innerPadding ->
         Box(modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxHeight()
                     .scrollEndHaptic()

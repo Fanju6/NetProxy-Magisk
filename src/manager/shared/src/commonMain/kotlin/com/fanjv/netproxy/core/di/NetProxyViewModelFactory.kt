@@ -5,6 +5,9 @@ import com.fanjv.netproxy.core.api.NetProxyApiClient
 import com.fanjv.netproxy.core.config.ConfigRepository
 import com.fanjv.netproxy.core.config.ConfigurationWrites
 import com.fanjv.netproxy.core.module.ServiceRepository
+import com.fanjv.netproxy.feature.activity.data.ActivityRepository
+import com.fanjv.netproxy.feature.activity.presentation.RequestsViewModel
+import com.fanjv.netproxy.feature.activity.presentation.UsageViewModel
 import com.fanjv.netproxy.feature.apps.data.AppPackageRepository
 import com.fanjv.netproxy.feature.apps.data.AppPolicyRepository
 import com.fanjv.netproxy.feature.apps.presentation.AppsViewModel
@@ -45,6 +48,7 @@ class NetProxyViewModelFactory(
     private val nodes = NodeRepository(api)
     private val subscriptions = SubscriptionRepository(api)
     private val policy = PolicyRepository(api, config)
+    private val activity = ActivityRepository(api, config)
     private val packages = AppPackageRepository(api)
 
     internal fun dashboard() = CatalogDashboardViewModel(service)
@@ -60,5 +64,7 @@ class NetProxyViewModelFactory(
     internal fun inbound(capabilities: HostCapabilities?) = InboundViewModel(inboundRepository(capabilities), writes = writes)
     internal fun rules() = RoutingRulesViewModel(config, packages)
     internal fun kernel(capabilities: HostCapabilities?) = SingBoxConfigViewModel(config, service, inboundRepository(capabilities))
+    internal fun requests() = RequestsViewModel(activity)
+    internal fun usage() = UsageViewModel(activity)
     internal fun logs() = LogsViewModel(logs)
 }

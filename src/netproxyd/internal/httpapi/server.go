@@ -23,11 +23,13 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/activity"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/androidplatform"
 	moduleconfig "github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/config"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/contract"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/host"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/inbound"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/logfile"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/platform"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/service"
@@ -57,6 +59,7 @@ type Server struct {
 	stopping    atomic.Bool
 	eventMu     sync.Mutex
 	events      *eventHub
+	activity    *activity.Monitor
 	admissionMu sync.Mutex
 	inFlight    sync.WaitGroup
 	lifetime    context.Context
@@ -96,6 +99,7 @@ func newServer(options host.Options, config moduleconfig.APIConfig, onRoute func
 	s.route(resetRoute, time.Minute, false, s.reset)
 	s.registerResources()
 	s.registerApps()
+	s.registerActivity()
 	s.handle("GET /api/v1/events", s.streamEvents)
 	s.handle("GET /api/v1/diagnostics/export", s.exportDiagnostics)
 	s.handle("/", s.unmatched)
@@ -141,6 +145,7 @@ func (s *Server) Serve(ctx context.Context) error {
 }
 
 func (s *Server) serveListener(ctx context.Context, listener net.Listener) error {
+	s.inFlight.Go(func() { s.activity.Run(s.lifetime) })
 	server := &http.Server{Handler: s, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, IdleTimeout: time.Minute, MaxHeaderBytes: 16 << 10}
 	done := make(chan error, 1)
 	go func() { done <- server.Serve(listener) }()
@@ -180,6 +185,9 @@ func (s *Server) serveListener(ctx context.Context, listener net.Listener) error
 
 func (s *Server) drain() {
 	s.inFlight.Wait()
+	if err := s.activity.Close(); err != nil {
+		_ = logfile.AppendEntry(s.options.WorkerLogFile, logfile.Entry{Level: "ERROR", Component: "api", Event: "traffic.flush", Result: "failed", Message: "流量统计写入失败: " + err.Error()})
+	}
 	s.eventMu.Lock()
 	hub := s.events
 	s.eventMu.Unlock()
@@ -394,7 +402,7 @@ func failureStatus(code string, err error) int {
 		return http.StatusGatewayTimeout
 	case "api.canceled", "subscription.canceled":
 		return http.StatusRequestTimeout
-	case "update.unavailable", "node.runtime_sync_failed", "mode.runtime_sync_failed", "subscription.runtime_sync_failed", "policy.api_failed", "policy.outcome_unknown":
+	case "connections.unavailable", "update.unavailable", "node.runtime_sync_failed", "mode.runtime_sync_failed", "subscription.runtime_sync_failed", "policy.api_failed", "policy.outcome_unknown":
 		return http.StatusBadGateway
 	case "subscription.invalid_target", "subscription.invalid_group", "subscription.read_only", "subscription.interval_too_short",
 		"subscription.edit_invalid", "subscription.proxy_mode_invalid", "subscription.timeout_invalid", "subscription.text_invalid", "mode.invalid", "mode.unavailable",

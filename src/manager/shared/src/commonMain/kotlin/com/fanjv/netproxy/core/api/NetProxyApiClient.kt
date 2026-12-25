@@ -19,7 +19,7 @@ class ModuleApiException(
 internal const val RESPONSE_LIMIT = 8 * 1024 * 1024
 internal const val ICON_LIMIT = 256 * 1024
 internal const val DIAGNOSTIC_LIMIT = 64 * 1024 * 1024
-private val eventNames = setOf("status", "traffic", "groups", "subscriptions")
+private val eventNames = setOf("status", "traffic", "groups", "subscriptions", "connections")
 
 fun moduleRequestTimeout(path: String, mutation: Boolean): Int = when {
     path == "/info" -> 5_000
@@ -96,6 +96,8 @@ class NetProxyApiClient(
             if (count == 0) interests.remove(topic) else interests[topic] = count
         }
         if (change > 0) topics.value = topics.value + interests.keys
+        // 请求明细只在页面可见时订阅，不随仪表盘常驻。
+        else if ("connections" in names && "connections" !in interests) topics.value = topics.value - "connections"
     }
 
     suspend fun get(path: String, query: Map<String, String> = emptyMap()) = request("GET", path, query = query)

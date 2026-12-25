@@ -31,7 +31,7 @@ action.sh → bin/netproxyd → 启动宿主及核心，或仅切换核心
 | 数据 | 唯一事实源 | 说明 |
 |---|---|---|
 | 项目版本 | `VERSION` | 打包时派生客户端、宿主和 Android 模块版本；构建号为提交数 |
-| 模块设置 | `Home/config/netproxy.json` | `auto_start` 与 `wifi` |
+| 模块设置 | `Home/config/netproxy.json` | `auto_start`、`traffic_statistics`、`api` 与 `wifi` |
 | 配置版本 | `Home/config/schema.json` | 由安装包内置的 `defaults/config/schema.json` 初始化，独立于软件版本 |
 | 默认出站模式 | `config/singbox/config.json` 的 `experimental.clash_api.default_mode` | 可选模式来自 route/DNS 规则与默认模式；API 报告运行时实际模式 |
 | 设备统计队列 | `data/telemetry/state.json` | 每日去重和离线队列；设备身份由 Worker 从系统派生，不作为用户配置展示 |
@@ -41,6 +41,7 @@ action.sh → bin/netproxyd → 启动宿主及核心，或仅切换核心
 | sing-box 运行时配置 | `Home/runtime/` | config.json；可重建，不由客户端编辑或安装保留 |
 | 配置恢复 | `Home/data/transactions/config/` | journal 和回滚快照；恢复完成前禁止保留式升级，不能按缓存清理 |
 | 内核状态 | `Home/data/singbox/cache.db` | sing-box 管理，保留配置升级时保留，不属于可清理缓存 |
+| 流量统计 | `Home/data/usage.db` | 仅保存 netproxyd 按小时聚合的统计数据，保留当月及之前两个月，不保存请求列表 |
 | 可重建缓存 | `Home/cache/android-icons/` | Android 应用图标，不随升级复制 |
 | 私有工作区 | `Home/tmp/` | 校验、诊断及安装使用各自随机名称，任务结束立即清理，不随升级复制 |
 | 服务状态 | `/dev/netproxy/service.json` | 本次启动周期的状态快照；缺失时按 stopped 处理 |
@@ -205,10 +206,10 @@ Go 生命周期控制器只将 `runtime/config.json` 传给核心。该只读文
 
 `config read` 返回 `content` 和 `revision`；`config apply/validate --revision <值> <目标> <候选文件>` 检测并发修改。`singbox/dns` 等分区使用带顶层键的 JSON，空对象删除该字段；`singbox/config.json` 替换整份主配置。保存后的 revision 对应本次实际写入内容，不通过无锁重新读取生成。
 
-- 模块设置唯一事实源是 `config/netproxy.json`，顶层固定为 `auto_start/wifi`，开关使用 JSON boolean，名单使用字符串数组；不读取、迁移或兼容旧格式，缺失或损坏不得回退默认配置。
+- 模块设置唯一事实源是 `config/netproxy.json`，顶层固定为 `auto_start`、`traffic_statistics`、`api`、`wifi`，开关使用 JSON boolean，名单使用字符串数组；不读取、迁移或兼容旧格式，缺失或损坏不得回退默认配置。
 - sing-box 静态事实源只有 `config/singbox/config.json`。分区编辑由 Go 在配置事务锁内替换指定顶层字段，保留其他字段和数组顺序；客户端使用读取时的 `revision`，同分区冲突返回 `config.conflict`。不能在 Android 中把整份旧快照合并写回。
 
-宿主目标 `netproxy` 读取或替换完整 `auto_start/wifi` JSON；`netproxy/wifi` 与 `netproxy/auto_start` 分别使用 `{"wifi": {...}}`、`{"auto_start": true}`。完整 revision 跟踪整个文件，分区 revision 只跟踪所属分区，不受其他分区变更影响。同分区冲突返回 `config.conflict`；分区不能删除或包含其他顶层字段，写入只在 `netproxy.json.lock` 内合并最新文件，不维护第二份配置或旧格式别名。
+宿主目标 `netproxy` 读取或替换完整配置。`netproxy/api`、`netproxy/wifi`、`netproxy/auto_start`、`netproxy/traffic_statistics` 只读写各自的同名顶层字段。完整 revision 跟踪整个文件，分区 revision 只跟踪所属分区，不受其他分区变更影响。同分区冲突返回 `config.conflict`；分区不能删除或包含其他顶层字段，写入只在 `netproxy.json.lock` 内合并最新文件，不维护第二份配置或旧格式别名。
 
 入站目标 `inbound` 替换完整五字段包装；`inbound/backend`、`inbound/root_policy`、`inbound/app`、`inbound/ebpf`、`inbound/tun` 分别使用对应顶层键。分区 revision 只跟踪该分区，完整 revision 跟踪整个文件；入站分区不支持空对象删除，所有写入在同一个配置文件锁内合并最新其他字段。
 
@@ -225,7 +226,7 @@ Go 生命周期控制器只将 `runtime/config.json` 传给核心。该只读文
 
 ## 安装与热更新
 
-- V9 内核字段升级只转换 `route.rules[].match_only` → `route_only` 和 `ebpf.shared.default_interface` → `allow_default_upstream_interface`。预检使用临时副本，宿主恢复事务后持锁逐文件原子写入；无旧字段不写，新旧字段共存时拒绝覆盖。
+- V9 内核字段升级为已有的 `route` 对象补齐缺失的 `find_process: true`，保留显式的 `false`；同时转换 `route.rules[].match_only` → `route_only` 和 `ebpf.shared.default_interface` → `allow_default_upstream_interface`。预检使用临时副本，宿主恢复事务后持锁逐文件原子写入；无变化不写，新旧字段共存时拒绝覆盖。
 - `customize.sh` 在已开机安装时不得提前覆盖 live 模块目录；必须等待管理器写入 `update` 标记后再由脱离安装器 cgroup 的 Shell 完成目录切换。任何校验或切换失败都保留 `modules_update`，交回管理器下次开机处理。保留现有独立数据时不复制用户目录，停服后用新程序复验原配置。
 - Google 联网兼容在冷启动或成功热激活后执行一次，不依赖代理自启或管理器。热激活只在新目录切换并释放安装锁后从后台调用，失败不影响安装，不在回滚、代理启停或重载时执行。红魔等只按完整规格删除 `zte_fw_gms` 精确 UID 规则；ColorOS 16 和 17 只处理已确认的厂商 BPF 程序绑定表、系统标记的自动限制和目标应用独占 UID。保留手动策略、不清空链表、不改共享规则或 DNS。
 - 模块包必须包含 `NetProxy.apk`，由独立 Android 任务通过共享 Action 从当前源码构建，并使用 GitHub Secrets 中的固定密钥签名；不得提交签名材料或手工维护该生成物。安装器自动执行 `pm install -r`，APK 安装失败不卸载应用或清除数据，也不阻塞模块安装。
@@ -265,6 +266,7 @@ V9 不读取或迁移旧布局。Android 安装器仅使用独立的 Home，程�
 - HTTP 的 `HEAD` 不进入领域函数或 SSE。节点添加、编辑与导入直接传内容，复用领域事务，不落临时输入文件。SSE 文件事件按相关主题合并刷新，溢出必须重新校准快照；监听失效必须断开，不能保持连接却静默漏报。
 - HTTP 请求体统一上限 4 MiB，超限返回 `api.body_too_large` 与 413；API 监听失败或意外退出按 1–30 秒退避恢复，不需要重启核心。
 - 事件流的服务状态缓存每次发送仍核对当前文件身份与修改时间，不能只信内存 epoch；核心流按启动身份隔离。groups 更新在固定 40ms 窗口合并，实际模式消费原生 SubscribeClashMode，不能从节点分组猜测或遗漏模式变化。
+- `traffic_statistics` 默认开启，仅由宿主配置决定，事务提交后在锁内同步到统计服务，不重载核心。请求与流量统计共用一条原生 `SubscribeConnections`。有连接订阅者或已开启记录时才建立，核对 PID、启动时间与状态文件；后端独立于界面生命周期。初始存量只作基线，按增量和关闭帧补差，按分钟批量写入。清空统计保留活动连接基线。连接明细仅显式订阅时发送，不能作为遥测或日志字段。
 - 仪表盘内网 IPv4 统一读取 Go 在 `GET /api/v1/info` 返回的 `device_ipv4`。优先显示宿主默认网络接口的单播 IPv4，不要求属于私网地址段；其他接口仅回退到私网或链路本地地址。客户端不枚举网卡或根据连接地址推断。
 - 核心内存百分比由 Go 按 sing-box 已用内存与设备总内存计算，设备总内存只读取一次。服务状态与实时流量快照均只对外提供百分比，缺少采样时返回 null。
 - 模块只提供标准 HTTP + Bearer 接口，不向客户端交付凭据或拉起管理器。三端原生管理器默认连接本机地址，显式重连使用输入的地址和密钥请求 `GET /api/v1/info`，确认成功后保存到客户端用户配置。普通请求失败或 401 不修改保存的连接配置，不重发已接受的写入。

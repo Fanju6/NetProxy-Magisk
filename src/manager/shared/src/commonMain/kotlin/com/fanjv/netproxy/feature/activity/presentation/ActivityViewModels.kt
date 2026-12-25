@@ -1,0 +1,44 @@
+package com.fanjv.netproxy.feature.activity.presentation
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.fanjv.netproxy.feature.activity.data.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+
+internal class RequestsViewModel(private val repository: ActivityRepository) : ViewModel() {
+    val connections = repository.connections.stateIn(viewModelScope, SharingStarted.WhileSubscribed(0, 0), null)
+    suspend fun disconnect(id: String?) = repository.disconnect(id)
+}
+
+internal data class UsageState(val query: UsageQuery = UsageQuery(), val report: Usage? = null, val failed: Boolean = false)
+
+internal class UsageViewModel(private val repository: ActivityRepository) : ViewModel() {
+    private val query = MutableStateFlow(UsageQuery())
+    private val refresh = MutableStateFlow(0)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val state = combine(query, refresh) { current, _ -> current }.flatMapLatest { current ->
+        flow {
+            emit(UsageState(current))
+            while (true) {
+                val usage = try {
+                    repository.usage(current)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    emit(UsageState(current, failed = true))
+                    break
+                }
+                emit(UsageState(current, usage))
+                if (!usage.enabled || current.offset > 0) break
+                delay(5_000)
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(0, 0), UsageState())
+
+    fun show(value: UsageQuery) { query.value = value }
+    fun reload() { refresh.update { it + 1 } }
+    suspend fun record(enabled: Boolean) { repository.record(enabled); reload() }
+    suspend fun clearUsage() { repository.clear(); show(UsageQuery()); reload() }
+}

@@ -62,6 +62,7 @@ func TestCoreUpgradeResolveRules(t *testing.T) {
 ]}}`
 	targetCoreWrite(t, path, []byte(original))
 	want := strings.ReplaceAll(original, `"match_only":`, `"route_only":`)
+	want = strings.Replace(want, `"route": {`, `"route": {"find_process": true,`, 1)
 	check := func(path, expected string) {
 		t.Helper()
 		if data, err := os.ReadFile(path); err != nil || string(data) != expected {
@@ -78,8 +79,27 @@ func TestCoreUpgradeResolveRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(path, want)
-	if _, err := renameCoreFields([]byte(`{"route":{"rules":[{"match_only":true,"route_only":false}]}}`), false); err == nil {
+	if _, err := upgradeCoreFields([]byte(`{"route":{"rules":[{"match_only":true,"route_only":false}]}}`), false); err == nil {
 		t.Fatal("不应覆盖已有的 route_only")
+	}
+}
+
+func TestUpgradeProcessLookup(t *testing.T) {
+	for _, input := range []string{
+		`{"route":{}}`,
+		"{\n  \"route\": {\n    \"rules\": []\n  }\n}",
+		`{"route":{"rules":[{"find_process":false}]}}`,
+	} {
+		next, err := upgradeCoreFields([]byte(input), false)
+		if err != nil || !bytes.Contains(next, []byte(`"find_process": true`)) {
+			t.Fatalf("%s: %s %v", input, next, err)
+		}
+		for _, value := range []string{"true", "false"} {
+			config := bytes.Replace(next, []byte(`"find_process": true`), []byte(`"find_process": `+value), 1)
+			if got, err := upgradeCoreFields(config, false); err != nil || got != nil {
+				t.Fatalf("不应重写已有设置：%s %v", got, err)
+			}
+		}
 	}
 }
 

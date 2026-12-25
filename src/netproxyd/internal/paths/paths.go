@@ -37,6 +37,9 @@ func (l Layout) Defaults() string { return filepath.Join(l.InstallRoot, "default
 // Config 返回用户配置目录。
 func (l Layout) Config() string { return filepath.Join(l.Home, "config") }
 
+// UsageDB 仅保存本机流量聚合，不包含请求明细。
+func (l Layout) UsageDB() string { return filepath.Join(l.Data(), "usage.db") }
+
 // Data 返回持久化数据目录。
 func (l Layout) Data() string { return filepath.Join(l.Home, "data") }
 

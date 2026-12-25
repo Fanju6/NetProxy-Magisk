@@ -76,7 +76,7 @@ func TestPublicSSE(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	for _, topics := range []string{"status,traffic", "traffic", "status", "groups", "subscriptions"} {
+	for _, topics := range []string{"status,traffic", "traffic", "status", "groups", "subscriptions", "connections"} {
 		t.Run(topics, func(t *testing.T) {
 			ctx, stop := context.WithTimeout(t.Context(), 5*time.Second)
 			defer stop()

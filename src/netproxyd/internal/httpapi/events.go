@@ -26,6 +26,7 @@ const (
 	topicStatus = 1 << iota
 	topicGroups
 	topicSubscriptions
+	topicConnections
 	allTopics = topicStatus | topicGroups | topicSubscriptions
 )
 
@@ -99,10 +100,12 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 				topics |= topicStatus
 			case "groups":
 				topics |= topicGroups
+			case "connections":
+				topics |= topicConnections
 			case "subscriptions":
 				topics |= topicSubscriptions
 			default:
-				s.fail(w, r.Context(), invalid("事件主题只能为 status、traffic、groups、subscriptions"))
+				s.fail(w, r.Context(), invalid("事件主题只能为 status、traffic、groups、subscriptions、connections"))
 				return
 			}
 		}
@@ -149,6 +152,10 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 	h.clients[client] = struct{}{}
 	h.mu.Unlock()
 	s.eventMu.Unlock()
+	if topics&topicConnections != 0 {
+		s.activity.Watch(1)
+		defer s.activity.Watch(-1)
+	}
 	if first {
 		go h.run()
 	}
@@ -244,7 +251,7 @@ func (h *eventHub) emit(topic int, name string, response contract.Result) {
 }
 
 func (h *eventHub) validEvent(event eventMessage) bool {
-	if event.topic == topicSubscriptions {
+	if event.topic == topicSubscriptions || event.topic == topicConnections {
 		return true
 	}
 	if event.epoch != h.epoch.Load() {
@@ -343,6 +350,23 @@ func (h *eventHub) runEvents(watcher *fsnotify.Watcher) error {
 			flush = timer.C
 		}
 	}
+	var revision uint64
+	publishConnections := func() {
+		if h.interests()&topicConnections == 0 {
+			revision = 0
+			h.mu.Lock()
+			delete(h.latest, "connections")
+			h.mu.Unlock()
+			return
+		}
+		if h.missingTopics()&topicConnections != 0 {
+			revision = 0
+		}
+		if snapshot, next := h.server.activity.Snapshot(revision); next != revision {
+			revision = next
+			h.emit(topicConnections, "connections", contract.Success("connections.list", "连接快照", snapshot))
+		}
+	}
 	feed := newCoreFeed(h)
 	defer feed.close()
 	feed.sync()
@@ -354,6 +378,7 @@ func (h *eventHub) runEvents(watcher *fsnotify.Watcher) error {
 		case <-h.ctx.Done():
 			return nil
 		case <-h.wake:
+			publishConnections()
 			if feed.sync() {
 				feed.refresh(h.interests() & (topicStatus | topicGroups))
 			}
@@ -395,6 +420,7 @@ func (h *eventHub) runEvents(watcher *fsnotify.Watcher) error {
 			}
 			feed.refresh(topics & h.interests())
 		case <-tick.C:
+			publishConnections()
 			if feed.sync() {
 				feed.refresh(h.interests() & (topicStatus | topicGroups))
 			}

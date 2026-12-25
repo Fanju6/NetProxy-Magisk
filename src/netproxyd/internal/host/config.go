@@ -52,7 +52,7 @@ var configSections = []string{
 }
 
 func configSection(target string) string {
-	if section, found := strings.CutPrefix(target, "netproxy/"); found && (section == "api" || section == "wifi" || section == "auto_start") {
+	if section, found := strings.CutPrefix(target, "netproxy/"); found && (section == "api" || section == "wifi" || section == "auto_start" || section == "traffic_statistics") {
 		return section
 	}
 	if section, found := strings.CutPrefix(target, "inbound/"); found && (section == "backend" || section == "root_policy" || section == "app" || section == "ebpf" || section == "tun") {
@@ -427,7 +427,7 @@ func applyConfigLocked(ctx context.Context, options Options, target, destination
 			return "", errors.Join(fmt.Errorf("提交配置事务失败: %w", err), transaction.rollback())
 		}
 		if hostTarget {
-			_ = worker.Wake(WorkerOptions(options))
+			options.moduleApplied(moduleConfig)
 		}
 		return revision, nil
 	}
@@ -476,9 +476,17 @@ func applyConfigLocked(ctx context.Context, options Options, target, destination
 		return "", rollbackAfterCommitFailure(ctx, options, transaction, err)
 	}
 	if hostTarget {
-		_ = worker.Wake(WorkerOptions(options))
+		options.moduleApplied(moduleConfig)
 	}
 	return revision, nil
+}
+
+// 在配置锁内按提交顺序更新宿主，不因统计开关变更重载内核。
+func (options Options) moduleApplied(config moduleconfig.HostConfig) {
+	if options.SetTrafficStatistics != nil {
+		options.SetTrafficStatistics(config.TrafficStatistics)
+	}
+	_ = worker.Wake(WorkerOptions(options))
 }
 
 func confirmedConfigBackend(ctx context.Context, options Options) (string, error) {
@@ -701,7 +709,7 @@ func ResolveConfig(options Options, target string) (string, error) {
 		}
 	}
 	switch target {
-	case "netproxy", "netproxy/api", "netproxy/wifi", "netproxy/auto_start":
+	case "netproxy", "netproxy/api", "netproxy/wifi", "netproxy/auto_start", "netproxy/traffic_statistics":
 		return options.HostConfig, nil
 	case "inbound", "inbound/backend", "inbound/root_policy", "inbound/app", "inbound/ebpf", "inbound/tun":
 		return options.InboundConfig, nil

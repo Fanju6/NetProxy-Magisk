@@ -49,11 +49,12 @@ type Options struct {
 	WiFiStateFile      string
 	RequestTimeout     time.Duration
 	// TransferContext 仅在服务生命周期结束时取消订阅下载，不取消持久事务。
-	TransferContext    context.Context
-	NetworkStateReader worker.NetworkStateReader
-	Telemetry          *telemetry.Reporter
-	configEditors      map[string]*moduleconfig.Editor
-	networkEvaluation  *NetworkEvaluation
+	TransferContext      context.Context
+	NetworkStateReader   worker.NetworkStateReader
+	Telemetry            *telemetry.Reporter
+	SetTrafficStatistics func(bool)
+	configEditors        map[string]*moduleconfig.Editor
+	networkEvaluation    *NetworkEvaluation
 }
 
 // NewOptions 用于按单个根目录构造隔离实例。

@@ -13,6 +13,7 @@ Windows 对应 `%ProgramData%\NetProxy\config\netproxy.json`，Linux 对应 `/va
 ```json
 {
   "auto_start": false,
+  "traffic_statistics": true,
   "api": {
     "listen": "127.0.0.1:9090",
     "secret": "NETPROXY",
@@ -38,6 +39,10 @@ Windows 对应 `%ProgramData%\NetProxy\config\netproxy.json`，Linux 对应 `/va
 
 开机是否自动启动服务：`true` 启用，`false` 禁用。默认值为 `false`。桌面系统后台由操作系统管理，此开关决定后台启动时是否同时启动代理内核。单独保存不会启动、停止或重载当前内核。
 
+### `traffic_statistics`
+
+是否按应用、域名和节点记录流量统计，默认 `true`。通过管理器的「流量统计」菜单或 `netproxy/traffic_statistics` 分区保存 `{"traffic_statistics": false}` 即可暂停，立即生效，无需重启内核。暂停不会删除历史记录，清空统计也不会修改开关。统计数据保存在 `data/usage.db`，保留当月及之前两个月。
+
 ### 节点选择
 
 - 策略组在原生 `config/singbox/config.json` 中定义，选择由核心缓存持久化。
@@ -58,7 +63,7 @@ Wi-Fi 自动策略只改变运行时实际模式和 DNS 接管参数，不覆盖
 
 ## 修改与检查
 
-通过 `/api/v1/configs/netproxy` 读取或替换整份 JSON。只修改管理 API、Wi-Fi 或开机自启时，使用 `netproxy/api`、`netproxy/wifi` 或 `netproxy/auto_start`，候选内容分别为 `{"api": {...}}`、`{"wifi": {...}}` 与 `{"auto_start": true}`。分区必需，不能用 `{}` 删除或携带其他顶层字段。原生策略组的运行时选择使用策略组 API。
+通过 `/api/v1/configs/netproxy` 读取或替换整份 JSON。只修改一项时，使用 `netproxy/api`、`netproxy/wifi`、`netproxy/auto_start` 或 `netproxy/traffic_statistics`，候选内容仅包含对应的顶层字段。分区必需，不能用 `{}` 删除或携带其他顶层字段。原生策略组的运行时选择使用策略组 API。
 
 配置 API 返回 `content` 和 `revision`。各配置分区各自使用独立 revision；保存时在同一个 `netproxy.json.lock` 内合并最新文件，保留其他分区。同分区冲突返回 `config.conflict`，需要重新读取，不能借用新 revision 重试旧草稿。
 

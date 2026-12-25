@@ -17,11 +17,12 @@ import (
 
 func TestModuleJSONDefaultsAndStrictValidation(t *testing.T) {
 	got, err := ParseModule([]byte("{}"))
-	if err != nil || !reflect.DeepEqual(got, DefaultModule()) {
+	if err != nil || !got.TrafficStatistics || !reflect.DeepEqual(got, DefaultModule()) {
 		t.Fatalf("默认值不一致: %+v %v", got, err)
 	}
 	for _, content := range []string{
 		"", "null", "[]", "true", "{}{}", "{",
+		`{"traffic_statistics":1}`, `{"traffic_statistics":"false"}`, `{"traffic_statistics":null}`,
 		`{"auto_start":1}`, `{"auto_start":"true"}`, `{"auto_start":null}`,
 		`{"auto_start":true,"auto_start":false}`, `{"AUTO_START":true}`,
 		`{"unknown":1}`, `{"selection":null}`, `{"selection":[]}`,

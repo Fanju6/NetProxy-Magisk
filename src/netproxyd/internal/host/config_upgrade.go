@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
@@ -39,7 +40,7 @@ func upgradeCoreConfig(ctx context.Context, options *Options, preview string) er
 		if inbound && options.Platform == platform.Linux {
 			next, err = addLinuxEBPF(content, paths.New(options.InstallRoot).Defaults())
 		} else {
-			next, err = renameCoreFields(content, inbound)
+			next, err = upgradeCoreFields(content, inbound)
 		}
 		if err != nil {
 			return fmt.Errorf("升级 %s 失败: %w", filepath.Base(path), err)
@@ -91,22 +92,30 @@ func addLinuxEBPF(content []byte, defaults string) ([]byte, error) {
 	return next, err
 }
 
-// 只替换指定 JSON 路径的键，保留用户的规则顺序、排版和同名字符串值。
-func renameCoreFields(content []byte, inbound bool) ([]byte, error) {
+// 按 JSON 路径迁移，保留规则顺序、排版和同名字符串值。
+func upgradeCoreFields(content []byte, inbound bool) ([]byte, error) {
 	old, replacement := "match_only", `"route_only"`
 	if inbound {
 		old, replacement = "default_interface", `"allow_default_upstream_interface"`
 	}
-	if !bytes.Contains(content, []byte(old)) && !bytes.Contains(content, []byte(`\u`)) {
+	if inbound && !bytes.Contains(content, []byte(old)) && !bytes.Contains(content, []byte(`\u`)) {
 		return nil, nil
 	}
 	var out []byte
-	start := 0
+	start, route := 0, 0
 	dec := jsontext.NewDecoder(bytes.NewReader(content))
 	for dec.PeekKind() != 0 {
 		token, err := dec.ReadToken()
 		if err != nil {
 			return nil, err
+		}
+		if !inbound {
+			switch {
+			case token.Kind() == '{' && dec.StackDepth() == 2 && dec.StackPointer() == "/route":
+				route = int(dec.InputOffset())
+			case token.Kind() == '"' && token.String() == "find_process" && dec.StackPointer() == "/route/find_process":
+				route = 0 // 显式关闭的配置也应保留。
+			}
 		}
 		if token.Kind() != '"' || token.String() != old {
 			continue
@@ -128,10 +137,20 @@ func renameCoreFields(content []byte, inbound bool) ([]byte, error) {
 		out = append(out, replacement...)
 		start = end
 	}
-	if out == nil {
+	if out == nil && route == 0 {
 		return nil, nil
 	}
 	out = append(out, content[start:]...)
+	if route != 0 {
+		// route_only 的替换只发生在 route 内，不影响左花括号的位置。
+		rest := bytes.TrimLeft(out[route:], " \r\n\t")
+		field := []byte(`"find_process": true`)
+		if len(rest) > 0 && rest[0] != '}' {
+			indent := out[route : len(out)-len(rest)]
+			field = append(append(slices.Clone(indent), field...), ',')
+		}
+		out = slices.Insert(out, route, field...)
+	}
 	if !jsontext.Value(out).IsValid() {
 		return nil, fmt.Errorf("新旧字段冲突，请检查 %s", old)
 	}

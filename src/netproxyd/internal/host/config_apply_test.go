@@ -655,28 +655,31 @@ func TestConfigRollbackFailureKeepsSnapshotsForRetry(t *testing.T) {
 	}
 }
 
-func TestAutoStartSaveDoesNotReloadRunningService(t *testing.T) {
+func TestHostSwitchesDoNotReloadRunningService(t *testing.T) {
 	options, _, _, runtimeContent := configApplyOptions(t)
 	isolateConfigApplyHooks(t, true)
 	configReload = func(context.Context, Options) error {
-		t.Fatal("开机自启触发了核心 reload")
+		t.Fatal("宿主开关触发了核心 reload")
 		return nil
 	}
-	for _, value := range []string{"true", "false"} {
-		snapshot, err := ReadConfig(options, "netproxy/auto_start")
-		if err != nil {
-			t.Fatal(err)
+	for _, field := range []string{"auto_start", "traffic_statistics"} {
+		target := "netproxy/" + field
+		for _, value := range []string{"true", "false"} {
+			snapshot, err := ReadConfig(options, target)
+			if err != nil {
+				t.Fatal(err)
+			}
+			source := writeSectionSource(t, `{"`+field+`":`+value+`}`)
+			revision, err := ApplyConfig(t.Context(), options, target, source, false, snapshot["revision"])
+			if err != nil {
+				t.Fatal(err)
+			}
+			applied, _ := ReadConfig(options, target)
+			if revision != applied["revision"] {
+				t.Fatal("revision 没有对应保存内容")
+			}
+			assertRuntimeContent(t, options, runtimeContent)
 		}
-		source := writeSectionSource(t, `{"auto_start":`+value+`}`)
-		revision, err := ApplyConfig(t.Context(), options, "netproxy/auto_start", source, false, snapshot["revision"])
-		if err != nil {
-			t.Fatal(err)
-		}
-		applied, _ := ReadConfig(options, "netproxy/auto_start")
-		if revision != applied["revision"] {
-			t.Fatal("revision 没有对应保存内容")
-		}
-		assertRuntimeContent(t, options, runtimeContent)
 	}
 	reloads := 0
 	configReload = func(context.Context, Options) error { reloads++; return nil }
@@ -750,6 +753,8 @@ func TestModulePartitionsRejectDeletionAndInvalidValues(t *testing.T) {
 		{"netproxy/wifi", `{"wifi":{},"selection":{"group_id":"wrong"}}`},
 		{"netproxy/auto_start", `{}`}, {"netproxy/auto_start", `{"auto_start":null}`},
 		{"netproxy/auto_start", `{"auto_start":1}`},
+		{"netproxy/traffic_statistics", `{}`}, {"netproxy/traffic_statistics", `{"traffic_statistics":null}`},
+		{"netproxy/traffic_statistics", `{"traffic_statistics":true,"auto_start":false}`},
 		{"netproxy/api", `{}`}, {"netproxy/api", `{"api":{"listen":"127.0.0.1:0"}}`},
 		{"netproxy/api", `{"api":{"secret":"short"}}`},
 	} {

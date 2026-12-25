@@ -52,6 +52,12 @@ sealed interface Route : NavKey {
     data object KernelSettings : Route
 
     @Serializable
+    data object Requests : Route
+
+    @Serializable
+    data object Usage : Route
+
+    @Serializable
     data object Logs : Route
 
     @Serializable

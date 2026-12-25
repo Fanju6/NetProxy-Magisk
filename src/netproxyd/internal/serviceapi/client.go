@@ -508,6 +508,8 @@ func (wireCodec) Marshal(value any) ([]byte, error) {
 	case *selectOutboundRequest:
 		output = appendString(output, 1, message.Group)
 		output = appendString(output, 2, message.Outbound)
+	case *closeConnectionRequest:
+		output = appendString(output, 1, message.ID)
 	case *urlTestRequest:
 		output = appendString(output, 1, message.Outbound)
 	case *statusRequest:

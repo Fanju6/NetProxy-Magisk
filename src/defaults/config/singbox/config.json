@@ -64,6 +64,7 @@
     { "type": "block", "tag": "block" }
   ],
   "route": {
+    "find_process": true,
     "default_http_client": "s-download",
     "default_domain_resolver": "dns-direct",
     "rule_set": [
