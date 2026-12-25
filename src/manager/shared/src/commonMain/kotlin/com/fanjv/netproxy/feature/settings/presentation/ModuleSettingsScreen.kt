@@ -51,8 +51,9 @@ internal fun ModuleSettingsScreen(
     var request by remember { mutableStateOf<ResetRequest?>(null) }
     val localInstaller = installer?.takeIf { it.platform == host?.platform }
     var channel by remember(preferences) { mutableStateOf(preferences.updateChannel) }
-    var offer by remember(host?.build, host?.platform, channel) { mutableStateOf<OfficialRelease?>(null) }
-    var checking by remember { mutableStateOf(false) }
+    val currentBuild = host?.takeIf { it.available }?.build
+    var offer by remember(address, host?.build, host?.platform, channel) { mutableStateOf<OfficialRelease?>(null) }
+    var checking by remember(address, currentBuild, host?.platform, channel) { mutableStateOf(false) }
     val restored = stringResource(Res.string.module_restored)
     val ready = !busy && host?.available == true
     val settings by viewModel.state.collectAsStateWithLifecycle()
@@ -61,6 +62,23 @@ internal fun ModuleSettingsScreen(
     LaunchedEffect(autoStart) { if (autoStart) viewModel.refresh(includeWifi = false) }
     LaunchedEffect(settings.error) {
         if (settings.error.isNotBlank()) snackbar.showSnackbar(settings.error, withDismissAction = true)
+    }
+
+    if (checking && currentBuild != null) {
+        val upToDate = stringResource(Res.string.module_current)
+        LaunchedEffect(Unit) {
+            try {
+                val update = viewModel.latestRelease(channel)
+                if (update.build > currentBuild) offer = update
+                else scope.launch { snackbar.showSnackbar(upToDate) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                scope.launch { snackbar.showSnackbar(e.userMessage(), withDismissAction = true) }
+            } finally {
+                checking = false
+            }
+        }
     }
 
     fun run(action: suspend () -> Unit) {
@@ -92,7 +110,7 @@ internal fun ModuleSettingsScreen(
         groupedCardSection("api", { stringResource(Res.string.api_management) }, listOf(
             CardItem("connect") {
                 ArrowPreference(title = stringResource(Res.string.module_api_connection), summary = address,
-                    enabled = !busy, onClick = { connect(null) })
+                    enabled = !busy, onClick = { checking = false; connect(null) })
             },
             CardItem("server") {
                 ArrowPreference(title = stringResource(Res.string.host_api), summary = stringResource(Res.string.host_api_summary),
@@ -113,23 +131,10 @@ internal fun ModuleSettingsScreen(
                 )
             },
             CardItem("check") {
-                val current = host?.build
-                val upToDate = stringResource(Res.string.module_current)
                 ArrowPreference(
                     title = stringResource(Res.string.module_latest),
                     summary = if (checking) stringResource(Res.string.module_checking) else null,
-                    enabled = ready && current != null, onClick = {
-                        if (current != null) run {
-                            checking = true
-                            try {
-                                val update = viewModel.latestRelease(channel)
-                                if (update.build > current) offer = update
-                                else scope.launch { snackbar.showSnackbar(upToDate) }
-                            } finally {
-                                checking = false
-                            }
-                        }
-                    },
+                    enabled = currentBuild != null, onClick = { checking = true },
                 )
             },
         ))
@@ -158,7 +163,7 @@ internal fun ModuleSettingsScreen(
             if (retry != null) connect(retry)
         })
     }
-    offer?.let { update ->
+    if (!busy && api == null && request == null) offer?.let { update ->
         ReleaseDialog(update, localInstaller) { message ->
             offer = null
             if (message != null) scope.launch { snackbar.showSnackbar(message, withDismissAction = true) }
