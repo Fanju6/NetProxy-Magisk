@@ -9,10 +9,13 @@
 | 入口 | 确认更新后 |
 | --- | --- |
 | Android | 模块 ZIP 保存到「下载」，尝试打开 KernelSU、APatch 或 Magisk。未跳转时手动选择该 ZIP 安装 |
-| Windows / Linux | 打开系统安装程序并退出管理器。按系统提示完成；没有图形安装程序时，按[安装说明](/guide/installation)手动更新 |
+| Windows | 确认系统授权后，管理器退出。按安装向导完成更新，再从开始菜单打开 NetProxy |
+| Linux | 打开系统安装程序并退出管理器。没有图形安装程序时，按[安装说明](/guide/installation)手动更新 |
 | Web 面板 | 打开发布页。请在运行后台的设备上安装，不会从浏览器远程安装 |
 
 原生管理器下载后会核对文件大小与 SHA-256。校验值和安装包来自同一发布源，不等同于独立签名。也可手动下载[正式版](https://github.com/NetProxy-Project/NetProxy/releases/latest)或[测试版](https://github.com/NetProxy-Project/NetProxy/releases/tag/nightly)。手动更新桌面端前先退出管理器。
+
+旧版 Windows 更新时若提示「安装向导提前结束」，请退出管理器，在管理员 PowerShell 中运行 `msiexec.exe /i "安装包完整路径.msi" /norestart`。只需为安装程序授权，无需卸载旧版。
 
 ::: warning 从 V8 升级到 V9
 先导出本地节点，另存订阅地址、认证信息和自定义规则。停止代理，卸载旧模块和旧管理器，重启 Android 设备，再[安装新版](/guide/installation#android)并重新导入。不要覆盖安装或还原整份旧目录。

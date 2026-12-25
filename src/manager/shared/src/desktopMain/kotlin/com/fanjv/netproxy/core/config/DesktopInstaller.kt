@@ -2,6 +2,13 @@ package com.fanjv.netproxy.core.config
 
 import java.awt.Desktop
 import java.io.File
+import java.lang.foreign.Arena
+import java.lang.foreign.FunctionDescriptor
+import java.lang.foreign.Linker
+import java.lang.foreign.MemorySegment
+import java.lang.foreign.SymbolLookup
+import java.lang.foreign.ValueLayout.ADDRESS
+import java.lang.foreign.ValueLayout.JAVA_INT
 
 fun desktopInstaller(exit: () -> Unit): ReleaseInstaller? {
     val target = when {
@@ -13,18 +20,33 @@ fun desktopInstaller(exit: () -> Unit): ReleaseInstaller? {
     return ReleaseInstaller(target.platform) { release, progress ->
         downloadRelease(release, target, File(System.getProperty("java.io.tmpdir")), progress) { file ->
             if (target == ReleasePackage.Windows) {
-                windowsInstaller(file, checkNotNull(System.getenv("SystemRoot"))).start()
+                WindowsInstaller(file, checkNotNull(System.getenv("SystemRoot"))).start()
             } else {
                 Desktop.getDesktop().open(file)
             }
         }
-        // 交接成功后释放安装目录中的运行库，由系统安装器请求授权。
+        // 仅在系统安装器接手后退出，拒绝授权时保留管理器。
         exit()
     }
 }
 
-// 直接调用系统安装器，不依赖 MSI 文件关联，也不让子进程占用旧版安装目录。
-internal fun windowsInstaller(file: File, systemRoot: String): ProcessBuilder {
-    val installer = File(systemRoot, "System32/msiexec.exe")
-    return ProcessBuilder(installer.absolutePath, "/i", file.absolutePath).directory(file.absoluteFile.parentFile)
+internal class WindowsInstaller(file: File, systemRoot: String) {
+    private val system = File(systemRoot, "System32")
+    val installer = File(system, "msiexec.exe").absolutePath
+    val arguments = "/i \"${file.absolutePath}\" /norestart"
+    val directory = file.absoluteFile.parent
+
+    // 旧 MSI 在升级卸载阶段也会解压自定义操作，须从启动时就让安装器获得管理员权限。
+    fun start() = Arena.ofConfined().use { arena ->
+        val shell = SymbolLookup.libraryLookup(File(system, "shell32.dll").toPath(), arena)
+        val execute = Linker.nativeLinker().downcallHandle(
+            shell.find("ShellExecuteW").orElseThrow(),
+            FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, JAVA_INT),
+        )
+        fun wide(value: String) = arena.allocateFrom(value, Charsets.UTF_16LE)
+        val result = execute.invokeExact(
+            MemorySegment.NULL, wide("runas"), wide(installer), wide(arguments), wide(directory), 1,
+        ) as MemorySegment
+        check(result.address() > 32)
+    }
 }

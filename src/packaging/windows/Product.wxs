@@ -38,7 +38,8 @@
     <CustomAction Id="ApplyDataMode" FileKey="HostExe" ExeCommand="install-preserve"
                   Execute="deferred" Impersonate="no" Return="check" />
     <InstallExecuteSequence>
-      <Custom Action="PrepareManager" Before="InstallValidate">Installed OR WIX_UPGRADE_DETECTED</Custom>
+      <!-- 覆盖安装已由新包检查管理器，卸载旧包时不能再次向系统安装目录解压检查程序。 -->
+      <Custom Action="PrepareManager" Before="InstallValidate">NOT UPGRADINGPRODUCTCODE AND (Installed OR WIX_UPGRADE_DETECTED)</Custom>
       <!-- 旧安装包卸载时仍会检查文件占用。在事务内先执行停服，再卸载旧版，最后注册新组件。 -->
       <StopServices Sequence="1550" />
       <InstallExecute After="StopServices">WIX_UPGRADE_DETECTED</InstallExecute>

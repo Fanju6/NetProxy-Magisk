@@ -86,9 +86,10 @@ class ReleaseDownloadTest {
     @Test fun windowsInstallerOpensVerifiedMsiOutsideManagerDirectory() {
         val msi = File("更新包 & files/NetProxy_v9.1.0_1235_windows_x64.msi").absoluteFile
         val root = File("Windows").absoluteFile
-        val installer = windowsInstaller(msi, root.path)
-        assertEquals(listOf(File(root, "System32/msiexec.exe").path, "/i", msi.path), installer.command())
-        assertEquals(msi.parentFile, installer.directory())
+        val installer = WindowsInstaller(msi, root.path)
+        assertEquals(File(root, "System32/msiexec.exe").path, installer.installer)
+        assertEquals("/i \"${msi.path}\" /norestart", installer.arguments)
+        assertEquals(msi.parent, installer.directory)
     }
 
     @Test fun cancellationStopsAtNextChunk() = runBlocking {

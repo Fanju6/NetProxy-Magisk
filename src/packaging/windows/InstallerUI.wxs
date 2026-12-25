@@ -68,8 +68,8 @@
           <Condition Action="hide">Installed OR WIX_UPGRADE_DETECTED</Condition>
         </Control>
         <Control Id="Open" Type="PushButton" X="120" Y="111" Width="102" Height="22" Default="yes" Text="打开 NetProxy">
-          <Condition Action="hide">REMOVE OR ACTION = "ADMIN"</Condition>
-          <Publish Event="DoAction" Value="OpenManager" Order="1">NOT REMOVE AND ACTION &lt;&gt; "ADMIN"</Publish>
+          <Condition Action="hide">REMOVE OR ACTION = "ADMIN" OR MsiRunningElevated</Condition>
+          <Publish Event="DoAction" Value="OpenManager" Order="1">NOT REMOVE AND ACTION &lt;&gt; "ADMIN" AND NOT MsiRunningElevated</Publish>
           <Publish Event="EndDialog" Value="Return" Order="2">1</Publish>
         </Control>
         <Control Id="Finish" Type="PushButton" X="230" Y="111" Width="60" Height="22" Cancel="yes" Text="完成">

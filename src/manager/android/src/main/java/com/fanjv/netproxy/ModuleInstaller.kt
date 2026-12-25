@@ -79,8 +79,10 @@ internal fun PackageManager.moduleInstallIntent(uri: Uri): Intent? {
     val first = targets.firstOrNull() ?: return null
     for (target in targets) {
         target.clipData = ClipData.newRawUri(null, uri)
-        target.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // 替换 NetProxy APK 时系统可能清空当前任务，安装器应留在自己的任务中。
+        target.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     return if (targets.size == 1) first else Intent.createChooser(first, null)
         .putExtra(Intent.EXTRA_INITIAL_INTENTS, targets.drop(1).toTypedArray())
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 }

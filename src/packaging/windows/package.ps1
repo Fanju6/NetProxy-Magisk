@@ -123,6 +123,9 @@ $sequence = @{}
 while ($row = $view.Fetch()) {
     $action = $row.StringData(1)
     $sequence[$action] = $row.IntegerData(3)
+    if ($action -eq 'PrepareManager' -and $row.StringData(2) -cne 'NOT UPGRADINGPRODUCTCODE AND (Installed OR WIX_UPGRADE_DETECTED)') {
+        throw 'Nested uninstall must not run the manager check twice.'
+    }
     if ($action -eq 'InstallExecute' -and $row.StringData(2) -cne 'WIX_UPGRADE_DETECTED') {
         throw 'Early service shutdown must only execute on upgrade.'
     }
