@@ -9,7 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-internal val pageListBottomGap = 24.dp
+internal val pageListBottomGap = 12.dp
 
 @Composable
 internal fun PaddingValues.pageListPadding(
