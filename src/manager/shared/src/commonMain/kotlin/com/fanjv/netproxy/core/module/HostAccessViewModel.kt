@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -27,6 +28,31 @@ class HostAccessViewModel(
     val state = _state.asStateFlow()
     private var refreshJob: Job? = null
 
+    private var addressProbe: Job? = null
+
+    private fun publish(result: HostAvailability) {
+        _state.value = result
+        if (!result.available || !result.deviceIpv4.isNullOrBlank()) return
+        // 宿主就绪时网卡可能还未分配地址，补查失败不改变已确认的连接。
+        addressProbe = viewModelScope.launch {
+            for (wait in listOf(1000L, 3000L, 6000L)) {
+                delay(wait)
+                val next = try {
+                    environment.availability()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    return@launch
+                }
+                if (!next.available) return@launch
+                if (!next.deviceIpv4.isNullOrBlank()) {
+                    _state.value = next
+                    return@launch
+                }
+            }
+        }
+    }
+
     private var reconnecting = false
 
     suspend fun reconnect(candidate: ApiConnection) {
@@ -34,7 +60,8 @@ class HostAccessViewModel(
         reconnecting = true
         try {
             refreshJob?.cancelAndJoin()
-            _state.value = environment.reconnect(candidate)
+            addressProbe?.cancelAndJoin()
+            publish(environment.reconnect(candidate))
         } finally {
             reconnecting = false
         }
@@ -43,7 +70,8 @@ class HostAccessViewModel(
     fun refresh() {
         if (reconnecting || refreshJob?.isActive == true) return
         refreshJob = viewModelScope.launch {
-            _state.value = try {
+            addressProbe?.cancelAndJoin()
+            val result = try {
                 environment.availability()
             } catch (error: CancellationException) {
                 throw error
@@ -52,6 +80,7 @@ class HostAccessViewModel(
             } catch (_: Exception) {
                 HostAvailability(ApiConnectionState.UNAVAILABLE)
             }
+            publish(result)
         }
     }
 }

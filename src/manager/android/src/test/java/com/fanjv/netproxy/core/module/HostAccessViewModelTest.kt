@@ -44,7 +44,7 @@ class HostAccessViewModelTest {
             override suspend fun reconnect(candidate: ApiConnection): HostAvailability {
                 entered.complete(Unit)
                 release.await()
-                return HostAvailability(ApiConnectionState.READY)
+                return HostAvailability(ApiConnectionState.READY, "192.0.2.1")
             }
         }, this)
         val reconnect = launch { vm.reconnect(ApiConnection.Default) }
@@ -104,6 +104,16 @@ class HostAccessViewModelTest {
             vm.refresh()
             withTimeout(2_000) { vm.state.first { it?.available == false } }
         } finally { scope.cancel() }
+    }
+
+    @Test fun addressCanArriveAfterAccessIsReady(): Unit = runBlocking {
+        var calls = 0
+        val vm = model(this) {
+            HostAvailability(ApiConnectionState.READY, if (++calls == 1) null else "192.0.2.12")
+        }
+        vm.refresh()
+        withTimeout(3000) { vm.state.first { it?.deviceIpv4 == "192.0.2.12" } }
+        assertEquals(2, calls)
     }
 
     @Test fun capabilitiesComeFromHostNotPlatformName() {
