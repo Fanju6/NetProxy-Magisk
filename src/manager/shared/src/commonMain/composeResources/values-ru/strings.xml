@@ -735,10 +735,10 @@
     <string name="module_reset_confirm">Сбросить %1$s? Настройки раздела будут заменены, служба может перезапуститься. Узлы, подписки и ключ API сохранятся.</string>
     <string name="module_restored">Настройки восстановлены</string>
     <string name="tun_auto_redirect">Автоперенаправление</string>
+    <string name="tun_auto_redirect_hint">Перенаправлять трафик в TUN с помощью правил системного брандмауэра.</string>
     <string name="host_api">API сервера</string>
     <string name="host_listen">Адрес и порт</string>
     <string name="host_api_hint">Укажите 127.0.0.1, [::1] или 0.0.0.0 и порт. 0.0.0.0 открывает HTTP для локальной сети. Задайте надёжный ключ и подключитесь заново.</string>
     <string name="desktop_apps_hint">По имени исполняемого файла. Исключённые приложения подключаются напрямую.</string>
     <string name="linux_apps_hint">По имени исполняемого файла. Linux может не распознать процессы других пользователей.</string>
 </resources>
-    <string name="tun_auto_redirect_hint">Перенаправлять трафик в TUN с помощью правил системного брандмауэра.</string>

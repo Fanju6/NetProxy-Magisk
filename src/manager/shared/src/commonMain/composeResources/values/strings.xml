@@ -739,10 +739,10 @@
     <string name="module_reset_confirm">Reset %1$s? Current settings in this section will be replaced and the service may restart. Nodes, subscriptions and management API credentials are kept.</string>
     <string name="module_restored">Defaults restored</string>
     <string name="tun_auto_redirect">Automatic redirection</string>
+    <string name="tun_auto_redirect_hint">Use system firewall rules to redirect traffic to TUN.</string>
     <string name="host_api">Server API</string>
     <string name="host_listen">Listen address and port</string>
     <string name="host_api_hint">Use 127.0.0.1, [::1] or 0.0.0.0 with a port. 0.0.0.0 exposes HTTP to the LAN. Use a strong key and reconnect after saving.</string>
     <string name="desktop_apps_hint">Match by executable name. Apps that bypass the proxy use a direct connection.</string>
     <string name="linux_apps_hint">Match by executable name. Linux may not identify processes owned by other users.</string>
 </resources>
-    <string name="tun_auto_redirect_hint">Use system firewall rules to redirect traffic to TUN.</string>
