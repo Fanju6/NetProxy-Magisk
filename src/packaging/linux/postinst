@@ -8,13 +8,7 @@ set -eu
 if ! getent passwd netproxy >/dev/null; then
   adduser --system --group --no-create-home --home /var/lib/netproxy netproxy
 fi
-. /usr/share/debconf/confmodule
-db_get netproxy/data-mode
-case "$RET" in
-  preserve|nodes|fresh) mode="$RET" ;;
-  *) echo "无效的 NetProxy 安装方式: $RET" >&2; exit 1 ;;
-esac
-if ! /opt/netproxy/host/bin/netproxyd "install-$mode"; then
+if ! /opt/netproxy/host/bin/netproxyd install-preserve; then
   echo "NetProxy 数据处理失败，安装未完成" >&2
   exit 1
 fi

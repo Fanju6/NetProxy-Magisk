@@ -17,7 +17,7 @@ func TestWindowsMainConfigKeepsNativeInbounds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	generated, err := desktopMainConfig(stock, "windows-test-secret")
+	generated, err := host.DesktopMainConfig(stock, "windows-test-secret")
 	if err != nil {
 		t.Fatal(err)
 	}

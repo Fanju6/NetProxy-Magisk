@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/configschema"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/host"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/platform"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/processlock"
@@ -55,9 +56,9 @@ func initializeHome(layout paths.Layout, target platform.OS) error {
 		return err
 	}
 	for _, file := range []struct{ target, source string }{
-		{layout.HostConfig(), "config/netproxy.json"},
-		{layout.InboundConfig(), "inbound/" + string(target) + ".json"},
-		{paths.SingBoxConfig(layout.SingBoxDir()), "config/singbox/config.json"},
+		{layout.HostConfig(), "netproxy"},
+		{layout.InboundConfig(), "inbound"},
+		{paths.SingBoxConfig(layout.SingBoxDir()), "singbox/config.json"},
 	} {
 		if info, err := os.Lstat(file.target); err == nil {
 			if !info.Mode().IsRegular() {
@@ -67,15 +68,9 @@ func initializeHome(layout paths.Layout, target platform.OS) error {
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
-		content, err := os.ReadFile(filepath.Join(layout.Defaults(), file.source))
+		content, err := host.DefaultConfig(layout.Defaults(), target, file.source)
 		if err != nil {
 			return err
-		}
-		if target.Desktop() && file.source == "config/singbox/config.json" {
-			content, err = desktopConfig(content)
-			if err != nil {
-				return err
-			}
 		}
 		if err := provider.WriteAtomic(file.target, content, 0600); err != nil {
 			return err

@@ -724,4 +724,14 @@
     <string name="routing_process_path">Путь к программе</string>
     <string name="routing_process_name_hint">По одному имени в строке, например firefox.exe или firefox</string>
     <string name="routing_process_path_hint">По одному полному пути к программе в строке</string>
+    <string name="module_management">Управление модулем</string>
+    <string name="module_management_summary">Подключение API, обновления и сброс</string>
+    <string name="module_api_connection">Подключение API</string>
+    <string name="module_latest">Проверить обновления</string>
+    <string name="module_releases">Скачать релиз</string>
+    <string name="module_available">Доступна версия %1$s</string>
+    <string name="module_current">Нет более новых стабильных версий</string>
+    <string name="module_restore">Восстановить настройки</string>
+    <string name="module_reset_confirm">Сбросить %1$s? Настройки раздела будут заменены, служба может перезапуститься. Узлы, подписки и ключ API сохранятся.</string>
+    <string name="module_restored">Настройки восстановлены</string>
 </resources>

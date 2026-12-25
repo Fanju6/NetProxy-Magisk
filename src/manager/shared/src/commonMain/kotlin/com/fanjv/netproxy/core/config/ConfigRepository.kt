@@ -8,6 +8,9 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
+@kotlinx.serialization.Serializable
+data class OfficialRelease(val version: String, @kotlinx.serialization.SerialName("version_code") val build: Long)
+
 /** 模块与 sing-box 配置的事务读取、校验和写入入口。 */
 class ConfigRepository(
     private val client: NetProxyApiClient,
@@ -29,6 +32,12 @@ class ConfigRepository(
     suspend fun apply(target: String, content: String, revision: String): String =
         client.put(configPath(target), buildJsonObject { put("content", content); put("revision", revision) }).data.jsonObject["revision"]?.jsonPrimitive?.content
             ?: error("模块没有返回配置版本")
+
+    suspend fun reset(target: String, revision: String) {
+        client.put(configPath(target), buildJsonObject { put("reset", true); put("revision", revision) })
+    }
+
+    suspend fun latestRelease(): OfficialRelease = client.read("/updates/latest")
 
     suspend fun check() {
         client.post("/service/check")

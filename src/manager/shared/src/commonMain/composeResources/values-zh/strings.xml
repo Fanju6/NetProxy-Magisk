@@ -754,4 +754,14 @@
     <string name="routing_process_path">程序路径</string>
     <string name="routing_process_name_hint">每行一个进程名，例如 firefox.exe 或 firefox</string>
     <string name="routing_process_path_hint">每行一个可执行文件的完整路径</string>
+    <string name="module_management">模块管理</string>
+    <string name="module_management_summary">API 连接、版本更新与重置</string>
+    <string name="module_api_connection">API 连接</string>
+    <string name="module_latest">检查更新</string>
+    <string name="module_releases">下载正式版</string>
+    <string name="module_available">发现新版本 %1$s</string>
+    <string name="module_current">没有更新的正式版</string>
+    <string name="module_restore">恢复默认配置</string>
+    <string name="module_reset_confirm">重置%1$s？将覆盖该项的所有设置，服务可能重启。节点、订阅和管理 API 凭据会保留。</string>
+    <string name="module_restored">已恢复默认配置</string>
 </resources>

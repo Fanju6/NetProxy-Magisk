@@ -17,6 +17,78 @@
     {}
   ],
   "paths": {
+    "/updates/latest": {
+      "get": {
+        "tags": [
+          "模块"
+        ],
+        "operationId": "latestRelease",
+        "summary": "手动检查最新正式版，不下载或执行安装程序",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "手动检查最新正式版，不下载或执行安装程序",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": {
+                      "const": 1
+                    },
+                    "ok": {
+                      "const": true
+                    },
+                    "code": {
+                      "const": "update.latest"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        },
+                        "version_code": {
+                          "type": "integer",
+                          "minimum": 1
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "version_code"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "update.latest",
+                  "message": "最新正式版",
+                  "data": {
+                    "version": "v9.0.0",
+                    "version_code": 1024
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/info": {
       "get": {
         "tags": [
@@ -3572,12 +3644,15 @@
           "content": {
             "type": "string",
             "description": "原始文本，不接受设备文件路径"
+          },
+          "reset": {
+            "type": "boolean",
+            "const": true,
+            "description": "与 content 互斥，仅适用于 singbox/config.json、inbound 和 netproxy/wifi"
           }
         },
-        "required": [
-          "revision",
-          "content"
-        ],
+        "required": ["revision"],
+        "oneOf": [{ "required": ["content"] }, { "required": ["reset"] }],
         "additionalProperties": false
       },
       "Select": {
@@ -4102,6 +4177,7 @@
       "api.encode_failed"
     ],
     "502": [
+      "update.unavailable",
       "node.runtime_sync_failed",
       "mode.runtime_sync_failed",
       "subscription.runtime_sync_failed",

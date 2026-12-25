@@ -55,6 +55,19 @@ class SettingsViewModel(
     fun setWifiSsidMode(value: String) = edit { it.copy(mode = value) }
     fun setWifiSsids(values: List<String>) = edit { it.withSsids(values.distinct()) }
     fun setProxyOnNonWifi(value: Boolean) = edit { it.copy(proxyOnNonWifi = value) }
+    suspend fun latestRelease() = repository.latestRelease()
+
+    suspend fun resetRevision(target: String) = repository.readSnapshot(target).revision
+
+    suspend fun reset(target: String, revision: String): Boolean {
+        var applied = false
+        writes.launch(target, write = {
+            repository.reset(target, revision)
+            applied = true
+        }).join()
+        return applied
+    }
+
     suspend fun savedWifiNetworks(): List<String> = repository.savedWifiNetworks()
 
     private fun edit(transform: (WifiPolicySettings) -> WifiPolicySettings) {

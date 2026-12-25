@@ -6,6 +6,9 @@ import top.yukonga.miuix.kmp.icon.symbol.Wlan
 import top.yukonga.miuix.kmp.icon.symbol.MindMap
 import top.yukonga.miuix.kmp.icon.symbol.Processor
 import top.yukonga.miuix.kmp.icon.symbol.Power
+import top.yukonga.miuix.kmp.icon.symbol.Settings
+import androidx.compose.foundation.lazy.LazyListScope
+import com.fanjv.netproxy.core.ui.component.BackIconButton
 import top.yukonga.miuix.kmp.icon.symbol.Theme
 import top.yukonga.miuix.kmp.icon.symbol.Document
 import top.yukonga.miuix.kmp.icon.symbol.Info
@@ -61,20 +64,178 @@ fun SettingsScreen(
     val available = availability?.available == true && capabilities?.autoStart == true
     val navigator = LocalNavigator.current
 
-    val scrollBehavior = MiuixScrollBehavior()
-    val backdrop = rememberBlurBackdrop()
-
     LifecycleResumeEffect(isActive, available) {
         if (isActive && available) viewModel.refresh(includeWifi = false)
         onPauseOrDispose { }
     }
 
+    SettingsList(stringResource(Res.string.settings)) {
+        groupedCardSection(
+            keyPrefix = "settings_entries",
+            title = { stringResource(Res.string.settings_section_proxy) },
+            titleTopPadding = firstSectionTitleTopPadding,
+            items = listOfNotNull(
+                CardItem("inbound") {
+                    ArrowPreference(
+                        title = stringResource(Res.string.inbound_settings),
+                        summary = stringResource(if (capabilities?.tunOnly == true) Res.string.tun_settings else Res.string.inbound_settings_summary),
+                        startAction = {
+                            Icon(
+                                imageVector = MiuixIcons.Symbol.Router.toImageVector(),
+                                contentDescription = null,
+                                modifier = Modifier.padding(end = 6.dp),
+                                tint = colorScheme.onBackground
+                            )
+                        },
+                        onClick = { navigator.push(Route.InboundSettings) }
+                    )
+                },
+                if (capabilities?.networkMatching != true) null else CardItem("network") {
+                    ArrowPreference(
+                        title = stringResource(Res.string.network_matching),
+                        summary = stringResource(Res.string.network_matching_summary),
+                        startAction = {
+                            Icon(
+                                imageVector = MiuixIcons.Symbol.Wlan.toImageVector(),
+                                contentDescription = null,
+                                modifier = Modifier.padding(end = 6.dp),
+                                tint = colorScheme.onBackground
+                            )
+                        },
+                        onClick = { navigator.push(Route.NetworkMatching) }
+                    )
+                },
+                CardItem("routing") {
+                    ArrowPreference(
+                        title = stringResource(Res.string.routing_rules),
+                        summary = stringResource(Res.string.routing_rules_summary),
+                        startAction = {
+                            Icon(MiuixIcons.Symbol.MindMap.toImageVector(), contentDescription = null,
+                                modifier = Modifier.padding(end = 6.dp), tint = colorScheme.onBackground)
+                        },
+                        onClick = { navigator.push(Route.RoutingRules) }
+                    )
+                },
+                CardItem("kernel") {
+                    ArrowPreference(
+                        title = stringResource(Res.string.kernel_settings),
+                        summary = stringResource(Res.string.kernel_settings_summary),
+                        startAction = {
+                            Icon(
+                                imageVector = MiuixIcons.Symbol.Processor.toImageVector(),
+                                contentDescription = null,
+                                modifier = Modifier.padding(end = 6.dp),
+                                tint = colorScheme.onBackground
+                            )
+                        },
+                        onClick = { navigator.push(Route.KernelSettings) }
+                    )
+                },
+            ),
+        )
 
+        groupedCardSection(
+            keyPrefix = "settings_general",
+            title = { stringResource(Res.string.settings_section_general) },
+            items = buildList {
+                if (available) add(CardItem("autoStart") {
+                    SwitchPreference(
+                        title = stringResource(Res.string.auto_start),
+                        summary = stringResource(Res.string.auto_start_summary),
+                        startAction = {
+                            Icon(
+                                imageVector = MiuixIcons.Symbol.Power.toImageVector(),
+                                contentDescription = null,
+                                modifier = Modifier.padding(end = 6.dp),
+                                tint = colorScheme.onBackground
+                            )
+                        },
+                        checked = settings.autoStartEnabled,
+                        enabled = settings.hasLoaded,
+                        onCheckedChange = { viewModel.setAutoStartEnabled(it) }
+                    )
+                })
+                add(CardItem("module") {
+                    ArrowPreference(
+                        title = stringResource(Res.string.module_management),
+                        summary = stringResource(Res.string.module_management_summary),
+                        startAction = {
+                            Icon(MiuixIcons.Symbol.Settings.toImageVector(), null,
+                                Modifier.padding(end = 6.dp), tint = colorScheme.onBackground)
+                        },
+                        onClick = { navigator.push(Route.ModuleSettings) }
+                    )
+                })
+                add(CardItem("theme") {
+                    ArrowPreference(
+                        title = stringResource(Res.string.settings_theme),
+                        summary = stringResource(Res.string.settings_theme_summary),
+                        startAction = {
+                            Icon(
+                                MiuixIcons.Symbol.Theme.toImageVector(),
+                                modifier = Modifier.padding(end = 6.dp),
+                                contentDescription = null,
+                                tint = colorScheme.onBackground
+                            )
+                        },
+                        onClick = { navigator.push(Route.ThemeSettings) }
+                    )
+                })
+            },
+        )
+
+        groupedCardSection(
+            keyPrefix = "settings_support",
+            title = { stringResource(Res.string.settings_section_support) },
+            outerBottomPadding = 12.dp,
+            items = listOf(
+                CardItem("logs") {
+                    ArrowPreference(
+                        title = stringResource(Res.string.logs),
+                        startAction = {
+                            Icon(
+                                imageVector = MiuixIcons.Symbol.Document.toImageVector(),
+                                contentDescription = null,
+                                modifier = Modifier.padding(end = 6.dp),
+                                tint = colorScheme.onBackground
+                            )
+                        },
+                        onClick = { navigator.push(Route.Logs) }
+                    )
+                },
+                CardItem("about") {
+                    ArrowPreference(
+                        title = stringResource(Res.string.about),
+                        startAction = {
+                            Icon(
+                                imageVector = MiuixIcons.Symbol.Info.toImageVector(),
+                                contentDescription = null,
+                                modifier = Modifier.padding(end = 6.dp),
+                                tint = colorScheme.onBackground
+                            )
+                        },
+                        onClick = { navigator.push(Route.About) }
+                    )
+                },
+            ),
+        )
+        item {
+            Spacer(Modifier.height(80.dp + bottomPadding))
+        }
+    }
+}
+
+@Composable
+internal fun SettingsList(title: String, back: (() -> Unit)? = null, snackbar: @Composable () -> Unit = {}, content: LazyListScope.() -> Unit) {
+    val scrollBehavior = MiuixScrollBehavior()
+    val backdrop = rememberBlurBackdrop()
     Scaffold(
+        snackbarHost = snackbar,
         topBar = {
             BlurredBar(backdrop) {
                 TopAppBar(
-                    title = stringResource(Res.string.settings),
+                    title = title,
+                    navigationIcon = { if (back != null) BackIconButton(onClick = back) },
                     scrollBehavior = scrollBehavior
                 )
             }
@@ -91,149 +252,8 @@ fun SettingsScreen(
                     .padding(horizontal = 12.dp),
                 contentPadding = innerPadding,
                 overscrollEffect = null,
-            ) {
-                groupedCardSection(
-                    keyPrefix = "settings_entries",
-                    title = { stringResource(Res.string.settings_section_proxy) },
-                    titleTopPadding = firstSectionTitleTopPadding,
-                    items = listOfNotNull(
-                        CardItem("inbound") {
-                            ArrowPreference(
-                                title = stringResource(Res.string.inbound_settings),
-                                summary = stringResource(if (capabilities?.tunOnly == true) Res.string.tun_settings else Res.string.inbound_settings_summary),
-                                startAction = {
-                                    Icon(
-                                        imageVector = MiuixIcons.Symbol.Router.toImageVector(),
-                                        contentDescription = null,
-                                        modifier = Modifier.padding(end = 6.dp),
-                                        tint = colorScheme.onBackground
-                                    )
-                                },
-                                onClick = { navigator.push(Route.InboundSettings) }
-                            )
-                        },
-                        if (capabilities?.networkMatching != true) null else CardItem("network") {
-                            ArrowPreference(
-                                title = stringResource(Res.string.network_matching),
-                                summary = stringResource(Res.string.network_matching_summary),
-                                startAction = {
-                                    Icon(
-                                        imageVector = MiuixIcons.Symbol.Wlan.toImageVector(),
-                                        contentDescription = null,
-                                        modifier = Modifier.padding(end = 6.dp),
-                                        tint = colorScheme.onBackground
-                                    )
-                                },
-                                onClick = { navigator.push(Route.NetworkMatching) }
-                            )
-                        },
-                        CardItem("routing") {
-                            ArrowPreference(
-                                title = stringResource(Res.string.routing_rules),
-                                summary = stringResource(Res.string.routing_rules_summary),
-                                startAction = {
-                                    Icon(MiuixIcons.Symbol.MindMap.toImageVector(), contentDescription = null,
-                                        modifier = Modifier.padding(end = 6.dp), tint = colorScheme.onBackground)
-                                },
-                                onClick = { navigator.push(Route.RoutingRules) }
-                            )
-                        },
-                        CardItem("kernel") {
-                            ArrowPreference(
-                                title = stringResource(Res.string.kernel_settings),
-                                summary = stringResource(Res.string.kernel_settings_summary),
-                                startAction = {
-                                    Icon(
-                                        imageVector = MiuixIcons.Symbol.Processor.toImageVector(),
-                                        contentDescription = null,
-                                        modifier = Modifier.padding(end = 6.dp),
-                                        tint = colorScheme.onBackground
-                                    )
-                                },
-                                onClick = { navigator.push(Route.KernelSettings) }
-                            )
-                        },
-                    ),
-                )
-
-                groupedCardSection(
-                    keyPrefix = "settings_general",
-                    title = { stringResource(Res.string.settings_section_general) },
-                    items = buildList {
-                        if (available) add(CardItem("autoStart") {
-                            SwitchPreference(
-                                title = stringResource(Res.string.auto_start),
-                                summary = stringResource(Res.string.auto_start_summary),
-                                startAction = {
-                                    Icon(
-                                        imageVector = MiuixIcons.Symbol.Power.toImageVector(),
-                                        contentDescription = null,
-                                        modifier = Modifier.padding(end = 6.dp),
-                                        tint = colorScheme.onBackground
-                                    )
-                                },
-                                checked = settings.autoStartEnabled,
-                                enabled = settings.hasLoaded,
-                                onCheckedChange = { viewModel.setAutoStartEnabled(it) }
-                            )
-                        })
-                        add(CardItem("theme") {
-                            ArrowPreference(
-                                title = stringResource(Res.string.settings_theme),
-                                summary = stringResource(Res.string.settings_theme_summary),
-                                startAction = {
-                                    Icon(
-                                        MiuixIcons.Symbol.Theme.toImageVector(),
-                                        modifier = Modifier.padding(end = 6.dp),
-                                        contentDescription = null,
-                                        tint = colorScheme.onBackground
-                                    )
-                                },
-                                onClick = { navigator.push(Route.ThemeSettings) }
-                            )
-                        })
-                    },
-                )
-
-                groupedCardSection(
-                    keyPrefix = "settings_support",
-                    title = { stringResource(Res.string.settings_section_support) },
-                    outerBottomPadding = 12.dp,
-                    items = listOf(
-                        CardItem("logs") {
-                            ArrowPreference(
-                                title = stringResource(Res.string.logs),
-                                startAction = {
-                                    Icon(
-                                        imageVector = MiuixIcons.Symbol.Document.toImageVector(),
-                                        contentDescription = null,
-                                        modifier = Modifier.padding(end = 6.dp),
-                                        tint = colorScheme.onBackground
-                                    )
-                                },
-                                onClick = { navigator.push(Route.Logs) }
-                            )
-                        },
-                        CardItem("about") {
-                            ArrowPreference(
-                                title = stringResource(Res.string.about),
-                                startAction = {
-                                    Icon(
-                                        imageVector = MiuixIcons.Symbol.Info.toImageVector(),
-                                        contentDescription = null,
-                                        modifier = Modifier.padding(end = 6.dp),
-                                        tint = colorScheme.onBackground
-                                    )
-                                },
-                                onClick = { navigator.push(Route.About) }
-                            )
-                        },
-                    ),
-                )
-                item {
-                    Spacer(Modifier.height(80.dp + bottomPadding))
-                }
-            }
+                content = content,
+            )
         }
     }
 }

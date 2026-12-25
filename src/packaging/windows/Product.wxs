@@ -8,8 +8,6 @@
     <MediaTemplate EmbedCab="yes" />
     <Icon Id="NetProxy.ico" SourceFile="$(var.Icon)" />
     <Property Id="ARPPRODUCTICON" Value="NetProxy.ico" />
-    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLDIR" />
-    <Property Id="NETPROXY_DATA_MODE" Value="preserve" Secure="yes" />
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="ProgramFiles64Folder">
         <Directory Id="INSTALLDIR" Name="NetProxy" />
@@ -32,16 +30,10 @@
       <ComponentGroupRef Id="Image" />
       <ComponentRef Id="HostService" />
     </Feature>
-    <CustomAction Id="ApplyDataMode" FileKey="HostExe" ExeCommand="install-[NETPROXY_DATA_MODE]"
+    <CustomAction Id="ApplyDataMode" FileKey="HostExe" ExeCommand="install-preserve"
                   Execute="deferred" Impersonate="no" Return="check" />
     <InstallExecuteSequence>
       <Custom Action="ApplyDataMode" After="InstallFiles">NOT REMOVE</Custom>
     </InstallExecuteSequence>
-    <UI>
-      <UIRef Id="WixUI_InstallDir" />
-      <DialogRef Id="DataModeDlg" />
-      <Publish Dialog="InstallDirDlg" Control="Next" Event="NewDialog" Value="DataModeDlg" Order="5">1</Publish>
-      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="DataModeDlg">1</Publish>
-    </UI>
   </Product>
 </Wix>

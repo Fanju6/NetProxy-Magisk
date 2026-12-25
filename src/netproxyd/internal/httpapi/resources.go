@@ -23,6 +23,7 @@ const (
 )
 
 func (s *Server) registerResources() {
+	s.route("GET /api/v1/updates/latest", resourceReadTimeout, true, s.latestRelease)
 	s.route("GET /api/v1/service", resourceReadTimeout, false, s.readService)
 	for _, action := range []string{"start", "stop", "restart", "reload", "check"} {
 		s.route("POST /api/v1/service/"+action, resourceWriteTimeout, action != "stop", func(ctx context.Context, r *http.Request) (contract.Result, error) {

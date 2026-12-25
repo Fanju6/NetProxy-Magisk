@@ -1,9 +1,9 @@
 #!/system/bin/sh
 #######################################
 # 文件: customize.sh
-# 功能: 选择安装模式、准备模块，在安装器结束后热切换模块目录。
+# 功能: 自动识别已有数据、准备模块，在安装器结束后热切换模块目录。
 # 用法: 由模块管理器加载；--apply-update 仅供本脚本后台提交使用。
-# 依赖: 管理器 ui_print/grep_prop、BusyBox、Android su/getevent/pm。
+# 依赖: 管理器 ui_print/grep_prop、BusyBox、Android su/pm。
 #######################################
 
 SKIPUNZIP=1
@@ -17,7 +17,6 @@ LIVE_DIR=/data/adb/modules/netproxy
 PROXY_WAS_RUNNING=false
 SERVICE_STOPPED=false
 BACKGROUND=false
-KEY_PID=""
 
 if [ "${1:-}" = --apply-update ]; then
   [ "$#" -eq 5 ] || exit 2
@@ -52,48 +51,6 @@ print_warn() { ui_print "  ⚠ $1"; }
 print_error() { ui_print "  ✗ $1"; }
 
 # 参数: 无。
-# 返回: 0=监听进程已回收。
-stop_key_listener() {
-  if [ -n "$KEY_PID" ]; then
-    kill "$KEY_PID" 2>/dev/null || true
-    wait "$KEY_PID" 2>/dev/null || true
-    if [ "$KEY_FD" = 8 ]; then exec 8<&-; else exec 9<&-; fi
-  fi
-  KEY_PID=""
-}
-
-#######################################
-# 参数: $1 等待秒数。
-# 返回: 0=完成，1=事件文件失败；写入 VOLUME_KEY。
-#######################################
-wait_volume_key() {
-  local remaining="$1" event count
-  VOLUME_KEY=timeout
-  if [ -z "$KEY_PID" ]; then
-    : > "$INSTALL_TMP/keys" || return 1
-    getevent -lq > "$INSTALL_TMP/keys" 2>/dev/null &
-    KEY_PID=$!
-    # Recovery 的 ui_print 使用 OUTFD，不能覆盖或关闭安装器的输出描述符。
-    KEY_FD=9
-    [ "${OUTFD:-}" != 9 ] || KEY_FD=8
-    if [ "$KEY_FD" = 8 ]; then exec 8<"$INSTALL_TMP/keys"; else exec 9<"$INSTALL_TMP/keys"; fi
-  fi
-  while [ "$remaining" -gt 0 ]; do
-    count=0
-    while [ "$count" -lt 1000 ] && IFS= read -r event <&"$KEY_FD"; do
-      count=$((count + 1))
-      # getevent 会补齐尾部空格；只处理 DOWN，避免 UP 或长按重复改变选项。
-      case "$event" in
-        *EV_KEY*KEY_VOLUMEUP*DOWN*|*EV_KEY*KEY_VOLUMEUP*00000001*) VOLUME_KEY=up; return 0 ;;
-        *EV_KEY*KEY_VOLUMEDOWN*DOWN*|*EV_KEY*KEY_VOLUMEDOWN*00000001*) VOLUME_KEY=down; return 0 ;;
-      esac
-    done
-    sleep 1
-    remaining=$((remaining - 1))
-  done
-}
-
-# 参数: 无。
 # 返回: 0=程序与用户数据分离，1=存在未完成的安装或不安全的目录。
 check_install_dirs() {
   [ ! -L "$USER_HOME" ] && [ ! -L "$LIVE_DIR" ] || return 1
@@ -105,87 +62,17 @@ check_install_dirs() {
 }
 
 # 参数: 无。
-# 返回: 0=存在用户数据，1=首次安装。
-has_existing_user_data() {
-  [ -d "$USER_HOME" ]
-}
-
-#######################################
-# 参数: $1 初始等待秒数，$2... 按顺序排列的选项，首项为默认。
-# 返回: 0=已确认或未操作时采用默认，1=读取失败或操作后超时；写入 VOLUME_CHOICE。
-#######################################
-choose_volume_option() {
-  local timeout="$1" option index=1
-  shift
-  VOLUME_CHOICE=1
-  for option do
-    if [ "$index" -eq 1 ]; then ui_print "  $index. $option（默认）";
-    else ui_print "  $index. $option"; fi
-    index=$((index + 1))
-  done
-  ui_print ""
-  ui_print "  [音量+] 循环选择  [音量-] 确认"
-  if [ "$timeout" -eq 10 ]; then ui_print "  10 秒未操作，默认选择：$1";
-  else ui_print "  20 秒内未确认将取消安装"; fi
-  print_step "当前选择：$1"
-  stop_key_listener
-  while :; do
-    wait_volume_key "$timeout" || { stop_key_listener; return 1; }
-    case "$VOLUME_KEY" in
-      up)
-        VOLUME_CHOICE=$((VOLUME_CHOICE % $# + 1))
-        timeout=20
-        index=1
-        for option do
-          [ "$index" -ne "$VOLUME_CHOICE" ] || print_step "当前选择：$option"
-          index=$((index + 1))
-        done
-        ;;
-      down) break ;;
-      *)
-        [ "$timeout" -ne 10 ] || break
-        stop_key_listener
-        print_error "选择超时，已取消安装，现有数据未修改"
-        return 1
-        ;;
-    esac
-  done
-  stop_key_listener
-}
-
-#######################################
-# 参数: 无。
-# 返回: 0=确认完成，1=取消或当前格式的数据不完整。
-#######################################
+# 返回: 0=自动选择首次安装或保留数据，1=数据路径异常。
 choose_install_mode() {
-  if ! has_existing_user_data; then
+  if [ -d "$USER_HOME" ]; then
+    INSTALL_MODE=preserve
+    print_step "保留现有数据"
+  elif [ ! -e "$USER_HOME" ] && [ ! -L "$USER_HOME" ]; then
     INSTALL_MODE=fresh
-    print_step "未发现现有用户数据，将执行全新安装"
-    return 0
+    print_step "全新安装"
+  else
+    return 1
   fi
-  INSTALL_MODE=preserve
-  print_title "选择安装方式"
-  local timeout=10
-  while :; do
-    choose_volume_option "$timeout" "保留现有数据" "仅保留节点与订阅（配置恢复默认）" \
-      "全新安装（不保留现有数据）" || return 1
-    case "$VOLUME_CHOICE" in
-      1) INSTALL_MODE=preserve ;;
-      2) INSTALL_MODE=nodes ;;
-      3) INSTALL_MODE=fresh ;;
-    esac
-    [ "$INSTALL_MODE" = fresh ] || break
-    print_warn "全新安装将清除节点、订阅、配置和模块日志"
-    ui_print "  [音量-] 再次确认  [音量+] 返回选择；10 秒无操作取消安装"
-    wait_volume_key 10 || { stop_key_listener; return 1; }
-    stop_key_listener
-    case "$VOLUME_KEY" in
-      down) break ;;
-      up) timeout=20 ;;
-      *) print_error "未确认全新安装，已取消"; return 1 ;;
-    esac
-  done
-  print_ok "安装方式已确认"
 }
 
 #######################################
@@ -308,7 +195,7 @@ with_catalog_root_lock() {
 # 返回: 0=成功，非零=锁忙或操作失败。
 #######################################
 with_user_data_locks() (
-  has_existing_user_data || { "$@"; exit "$?"; }
+  [ -d "$USER_HOME" ] || { "$@"; exit "$?"; }
   # 与 Go 使用同一 inode 和固定顺序；不能通过删除锁文件解除互斥。
   mkdir -p /dev/netproxy || exit 1
   exec 9>/dev/netproxy/service.lock.flock
@@ -414,7 +301,7 @@ schedule_hot_update() {
 }
 
 # 参数: 无。
-# 返回: 0=完成（APK 安装失败不阻塞），1=包损坏、按键读取或 APK 清理失败。
+# 返回: 0=完成（APK 安装失败不阻塞），1=包损坏、APK 清理失败。
 install_bundled_manager() {
   local install_output
   print_title "安装 NetProxy 管理器"
@@ -422,27 +309,21 @@ install_bundled_manager() {
     print_error "安装包缺少 NetProxy 管理器 APK"
     return 1
   fi
-  choose_volume_option 10 "安装或更新管理器" "跳过管理器安装" || return 1
-  if [ "$VOLUME_CHOICE" -eq 2 ]; then
-    print_step "已跳过管理器安装"
+  # PackageManager 经 Binder 接收输出描述符，不能直接写入安装器的 system_file 日志。
+  if install_output="$(pm install -r "$MODPATH/NetProxy.apk" < /dev/null 2>&1)"; then
+    print_ok "管理器安装成功"
   else
-    # PackageManager 经 Binder 接收输出描述符，不能直接写入安装器的 system_file 日志。
-    if install_output="$(pm install -r "$MODPATH/NetProxy.apk" < /dev/null 2>&1)"; then
-      print_ok "管理器安装成功"
-    else
-      print_warn "管理器安装失败，模块安装继续；未卸载或清除现有应用"
-      ui_print "  $install_output"
-    fi
+    print_warn "管理器安装失败，模块安装继续；未卸载或清除现有应用"
+    ui_print "  $install_output"
   fi
   rm -f "$MODPATH/NetProxy.apk"
 }
 
 # 参数: 无。
-# 返回: 安装退出码；回收按键监听和临时文件。
+# 返回: 安装退出码；清理临时文件。
 finish_install() {
   local result="$?"
   trap - EXIT HUP INT TERM
-  stop_key_listener
   [ ! -d "${INSTALL_TMP:-}" ] || rm -rf "$INSTALL_TMP"
   return "$result"
 }

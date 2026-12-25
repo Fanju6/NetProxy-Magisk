@@ -728,4 +728,14 @@
     <string name="routing_process_path">Caminho do executável</string>
     <string name="routing_process_name_hint">Um nome por linha, por exemplo firefox.exe ou firefox</string>
     <string name="routing_process_path_hint">Um caminho completo por linha</string>
+    <string name="module_management">Gerenciar módulo</string>
+    <string name="module_management_summary">Conexão de API, atualizações e redefinição</string>
+    <string name="module_api_connection">Conexão de API</string>
+    <string name="module_latest">Verificar atualizações</string>
+    <string name="module_releases">Baixar versão estável</string>
+    <string name="module_available">Nova versão: %1$s</string>
+    <string name="module_current">Nenhuma versão estável mais recente</string>
+    <string name="module_restore">Restaurar padrões</string>
+    <string name="module_reset_confirm">Redefinir %1$s? As configurações desta seção serão substituídas e o serviço poderá reiniciar. Nós, assinaturas e credenciais da API serão mantidos.</string>
+    <string name="module_restored">Padrões restaurados</string>
 </resources>

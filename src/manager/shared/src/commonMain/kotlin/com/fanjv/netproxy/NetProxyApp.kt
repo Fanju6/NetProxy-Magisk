@@ -66,6 +66,7 @@ import com.fanjv.netproxy.feature.proxy.presentation.PolicyScreen
 import com.fanjv.netproxy.feature.routing.presentation.RoutingRulesScreen
 import com.fanjv.netproxy.feature.settings.presentation.NetworkMatchingScreen
 import com.fanjv.netproxy.feature.settings.presentation.SettingsScreen
+import com.fanjv.netproxy.feature.settings.presentation.ModuleSettingsScreen
 import com.fanjv.netproxy.feature.theme.presentation.ThemeControls
 import com.fanjv.netproxy.feature.theme.presentation.ThemeSettingsScreen
 import com.fanjv.netproxy.navigation.AppDestination
@@ -207,6 +208,11 @@ fun NetProxyApp(
                                 HostPage(Res.string.kernel_settings, Res.string.singbox_documents_load_failed, back, Dp.Infinity) {
                                     SingBoxJsonEditScreen(viewModel = viewModel(key = "kernel-$capabilities") { models.kernel(capabilities) }, route = route,
                                         onBack = { navigator.popIfCurrent(route) })
+                                }
+                            }
+                            entry<Route.ModuleSettings> {
+                                ManagerReadablePane {
+                                    ModuleSettingsScreen(viewModel { models.settings() }, back) { reconnect = true }
                                 }
                             }
                             entry<Route.NetworkMatching> {

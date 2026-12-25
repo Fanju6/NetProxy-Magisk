@@ -119,7 +119,6 @@ reset_modules() {
   INSTALL_MODE=preserve
   PROXY_WAS_RUNNING=false
   SERVICE_STOPPED=false
-  KEY_PID=""
   TEST_RUNNING=false
   unset TEST_WORKER_STOP TEST_SERVICE_STOP TEST_CONFIG_CHECK TEST_PIDOF
 }
@@ -138,17 +137,8 @@ assert_inbound() {
 # 返回: 0=JSON 快照匹配，1=内容不一致或文件不可读。
 assert_module() { assert_value "$1" "$(module_fixture "$2")"; }
 
-# 参数: $1 等待秒数。
-# 返回: 0=写入下一个测试按键，1=模拟读取失败。
-next_test_key() {
-  printf '%s\n' "$1" >> "$WORKDIR/timeouts"
-  VOLUME_KEY="${CHOICES%% *}"
-  if [ "$CHOICES" = "$VOLUME_KEY" ]; then CHOICES=timeout; else CHOICES="${CHOICES#* }"; fi
-  [ "$VOLUME_KEY" != error ]
-}
-
 test_title_spacing() (
-  for title in '选择安装方式' '准备安装' '安装 NetProxy 管理器' '安装模块' '安装完成'; do
+  for title in '准备安装' '安装 NetProxy 管理器' '安装模块' '安装完成'; do
     { print_title "$title"; print_step '内容'; } > "$WORKDIR/title"
     awk '
       NR == 1 || NR == 5 { if ($0 != "") exit 1 }
@@ -161,79 +151,15 @@ test_title_spacing() (
 )
 
 test_install_choices() (
-  reset_modules
-  wait_volume_key() { next_test_key "$@"; }
-  for pair in 'timeout:preserve' 'down:preserve' 'up down:nodes' \
-    'up up down down:fresh' 'up up up down:preserve' 'up up down up down:preserve'; do
-    CHOICES="${pair%:*}"
-    choose_install_mode > "$WORKDIR/menu"
-    [ "$INSTALL_MODE" = "${pair##*:}" ]
-    [ "$(sed -n '5p' "$WORKDIR/menu")" = '' ]
-    [ "$(sed -n '6p' "$WORKDIR/menu")" = '  1. 保留现有数据（默认）' ]
-    grep -Fq '[音量+] 循环选择  [音量-] 确认' "$WORKDIR/menu"
-  done
-  for CHOICES in 'up timeout' 'up up timeout' 'up up down timeout' 'up up down up timeout' 'error'; do
-    if choose_install_mode > "$WORKDIR/menu"; then
-      printf '%s\n' '操作后超时不能自动确认安装' >&2
-      exit 1
-    fi
-    assert_module "$USER_HOME/config/netproxy.json" current
-  done
-  rm "$USER_HOME/config/singbox/config.json"
-  CHOICES=timeout
-  choose_install_mode > "$WORKDIR/menu"
-  [ "$INSTALL_MODE" = preserve ]
-  if prepare_home; then exit 1; fi
-  CHOICES='up down'
-  choose_install_mode > "$WORKDIR/menu"
-  [ "$INSTALL_MODE" = nodes ]
-  rm -rf "$LIVE" "$USER_HOME"
-  CHOICES=timeout
-  choose_install_mode > "$WORKDIR/menu"
+  [ ! -e "$USER_HOME" ]
+  choose_install_mode
   [ "$INSTALL_MODE" = fresh ]
-  grep -qx 10 "$WORKDIR/timeouts"
-  grep -qx 20 "$WORKDIR/timeouts"
-)
-
-test_key_events() (
-  reset_modules
-  INSTALL_TMP="$WORKDIR"
-  printf '%s\n' \
-    '/dev/input/event0: EV_KEY KEY_VOLUMEUP UP' \
-    '/dev/input/event0: EV_KEY KEY_VOLUMEUP REPEAT' \
-    '/dev/input/event0: EV_KEY KEY_VOLUMEUP DOWN                ' \
-    '/dev/input/event0: EV_KEY KEY_VOLUMEUP UP' \
-    '/dev/input/event0: EV_KEY KEY_VOLUMEDOWN 00000001            ' > "$INSTALL_TMP/keys"
-  sleep 60 &
-  KEY_PID=$!
-  trap stop_key_listener EXIT
-  KEY_FD=9
-  exec 9<"$INSTALL_TMP/keys"
-  wait_volume_key 1
-  [ "$VOLUME_KEY" = up ]
-  wait_volume_key 1
-  [ "$VOLUME_KEY" = down ]
-  sleep() { :; }
-  wait_volume_key 1
-  [ "$VOLUME_KEY" = timeout ]
-  stop_key_listener
-  [ -z "$KEY_PID" ]
-)
-
-test_key_output_descriptor() (
-  reset_modules
-  INSTALL_TMP="$WORKDIR"
-  OUTFD=9
-  exec 9>"$WORKDIR/installer-output"
-  getevent() { :; }
-  sleep() { :; }
-  wait_volume_key 1
-  [ "$KEY_FD" = 8 ]
-  stop_key_listener
-  stop_key_listener
-  printf '%s\n' 'installer-output' >&9
-  exec 9>&-
-  assert_value "$WORKDIR/installer-output" installer-output
+  mkdir "$USER_HOME"
+  choose_install_mode
+  [ "$INSTALL_MODE" = preserve ]
+  rmdir "$USER_HOME"
+  touch "$USER_HOME"
+  if choose_install_mode; then exit 1; fi
 )
 
 test_snapshot_modes() (
@@ -367,57 +293,33 @@ test_manager_install() (
     fi
   }
   dumpsys() { printf 'unexpected dumpsys call\n' >> "$CALL_LOG"; return 1; }
-  wait_volume_key() { next_test_key "$@"; }
   if install_bundled_manager > "$WORKDIR/manager"; then exit 1; fi
   grep -Fq '安装 NetProxy 管理器' "$WORKDIR/manager"
   grep -Fq '缺少' "$WORKDIR/manager"
   [ ! -s "$CALL_LOG" ]
   : > "$STAGE/NetProxy.apk"
   if install_bundled_manager > "$WORKDIR/manager"; then exit 1; fi
-  for pair in 'down:install' 'timeout:install' 'up down:skip' 'up up down:install'; do
-    CHOICES="${pair%:*}"
-    : > "$CALL_LOG"
-    printf 'manager fixture\n' > "$STAGE/NetProxy.apk"
-    install_bundled_manager > "$WORKDIR/manager"
-    [ ! -e "$STAGE/NetProxy.apk" ]
-    [ "$(sed -n '5p' "$WORKDIR/manager")" = '' ]
-    [ "$(sed -n '6p' "$WORKDIR/manager")" = '  1. 安装或更新管理器（默认）' ]
-    grep -Fq '[音量+] 循环选择  [音量-] 确认' "$WORKDIR/manager"
-    if [ "${pair##*:}" = skip ]; then
-      [ ! -s "$CALL_LOG" ]
-      grep -Fq '已跳过管理器安装' "$WORKDIR/manager"
-    else
-      grep -Fxq "pm install -r $STAGE/NetProxy.apk" "$CALL_LOG"
-      [ "$(wc -l < "$CALL_LOG")" -eq 1 ]
-      grep -Fq '管理器安装成功' "$WORKDIR/manager"
-    fi
-  done
-  for CHOICES in 'up timeout' 'error'; do
-    : > "$CALL_LOG"
-    printf 'manager fixture\n' > "$STAGE/NetProxy.apk"
-    if install_bundled_manager > "$WORKDIR/manager"; then exit 1; fi
-    [ ! -s "$CALL_LOG" ]
-    [ -f "$STAGE/NetProxy.apk" ]
-    assert_module "$USER_HOME/config/netproxy.json" current
-  done
+  printf 'manager fixture\n' > "$STAGE/NetProxy.apk"
+  install_bundled_manager > "$WORKDIR/manager"
+  [ ! -e "$STAGE/NetProxy.apk" ]
+  grep -Fxq "pm install -r $STAGE/NetProxy.apk" "$CALL_LOG"
+  [ "$(wc -l < "$CALL_LOG")" -eq 1 ]
+  grep -Fq '管理器安装成功' "$WORKDIR/manager"
+  assert_module "$USER_HOME/config/netproxy.json" current
   # 重复安装仍直接调用覆盖安装，不读取已安装版本或自动跳过。
-  CHOICES=down
   : > "$CALL_LOG"
   printf 'manager fixture\n' > "$STAGE/NetProxy.apk"
   install_bundled_manager > "$WORKDIR/manager"
-  CHOICES=down
   printf 'manager fixture\n' > "$STAGE/NetProxy.apk"
   install_bundled_manager > "$WORKDIR/manager"
   [ "$(wc -l < "$CALL_LOG")" -eq 2 ]
   MANAGER_INSTALL_EXIT=1
-  CHOICES=down
   printf 'manager fixture\n' > "$STAGE/NetProxy.apk"
   install_bundled_manager > "$WORKDIR/manager"
   grep -Fq '管理器安装失败' "$WORKDIR/manager"
   grep -Fq 'INSTALL_FAILED_UPDATE_INCOMPATIBLE' "$WORKDIR/manager"
   grep -Fq '未卸载或清除现有应用' "$WORKDIR/manager"
   [ ! -e "$STAGE/NetProxy.apk" ]
-  CHOICES=timeout
   printf 'manager fixture\n' > "$STAGE/NetProxy.apk"
   rm() { return 1; }
   if install_bundled_manager > "$WORKDIR/manager"; then exit 1; fi
@@ -636,7 +538,7 @@ test_installer_entrypoints() (
   command -v flock >/dev/null 2>&1 || exit 0
   mocks="$WORKDIR/mocks"
   mkdir -p "$mocks"
-  for name in chown chcon getevent sleep; do
+  for name in chown chcon sleep; do
     printf '#!/bin/sh\nexit 0\n' > "$mocks/$name"
   done
   printf '#!/bin/sh\nexit "${TEST_PIDOF:-1}"\n' > "$mocks/pidof"
@@ -747,8 +649,6 @@ test_installer_entrypoints() (
 
 test_title_spacing
 test_install_choices
-test_key_events
-test_key_output_descriptor
 test_snapshot_modes
 test_program_data_isolation
 test_snapshot_failure
