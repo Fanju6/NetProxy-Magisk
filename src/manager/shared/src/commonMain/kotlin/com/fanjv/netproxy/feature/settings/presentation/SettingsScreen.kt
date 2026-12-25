@@ -16,11 +16,9 @@ import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
@@ -30,6 +28,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Dp
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import com.fanjv.netproxy.shared.resources.*
@@ -37,6 +36,7 @@ import com.fanjv.netproxy.core.ui.component.BlurredBar
 import com.fanjv.netproxy.core.ui.component.LocalHostAvailability
 import com.fanjv.netproxy.core.ui.component.CardItem
 import com.fanjv.netproxy.core.ui.component.groupedCardSection
+import com.fanjv.netproxy.core.ui.component.pageListPadding
 import com.fanjv.netproxy.core.ui.component.firstSectionTitleTopPadding
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
 import com.fanjv.netproxy.core.ui.component.appBarOverscroll
@@ -54,13 +54,13 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 /** 设置页：模块开关与各功能入口。 */
 @Composable
 fun SettingsScreen(
-    bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
+    bottomPadding: Dp = 0.dp,
 ) {
     val availability = LocalHostAvailability.current
     val capabilities = availability?.capabilities
     val navigator = LocalNavigator.current
 
-    SettingsList(stringResource(Res.string.settings)) {
+    SettingsList(stringResource(Res.string.settings), bottomBar = bottomPadding) {
         groupedCardSection(
             keyPrefix = "settings_entries",
             title = { stringResource(Res.string.settings_section_proxy) },
@@ -182,7 +182,6 @@ fun SettingsScreen(
         groupedCardSection(
             keyPrefix = "settings_support",
             title = { stringResource(Res.string.settings_section_support) },
-            outerBottomPadding = 12.dp,
             items = listOf(
                 CardItem("logs") {
                     ArrowPreference(
@@ -214,9 +213,6 @@ fun SettingsScreen(
                 },
             ),
         )
-        item {
-            Spacer(Modifier.height(80.dp + bottomPadding))
-        }
     }
 }
 
@@ -225,6 +221,7 @@ internal fun SettingsList(
     title: String, back: (() -> Unit)? = null, snackbar: @Composable () -> Unit = {},
     actions: @Composable () -> Unit = {}, tabs: @Composable () -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
+    bottomBar: Dp = 0.dp,
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     content: LazyListScope.() -> Unit,
 ) {
@@ -254,7 +251,7 @@ internal fun SettingsList(
                     .appBarOverscroll(scrollBehavior)
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
                     .padding(horizontal = 12.dp),
-                contentPadding = innerPadding,
+                contentPadding = innerPadding.pageListPadding(bottomBar),
                 verticalArrangement = verticalArrangement,
                 overscrollEffect = null,
                 content = content,

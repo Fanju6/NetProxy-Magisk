@@ -1,12 +1,9 @@
 package com.fanjv.netproxy.feature.routing.presentation
 
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.add
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
@@ -20,7 +17,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalLayoutDirection
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import com.fanjv.netproxy.shared.resources.*
@@ -28,6 +24,7 @@ import com.fanjv.netproxy.core.ui.component.AdaptiveTopAppBar
 import com.fanjv.netproxy.core.ui.component.BackIconButton
 import com.fanjv.netproxy.core.ui.component.BlurredBar
 import com.fanjv.netproxy.core.ui.component.appBarOverscroll
+import com.fanjv.netproxy.core.ui.component.pageListPadding
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
 import com.fanjv.netproxy.feature.routing.model.RuleTarget
 import com.fanjv.netproxy.feature.routing.model.RuleField
@@ -64,17 +61,11 @@ internal fun RoutingPage(
         contentWindowInsets = WindowInsets.systemBars.add(WindowInsets.displayCutout)
             .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
     ) { padding ->
-        val direction = LocalLayoutDirection.current
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().then(if (backdrop == null) Modifier else Modifier.layerBackdrop(backdrop))
                 .imePadding().scrollEndHaptic().appBarOverscroll(scroll).nestedScroll(scroll.nestedScrollConnection),
-            contentPadding = PaddingValues(
-                top = padding.calculateTopPadding(),
-                start = padding.calculateStartPadding(direction) + 12.dp,
-                end = padding.calculateEndPadding(direction) + 12.dp,
-                bottom = padding.calculateBottomPadding() + 24.dp,
-            ),
+            contentPadding = padding.pageListPadding(horizontal = 12.dp),
             overscrollEffect = null,
             content = content,
         )

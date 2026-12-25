@@ -1,7 +1,7 @@
 package com.fanjv.netproxy.feature.activity.data
 
 import androidx.compose.ui.unit.Density
-import com.fanjv.netproxy.feature.activity.presentation.CenterUsageNotice
+import com.fanjv.netproxy.feature.activity.presentation.CenterActivityNotice
 import com.fanjv.netproxy.feature.activity.presentation.RequestSort
 import com.fanjv.netproxy.feature.activity.presentation.RequestStatus
 import kotlinx.serialization.json.Json
@@ -41,10 +41,12 @@ class ActivityTest {
     }
 
     @Test
-    fun emptyRankingCentersBelowTabsAndNeverOverlapsContent() {
-        fun positions(height: Int, vararg sizes: Int) = with(CenterUsageNotice) {
+    fun noticeCentersBelowSearchOrRankingTabsAndNeverOverlapsContent() {
+        fun positions(height: Int, vararg sizes: Int) = with(CenterActivityNotice) {
             IntArray(sizes.size).also { Density(1f).arrange(height, sizes, it) }.toList()
         }
+        assertEquals(listOf(0, 292), positions(620, 56, 92))
+        assertEquals(listOf(0, 56), positions(110, 56, 92))
         assertEquals(listOf(0, 296, 440), positions(620, 296, 56, 92))
         assertEquals(listOf(0, 80, 376, 480), positions(620, 80, 296, 56, 92))
         assertEquals(listOf(0, 296, 352), positions(320, 296, 56, 92))

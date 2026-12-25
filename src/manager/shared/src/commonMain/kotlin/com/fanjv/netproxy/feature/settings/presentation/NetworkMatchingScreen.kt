@@ -5,13 +5,13 @@ import top.yukonga.miuix.kmp.icon.symbol.Wlan
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -98,7 +98,6 @@ fun NetworkMatchingScreen(
         )),
     )
     ManagerMenu(entries, stringResource(Res.string.more_actions)) { moreButton ->
-        val layoutDirection = LocalLayoutDirection.current
         Scaffold(topBar = {
             BlurredBar(backdrop) {
                 AppTopAppBar(
@@ -115,12 +114,7 @@ fun NetworkMatchingScreen(
                     state = listState,
                     modifier = Modifier.fillMaxSize().scrollEndHaptic()
                         .appBarOverscroll(scroll).nestedScroll(scroll.nestedScrollConnection),
-                    contentPadding = PaddingValues(
-                        top = padding.calculateTopPadding(),
-                        start = padding.calculateStartPadding(layoutDirection),
-                        end = padding.calculateEndPadding(layoutDirection),
-                        bottom = padding.calculateBottomPadding() + 24.dp,
-                    ),
+                    contentPadding = padding.pageListPadding(),
                     overscrollEffect = null,
                 ) {
                     when {
@@ -163,8 +157,9 @@ fun NetworkMatchingScreen(
                                     insideMargin = PaddingValues(start = 26.dp, top = firstSectionTitleTopPadding, end = 26.dp, bottom = 8.dp),
                                 )
                             }
-                            items(wifi.ssids, key = { "ssid:$it" }) { name ->
-                                AppContentCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 10.dp)) {
+                            itemsIndexed(wifi.ssids, key = { _, name -> "ssid:$name" }) { index, name ->
+                                if (index > 0) Spacer(Modifier.height(10.dp))
+                                AppContentCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                                     ArrowPreference(
                                         title = name,
                                         enabled = ready,

@@ -56,6 +56,7 @@ import com.fanjv.netproxy.core.ui.component.appBarOverscroll
 import com.fanjv.netproxy.core.ui.component.SnackbarNoticeEffect
 import com.fanjv.netproxy.core.ui.component.deferredTopPadding
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
+import com.fanjv.netproxy.core.ui.component.pageListPadding
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
 import com.fanjv.netproxy.core.ui.resolve
 import com.fanjv.netproxy.feature.proxy.data.PolicyGroup
@@ -222,12 +223,7 @@ fun PolicyScreen(
                     state = gridState,
                     modifier = Modifier.fillMaxSize().scrollEndHaptic().appBarOverscroll(scroll)
                         .nestedScroll(scroll.nestedScrollConnection),
-                    contentPadding = PaddingValues(
-                        start = padding.calculateStartPadding(direction) + 12.dp,
-                        top = padding.calculateTopPadding() + if (tabbed) 6.dp else 12.dp,
-                        end = padding.calculateEndPadding(direction) + 12.dp,
-                        bottom = padding.calculateBottomPadding() + bottomPadding + 84.dp,
-                    ),
+                    contentPadding = padding.pageListPadding(bottomPadding, top = if (tabbed) 6.dp else 12.dp, horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(spacing),
                     verticalArrangement = Arrangement.spacedBy(spacing),
                     overscrollEffect = null

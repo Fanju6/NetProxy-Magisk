@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.add
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalLayoutDirection
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,6 +58,7 @@ import com.fanjv.netproxy.core.ui.component.SnackbarNoticeEffect
 import com.fanjv.netproxy.core.ui.component.appBarOverscroll
 import com.fanjv.netproxy.core.ui.component.dialogTextFieldColors
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
+import com.fanjv.netproxy.core.ui.component.pageListPadding
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
 import com.fanjv.netproxy.core.ui.formatBytes
 import com.fanjv.netproxy.core.ui.resolve
@@ -185,7 +183,6 @@ fun SubscriptionsScreen(
             },
             contentWindowInsets = WindowInsets.systemBars.add(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)
         ) { innerPadding ->
-            val direction = LocalLayoutDirection.current
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -205,12 +202,8 @@ fun SubscriptionsScreen(
                             .scrollEndHaptic()
                             .appBarOverscroll(scrollBehavior)
                             .nestedScroll(scrollBehavior.nestedScrollConnection),
-                        contentPadding = PaddingValues(
-                            start = innerPadding.calculateStartPadding(direction) + 12.dp,
-                            top = innerPadding.calculateTopPadding() + 12.dp,
-                            end = innerPadding.calculateEndPadding(direction) + 12.dp,
-                            bottom = innerPadding.calculateBottomPadding() + bottomPadding + 84.dp
-                        ),
+                        contentPadding = innerPadding.pageListPadding(bottomPadding, top = 12.dp, horizontal = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                         overscrollEffect = null
                     ) {
                         items(state.groups, key = CatalogGroupSummary::id) { group ->
@@ -339,9 +332,7 @@ private fun CatalogGroupCard(
     val updatedAt = group.lastSuccessAt.ifBlank { group.updatedAt }
 
     AppContentCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 12.dp),
+        modifier = Modifier.fillMaxWidth(),
         insideMargin = PaddingValues(16.dp),
         onClick = onEdit
     ) {

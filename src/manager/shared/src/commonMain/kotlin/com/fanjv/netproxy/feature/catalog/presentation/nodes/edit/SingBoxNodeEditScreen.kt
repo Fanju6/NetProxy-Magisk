@@ -2,9 +2,7 @@ package com.fanjv.netproxy.feature.catalog.presentation.nodes.edit
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,6 +23,7 @@ import com.fanjv.netproxy.core.ui.component.AppSnackbarHost
 import com.fanjv.netproxy.core.ui.component.BackIconButton
 import com.fanjv.netproxy.core.ui.component.BlurredBar
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
+import com.fanjv.netproxy.core.ui.component.pageListPadding
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
 import com.fanjv.netproxy.feature.catalog.presentation.nodes.CatalogNodesViewModel
 import com.fanjv.netproxy.feature.catalog.presentation.nodes.edit.components.ActionButtons
@@ -151,7 +150,7 @@ fun SingBoxNodeEditScreen(
                     .scrollEndHaptic()
                     .overScrollVertical()
                     .nestedScroll(scrollBehavior.nestedScrollConnection),
-                contentPadding = innerPadding,
+                contentPadding = innerPadding.pageListPadding(),
                 overscrollEffect = null
             ) {
                 item {
@@ -256,11 +255,6 @@ fun SingBoxNodeEditScreen(
                         onEchQueryServerNameChange = { value -> editor.update { it.copy(echQueryServerName = value) } },
                         onImeDone = { focusManager.clearFocus() }
                     )
-                }
-
-                // 底部占位
-                item {
-                    Spacer(modifier = Modifier.height(24.dp))
                 }
             }
         }

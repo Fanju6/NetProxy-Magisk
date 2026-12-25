@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.fanjv.netproxy.core.ui.component.*
 import com.fanjv.netproxy.core.ui.formatBytes
@@ -27,9 +28,21 @@ internal fun ActivityTabs(tabs: List<String>, index: Int, modifier: Modifier, se
     )
 }
 
+// 列表不足一屏时只居中最后的提示，搜索框、概览和标签保持原位。
+internal object CenterActivityNotice : Arrangement.Vertical {
+    override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
+        var top = 0
+        for (index in sizes.indices) {
+            if (index == sizes.lastIndex) top += (totalSize - top - sizes[index]).coerceAtLeast(0) / 2
+            outPositions[index] = top
+            top += sizes[index]
+        }
+    }
+}
+
 @Composable
 internal fun ActivityNotice(text: String? = null) {
-    Box(Modifier.fillMaxWidth().padding(vertical = 36.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         if (text == null) CircularProgressIndicator(size = 24.dp, strokeWidth = 2.dp)
         else Text(text, color = colorScheme.onSurfaceVariantSummary, style = textStyles.body2)
     }

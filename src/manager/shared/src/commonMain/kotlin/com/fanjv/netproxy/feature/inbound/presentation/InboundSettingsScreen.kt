@@ -20,7 +20,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -67,7 +66,6 @@ private data class FieldEdit(
 @Composable
 fun InboundSettingsScreen(
     onBack: () -> Unit,
-    bottomPadding: Dp = 0.dp,
     viewModel: InboundViewModel
 ) {
     val capabilities = LocalHostAvailability.current?.capabilities
@@ -138,7 +136,7 @@ fun InboundSettingsScreen(
             } else LazyColumn(
                 modifier = Modifier.fillMaxHeight().scrollEndHaptic().overScrollVertical()
                     .nestedScroll(scrollBehavior.nestedScrollConnection).padding(horizontal = 12.dp),
-                contentPadding = padding,
+                contentPadding = padding.pageListPadding(),
                 overscrollEffect = null
             ) {
                 if (state.error.isNotBlank() || state.errorCode.isNotBlank()) item("error") {
@@ -217,7 +215,6 @@ fun InboundSettingsScreen(
                         Text(stringResource(Res.string.inbound_choices_failed), Modifier.padding(14.dp))
                     }
                 }
-                item { Spacer(Modifier.height(80.dp + bottomPadding)) }
             }
         }
     }

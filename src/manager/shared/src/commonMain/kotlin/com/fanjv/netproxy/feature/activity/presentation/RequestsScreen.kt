@@ -68,8 +68,9 @@ internal fun RequestsScreen(model: RequestsViewModel, back: () -> Unit) {
             DropdownItem(text = stringResource(Res.string.activity_close_all), enabled = (snapshot?.total ?: 0) > 0,
                 onClick = { confirm = true }),
         ))), stringResource(Res.string.more_options)) { menu ->
-            SettingsList(stringResource(Res.string.activity_requests), back, snackbar, actions = menu, listState = listState) {
-                item("search") { RequestSearch(query) { query = it } }
+            SettingsList(stringResource(Res.string.activity_requests), back, snackbar, actions = menu, listState = listState,
+                verticalArrangement = if (rows.isEmpty()) CenterActivityNotice else Arrangement.spacedBy(8.dp)) {
+                item("search") { RequestSearch(query, rows.isEmpty()) { query = it } }
                 if (rows.isEmpty()) item("empty") {
                     ActivityNotice(when {
                         result == null -> null
@@ -81,7 +82,6 @@ internal fun RequestsScreen(model: RequestsViewModel, back: () -> Unit) {
                 items(rows, key = { it.id }) { connection ->
                     RequestCard(connection) { selected = connection }
                 }
-                item { Spacer(Modifier.height(16.dp)) }
             }
         }
         selected?.let { original ->
@@ -99,10 +99,10 @@ internal fun RequestsScreen(model: RequestsViewModel, back: () -> Unit) {
 }
 
 @Composable
-private fun RequestSearch(query: String, onChange: (String) -> Unit) {
+private fun RequestSearch(query: String, empty: Boolean, onChange: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     SearchBar(
-        modifier = Modifier.padding(top = 6.dp, bottom = 12.dp),
+        modifier = Modifier.padding(top = 6.dp, bottom = if (empty) pageListBottomGap else 4.dp),
         insideMargin = DpSize.Zero,
         inputField = {
             InputField(
@@ -125,7 +125,7 @@ private fun RequestSearch(query: String, onChange: (String) -> Unit) {
 
 @Composable
 private fun RequestCard(connection: Connection, onClick: () -> Unit) = with(connection) {
-    AppContentCard(Modifier.fillMaxWidth().padding(bottom = 8.dp), insideMargin = PaddingValues(16.dp), onClick = onClick) {
+    AppContentCard(Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp), onClick = onClick) {
         val active = closed == 0L
         val unknown = stringResource(Res.string.dashboard_mode_unknown)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

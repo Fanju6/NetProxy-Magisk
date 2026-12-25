@@ -6,7 +6,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fanjv.netproxy.core.ui.component.*
@@ -65,7 +64,7 @@ internal fun UsageScreen(model: UsageViewModel, back: () -> Unit) {
         )
         ManagerMenu(menuEntries, stringResource(Res.string.more_options)) { menu ->
             SettingsList(stringResource(Res.string.activity_usage), back, snackbar, actions = menu, listState = listState,
-                verticalArrangement = if (entries.isEmpty()) CenterUsageNotice else Arrangement.Top, tabs = {
+                verticalArrangement = if (entries.isEmpty()) CenterActivityNotice else Arrangement.Top, tabs = {
                 ActivityTabs(
                     listOf(stringResource(Res.string.activity_day), stringResource(Res.string.activity_week),
                         stringResource(Res.string.activity_month)),
@@ -94,7 +93,7 @@ internal fun UsageScreen(model: UsageViewModel, back: () -> Unit) {
                     }
                 }
                 item("dimensions") {
-                    ActivityTabs(names, rank.ordinal, Modifier.padding(top = 16.dp, bottom = if (entries.isEmpty()) 0.dp else 16.dp)) {
+                    ActivityTabs(names, rank.ordinal, Modifier.padding(top = 16.dp, bottom = if (entries.isEmpty()) pageListBottomGap else 16.dp)) {
                         rank = Dimension.entries[it]
                     }
                 }
@@ -121,25 +120,12 @@ internal fun UsageScreen(model: UsageViewModel, back: () -> Unit) {
                         }
                     }
                 })
-                item { Spacer(Modifier.height(16.dp)) }
             }
         }
         if (clear) ConfirmActivity(stringResource(Res.string.activity_clear), stringResource(Res.string.activity_clear_warning),
             { clear = false }) {
             clear = false
             run { model.clearUsage(); rank = Dimension.App }
-        }
-    }
-}
-
-// 列表不足一屏时只居中最后的提示，前面的筛选、概览和标签保持原位。
-internal object CenterUsageNotice : Arrangement.Vertical {
-    override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
-        var top = 0
-        for (index in sizes.indices) {
-            if (index == sizes.lastIndex) top += (totalSize - top - sizes[index]).coerceAtLeast(0) / 2
-            outPositions[index] = top
-            top += sizes[index]
         }
     }
 }

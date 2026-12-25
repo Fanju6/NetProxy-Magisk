@@ -25,8 +25,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.add
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -58,7 +56,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalLayoutDirection
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -86,6 +83,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.graphics.graphicsLayer
 import com.fanjv.netproxy.core.ui.component.StatusTag
+import com.fanjv.netproxy.core.ui.component.pageListPadding
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
 import com.fanjv.netproxy.core.ui.component.rememberCommitOnLeave
 import com.fanjv.netproxy.feature.apps.data.AppIconCache
@@ -160,7 +158,6 @@ fun AppIcon(
 /** App policy stays on the page; the official overlay owns search interaction. */
 @Composable
 fun AppsScreen(
-    bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
     viewModel: AppsViewModel,
     onBack: (() -> Unit)? = null,
 ) {
@@ -190,7 +187,7 @@ fun AppsScreen(
             TextButton(stringResource(Res.string.routing_reload_draft), viewModel::discardPolicyAndReload)
         }
         items(entries, key = AppInfoModel::id, contentType = { "app_item" }) { app ->
-            AppItem(app, apps.appShowPackageName, app.id in apps.proxiedApps, 10.dp, enabled = apps.appProxyEnabled) {
+            AppItem(app, apps.appShowPackageName, app.id in apps.proxiedApps, enabled = apps.appProxyEnabled) {
                 if (search && apps.appSelectedFirst) searchListState.requestScrollToItem(
                     searchListState.firstVisibleItemIndex, searchListState.firstVisibleItemScrollOffset)
                 viewModel.toggle(app.id)
@@ -315,7 +312,6 @@ fun AppsScreen(
                 },
                 contentWindowInsets = WindowInsets.systemBars.add(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal),
             ) { padding ->
-                val direction = LocalLayoutDirection.current
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = pageAlpha }
                     .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)) {
                     if (!apps.hasLoadedApps) {
@@ -323,18 +319,8 @@ fun AppsScreen(
                             InfiniteProgressIndicator()
                         }
                     } else {
-                        // Read the collapsing bar inset during layout, with one origin for the header and list.
-                        val contentPadding = remember(padding, bottomPadding) {
-                            object : PaddingValues by PaddingValues(0.dp) {
-                                override fun calculateTopPadding() = padding.calculateTopPadding() + 12.dp
-                                override fun calculateBottomPadding() = bottomPadding + 80.dp
-                            }
-                        }
+                        val contentPadding = padding.pageListPadding(top = 12.dp)
                         PullToRefresh(
-                            modifier = Modifier.padding(
-                                start = padding.calculateStartPadding(direction),
-                                end = padding.calculateEndPadding(direction),
-                            ),
                             isRefreshing = apps.isLoadingApps,
                             onRefresh = { viewModel.load(force = true) },
                             pullToRefreshState = rememberPullToRefreshState(),
@@ -344,7 +330,8 @@ fun AppsScreen(
                         ) {
                             LazyColumn(state = listState, modifier = Modifier.fillMaxSize().scrollEndHaptic()
                                 .appBarOverscroll(scroll).nestedScroll(scroll.nestedScrollConnection),
-                                contentPadding = contentPadding, overscrollEffect = null) {
+                                contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(10.dp),
+                                overscrollEffect = null) {
                                 appItems(allApps)
                             }
                         }
@@ -369,7 +356,8 @@ fun AppsScreen(
                     GlassSearchOverlayDefaults.BarHeight + GlassSearchOverlayDefaults.VerticalPadding * 2 +
                     searchResultTopPadding
                 LazyColumn(state = searchListState, modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = top, bottom = bottomPadding + 12.dp),
+                    contentPadding = PaddingValues(top = top).pageListPadding(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                     overscrollEffect = null) {
                     val ready = apps.appSearchQuery == query && !apps.isFilteringApps
                     appItems(if (ready) results else emptyList(), search = true)
@@ -387,14 +375,12 @@ private fun AppItem(
     app: AppInfoModel,
     showPackageName: Boolean,
     isProxied: Boolean,
-    spacing: androidx.compose.ui.unit.Dp,
     enabled: Boolean,
     onClick: () -> Unit
 ) {
     AppContentCard(
         modifier = Modifier
             .padding(horizontal = 12.dp)
-            .padding(bottom = spacing)
             .fillMaxWidth()
     ) {
         BasicComponent(
