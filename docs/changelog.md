@@ -2,6 +2,23 @@
 
 本页收录正式版本和有独立版本号的预发布；不记录每次 `nightly` 构建。
 
+## 版本 9.1.1
+
+### 安装与更新
+
+- Windows 修复应用内更新下载完成后无法打开安装器、权限不足导致安装回滚的问题。修复覆盖升级后缺少运行库文件、首次打开触发系统修复的问题。
+- Android 在独立任务中打开模块安装器，避免更新管理器时安装页面一并关闭。
+- 简化 Android 和 Windows 安装提示。KernelSU 模块分发失败不再影响 GitHub 正式版发布。
+
+### 管理器与设备统计
+
+- 「请求」页的空状态在搜索框下方的内容区居中，统一并收紧各页面列表底部的留白。
+- [设备统计](https://www.netproxy.store/statistics)统一展示 Android、Windows 和 Linux 数据。新增应用代理开关状态，细分核心启动失败原因，不上传应用名单或错误原文。详见[隐私政策](https://www.netproxy.store/privacy)。
+
+### 升级说明
+
+从 9.1.0 升级时，若应用内更新失败，请从[发布页](https://github.com/NetProxy-Project/NetProxy/releases/tag/v9.1.1)下载对应安装包直接覆盖安装，**无需卸载或清除数据**。Windows 运行 MSI 并确认管理员授权；Android 在 KernelSU、APatch 或 Magisk 中安装模块 ZIP。
+
 ## 版本 9.1.0
 
 ### 请求与流量统计
