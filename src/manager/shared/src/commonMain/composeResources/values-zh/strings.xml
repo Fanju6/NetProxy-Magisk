@@ -756,7 +756,7 @@
     <string name="routing_process_path_hint">每行一个可执行文件的完整路径</string>
     <string name="module_management">服务与更新</string>
     <string name="module_management_summary">API 连接、版本更新与重置</string>
-    <string name="module_api_connection">管理器连接</string>
+    <string name="module_api_connection">连接设置</string>
     <string name="module_latest">检查更新</string>
     <string name="module_updates">版本更新</string>
     <string name="module_channel">更新通道</string>
@@ -775,9 +775,17 @@
     <string name="module_restored">已恢复默认配置</string>
     <string name="tun_auto_redirect">自动重定向</string>
     <string name="tun_auto_redirect_hint">使用系统防火墙规则将流量引入 TUN。</string>
-    <string name="host_api">后台 API 设置</string>
-    <string name="host_listen">监听地址与端口</string>
-    <string name="host_api_hint">填写地址和端口，如 127.0.0.1:9090。0.0.0.0 会向局域网开放明文 HTTP，请使用强密钥。保存后请重新连接。</string>
+    <string name="api_management">API 管理</string>
+    <string name="api_connect">连接</string>
+    <string name="host_api">服务端设置</string>
+    <string name="host_api_summary">设置所连设备的监听范围、端口与密钥</string>
+    <string name="api_lan">允许局域网访问</string>
+    <string name="api_lan_hint">向其他设备开放明文 HTTP，请仅在可信网络使用强密钥</string>
+    <string name="api_port">监听端口</string>
+    <string name="api_port_invalid">请输入 1 到 65535 之间的端口号</string>
+    <string name="api_origins">跨域访问来源</string>
+    <string name="api_origins_hint">每行一个来源，包含协议和端口。留空或填写 * 允许所有来源。</string>
+    <string name="api_saved_reconnect">服务端已保存，未能确认新连接。请核对地址与密钥。</string>
     <string name="desktop_apps_hint">按可执行文件名匹配，绕过代理的应用使用直连。</string>
     <string name="linux_apps_hint">按可执行文件名匹配。Linux 可能无法识别其他用户的进程。</string>
 </resources>

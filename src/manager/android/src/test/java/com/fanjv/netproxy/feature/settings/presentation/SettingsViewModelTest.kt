@@ -4,6 +4,7 @@ import com.fanjv.netproxy.core.api.*
 
 import com.fanjv.netproxy.core.config.*
 import com.fanjv.netproxy.core.config.ConfigRepository
+import com.fanjv.netproxy.feature.settings.model.HostApi
 import com.fanjv.netproxy.feature.settings.model.HostAutoStartConfig
 import com.fanjv.netproxy.feature.settings.model.HostWifiConfig
 import com.fanjv.netproxy.feature.settings.model.WifiPolicySettings
@@ -49,8 +50,33 @@ class SettingsViewModelTest {
         })
         val vm = SettingsViewModel(ConfigRepository(client), this)
         val previous = vm.readApi()
-        assertEquals("", previous.connection().secret)
-        vm.saveApi(previous, ApiConnection("127.0.0.1:19090", "new-token"))
+        assertEquals("", previous.initial.secret)
+        vm.saveApi(previous, previous.initial.copy(port = "19090", secret = "new-token"))
+    }
+
+    @Test fun serverSettingsDistinguishListeningAndConnecting() {
+        val saved = HostApi(Json.parseToJsonElement("""{"listen":"[::1]:9090","secret":""}""").jsonObject, "rev")
+        val changed = saved.initial.copy(port = "9092", secret = "new-token")
+        val local = ApiConnection("http://[::1]:9090", "")
+        assertTrue(saved.content(changed).contains("[::1]:9092"))
+        assertEquals(ApiConnection("http://[::1]:9092", "new-token"), saved.connectionAfterSave(local, changed))
+        val lan = changed.copy(lan = true)
+        assertTrue(saved.content(lan).contains("0.0.0.0:9092"))
+        assertEquals("http://127.0.0.1:9092", saved.connectionAfterSave(local, lan)?.address)
+        assertFalse(changed.toString().contains("new-token"))
+        for (invalid in listOf("0", "65536", "-1", "", "+80")) assertFalse(changed.copy(port = invalid).validPort)
+    }
+
+    @Test fun remoteApiKeepsDeviceHostAndNeverRedirectsToBrowserLoopback() {
+        val saved = HostApi(Json.parseToJsonElement("""{"listen":"0.0.0.0:9090","allow_origins":["*"]}""").jsonObject, "rev")
+        val next = saved.initial.copy(port = "9092", origins = "https://example.org\n https://example.org \n")
+        val remote = ApiConnection("http://192.0.2.8:9090/", "")
+        assertEquals("http://192.0.2.8:9092", saved.connectionAfterSave(remote, next)?.address)
+        assertNull(saved.connectionAfterSave(remote, next.copy(lan = false)))
+        val proxy = remote.copy(address = "https://proxy.example.org")
+        assertEquals(proxy.address, saved.connectionAfterSave(proxy, next)?.address)
+        assertTrue(saved.content(next).contains("""["https://example.org"]"""))
+        assertTrue(saved.content(next.copy(origins = "")).contains(""""allow_origins":[]"""))
     }
 
     private inner class Network {

@@ -127,6 +127,7 @@ fun NetProxyApp(
     val density = remember(system, theme.pageScale) { Density(system.density * theme.pageScale, system.fontScale) }
     val availability by access.state.collectAsStateWithLifecycle()
     var reconnect by rememberSaveable { mutableStateOf(false) }
+    var pendingConnection by remember { mutableStateOf<ApiConnection?>(null) }
     var firstProbe by rememberSaveable { mutableStateOf(true) }
     LaunchedEffect(availability) {
         if (firstProbe && availability != null) {
@@ -217,7 +218,18 @@ fun NetProxyApp(
                             entry<Route.ModuleSettings> {
                                 ManagerPageFrame {
                                     ManagerReadablePane {
-                                        ModuleSettingsScreen(viewModel { models.settings() }, back, preferences, installer) { reconnect = true }
+                                        var address by remember { mutableStateOf("") }
+                                        LaunchedEffect(reconnect, availability) {
+                                            if (!reconnect) address = readConnection().address
+                                        }
+                                        ModuleSettingsScreen(viewModel { models.settings() }, back, preferences, installer,
+                                            address, readConnection, reconnect = {
+                                                access.reconnect(it)
+                                                address = it.address
+                                            }) { candidate ->
+                                            pendingConnection = candidate
+                                            reconnect = true
+                                        }
                                     }
                                 }
                             }
@@ -261,7 +273,10 @@ fun NetProxyApp(
                             }
                         }
                     }
-                    ApiConnectionDialog(reconnect, readConnection, access::reconnect, remote) { reconnect = false }
+                    ApiConnectionDialog(reconnect, { pendingConnection ?: readConnection() }, access::reconnect, remote, pendingConnection != null) {
+                        reconnect = false
+                        pendingConnection = null
+                    }
                 }
             }
         }

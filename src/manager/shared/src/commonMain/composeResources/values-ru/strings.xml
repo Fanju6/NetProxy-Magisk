@@ -726,7 +726,7 @@
     <string name="routing_process_path_hint">По одному полному пути к программе в строке</string>
     <string name="module_management">Служба и обновления</string>
     <string name="module_management_summary">Подключение API, обновления и сброс</string>
-    <string name="module_api_connection">Подключение клиента</string>
+    <string name="module_api_connection">Настройки подключения</string>
     <string name="module_latest">Проверить обновления</string>
     <string name="module_updates">Обновления</string>
     <string name="module_channel">Канал обновлений</string>
@@ -745,9 +745,17 @@
     <string name="module_restored">Настройки восстановлены</string>
     <string name="tun_auto_redirect">Автоперенаправление</string>
     <string name="tun_auto_redirect_hint">Перенаправлять трафик в TUN с помощью правил системного брандмауэра.</string>
-    <string name="host_api">API сервера</string>
-    <string name="host_listen">Адрес и порт</string>
-    <string name="host_api_hint">Укажите 127.0.0.1, [::1] или 0.0.0.0 и порт. 0.0.0.0 открывает HTTP для локальной сети. Задайте надёжный ключ и подключитесь заново.</string>
+    <string name="api_management">Управление API</string>
+    <string name="api_connect">Подключиться</string>
+    <string name="host_api">Настройки сервера</string>
+    <string name="host_api_summary">Доступ, порт и ключ на подключённом устройстве</string>
+    <string name="api_lan">Доступ из локальной сети</string>
+    <string name="api_lan_hint">Другие устройства смогут подключаться по HTTP без шифрования. Используйте надёжный ключ и доверенную сеть.</string>
+    <string name="api_port">Порт прослушивания</string>
+    <string name="api_port_invalid">Укажите порт от 1 до 65535.</string>
+    <string name="api_origins">Разрешённые источники</string>
+    <string name="api_origins_hint">Укажите по одному источнику в строке, включая протокол и порт. Пустое поле или * разрешает все источники.</string>
+    <string name="api_saved_reconnect">Настройки сервера сохранены. Проверьте адрес и ключ для подключения.</string>
     <string name="desktop_apps_hint">По имени исполняемого файла. Исключённые приложения подключаются напрямую.</string>
     <string name="linux_apps_hint">По имени исполняемого файла. Linux может не распознать процессы других пользователей.</string>
 </resources>

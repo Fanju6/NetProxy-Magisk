@@ -730,7 +730,7 @@
     <string name="routing_process_path_hint">One full executable path per line</string>
     <string name="module_management">Service and updates</string>
     <string name="module_management_summary">API connection, updates and reset</string>
-    <string name="module_api_connection">Client connection</string>
+    <string name="module_api_connection">Connection settings</string>
     <string name="module_latest">Check for updates</string>
     <string name="module_updates">Updates</string>
     <string name="module_channel">Update channel</string>
@@ -749,9 +749,17 @@
     <string name="module_restored">Defaults restored</string>
     <string name="tun_auto_redirect">Automatic redirection</string>
     <string name="tun_auto_redirect_hint">Use system firewall rules to redirect traffic to TUN.</string>
-    <string name="host_api">Server API</string>
-    <string name="host_listen">Listen address and port</string>
-    <string name="host_api_hint">Use 127.0.0.1, [::1] or 0.0.0.0 with a port. 0.0.0.0 exposes HTTP to the LAN. Use a strong key and reconnect after saving.</string>
+    <string name="api_management">API management</string>
+    <string name="api_connect">Connect</string>
+    <string name="host_api">Server settings</string>
+    <string name="host_api_summary">Listen scope, port and key on the connected device</string>
+    <string name="api_lan">Allow LAN access</string>
+    <string name="api_lan_hint">Exposes unencrypted HTTP to other devices. Use a strong key on a trusted network.</string>
+    <string name="api_port">Listening port</string>
+    <string name="api_port_invalid">Enter a port from 1 to 65535.</string>
+    <string name="api_origins">Allowed web origins</string>
+    <string name="api_origins_hint">One origin per line, including the scheme and any port. Leave blank or enter * to allow all origins.</string>
+    <string name="api_saved_reconnect">Server settings saved. Check the address and key to reconnect.</string>
     <string name="desktop_apps_hint">Match by executable name. Apps that bypass the proxy use a direct connection.</string>
     <string name="linux_apps_hint">Match by executable name. Linux may not identify processes owned by other users.</string>
 </resources>

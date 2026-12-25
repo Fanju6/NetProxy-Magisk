@@ -21,6 +21,8 @@ import com.fanjv.netproxy.core.config.UpdateChannel
 import com.fanjv.netproxy.core.config.ReleaseInstaller
 import com.fanjv.netproxy.core.ui.component.*
 import com.fanjv.netproxy.core.ui.userMessage
+import com.fanjv.netproxy.core.api.ApiConnection
+import com.fanjv.netproxy.feature.settings.model.HostApi
 import com.fanjv.netproxy.shared.resources.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -37,7 +39,10 @@ internal fun ModuleSettingsScreen(
     back: () -> Unit,
     preferences: ManagerPreferences,
     installer: ReleaseInstaller?,
-    connect: () -> Unit,
+    address: String,
+    readConnection: suspend () -> ApiConnection,
+    reconnect: suspend (ApiConnection) -> Unit,
+    connect: (ApiConnection?) -> Unit,
 ) {
     val host = LocalHostAvailability.current
     val snackbar = rememberAppSnackbarHostState()
@@ -52,7 +57,7 @@ internal fun ModuleSettingsScreen(
     val ready = !busy && host?.available == true
     val settings by viewModel.state.collectAsStateWithLifecycle()
     val autoStart = host?.available == true && host.capabilities?.autoStart == true
-    var api by remember { mutableStateOf<SettingsViewModel.HostApi?>(null) }
+    var api by remember { mutableStateOf<HostApi?>(null) }
     LaunchedEffect(autoStart) { if (autoStart) viewModel.refresh(includeWifi = false) }
     LaunchedEffect(settings.error) {
         if (settings.error.isNotBlank()) snackbar.showSnackbar(settings.error, withDismissAction = true)
@@ -75,21 +80,25 @@ internal fun ModuleSettingsScreen(
     }
 
     SettingsList(stringResource(Res.string.module_management), back, { AppSnackbarHost(snackbar) }) {
-        groupedCardSection("host", { stringResource(Res.string.settings_section_general) }, listOfNotNull(
-            if (!autoStart) null else CardItem("autoStart") {
+        if (autoStart) groupedCardSection("host", { stringResource(Res.string.settings_section_general) }, listOf(
+            CardItem("autoStart") {
                 SwitchPreference(title = stringResource(Res.string.auto_start),
                     summary = stringResource(Res.string.auto_start_summary), checked = settings.autoStartEnabled,
                     enabled = ready && settings.hasLoaded && !settings.isSaving && !settings.isLoading,
                     onCheckedChange = viewModel::setAutoStartEnabled)
             },
-            CardItem("connect") {
-                ArrowPreference(title = stringResource(Res.string.module_api_connection), enabled = !busy, onClick = connect)
-            },
-            CardItem("api") {
-                ArrowPreference(title = stringResource(Res.string.host_api), enabled = ready,
-                    onClick = { run { api = viewModel.readApi() } })
-            },
         ), titleTopPadding = firstSectionTitleTopPadding)
+
+        groupedCardSection("api", { stringResource(Res.string.api_management) }, listOf(
+            CardItem("connect") {
+                ArrowPreference(title = stringResource(Res.string.module_api_connection), summary = address,
+                    enabled = !busy, onClick = { connect(null) })
+            },
+            CardItem("server") {
+                ArrowPreference(title = stringResource(Res.string.host_api), summary = stringResource(Res.string.host_api_summary),
+                    enabled = ready, onClick = { run { api = viewModel.readApi() } })
+            },
+        ), titleTopPadding = if (autoStart) 20.dp else firstSectionTitleTopPadding)
 
         groupedCardSection("updates", { stringResource(Res.string.module_updates) }, listOf(
             CardItem("channel") {
@@ -138,15 +147,22 @@ internal fun ModuleSettingsScreen(
             }
         })
     }
+    api?.let { original ->
+        ApiSettingsSheet(original, save = { value ->
+            val current = readConnection()
+            val next = original.connectionAfterSave(current, value)
+            viewModel.saveApi(original, value)
+            if (next != null && confirmConnection(next, reconnect)) null else next ?: current
+        }, onDismiss = { retry ->
+            api = null
+            if (retry != null) connect(retry)
+        })
+    }
     offer?.let { update ->
         ReleaseDialog(update, localInstaller) { message ->
             offer = null
             if (message != null) scope.launch { snackbar.showSnackbar(message, withDismissAction = true) }
         }
-    }
-    api?.let { previous ->
-        ApiConnectionDialog(true, { previous.connection() }, { viewModel.saveApi(previous, it) },
-            editHost = true, onDismiss = { api = null })
     }
     request?.let { pending ->
         AppDialog(true, title = stringResource(Res.string.module_restore), onDismissRequest = { request = null }) {

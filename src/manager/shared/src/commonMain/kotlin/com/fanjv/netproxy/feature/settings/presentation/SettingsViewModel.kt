@@ -6,7 +6,8 @@ import com.fanjv.netproxy.core.config.ConfigurationWrites
 import com.fanjv.netproxy.core.ui.userMessage
 import com.fanjv.netproxy.core.config.ConfigRepository
 import com.fanjv.netproxy.core.config.UpdateChannel
-import com.fanjv.netproxy.core.api.ApiConnection
+import com.fanjv.netproxy.feature.settings.model.HostApi
+import com.fanjv.netproxy.feature.settings.model.ApiSettings
 import kotlinx.serialization.json.*
 import com.fanjv.netproxy.feature.settings.data.applyAutoStart
 import com.fanjv.netproxy.feature.settings.data.applyWifi
@@ -64,18 +65,8 @@ class SettingsViewModel(
         HostApi(Json.parseToJsonElement(snapshot.content).jsonObject["api"]?.jsonObject ?: JsonObject(emptyMap()), snapshot.revision)
     }
 
-    suspend fun saveApi(previous: HostApi, value: ApiConnection) {
-        val api = buildJsonObject {
-            previous.fields.forEach { (k, v) -> put(k, v) }
-            put("listen", value.address)
-            put("secret", value.secret)
-        }
-        repository.apply("netproxy/api", buildJsonObject { put("api", api) }.toString(), previous.revision)
-    }
-
-    class HostApi(val fields: JsonObject, val revision: String) {
-        fun connection() = ApiConnection(fields["listen"]?.jsonPrimitive?.content ?: ApiConnection.Default.address.removePrefix("http://"),
-            fields["secret"]?.jsonPrimitive?.content ?: ApiConnection.Default.secret)
+    suspend fun saveApi(previous: HostApi, value: ApiSettings) {
+        repository.apply("netproxy/api", previous.content(value), previous.revision)
     }
 
     suspend fun resetRevision(target: String) = repository.readSnapshot(target).revision
