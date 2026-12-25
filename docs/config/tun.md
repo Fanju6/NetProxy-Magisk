@@ -4,7 +4,7 @@ description: NetProxy TUN 入站的原生参数、接口筛选、DNS 接管、�
 
 # TUN 原生参数
 
-TUN 是 sing-box 的透明代理入站，在 NetProxy 中通过 Root 权限运行 `auto_route` 与 `auto_redirect`，接管本机及共享网络流量。参数保存在 `config/singbox/inbound.json` 的 `tun` 对象；切换方法见 [入站配置](/config/inbound)。
+TUN 是 sing-box 的透明代理入站，使用 `auto_route` 自动配置路由。Android 和 Linux 默认启用 `auto_redirect`。参数保存在 `config/singbox/inbound.json` 的 `tun` 对象；切换方法见 [入站配置](/config/inbound)。
 
 ## 默认参数
 
@@ -23,7 +23,7 @@ TUN 是 sing-box 的透明代理入站，在 NetProxy 中通过 Root 权限运�
 }
 ```
 
-`type`、`tag`、`auto_route: true` 与 `auto_redirect: true` 是受管 TUN 约束。三端默认只接管 IPv4；需要时可手动添加 IPv6 地址开启入站接管。移除 IPv6 地址只改变入站接管，不关闭系统 IPv6。
+受管 TUN 要求保留 `type`、`tag` 和 `auto_route: true`。Android 和 Linux 可在入站设置中关闭自动重定向，此时只依靠系统路由，可能影响共享网络和绑定特定接口的应用。Windows 不支持此选项。三端默认只接管 IPv4；需要时可手动添加 IPv6 地址开启入站接管。移除 IPv6 地址只改变入站接管，不关闭系统 IPv6。
 
 默认不固定 `mtu`、`strict_route`、marks、NFQUEUE 编号、路由表或规则编号，沿用锁定内核的原生默认；不输出 `stack`，也不提供 system/gvisor/mixed 选择器。主配置默认使用 `route.auto_detect_interface: true` 防止回环，修改后必须满足其他有效的出口绑定条件。`auto_redirect` 与 `default_mark` / `routing_mark` 的真实冲突会在组合检查时失败。
 

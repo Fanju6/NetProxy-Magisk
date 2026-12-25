@@ -738,6 +738,7 @@
     <string name="module_restore">Restaurar padrões</string>
     <string name="module_reset_confirm">Redefinir %1$s? As configurações desta seção serão substituídas e o serviço poderá reiniciar. Nós, assinaturas e credenciais da API serão mantidos.</string>
     <string name="module_restored">Padrões restaurados</string>
+    <string name="tun_auto_redirect">Redirecionamento automático</string>
     <string name="host_api">API do servidor</string>
     <string name="host_listen">Endereço e porta</string>
     <string name="host_api_hint">Use 127.0.0.1, [::1] ou 0.0.0.0 com porta. 0.0.0.0 expõe HTTP à rede local. Use uma chave forte e reconecte após salvar.</string>

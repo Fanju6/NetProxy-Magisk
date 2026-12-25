@@ -132,6 +132,17 @@ func objectFields(content []byte, field string) (map[string]jsontext.Value, erro
 	return fields, nil
 }
 
+// 仅开启自动重定向时，内核才会保留路由标记。
+func (c Config) RedirectEnabled() bool {
+	if c.Backend != "tun" {
+		return false
+	}
+	var tun struct {
+		AutoRedirect bool `json:"auto_redirect"`
+	}
+	return json.Unmarshal(c.TUN, &tun) == nil && tun.AutoRedirect
+}
+
 func (c Config) validateOuter() error {
 	if c.target.Desktop() {
 		if c.Backend != "tun" && !(c.target == platform.Linux && c.Backend == "ebpf") {
@@ -240,7 +251,7 @@ func (c Config) TUNOptions() (option.TunInboundOptions, error) {
 	if err := validateIdentity(native.Type, native.Tag, "tun"); err != nil {
 		return option.TunInboundOptions{}, err
 	}
-	if err := validateTUN(native.TunInboundOptions, c.target.AutoRedirect()); err != nil {
+	if err := validateTUN(native.TunInboundOptions); err != nil {
 		return option.TunInboundOptions{}, err
 	}
 	return native.TunInboundOptions, nil

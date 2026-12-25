@@ -734,6 +734,7 @@
     <string name="module_restore">Восстановить настройки</string>
     <string name="module_reset_confirm">Сбросить %1$s? Настройки раздела будут заменены, служба может перезапуститься. Узлы, подписки и ключ API сохранятся.</string>
     <string name="module_restored">Настройки восстановлены</string>
+    <string name="tun_auto_redirect">Автоперенаправление</string>
     <string name="host_api">API сервера</string>
     <string name="host_listen">Адрес и порт</string>
     <string name="host_api_hint">Укажите 127.0.0.1, [::1] или 0.0.0.0 и порт. 0.0.0.0 открывает HTTP для локальной сети. Задайте надёжный ключ и подключитесь заново.</string>

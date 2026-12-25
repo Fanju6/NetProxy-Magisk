@@ -120,7 +120,7 @@ func prepareRuntime(ctx context.Context, options Options, offline bool) (Prepare
 		return PrepareResult{}, err
 	}
 	var validate func(provider.Document) error
-	if config.Backend == "tun" {
+	if config.RedirectEnabled() {
 		validate = validateTUNProvider
 	}
 	project := catalog.BuildRuntimeChecked

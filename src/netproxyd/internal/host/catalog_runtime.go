@@ -219,7 +219,7 @@ func validateCandidate(options Options, id string, document provider.Document, m
 			if err != nil {
 				return err
 			}
-			if network.Backend == "tun" {
+			if network.RedirectEnabled() {
 				return conflict
 			}
 		}

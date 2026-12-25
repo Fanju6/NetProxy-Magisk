@@ -46,7 +46,7 @@ class InboundEditorSchemaTest {
         assertTrue(validator("inbound/tun").validate(tun) is SingBoxSchemaValidationResult.Invalid)
         assertTrue(validator("inbound/ebpf").validate("""{"ebpf":{"type":"tun","tag":"netproxy-in"}}""") is SingBoxSchemaValidationResult.Invalid)
         assertTrue(validator("inbound/tun").validate("""{"tun":$tun}""".replace("netproxy-in", "wrong-tag")) is SingBoxSchemaValidationResult.Invalid)
-        assertTrue(validator("inbound/tun").validate("""{"tun":$tun}""".replace("\"auto_redirect\":true", "\"auto_redirect\":false")) is SingBoxSchemaValidationResult.Invalid)
+        assertTrue(validator("inbound/tun").validate("""{"tun":$tun}""".replace("\"auto_redirect\":true", "\"auto_redirect\":false")) == SingBoxSchemaValidationResult.Valid)
     }
 
     @Test fun managedTunUsesHostFieldsForValidationAndCompletion() = runBlocking {
@@ -59,7 +59,8 @@ class InboundEditorSchemaTest {
             val value = """{"backend":"tun","tun":$tun}"""
             val windows = value.replace("\"auto_redirect\":true,", "")
             assertEquals(redirect, validator.validate(value) == SingBoxSchemaValidationResult.Valid)
-            assertEquals(!redirect, validator.validate(windows) == SingBoxSchemaValidationResult.Valid)
+            assertEquals(SingBoxSchemaValidationResult.Valid, validator.validate(windows))
+            assertEquals(redirect, validator.validate(value.replace("\"auto_redirect\":true", "\"auto_redirect\":false")) == SingBoxSchemaValidationResult.Valid)
             val text = """{"tun":{"rou"""
             val result = SingBoxSchemaCompletionProvider(managed, localizedSchemaText("")).complete(
                 CompletionRequest(text = text, caret = TextPosition(0, text.length), explicit = true))

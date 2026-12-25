@@ -39,8 +39,8 @@ func TestWindowsManagedTUN(t *testing.T) {
 }
 
 func TestLinuxManagedTUN(t *testing.T) {
-	if _, err := ParseFor([]byte(windowsTUNFixture), platform.Linux); err == nil {
-		t.Fatal("Linux 必须启用 auto_redirect")
+	if _, err := ParseFor([]byte(windowsTUNFixture), platform.Linux); err != nil {
+		t.Fatalf("Linux 可不启用 auto_redirect: %v", err)
 	}
 	linux := strings.Replace(windowsTUNFixture, `"auto_route":true`, `"auto_route":true,"auto_redirect":true`, 1)
 	config, err := ParseFor([]byte(linux), platform.Linux)

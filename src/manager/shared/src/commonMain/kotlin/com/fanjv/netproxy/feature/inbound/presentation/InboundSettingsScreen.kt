@@ -376,6 +376,11 @@ private fun LazyListScope.tunForm(
         filterItem("include_interface", "exclude_interface", Res.string.tun_interfaces, native, enabled, InputKind.Interface, edit),
         textItem("route_exclude_address", Res.string.tun_exclude_addresses, native, enabled, InputKind.Cidr, edit),
         textItem("route_exclude_address_set", Res.string.tun_exclude_rule_sets, native, enabled, InputKind.RuleSet, edit),
+        CardItem("auto_redirect") {
+            SwitchPreference(title = stringResource(Res.string.tun_auto_redirect),
+                checked = native.flagAt("auto_redirect"), enabled = enabled,
+                onCheckedChange = { vm.setField("auto_redirect", JsonPrimitive(it)) })
+        },
         CardItem("strict_route") {
             SwitchPreference(title = stringResource(Res.string.tun_strict_route), summary = stringResource(Res.string.tun_strict_route_hint),
                 checked = native.flagAt("strict_route"), enabled = enabled,

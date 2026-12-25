@@ -350,7 +350,7 @@ func TestNativeDurationScalarAndArrayRoundTrips(t *testing.T) {
 }
 
 func TestTUNRequiredConstraintsAndNoAliases(t *testing.T) {
-	for _, field := range []string{`"auto_route":false`, `"auto_redirect":false`, `"address":[]`, `"address":null`, `"address":"bad"`, `"address":"0.0.0.0/0"`, `"dns_mode":"off"`, `"udp_timeout":"-1s"`, `"mode":"local"`, `"TUN_ADDRESS":"172.19.0.1/30"`, `"stack":"system"`, `"inet4_address":"172.19.0.1/30"`, `"gso":false`, `"sniff":false`, `"endpoint_independent_nat":false`} {
+	for _, field := range []string{`"auto_route":false`, `"address":[]`, `"address":null`, `"address":"bad"`, `"address":"0.0.0.0/0"`, `"dns_mode":"off"`, `"udp_timeout":"-1s"`, `"mode":"local"`, `"TUN_ADDRESS":"172.19.0.1/30"`, `"stack":"system"`, `"inet4_address":"172.19.0.1/30"`, `"gso":false`, `"sniff":false`, `"endpoint_independent_nat":false`} {
 		config := fixture(t, "tun", "", "")
 		var fields map[string]jsontext.Value
 		if err := json.Unmarshal(config.TUN, &fields); err != nil {

@@ -33,7 +33,6 @@ fun editorSchema(root: JsonObject, documentId: String, capabilities: HostCapabil
                         put("tag", buildJsonObject { put("const", "netproxy-in") })
                         if (type == "tun") {
                             put("auto_route", buildJsonObject { put("const", true) })
-                            if (capabilities?.tunAutoRedirect != false) put("auto_redirect", buildJsonObject { put("const", true) })
                         }
                     })
                     val required = buildList {
@@ -42,7 +41,6 @@ fun editorSchema(root: JsonObject, documentId: String, capabilities: HostCapabil
                         if (type == "tun") {
                             add("auto_route")
                             add("address")
-                            if (capabilities?.tunAutoRedirect != false) add("auto_redirect")
                         }
                     }
                     put("required", JsonArray(required.map(::JsonPrimitive)))

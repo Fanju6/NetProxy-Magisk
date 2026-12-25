@@ -576,6 +576,9 @@ func validateManagedConfig(options Options, config inbound.Config) error {
 	if !route.AutoDetectInterface && route.DefaultInterface == "" {
 		return &inbound.ValidationError{Diagnostics: []inbound.Diagnostic{{Level: "error", Code: "tun.interface_required", Field: "route", Message: "TUN 需要 route.auto_detect_interface 或 route.default_interface 防止出口回环"}}}
 	}
+	if !config.RedirectEnabled() {
+		return nil
+	}
 	if route.DefaultMark != 0 {
 		return tunRoutingMarkConflict("route.default_mark")
 	}

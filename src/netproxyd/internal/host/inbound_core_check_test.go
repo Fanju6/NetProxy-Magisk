@@ -699,6 +699,18 @@ func assertTargetCoreRoutingMarkConflict(t *testing.T, err error, field string) 
 	t.Fatalf("缺少带字段定位的 tun.routing_mark_conflict: %+v", validation.Diagnostics)
 }
 
+func TestTUNWithoutRedirectAcceptsRoutingMarks(t *testing.T) {
+	core := targetCoreBinary(t)
+	content := strings.Replace(testInboundConfig, `"backend": "ebpf"`, `"backend": "tun"`, 1)
+	content = strings.Replace(content, `"auto_redirect": true`, `"auto_redirect": false`, 1)
+	options, _ := targetCoreFixture(t, core, []byte(content))
+	targetCoreSetRoutingMark(t, options, "route", jsontext.Value("123"))
+	targetCoreSetRoutingMark(t, options, "catalog-default", jsontext.Value("123"))
+	if _, err := Prepare(t.Context(), options); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func targetCoreRoutingMarkCases(t *testing.T, core string) {
 	t.Helper()
 	for _, backend := range []string{"tun", "ebpf"} {
