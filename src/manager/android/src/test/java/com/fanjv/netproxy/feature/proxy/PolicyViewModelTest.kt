@@ -32,6 +32,10 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -210,6 +214,35 @@ class PolicyViewModelTest {
         }
     }
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test fun nestedGroupShowsLoadingAndOnlyTestedLeavesTimeOut() = runTest {
+        fun nested(live: Boolean) = snapshot(live = live).replaceFirst("\"tag\":\"Example/日本\",\"type\":\"vless\"", "\"tag\":\"Auto\",\"type\":\"urltest\"")
+        val transport = object : TestApiTransport() {
+            override suspend fun respond(request: ApiTestRequest): ModuleHttpResponse = when {
+                request.path == "/policy-groups/delay" -> apiSuccess("{}", "policy.delay_requested")
+                else -> apiSuccess(nested(request.query["source"] != "config"))
+            }
+            override suspend fun watch(topics: Set<String>, consume: suspend (ModuleEvent) -> Unit) = awaitCancellation()
+        }
+        val vm = PolicyViewModel(PolicyRepository(NetProxyApiClient(transport, backgroundScope)), backgroundScope)
+        vm.setVisible(true)
+        suspend fun awaitState(predicate: (PolicyState) -> Boolean) = withContext(Dispatchers.Default) {
+            withTimeout(5_000) { vm.state.first(predicate) }
+        }
+        awaitState { it.live }
+        fun latency() = vm.state.value.run { latency(snapshot!!.groups.last().items.single()) }
+        assertEquals(null, latency())
+        vm.delay("Work / 组")
+        awaitState { it.manualTests.isNotEmpty() }
+        assertEquals("testing...", latency())
+        advanceTimeBy(16_001L)
+        awaitState { it.manualTests.isEmpty() }
+        assertEquals("timeout", latency())
+        assertTrue(vm.state.value.manualTests.isEmpty())
+        vm.setVisible(false)
+        assertEquals(null, latency())
+    }
+
     @Test fun manualResultMustBeFreshAndBelongToARequestedMember() {
         val previous = PolicyMember("fixture", "socks", delay = 80, delayTime = 200)
         val test = ManualPolicyTest(1234, 200, mapOf(previous.tag to previous))
@@ -259,18 +292,18 @@ class PolicyViewModelTest {
 
         try {
             val first = open()
-            assertEquals(listOf(listOf(0, 0), listOf(0)), first.awaitLive().delaysByGroup())
+            assertEquals(listOf(listOf(0, 90), listOf(90)), first.awaitLive().delaysByGroup())
             first.delay("Work / 组")
             withTimeout(5_000) { requested.await() }
             publish(snapshot(selected = "Example/日本", delay = 41, delayTime = timestamp + 5))
             withTimeout(5_000) { first.state.first { it.data.runtime?.groups?.first()?.selected == "Example/日本" } }
             acknowledge.complete(Unit)
             withTimeout(5_000) { first.state.first { !it.operating } }
-            assertEquals(listOf(listOf(0, 41), listOf(0)), first.state.value.delaysByGroup())
+            assertEquals(listOf(listOf(0, 41), listOf(41)), first.state.value.delaysByGroup())
 
             // A later frame delivers the second result without overwriting the first one.
             publish(snapshot(delay = 42, delayTime = timestamp + 6, directDelay = 20))
-            val measured = listOf(listOf(20, 41), listOf(0))
+            val measured = listOf(listOf(20, 41), listOf(41))
             withTimeout(5_000) { first.state.first { it.delaysByGroup() == measured } }
             first.setVisible(false)
             first.setVisible(true)
@@ -285,7 +318,7 @@ class PolicyViewModelTest {
             val restarted = withTimeout(5_000) {
                 reopened.state.first { it.live && it.snapshot?.coreIdentity == 1235L }
             }
-            assertEquals(listOf(listOf(0, 0), listOf(0)), restarted.delaysByGroup())
+            assertEquals(listOf(listOf(0, 23), listOf(23)), restarted.delaysByGroup())
             assertEquals(PolicyDelays(1235), PolicyDelayStore({ stored }, {}).load())
             assertEquals(1, requests)
         } finally {

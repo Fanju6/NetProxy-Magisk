@@ -124,7 +124,7 @@ fun PolicyScreen(
             group.copy(items = members)
         }
     }
-    val canTest = state.live && !state.operating
+    val canTest = state.live && !state.operating && current?.tag !in state.manualTests
     val canManageCurrent = !state.stale && !state.operating && current?.type in policyGroupTypes
     val subscriptionSuffix = stringResource(Res.string.policy_subscription_group_suffix)
 
@@ -270,7 +270,7 @@ fun PolicyScreen(
                                 PolicyNodeCard(
                                     title = member.displayName,
                                     protocol = member.type.uppercase(),
-                                    latency = member.delay.takeIf { state.live && it > 0 }?.toString(),
+                                    latency = state.latency(member),
                                     selected = state.selectedMember(group) == member.tag,
                                     enabled = state.canSelect(group, member),
                                     itemSize = cardSize,

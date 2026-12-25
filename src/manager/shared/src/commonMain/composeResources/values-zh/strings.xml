@@ -102,7 +102,7 @@
     <string name="nodes">节点</string>
     <string name="latency_testing">测试中…</string>
     <string name="latency_failed">测试失败</string>
-    <string name="latency_timeout">超时</string>
+    <string name="latency_timeout">延迟超时</string>
     <string name="node_test_current_group">测试本组延迟</string>
     <string name="node_display_settings">显示设置</string>
     <string name="node_empty">还没有可用节点</string>

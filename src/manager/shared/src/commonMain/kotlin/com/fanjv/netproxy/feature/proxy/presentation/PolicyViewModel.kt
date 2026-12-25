@@ -20,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -35,7 +36,7 @@ data class PolicyData(
     val snapshot: PolicySnapshot? by lazy {
         configured?.withRuntime(runtime.takeUnless { runtimeUnavailable }) { tag, member ->
             if (runtimeConfirmed && delays.coreIdentity == runtime?.coreIdentity) {
-                delays.groups[tag]?.get(member.tag) ?: 0
+                delays.groups[tag]?.get(member.tag) ?: member.delay.coerceAtLeast(0)
             } else 0
         }
     }
@@ -50,10 +51,19 @@ data class PolicyState(
     val noticeId: Long = 0,
     val noticeIsError: Boolean = false,
     val manualTests: Map<String, ManualPolicyTest> = emptyMap(),
+    val timedOut: Set<String> = emptySet(),
 ) {
     val loading: Boolean get() = refreshing || (data.configured == null && !stale)
     val live: Boolean get() = !stale && data.runtimeConfirmed && snapshot?.live == true
     val stopped: Boolean get() = !stale && data.runtimeConfirmed && data.runtime?.live == false && data.runtime.canSelectOffline
+
+    fun latency(member: PolicyMember): String? = when {
+        !live || !member.runtimeAvailable -> null
+        manualTests.values.any { member.tag in it.previous } -> "testing..."
+        member.tag in timedOut -> "timeout"
+        member.delay > 0 -> member.delay.toString()
+        else -> null
+    }
 
     fun selectedMember(group: PolicyGroup): String =
         if (stale) "" else if (stopped && group.type == "selector") group.configuredDefault else group.selected
@@ -65,10 +75,26 @@ data class PolicyState(
     val snapshot: PolicySnapshot? get() = data.snapshot
 }
 
+// 内核递归测试引用组，共享的出站按原生标签只跟踪一次。
+internal fun PolicySnapshot.testTargets(group: String): Map<String, PolicyMember> {
+    val groupsByTag = groups.associateBy { it.tag }
+    val visited = mutableSetOf<String>()
+    val targets = mutableMapOf<String, PolicyMember>()
+    fun visit(tag: String) {
+        if (!visited.add(tag)) return
+        for (item in groupsByTag[tag]?.items.orEmpty()) {
+            if (item.tag in groupsByTag) visit(item.tag) else targets[item.tag] = item
+        }
+    }
+    visit(group)
+    return targets
+}
+
 data class ManualPolicyTest(
     val coreIdentity: Long,
     val requestedAtSeconds: Long,
     val previous: Map<String, PolicyMember>,
+    val id: Long = 0,
 ) {
     fun isNew(member: PolicyMember): Boolean {
         if (member.delay <= 0 || member.delayTime < requestedAtSeconds) return false
@@ -85,6 +111,8 @@ class PolicyViewModel(
 ) : ViewModel(scope) {
     private val mutable = MutableStateFlow(PolicyState(PolicyData(delays = delayStore?.load() ?: PolicyDelays())))
     val state = mutable.asStateFlow()
+    private var testId = 0L
+    private val deadlines = mutableMapOf<String, Job>()
     private var changes: Job? = null
     private var read: Job? = null
     private var runtimeRead: Job? = null
@@ -99,6 +127,8 @@ class PolicyViewModel(
         visible = value
         visibilityGeneration++
         if (!value) {
+            deadlines.values.forEach { it.cancel() }
+            deadlines.clear()
             changes?.cancel()
             read?.cancel()
             runtimeRead?.cancel()
@@ -180,31 +210,76 @@ class PolicyViewModel(
         var delays = current.data.delays
         val tests = current.manualTests.filterValues { snapshot.live && it.coreIdentity == snapshot.coreIdentity }
             .toMutableMap()
+        val timedOut = if (snapshot.live && snapshot.coreIdentity == current.data.runtime?.coreIdentity) {
+            current.timedOut.toMutableSet()
+        } else mutableSetOf()
         if (snapshot.live && snapshot.coreIdentity > 0) {
             if (delays.coreIdentity != snapshot.coreIdentity) delays = PolicyDelays(snapshot.coreIdentity)
             if (newTest != null) {
                 tests[newTest.first] = newTest.second
-                delays = delays.copy(groups = delays.groups - newTest.first)
+                timedOut.removeAll(newTest.second.previous.keys)
             }
-            for (group in snapshot.groups) {
-                val test = tests[group.tag] ?: continue
-                val fresh = buildMap {
-                    for (item in group.items) if (test.isNew(item)) put(item.tag, item.delay)
-                }
-                if (fresh.isEmpty()) continue
-                val results = delays.groups[group.tag].orEmpty() + fresh
-                delays = delays.copy(groups = delays.groups + (group.tag to results))
-                // 后续历史事件不能覆盖已确认的手动测速结果。
+            val fresh = mutableMapOf<String, Int>()
+            for (group in snapshot.groups) for (member in group.items) {
+                if (member.delay > 0) timedOut.remove(member.tag)
+                if (tests.values.any { it.isNew(member) }) fresh[member.tag] = member.delay
+            }
+            for ((tag, test) in tests.toMap()) {
                 val remaining = test.previous - fresh.keys
-                if (remaining.isEmpty()) tests.remove(group.tag)
-                else tests[group.tag] = test.copy(previous = remaining)
+                if (remaining.isEmpty()) tests.remove(tag) else tests[tag] = test.copy(previous = remaining)
+            }
+            if (newTest != null || fresh.isNotEmpty() || delays.groups.isNotEmpty()) {
+                val groups = buildMap {
+                    for (group in snapshot.groups) {
+                        val results = buildMap {
+                            for (item in group.items) {
+                                val cached = delays.groups[group.tag]?.get(item.tag)
+                                if (item.tag in fresh) put(item.tag, fresh.getValue(item.tag))
+                                else if (cached != null && item.delay > 0 && item.tag !in newTest?.second?.previous.orEmpty()) {
+                                    put(item.tag, cached)
+                                }
+                            }
+                        }
+                        if (results.isNotEmpty()) put(group.tag, results)
+                    }
+                }
+                delays = delays.copy(groups = groups)
             }
         }
+        for (tag in deadlines.keys - tests.keys) deadlines.remove(tag)?.cancel()
         if (delays != current.data.delays) delayStore?.save(delays)
         mutable.value = current.copy(
             data = PolicyData(current.data.configured, snapshot, delays = delays),
             manualTests = tests,
+            timedOut = timedOut,
         )
+    }
+
+    private fun watchTest(group: String, test: ManualPolicyTest) {
+        deadlines.remove(group)?.cancel()
+        if (group !in mutable.value.manualTests) return
+        deadlines[group] = viewModelScope.launch {
+            // 锁定内核每批并发 10 个，单次 TCP 超时 15 秒；失败可能没有 SSE 变化。
+            delay(((test.previous.size + 9) / 10) * 15_000L + 1_000L)
+            deadlines.remove(group)
+            val revision = runtimeRevision
+            val result = try {
+                repository.runtimeSnapshot()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
+            }
+            if (!visible || mutable.value.manualTests[group]?.id != test.id) return@launch
+            if (result != null && runtimeRevision == revision) applyRuntime(result)
+            mutable.update { state ->
+                val pending = state.manualTests[group] ?: return@update state
+                val missing = if (result != null && state.live && result.coreIdentity == test.coreIdentity) {
+                    result.testTargets(group).filter { (tag, member) -> tag in pending.previous && member.delay <= 0 }.keys
+                } else emptySet()
+                state.copy(manualTests = state.manualTests - group, timedOut = state.timedOut + missing)
+            }
+        }
     }
 
     private fun markRuntimeUnavailable() = mutable.update {
@@ -274,7 +349,8 @@ class PolicyViewModel(
         val test = if (testDelay) ManualPolicyTest(
             snapshot.coreIdentity,
             Clock.System.now().epochSeconds,
-            current.data.runtime?.groups?.firstOrNull { it.tag == group }?.items.orEmpty().associateBy { it.tag },
+            current.data.runtime?.testTargets(group).orEmpty(),
+            ++testId,
         ) else null
         read?.cancel()
         runtimeRead?.cancel()
@@ -289,6 +365,7 @@ class PolicyViewModel(
                     if (runtime != null && latest.data.runtimeConfirmed && runtime.coreIdentity == test.coreIdentity) {
                         // An event may have delivered results before the request was acknowledged.
                         applyRuntime(runtime, group to test)
+                        watchTest(group, test)
                     }
                 }
                 if (visible && generation == visibilityGeneration && confirmed != null) {
