@@ -560,6 +560,13 @@ test_installer_entrypoints() (
       ' > "$WORKDIR/install-output" 2>&1
   }
 
+  # 参数: $1 安装成功后的生效提示。
+  # 返回: 0=首装与升级均只输出版本、管理器结果、配置检查与生效提示。
+  assert_install_output() {
+    [ "$(cat "$WORKDIR/install-output")" = "$(printf '%s\n' \
+      '- NetProxy package' '- 管理器安装成功' '- 正在校验配置' "- 安装成功，$1")" ]
+  }
+
   reset_modules
   FIXTURE="$WORKDIR/package"
   export FIXTURE
@@ -573,12 +580,7 @@ test_installer_entrypoints() (
   [ ! -e "$LIVE" ]
   [ ! -e "$STAGE/NetProxy.apk" ]
   [ -z "$(find "$STAGE/tmp" -name 'install-*' -print)" ]
-  # 首装只输出版本、安装方式、管理器结果、配置检查与生效提示。
-  [ "$(wc -l < "$WORKDIR/install-output")" -eq 5 ]
-  grep -Fxq -- '- NetProxy package' "$WORKDIR/install-output"
-  grep -Fxq -- '- 全新安装' "$WORKDIR/install-output"
-  grep -Fq '管理器安装成功' "$WORKDIR/install-output"
-  grep -Fq '请重启设备应用新版本' "$WORKDIR/install-output"
+  assert_install_output 请重启设备
   assert_inbound "$STAGE/.home/config/singbox/inbound.json" package
   assert_value "$CALL_LOG" check
   assert_value "$INSTALL_LOG" install-stage-fresh
@@ -596,7 +598,7 @@ test_installer_entrypoints() (
 
   reset_modules
   run_foreground
-  grep -Fxq -- '- 保留现有数据' "$WORKDIR/install-output"
+  assert_install_output 请重启设备
   assert_inbound "$USER_HOME/config/singbox/inbound.json" current
   assert_value "$LIVE/module.prop" version=current
 
@@ -606,7 +608,7 @@ test_installer_entrypoints() (
   BOOTMODE=true
   run_foreground
   [ ! -e "$LIVE" ]
-  grep -Fq '正在后台应用新版本' "$WORKDIR/install-output"
+  assert_install_output 正在应用新版本
   assert_value "$CALL_LOG" check
   mkdir -p "$LIVE"
   cp "$STAGE/module.prop" "$LIVE/"
@@ -619,6 +621,7 @@ test_installer_entrypoints() (
   reset_modules
   BOOTMODE=true
   run_foreground
+  assert_install_output 正在应用新版本
   [ "$(cat "$CALL_LOG")" = "$(printf 'install-stage-preserve\ncheck')" ]
   assert_value "$USER_HOME/data/catalog/subscription/provider.json" subscription-provider
 
@@ -626,6 +629,7 @@ test_installer_entrypoints() (
   BOOTMODE=true TEST_CONFIG_CHECK=1 TEST_PIDOF=0
   export TEST_CONFIG_CHECK TEST_PIDOF
   if run_foreground; then exit 1; fi
+  if grep -Fq -- '- 安装成功' "$WORKDIR/install-output"; then exit 1; fi
   assert_value "$LIVE/module.prop" version=current
   [ -d "$STAGE" ]
   grep -q '^check$' "$CALL_LOG"

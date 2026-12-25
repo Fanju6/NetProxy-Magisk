@@ -47,10 +47,8 @@ check_install_dirs() {
 choose_install_mode() {
   if [ -d "$USER_HOME" ]; then
     INSTALL_MODE=preserve
-    ui_print "- 保留现有数据"
   elif [ ! -e "$USER_HOME" ] && [ ! -L "$USER_HOME" ]; then
     INSTALL_MODE=fresh
-    ui_print "- 全新安装"
   else
     return 1
   fi
@@ -336,7 +334,7 @@ unzip -o "$ZIPFILE" -x 'META-INF/*' -d "$MODPATH" >/dev/null 2>&1 \
   && [ -s "$MODPATH/NetProxy.apk" ] && validate_stage && set_permissions \
   || { print_error "安装包或权限检查失败"; exit 1; }
 install_bundled_manager || { print_error "管理器安装步骤失败"; exit 1; }
-ui_print "- 正在校验配置，请勿修改配置或资源"
+ui_print "- 正在校验配置"
 synchronize_user_data || { print_error "模块数据准备或配置检查失败，未替换当前模块"; exit 1; }
 set_permissions || { print_error "模块权限设置失败"; exit 1; }
 
@@ -344,7 +342,7 @@ finish_install
 INSTALL_TMP=
 # 首装时框架可能在本脚本返回后才创建正式目录，由后台等待 update 标记。
 if [ "${BOOTMODE:-false}" = true ] && schedule_hot_update; then
-  ui_print "- 正在后台应用新版本，若未生效请重启设备"
+  ui_print "- 安装成功，正在应用新版本"
 else
-  ui_print "- 请重启设备应用新版本"
+  ui_print "- 安装成功，请重启设备"
 fi

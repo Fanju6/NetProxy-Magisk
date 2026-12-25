@@ -111,8 +111,8 @@ check_worker_lifecycle() {
 #######################################
 check_install_choices() {
   grep -q 'choose_install_mode' "$MODULE_DIR/customize.sh"
-  grep -q '保留现有数据' "$MODULE_DIR/customize.sh"
-  grep -q '全新安装' "$MODULE_DIR/customize.sh"
+  grep -q 'INSTALL_MODE=preserve' "$MODULE_DIR/customize.sh"
+  grep -q 'INSTALL_MODE=fresh' "$MODULE_DIR/customize.sh"
   grep -q 'install_bundled_manager' "$MODULE_DIR/customize.sh"
   grep -q '管理器安装成功' "$MODULE_DIR/customize.sh"
   grep -q '\[ -s "\$MODPATH/NetProxy.apk" \]' "$MODULE_DIR/customize.sh"

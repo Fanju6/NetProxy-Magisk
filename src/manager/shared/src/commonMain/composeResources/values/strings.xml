@@ -739,10 +739,11 @@
     <string name="module_open_release">Open the official release page to download the update for your device.</string>
     <string name="module_available">Update available: %1$s</string>
     <string name="module_checking">Checking for updates…</string>
-    <string name="module_install_desktop">After verification, the manager will close and the system installer will open. Updating briefly interrupts the proxy and keeps your settings.</string>
+    <string name="module_install_desktop">After verification, the system installer will open and the manager will close. Updating briefly interrupts the proxy.</string>
     <string name="module_install_android">Download and verify the module ZIP, then open the root manager to confirm installation.</string>
     <string name="module_saved">ZIP saved to Downloads. If the root manager did not open, install it manually.</string>
     <string name="module_update_failed">Could not download, verify or open the package. Retry or use the releases page.</string>
+    <string name="module_installer_failed">Package verified, but the system installer could not start. Download the package from the releases page and install it manually.</string>
     <string name="module_current">No update available on this channel</string>
     <string name="module_reset">Reset</string>
     <string name="module_clear_all">Clear all data</string>

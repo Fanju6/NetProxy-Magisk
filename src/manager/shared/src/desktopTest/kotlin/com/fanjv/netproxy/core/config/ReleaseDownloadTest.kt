@@ -1,6 +1,7 @@
 package com.fanjv.netproxy.core.config
 
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.InputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.cancel
@@ -80,6 +81,14 @@ class ReleaseDownloadTest {
         asset.copyVerified("abc".byteInputStream(), out, progress::add)
         assertEquals("abc", out.toString())
         assertEquals(100, progress.last())
+    }
+
+    @Test fun windowsInstallerOpensVerifiedMsiOutsideManagerDirectory() {
+        val msi = File("更新包 & files/NetProxy_v9.1.0_1235_windows_x64.msi").absoluteFile
+        val root = File("Windows").absoluteFile
+        val installer = windowsInstaller(msi, root.path)
+        assertEquals(listOf(File(root, "System32/msiexec.exe").path, "/i", msi.path), installer.command())
+        assertEquals(msi.parentFile, installer.directory())
     }
 
     @Test fun cancellationStopsAtNextChunk() = runBlocking {

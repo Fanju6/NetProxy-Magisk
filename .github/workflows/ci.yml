@@ -201,4 +201,5 @@ jobs:
           message: |
             <b>测试版构建或发布失败</b>
 
-            <a href="${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}">提交记录</a> · <a href="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}">构建日志</a>
+            <a href="${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}">提交记录</a>
+            <a href="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}">构建日志</a>

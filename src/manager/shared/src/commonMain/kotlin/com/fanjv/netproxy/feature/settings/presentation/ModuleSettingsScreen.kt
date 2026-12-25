@@ -223,6 +223,7 @@ private fun ReleaseDialog(release: OfficialRelease, installer: ReleaseInstaller?
     var progress by remember { mutableStateOf(0) }
     val saved = stringResource(Res.string.module_saved)
     val failed = stringResource(Res.string.module_update_failed)
+    val openFailed = stringResource(Res.string.module_installer_failed)
     if (downloading && installer != null) {
         LaunchedEffect(release) {
             try {
@@ -231,7 +232,7 @@ private fun ReleaseDialog(release: OfficialRelease, installer: ReleaseInstaller?
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                dismiss(failed)
+                dismiss(if (!android && progress == 100) openFailed else failed)
             }
         }
     }

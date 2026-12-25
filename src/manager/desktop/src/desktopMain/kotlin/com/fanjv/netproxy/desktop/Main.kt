@@ -15,9 +15,7 @@ import com.fanjv.netproxy.core.api.ConnectionStore
 import com.fanjv.netproxy.core.api.LocalHttpTransport
 import com.fanjv.netproxy.core.api.NetProxyApiClient
 import com.fanjv.netproxy.core.api.ApiConnection
-import com.fanjv.netproxy.core.config.ReleaseInstaller
-import com.fanjv.netproxy.core.config.ReleasePackage
-import com.fanjv.netproxy.core.config.downloadRelease
+import com.fanjv.netproxy.core.config.desktopInstaller
 import com.fanjv.netproxy.core.module.HostAccessViewModel
 import com.fanjv.netproxy.core.module.LocalHostEnvironment
 import com.fanjv.netproxy.core.config.ManagerPreferences
@@ -25,7 +23,6 @@ import com.fanjv.netproxy.feature.theme.presentation.storedTheme
 import com.fanjv.netproxy.shared.resources.Res
 import com.fanjv.netproxy.shared.resources.app_name
 import com.fanjv.netproxy.shared.resources.netproxy_icon_artwork
-import java.awt.Desktop
 import java.awt.FileDialog
 import java.io.File
 import java.util.prefs.Preferences
@@ -85,22 +82,6 @@ fun main() = application {
                 keepActiveInBackground = true,
             )
         }
-    }
-}
-
-private fun desktopInstaller(exit: () -> Unit): ReleaseInstaller? {
-    val target = when {
-        System.getProperty("os.name").startsWith("Windows") -> ReleasePackage.Windows
-        File("/var/lib/dpkg/info/netproxy.list").isFile -> ReleasePackage.Debian
-        File("/usr/bin/rpm").isFile -> ReleasePackage.Rpm
-        else -> return null
-    }
-    return ReleaseInstaller(target.platform) { release, progress ->
-        downloadRelease(release, target, File(System.getProperty("java.io.tmpdir")), progress) { file ->
-            Desktop.getDesktop().open(file)
-        }
-        // 交接成功后释放安装目录中的运行库，由系统安装器请求授权。
-        exit()
     }
 }
 

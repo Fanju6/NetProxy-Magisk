@@ -31,7 +31,7 @@
         <Control Id="First" Type="Text" Transparent="yes" X="20" Y="62" Width="270" Height="36" Text="将安装管理器和后台服务。首次安装不会自动开启代理。">
           <Condition Action="hide">Installed OR WIX_UPGRADE_DETECTED</Condition>
         </Control>
-        <Control Id="Upgrade" Type="Text" Transparent="yes" X="20" Y="62" Width="270" Height="36" Text="请先保存编辑。继续将关闭 NetProxy 管理器并重启后台服务，保留配置、节点和订阅。">
+        <Control Id="Upgrade" Type="Text" Transparent="yes" X="20" Y="62" Width="270" Height="36" Text="[SetupVerb]将关闭 NetProxy 并重启后台服务。请先保存编辑。">
           <Condition Action="hide">NOT Installed AND NOT WIX_UPGRADE_DETECTED</Condition>
         </Control>
         <Control Id="Start" Type="PushButton" X="154" Y="111" Width="68" Height="22" Default="yes" ElevationShield="yes" Text="[SetupVerb]">
@@ -62,13 +62,10 @@
 
       <Dialog Id="SetupComplete" Width="310" Height="144" Title="NetProxy">
         <Control Id="Banner" Type="Bitmap" X="0" Y="0" Width="310" Height="100" Text="SetupBanner" TabSkip="yes" />
-        <Control Id="Heading" Type="Text" Transparent="yes" X="62" Y="13" Width="230" Height="20" Text="{\WixUI_Font_Title}NetProxy [SetupVerb]完成" />
+        <Control Id="Heading" Type="Text" Transparent="yes" X="62" Y="13" Width="230" Height="20" Text="{\WixUI_Font_Title}NetProxy [SetupVerb]成功" />
         <Control Id="Version" Type="Text" Transparent="yes" X="62" Y="35" Width="230" Height="14" Text="v$(var.DisplayVersion)   ·   Windows x64" />
         <Control Id="Hint" Type="Text" Transparent="yes" X="20" Y="62" Width="270" Height="32" Text="在「资源」中添加节点或订阅，再到仪表盘启动代理。">
           <Condition Action="hide">Installed OR WIX_UPGRADE_DETECTED</Condition>
-        </Control>
-        <Control Id="Kept" Type="Text" Transparent="yes" X="20" Y="62" Width="270" Height="32" Text="已有的配置、节点和订阅已保留。">
-          <Condition Action="hide">NOT Installed AND NOT WIX_UPGRADE_DETECTED</Condition>
         </Control>
         <Control Id="Open" Type="PushButton" X="120" Y="111" Width="102" Height="22" Default="yes" Text="打开 NetProxy">
           <Condition Action="hide">REMOVE OR ACTION = "ADMIN"</Condition>

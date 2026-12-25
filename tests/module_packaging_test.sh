@@ -122,7 +122,10 @@ assert_contains "$RELEASE_WORKFLOW" 'releases/download/${TAG}/${MODULE_NAME}'
 assert_contains "$RELEASE_WORKFLOW" 'extract-release-notes.mjs'
 assert_contains "$RELEASE_WORKFLOW" 'body_path: ${{ runner.temp }}/release-notes.md'
 assert_contains "$RELEASE_WORKFLOW" '>查看更新日志并下载</a>'
-assert_contains "$RELEASE_WORKFLOW" '>直接下载 Android arm64 包</a>'
+assert_contains "$RELEASE_WORKFLOW" '${{ env.MODULE_NAME }}">下载 Android ARM64 安装包（ZIP）</a>'
+assert_contains "$RELEASE_WORKFLOW" '${{ env.WINDOWS_NAME }}">下载 Windows x64 安装包（MSI）</a>'
+assert_contains "$RELEASE_WORKFLOW" '${{ env.LINUX_NAME }}">下载 Linux x64 安装包（DEB）</a>'
+assert_contains "$RELEASE_WORKFLOW" '${{ env.RPM_NAME }}">下载 Linux x64 安装包（RPM）</a>'
 assert_contains "$RELEASE_WORKFLOW" 'prepare-kernelsu.mjs check "$TAG" "$MODULE_NAME" "$COMMIT_COUNT"'
 assert_not_contains "$RELEASE_WORKFLOW" 'sync-kernelsu|actions: write|DIST_REPO_TOKEN|publish-kernelsu|module-release@'
 [ ! -e "$ROOT/netproxy.json" ]
@@ -171,8 +174,11 @@ assert_not_contains "$CI_WORKFLOW" 'compare/.*\.\.\.nightly|持续集成构建�
 assert_contains "$CI_WORKFLOW" '<b>测试版构建成功</b>'
 assert_contains "$CI_WORKFLOW" 'parse-mode: html'
 assert_contains "$CI_WORKFLOW" 'disable-web-page-preview: true'
+assert_contains "$CI_WORKFLOW" '<b>测试版构建或发布失败</b>'
 for label in 下载开发包 提交记录 构建日志; do
-  grep -Eq "^[[:space:]]+<a href=\"[^\"]+\">$label</a>$" "$CI_WORKFLOW"
+  expected=2
+  [ "$label" != 下载开发包 ] || expected=1
+  test "$(grep -Ec "^[[:space:]]+<a href=\"[^\"]+\">$label</a>$" "$CI_WORKFLOW")" -eq "$expected"
 done
 assert_contains "$RELEASE_WORKFLOW" '<b>${{ github.ref_name }} 正式发布</b>'
 sed -n '/      - name: Telegram 构建成功通知/,/        with:/p' "$CI_WORKFLOW" |

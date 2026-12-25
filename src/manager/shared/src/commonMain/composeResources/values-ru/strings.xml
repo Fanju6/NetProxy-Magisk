@@ -735,10 +735,11 @@
     <string name="module_open_release">Откройте страницу выпуска на GitHub и скачайте пакет для своего устройства.</string>
     <string name="module_available">Доступна версия %1$s</string>
     <string name="module_checking">Проверяем обновления…</string>
-    <string name="module_install_desktop">После проверки пакета приложение закроется и откроется установщик. Работа прокси ненадолго прервётся, настройки сохранятся.</string>
+    <string name="module_install_desktop">После проверки пакета откроется установщик и приложение закроется. Работа прокси ненадолго прервётся.</string>
     <string name="module_install_android">После загрузки и проверки ZIP откроется менеджер root-прав для подтверждения установки.</string>
     <string name="module_saved">ZIP сохранён в «Загрузки». Если менеджер root-прав не открылся, установите модуль вручную.</string>
     <string name="module_update_failed">Не удалось скачать, проверить или открыть пакет. Повторите попытку или откройте страницу релизов.</string>
+    <string name="module_installer_failed">Пакет проверен, но не удалось запустить установщик. Скачайте пакет со страницы релизов и установите вручную.</string>
     <string name="module_current">В этом канале нет новых версий</string>
     <string name="module_reset">Сброс</string>
     <string name="module_clear_all">Удалить все данные</string>
