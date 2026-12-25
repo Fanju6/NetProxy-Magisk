@@ -19,17 +19,22 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun desktopChrome(window: ComposeWindow): WindowChrome? {
-    WindowsTitleBar(window)
     val width = LocalWindowInfo.current.containerSize.width
     val density = LocalDensity.current.density
     val systemDensity = window.graphicsConfiguration.defaultTransform.scaleX.toFloat()
     val scale = density / systemDensity
-    val dark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    val surface = MiuixTheme.colorScheme.surface
+    val text = MiuixTheme.colorScheme.onSurface
+    val dark = surface.luminance() < 0.5f
     val windows = remember { System.getProperty("os.name").startsWith("Windows") }
-    val supported = remember {
-        if (windows && Toolkit.getDefaultToolkit().getDesktopProperty("win.highContrast.on") != true)
-            JBR.getWindowDecorations() else null
+    val styleWindows = remember(surface, text) {
+        windows && Toolkit.getDefaultToolkit().getDesktopProperty("win.highContrast.on") != true
     }
+    // JBR 的按钮配色不影响窄窗系统标题栏；两种布局共用原生边框配色。
+    if (styleWindows) LaunchedEffect(window, surface, text) {
+        runCatching { applyWindowColors(window.windowHandle, surface, text, dark) }
+    }
+    val supported = remember(styleWindows) { if (styleWindows) JBR.getWindowDecorations() else null }
     val move = remember { if (!windows) JBR.getWindowMove() else null }
     // 窄窗保留系统标题栏，避免窗口按钮遮住应用操作。
     val integrated = supported != null && width >= 700 * maxOf(density, systemDensity)

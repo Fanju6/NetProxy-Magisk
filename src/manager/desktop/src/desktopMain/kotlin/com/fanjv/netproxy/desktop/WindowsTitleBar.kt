@@ -1,12 +1,7 @@
 package com.fanjv.netproxy.desktop
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
-import java.awt.Toolkit
 import java.lang.foreign.Arena
 import java.lang.foreign.FunctionDescriptor
 import java.lang.foreign.Linker
@@ -14,24 +9,11 @@ import java.lang.foreign.MemorySegment
 import java.lang.foreign.SymbolLookup
 import java.lang.foreign.ValueLayout.ADDRESS
 import java.lang.foreign.ValueLayout.JAVA_INT
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-
-@Composable
-internal fun WindowsTitleBar(window: ComposeWindow) {
-    if (!System.getProperty("os.name").startsWith("Windows")) return
-    val surface = MiuixTheme.colorScheme.surface
-    val text = MiuixTheme.colorScheme.onSurface
-    LaunchedEffect(window, surface, text) {
-        if (Toolkit.getDefaultToolkit().getDesktopProperty("win.highContrast.on") == true) return@LaunchedEffect
-        // 系统不支持自定义标题栏颜色时，保留原生窗口装饰。
-        runCatching { applyWindowColors(window.windowHandle, surface, text) }
-    }
-}
 
 // Windows COLORREF 采用 0x00BBGGRR。
 private fun Color.colorRef() = Integer.reverseBytes(toArgb()) ushr 8
 
-private fun applyWindowColors(handle: Long, surface: Color, text: Color) {
+internal fun applyWindowColors(handle: Long, surface: Color, text: Color, dark: Boolean) {
     if (handle == 0L) return
     Arena.ofConfined().use { arena ->
         val linker = Linker.nativeLinker()
@@ -48,9 +30,10 @@ private fun applyWindowColors(handle: Long, surface: Color, text: Color) {
             value.set(JAVA_INT, 0, color)
             set.invoke(hwnd, id, value, 4)
         }
-        attribute(20, if (surface.luminance() < 0.5f) 1 else 0) // DWMWA_USE_IMMERSIVE_DARK_MODE
-        attribute(34, surface.colorRef()) // DWMWA_BORDER_COLOR
-        attribute(35, surface.colorRef()) // DWMWA_CAPTION_COLOR
+        attribute(20, if (dark) 1 else 0) // DWMWA_USE_IMMERSIVE_DARK_MODE
+        val background = surface.colorRef()
+        attribute(34, background) // DWMWA_BORDER_COLOR
+        attribute(35, background) // DWMWA_CAPTION_COLOR
         attribute(36, text.colorRef()) // DWMWA_TEXT_COLOR
     }
 }
