@@ -1,43 +1,14 @@
 package main
 
 import (
-	json "encoding/json/v2"
 	"os"
 	"path/filepath"
-	"reflect"
 	"testing"
 
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/host"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/platform"
 )
-
-func TestWindowsMainConfigKeepsNativeInbounds(t *testing.T) {
-	stock, err := os.ReadFile(filepath.Join("..", "..", "..", "defaults", "config", "singbox", "config.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	generated, err := host.DesktopMainConfig(stock, "windows-test-secret")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var before, after map[string]any
-	if err := json.Unmarshal(stock, &before); err != nil {
-		t.Fatal(err)
-	}
-	if err := json.Unmarshal(generated, &after); err != nil {
-		t.Fatal(err)
-	}
-	for _, section := range []string{"inbounds", "outbounds", "route", "dns"} {
-		if !reflect.DeepEqual(before[section], after[section]) {
-			t.Fatalf("Windows changed native section %s", section)
-		}
-	}
-	experimental := after["experimental"].(map[string]any)
-	if cache := experimental["cache_file"].(map[string]any); cache["path"] != "../../data/singbox/cache.db" {
-		t.Fatal("cache_file did not use the Windows data directory")
-	}
-}
 
 func TestWindowsBundle(t *testing.T) {
 	bundle := os.Getenv("NETPROXY_TEST_WINDOWS_BUNDLE")

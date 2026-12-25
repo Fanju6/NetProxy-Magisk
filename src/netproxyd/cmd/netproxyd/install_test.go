@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"testing"
@@ -23,8 +24,8 @@ func installFixture(t *testing.T) paths.Layout {
 	return layout
 }
 
-func TestDesktopPreserveOnFirstInstall(t *testing.T) {
-	for _, target := range []platform.OS{platform.Windows, platform.Linux} {
+func TestPreserveOnFirstInstallAndUpgrade(t *testing.T) {
+	for _, target := range []platform.OS{platform.Android, platform.Windows, platform.Linux} {
 		layout := paths.New(t.TempDir())
 		layout.InstallRoot = filepath.Join("..", "..", "..")
 		if err := installHome(layout, target, installPreserve); err != nil {
@@ -35,6 +36,27 @@ func TestDesktopPreserveOnFirstInstall(t *testing.T) {
 		}
 		if err := initializeHome(layout, target); err != nil {
 			t.Fatal(err)
+		}
+		template, err := os.ReadFile(filepath.Join(layout.Defaults(), "config", "singbox", "config.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		main := paths.SingBoxConfig(layout.SingBoxDir())
+		if got, err := os.ReadFile(main); err != nil || !bytes.Equal(got, template) {
+			t.Fatalf("%s 未原样使用主配置模板: %v", target, err)
+		}
+		custom := bytes.ReplaceAll(template, []byte(`"NETPROXY"`), []byte(`"custom-test-key"`))
+		if err := os.WriteFile(main, custom, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := installHome(layout, target, installPreserve); err != nil {
+			t.Fatal(err)
+		}
+		if err := initializeHome(layout, target); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := os.ReadFile(main); err != nil || !bytes.Equal(got, custom) {
+			t.Fatalf("%s 保留升级改写了主配置: %v", target, err)
 		}
 		if err := os.RemoveAll(layout.Config()); err != nil {
 			t.Fatal(err)

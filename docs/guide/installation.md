@@ -26,9 +26,11 @@ description: NetProxy 的设备要求、模块安装、数据保留方式、管�
 
 安装 Release 的 `_windows_x64.msi`，按系统提示授权。安装器注册并启动 NetProxy 系统服务，管理器无需提权。首次安装后导入节点并手动启用 TUN。升级或卸载前请关闭管理器，安装器会自动停止服务。可在管理员 PowerShell 中用 `Get-Service NetProxy` 检查后台。
 
-## 桌面管理连接
+## 管理连接
 
-Windows 和 Linux 管理器默认连接 `http://127.0.0.1:9090`，密钥为 `NETPROXY`。API 监听地址、密钥及 CORS 设置位于 `config/netproxy.json` 的 `api` 对象中。可在「设置 → 服务与更新 → 后台 API 设置」中修改监听地址、端口与密钥，再通过「管理器连接」重连。桌面新装或重置主配置时，Clash API 和 Service API 使用随机生成的密钥，与管理密钥分开。
+Android、Windows 和 Linux 管理器默认连接 `http://127.0.0.1:9090`，密钥为 `NETPROXY`。管理 API 的监听地址、密钥及 CORS 设置位于 `config/netproxy.json` 的 `api` 对象中。可在「设置 → 服务与更新 → 服务端设置」中修改，再通过「连接设置」重连。
+
+三端使用同一份 `config/singbox/config.json` 主配置模板。全新安装或重置主配置时，Service API（9091）和 Clash API（9092）的默认密钥均为 `NETPROXY`。两个内核接口与管理 API 的密钥可分别修改。保留配置升级不会改写已有密钥。
 
 **默认密钥公开，默认允许所有网页来源。** 能访问 API 的本机程序或网页可以管理整机代理、读取节点和订阅。建议使用独立密钥并配置来源白名单，详见 [HTTP API](/config/http-api)。
 
