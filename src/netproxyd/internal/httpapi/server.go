@@ -243,7 +243,7 @@ func (s *Server) allowBrowser(w http.ResponseWriter, r *http.Request) bool {
 		writeResult(w, http.StatusForbidden, contract.Result{Schema: 1, Code: "api.forbidden", Message: "访问被拒绝"})
 		return false
 	}
-	for _, key := range strings.Split(strings.ToLower(r.Header.Get("Access-Control-Request-Headers")), ",") {
+	for key := range strings.SplitSeq(strings.ToLower(r.Header.Get("Access-Control-Request-Headers")), ",") {
 		if !slices.Contains([]string{"", "authorization", "content-type"}, strings.TrimSpace(key)) {
 			writeResult(w, http.StatusForbidden, contract.Result{Schema: 1, Code: "api.forbidden", Message: "访问被拒绝"})
 			return false

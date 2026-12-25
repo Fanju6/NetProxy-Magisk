@@ -29,6 +29,9 @@ func resourceEmptyBody(r *http.Request) error {
 }
 
 func resourceQuery(r *http.Request, allowed ...string) (url.Values, error) {
+	if r.URL.RawQuery == "" {
+		return nil, nil
+	}
 	query, err := url.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		return nil, invalid("查询参数无效")

@@ -2,6 +2,7 @@ package inbound
 
 import (
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -70,10 +71,8 @@ func validateEBPF(native option.EBPFInboundOptions) error {
 }
 
 func validateBypassPorts(ports []uint16, ranges []string, field string) error {
-	for _, port := range ports {
-		if port == 0 {
-			return validationError("ebpf.port_invalid", field+".bypass_port", "绕过端口必须是 1 到 65535 之间的整数")
-		}
+	if slices.Contains(ports, 0) {
+		return validationError("ebpf.port_invalid", field+".bypass_port", "绕过端口必须是 1 到 65535 之间的整数")
 	}
 	for _, value := range ranges {
 		start, end, found := strings.Cut(value, ":")

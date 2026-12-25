@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"sort"
+	"slices"
 	"strings"
 
 	"encoding/json/jsontext"
@@ -350,6 +350,8 @@ func Select(document Document, tag string) (Document, bool) {
 	return selected, len(selected.Outbounds)+len(selected.Endpoints) > 0
 }
 
+func compareSummary(a, b NodeSummary) int { return strings.Compare(a.Tag, b.Tag) }
+
 func Inspect(document Document) []NodeSummary {
 	summaries := make([]NodeSummary, 0, len(document.Outbounds)+len(document.Endpoints))
 	for _, outbound := range document.Outbounds {
@@ -364,7 +366,7 @@ func Inspect(document Document) []NodeSummary {
 	for _, endpoint := range document.Endpoints {
 		summaries = append(summaries, NodeSummary{Tag: endpoint.Tag, Protocol: endpoint.Type})
 	}
-	sort.SliceStable(summaries, func(i, j int) bool { return summaries[i].Tag < summaries[j].Tag })
+	slices.SortStableFunc(summaries, compareSummary)
 	return summaries
 }
 
@@ -385,7 +387,7 @@ func InspectFile(ctx context.Context, path string) ([]NodeSummary, error) {
 	if err != nil {
 		return nil, err
 	}
-	sort.SliceStable(summaries, func(i, j int) bool { return summaries[i].Tag < summaries[j].Tag })
+	slices.SortStableFunc(summaries, compareSummary)
 	return summaries, nil
 }
 

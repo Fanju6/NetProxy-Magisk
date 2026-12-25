@@ -5,7 +5,7 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"errors"
-	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -34,6 +34,18 @@ type eventMessage struct {
 	name    string
 	content []byte
 	epoch   uint64
+}
+
+// 直接写入 HTTP 响应缓冲区，避免为每个订阅者格式化并复制整份快照。
+func (event eventMessage) write(w io.Writer) error {
+	if _, err := io.WriteString(w, "event: "+event.name+"\ndata: "); err != nil {
+		return err
+	}
+	if _, err := w.Write(event.content); err != nil {
+		return err
+	}
+	_, err := io.WriteString(w, "\n\n")
+	return err
 }
 
 type eventSubscriber struct {
@@ -67,13 +79,14 @@ type eventHub struct {
 }
 
 func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
-	if _, err := resourceQuery(r, "topics"); err != nil {
+	query, err := resourceQuery(r, "topics")
+	if err != nil {
 		s.fail(w, r.Context(), err)
 		return
 	}
 	topics := allTopics
 	status, traffic := true, true
-	if value := r.URL.Query().Get("topics"); value != "" {
+	if value := query.Get("topics"); value != "" {
 		topics = 0
 		status, traffic = false, false
 		for name := range strings.SplitSeq(value, ",") {
@@ -160,7 +173,7 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Connection", "keep-alive")
 	controller := http.NewResponseController(w)
 	_ = controller.SetWriteDeadline(time.Now().Add(10 * time.Second))
-	if _, err := fmt.Fprint(w, ": connected\n\n"); err != nil {
+	if _, err := io.WriteString(w, ": connected\n\n"); err != nil {
 		return
 	}
 	if err := controller.Flush(); err != nil {
@@ -181,7 +194,7 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			_ = controller.SetWriteDeadline(time.Now().Add(10 * time.Second))
-			if _, err := fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event.name, event.content); err != nil {
+			if err := event.write(w); err != nil {
 				return
 			}
 			if err := controller.Flush(); err != nil {
@@ -189,7 +202,7 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 			}
 		case <-heartbeat.C:
 			_ = controller.SetWriteDeadline(time.Now().Add(10 * time.Second))
-			if _, err := fmt.Fprint(w, ": heartbeat\n\n"); err != nil {
+			if _, err := io.WriteString(w, ": heartbeat\n\n"); err != nil {
 				return
 			}
 			if err := controller.Flush(); err != nil {
@@ -202,6 +215,10 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 func (h *eventHub) interests() int {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	return h.interestsLocked()
+}
+
+func (h *eventHub) interestsLocked() int {
 	topics := 0
 	for client := range h.clients {
 		topics |= client.topics
@@ -212,17 +229,11 @@ func (h *eventHub) interests() int {
 func (h *eventHub) missingTopics() int {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	topics := 0
-	for client := range h.clients {
-		topics |= client.topics
-	}
+	topics := h.interestsLocked()
 	for _, event := range h.latest {
-		topics &^= event.topic
-	}
-	// traffic 不是完整 status 快照，不能代替新消费者的初始 status。
-	if _, exists := h.latest["status"]; !exists {
-		for client := range h.clients {
-			topics |= client.topics & topicStatus
+		// traffic 与 status 共享订阅位，但不能替代初始状态快照。
+		if event.name != "traffic" {
+			topics &^= event.topic
 		}
 	}
 	return topics
@@ -250,7 +261,7 @@ func (h *eventHub) validEvent(event eventMessage) bool {
 func (h *eventHub) emitAt(topic int, name string, response contract.Result, epoch uint64) {
 	content, err := json.Marshal(response, json.Deterministic(true))
 	if err != nil || len(content) > 4<<20 {
-		content, _ = json.Marshal(contract.Result{Schema: 1, Code: "api.event_too_large", Message: "事件过大，请通过列表接口读取"}, json.Deterministic(true))
+		content, _ = json.Marshal(contract.Result{Schema: 1, Code: "api.event_too_large", Message: "事件过大，请通过列表接口读取"})
 	}
 	event := eventMessage{topic: topic, name: name, content: content, epoch: epoch}
 	if !h.validEvent(event) {
@@ -259,12 +270,17 @@ func (h *eventHub) emitAt(topic int, name string, response contract.Result, epoc
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	previous, exists := h.latest[name]
-	h.latest[name] = event
+	unchanged := exists && previous.epoch == epoch && bytes.Equal(previous.content, content)
+	if unchanged {
+		event = previous
+	} else {
+		h.latest[name] = event
+	}
 	for client := range h.clients {
 		if client.exclude == name || client.topics&topic == 0 {
 			continue
 		}
-		if exists && previous.epoch == epoch && bytes.Equal(previous.content, content) && client.seen[name] {
+		if unchanged && client.seen[name] {
 			continue
 		}
 		select {

@@ -39,6 +39,15 @@ func TestDuplicateTagsReceiveStableSuffix(t *testing.T) {
 	}
 }
 
+func TestRawSubscriptionKeepsDiagnosticLineNumbers(t *testing.T) {
+	content := "# comment\r\n\r\nsocks://example.com:1080#node\r\ninvalid\ninvalid"
+	result, _ := convert.Content(t.Context(), content, false)
+	if len(result.Document.Outbounds) != 1 || len(result.Diagnostics) != 2 ||
+		result.Diagnostics[0].Index != 4 || result.Diagnostics[1].Index != 5 {
+		t.Fatalf("unexpected nodes or line numbers: %+v", result)
+	}
+}
+
 func TestInvalidPortReturnsDiagnostics(t *testing.T) {
 	result, err := convert.Link(context.Background(), "socks://example.com:not-a-port#bad", false)
 	if err == nil {

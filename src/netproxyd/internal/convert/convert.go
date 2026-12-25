@@ -115,10 +115,11 @@ func parseRaw(ctx context.Context, content string, allowInsecure bool) (provider
 	if decoded, ok := decodeSubscription(content); ok {
 		content = decoded
 	}
-	content = strings.ReplaceAll(content, "\r\n", "\n")
 	var document provider.Document
 	var diagnostics []provider.Diagnostic
-	for index, line := range strings.Split(content, "\n") {
+	lineNumber := 0
+	for line := range strings.Lines(content) {
+		lineNumber++
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "# ") {
 			continue
@@ -126,7 +127,7 @@ func parseRaw(ctx context.Context, content string, allowInsecure bool) (provider
 		outbound, err := parseLink(line)
 		if err != nil {
 			diagnostics = append(diagnostics, provider.Diagnostic{
-				Index:   index + 1,
+				Index:   lineNumber,
 				Source:  sourceLabel(line),
 				Code:    "link.invalid",
 				Message: err.Error(),

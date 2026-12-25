@@ -222,10 +222,7 @@ func Run(ctx context.Context, options Options, wake <-chan struct{}, logger *log
 		if nearest == 0 {
 			nearest = now.Unix() + int64((24*time.Hour)/time.Second)
 		}
-		delay := time.Duration(nearest-now.Unix()) * time.Second
-		if delay < time.Second {
-			delay = time.Second
-		}
+		delay := max(time.Duration(nearest-now.Unix())*time.Second, time.Second)
 		timer := newTimer(options, delay)
 	wait:
 		for {

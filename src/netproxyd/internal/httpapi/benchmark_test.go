@@ -8,7 +8,7 @@ import (
 func BenchmarkHTTPRead(b *testing.B) {
 	for _, test := range []struct{ name, path string }{
 		{"Info", "/api/v1/info"},
-		{"ModuleSection", "/api/v1/config?target=netproxy/auto_start"},
+		{"ModuleSection", "/api/v1/configs/netproxy%2Fauto_start"},
 	} {
 		b.Run(test.name, func(b *testing.B) {
 			server := resourceFixture(b)

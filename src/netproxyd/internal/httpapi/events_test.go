@@ -48,6 +48,32 @@ func BenchmarkEventIdentityGate(b *testing.B) {
 	}
 }
 
+func BenchmarkEventBroadcast(b *testing.B) {
+	for _, count := range []int{1, 8} {
+		b.Run(fmt.Sprintf("clients=%d", count), func(b *testing.B) {
+			h := &eventHub{clients: make(map[*eventSubscriber]struct{}), latest: make(map[string]eventMessage)}
+			for range count {
+				h.clients[testSubscriber()] = struct{}{}
+			}
+			items := make([]serviceapi.GroupItem, 2048)
+			for i := range items {
+				items[i] = serviceapi.GroupItem{Tag: fmt.Sprintf("fixture/node-%d", i), Type: "socks", URLTestDelay: 100}
+			}
+			response := contract.Success("groups", "", []serviceapi.Group{{Tag: "Auto", Items: items}})
+			b.ReportAllocs()
+			for b.Loop() {
+				items[0].URLTestDelay ^= 1
+				h.emit(topicGroups, "groups", response)
+				for client := range h.clients {
+					if err := (<-client.messages).write(io.Discard); err != nil {
+						b.Fatal(err)
+					}
+				}
+			}
+		})
+	}
+}
+
 func BenchmarkEventGroupsBurst(b *testing.B) {
 	for _, coalesced := range []bool{false, true} {
 		b.Run(fmt.Sprintf("coalesced=%t", coalesced), func(b *testing.B) {

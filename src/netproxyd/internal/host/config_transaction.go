@@ -5,9 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -55,15 +56,13 @@ func configTransactionPath(options Options) string {
 
 func lockConfigFiles(ctx context.Context, options Options, paths ...string) (Options, func(), error) {
 	paths = uniqueConfigPaths(paths...)
-	sort.Strings(paths)
+	slices.Sort(paths)
 	editors := make(map[string]*moduleconfig.Editor, len(paths))
-	for path, editor := range options.configEditors {
-		editors[path] = editor
-	}
-	var acquired []*moduleconfig.Editor
+	maps.Copy(editors, options.configEditors)
+	acquired := make([]*moduleconfig.Editor, 0, len(paths))
 	release := func() {
-		for index := len(acquired) - 1; index >= 0; index-- {
-			_ = acquired[index].Release()
+		for _, editor := range slices.Backward(acquired) {
+			_ = editor.Release()
 		}
 	}
 	for _, path := range paths {
