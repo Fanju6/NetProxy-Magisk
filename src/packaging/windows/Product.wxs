@@ -5,6 +5,8 @@
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" SummaryCodepage="936" />
     <MajorUpgrade AllowSameVersionUpgrades="yes" Schedule="afterInstallExecute"
                   DowngradeErrorMessage="已安装更高版本的 NetProxy，无法降级。" />
+    <!-- 旧包会移除整个私有运行库，不能因磁盘上的 DLL 版本更高而跳过新包文件。 -->
+    <SetProperty Id="REINSTALLMODE" Action="UsePackagedFiles" Value="amus" After="FindRelatedProducts" Sequence="both">WIX_UPGRADE_DETECTED</SetProperty>
     <UIRef Id="NetProxyUI" />
     <MediaTemplate EmbedCab="yes" />
     <Icon Id="NetProxy.ico" SourceFile="$(var.Icon)" />
