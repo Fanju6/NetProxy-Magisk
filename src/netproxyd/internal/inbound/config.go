@@ -134,8 +134,8 @@ func objectFields(content []byte, field string) (map[string]jsontext.Value, erro
 
 func (c Config) validateOuter() error {
 	if c.target.Desktop() {
-		if c.Backend != "tun" {
-			return validationError("inbound.backend_invalid", "backend", "桌面端仅支持 TUN")
+		if c.Backend != "tun" && !(c.target == platform.Linux && c.Backend == "ebpf") {
+			return validationError("inbound.backend_invalid", "backend", "当前平台不支持该入站后端")
 		}
 		return nil
 	}
@@ -207,6 +207,9 @@ func (c Config) EBPFOptions() (option.EBPFInboundOptions, error) {
 	}
 	if err := validateIdentity(native.Type, native.Tag, "ebpf"); err != nil {
 		return option.EBPFInboundOptions{}, err
+	}
+	if c.target.Desktop() && (len(native.Local.IncludeAndroidUser) != 0 || len(native.Local.IncludePackage) != 0 || len(native.Local.ExcludePackage) != 0) {
+		return option.EBPFInboundOptions{}, validationError("inbound.config_invalid", "ebpf.local", "Linux 不支持 Android 用户和包名")
 	}
 	if err := validateEBPF(native.EBPFInboundOptions); err != nil {
 		return option.EBPFInboundOptions{}, err

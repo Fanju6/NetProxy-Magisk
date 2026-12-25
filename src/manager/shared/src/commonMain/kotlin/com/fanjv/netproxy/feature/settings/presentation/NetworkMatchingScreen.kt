@@ -1,5 +1,6 @@
 package com.fanjv.netproxy.feature.settings.presentation
 
+import com.fanjv.netproxy.core.ui.component.LocalHostAvailability
 import top.yukonga.miuix.kmp.icon.symbol.Wlan
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -197,7 +198,7 @@ fun NetworkMatchingScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(if (maxHeight < 360.dp) 8.dp else 12.dp)) {
                     if (editing.original == null) {
                         AddWifiNames(
-                            current = wifi.ssids, ready = ready, loadCandidates = viewModel::savedWifiNetworks,
+                            current = wifi.ssids, ready = ready, loadCandidates = if (LocalHostAvailability.current?.platform == "android") viewModel::savedWifiNetworks else null,
                             onDismiss = { showEditor = false }, onSave = save,
                         )
                     } else {
@@ -216,7 +217,7 @@ fun NetworkMatchingScreen(
 private fun ColumnScope.AddWifiNames(
     current: List<String>,
     ready: Boolean,
-    loadCandidates: suspend () -> List<String>,
+    loadCandidates: (suspend () -> List<String>)?,
     onDismiss: () -> Unit,
     onSave: (List<String>) -> Unit,
 ) {
@@ -227,7 +228,7 @@ private fun ColumnScope.AddWifiNames(
 
     LaunchedEffect(Unit) {
         candidates = try {
-            Result.success(loadCandidates())
+            Result.success(loadCandidates?.invoke().orEmpty())
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {

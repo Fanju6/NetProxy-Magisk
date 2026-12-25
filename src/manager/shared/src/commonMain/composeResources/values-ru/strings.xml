@@ -720,4 +720,8 @@
     <string name="web_editor_copy">Копировать</string>
     <string name="web_editor_paste">Вставить</string>
     <string name="web_editor_select_all">Выбрать всё</string>
+    <string name="routing_process_name">Имя процесса</string>
+    <string name="routing_process_path">Путь к программе</string>
+    <string name="routing_process_name_hint">По одному имени в строке, например firefox.exe или firefox</string>
+    <string name="routing_process_path_hint">По одному полному пути к программе в строке</string>
 </resources>

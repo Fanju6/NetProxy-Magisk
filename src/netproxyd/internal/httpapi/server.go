@@ -441,11 +441,12 @@ func (s *Server) info(ctx context.Context, r *http.Request) (contract.Result, er
 	metrics.Read(memory)
 	android := s.options.Platform == platform.Android
 	backends := []string{"tun"}
-	capabilities := map[string]any{"app_proxy": android, "network_matching": android, "auto_start": true,
+	capabilities := map[string]any{"app_proxy": android, "network_matching": true, "auto_start": true,
 		"tun_auto_redirect": s.options.Platform.AutoRedirect()}
-	if android {
+	if android || s.options.Platform == platform.Linux {
 		backends = []string{"ebpf", "tun"}
-	} else {
+	}
+	if !android {
 		capabilities["tun_fields"] = inbound.TUNFields(s.options.Platform)
 	}
 	capabilities["inbound_backends"] = backends
@@ -455,7 +456,7 @@ func (s *Server) info(ctx context.Context, r *http.Request) (contract.Result, er
 		"version_code": s.versionCode, "instance_id": s.instance, "pid": os.Getpid(), "platform": s.options.Platform,
 		"capabilities": capabilities}
 	ip, interfaces := deviceNetwork(ctx)
-	if android && len(interfaces) != 0 {
+	if len(interfaces) != 0 {
 		slices.Sort(interfaces)
 		data["interfaces"] = interfaces
 	}

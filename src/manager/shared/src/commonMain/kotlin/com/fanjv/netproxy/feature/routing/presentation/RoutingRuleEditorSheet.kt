@@ -75,7 +75,13 @@ internal fun RoutingRuleEditorSheet(
     val identity = requested?.takeIf { draft?.index == it.index }
     val field = draft?.field
     val appProxy = LocalHostAvailability.current?.capabilities?.appProxy == true
-    val fields = RuleField.entries.filter { appProxy || it != RuleField.PackageName || field == it }
+    val fields = RuleField.entries.filter {
+        field == it || when (it) {
+            RuleField.PackageName -> appProxy
+            RuleField.ProcessName, RuleField.ProcessPath -> !appProxy
+            else -> true
+        }
+    }
     val values = if (draft != null && field != null) rememberTextFieldState(draft.text) else null
     LaunchedEffect(values, field, editor.visible) {
         if (values != null && field != null && editor.visible) {
@@ -192,7 +198,7 @@ internal fun RoutingRuleEditorSheet(
                                 enabled = !state.isSaving,
                                 colors = dialogTextFieldColors(isError = state.inputError != null),
                                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false,
-                                    keyboardType = if (field == RuleField.DomainKeyword) KeyboardType.Text else KeyboardType.Ascii),
+                                    keyboardType = if (field == RuleField.DomainKeyword || field == RuleField.ProcessPath || field == RuleField.ProcessName) KeyboardType.Text else KeyboardType.Ascii),
                             )
                             val error = state.inputError
                             Text(

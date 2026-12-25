@@ -142,7 +142,7 @@ fun NetProxyApp(
             colorSpec = ThemeColorSpec.entries.firstOrNull { it.name == theme.colorSpec } ?: AppThemeDefaults.colorSpec,
             textStyles = textStyles,
         ) {
-            val tunOnly = availability?.capabilities?.tunOnly == true
+            val capabilities = availability?.capabilities
             val navigator = rememberNavigator(Route.Main)
             val backdrop = rememberBlurBackdrop()
             val nodes = viewModel { models.nodes() }
@@ -200,12 +200,12 @@ fun NetProxyApp(
                             }
                             entry<Route.KernelSettings> {
                                 HostPage(Res.string.kernel_settings, Res.string.singbox_documents_load_failed, back) {
-                                    SingBoxKernelSettingsScreen(viewModel = viewModel(key = "kernel-$tunOnly") { models.kernel(tunOnly) }, onBack = back)
+                                    SingBoxKernelSettingsScreen(viewModel = viewModel(key = "kernel-$capabilities") { models.kernel(capabilities) }, onBack = back)
                                 }
                             }
                             entry<Route.JsonEdit> { route ->
                                 HostPage(Res.string.kernel_settings, Res.string.singbox_documents_load_failed, back, Dp.Infinity) {
-                                    SingBoxJsonEditScreen(viewModel = viewModel(key = "kernel-$tunOnly") { models.kernel(tunOnly) }, route = route,
+                                    SingBoxJsonEditScreen(viewModel = viewModel(key = "kernel-$capabilities") { models.kernel(capabilities) }, route = route,
                                         onBack = { navigator.popIfCurrent(route) })
                                 }
                             }
@@ -217,7 +217,7 @@ fun NetProxyApp(
                             entry<Route.InboundSettings> {
                                 HostPage(Res.string.inbound_settings, Res.string.inbound_read_failed, back) {
                                     InboundSettingsScreen(onBack = back,
-                                        viewModel = viewModel(key = "inbound-$tunOnly") { models.inbound(tunOnly) })
+                                        viewModel = viewModel(key = "inbound-$capabilities") { models.inbound(capabilities) })
                                 }
                             }
                             entry<Route.Apps> {

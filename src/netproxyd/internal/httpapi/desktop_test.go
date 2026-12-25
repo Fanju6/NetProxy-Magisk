@@ -24,7 +24,15 @@ func testDesktopHostScope(t *testing.T, target platform.OS) {
 	if _, err := host.ResolveConfig(options, "netproxy/auto_start"); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"netproxy/wifi", "inbound/ebpf", "inbound/app", "inbound/root_policy"} {
+	if _, err := host.ResolveConfig(options, "netproxy/wifi"); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"inbound/ebpf", "inbound/backend"} {
+		if _, err := host.ResolveConfig(options, name); (err == nil) != (target == platform.Linux) {
+			t.Fatal(name, err)
+		}
+	}
+	for _, name := range []string{"inbound/app", "inbound/root_policy"} {
 		if _, err := host.ResolveConfig(options, name); err == nil {
 			t.Fatal(name)
 		}
@@ -55,7 +63,7 @@ func testDesktopHostScope(t *testing.T, target platform.OS) {
 		slices.Contains(c.Fields, "auto_redirect") != c.Redirect {
 		t.Fatal("受管 TUN 字段与平台不一致", c)
 	}
-	if len(c.Backends) != 1 || c.Backends[0] != "tun" || c.Apps || c.Network || !c.Start {
+	if !slices.Contains(c.Backends, "tun") || slices.Contains(c.Backends, "ebpf") != (target == platform.Linux) || c.Apps || !c.Network || !c.Start {
 		t.Fatal("桌面端能力声明与路由不一致", c)
 	}
 	for _, test := range []struct {

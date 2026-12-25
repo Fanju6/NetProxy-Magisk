@@ -18,6 +18,7 @@ import (
 	moduleconfig "github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/config"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/inbound"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/platform"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/service"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/worker"
 	"github.com/sagernet/sing-box/option"
@@ -72,7 +73,9 @@ func ListConfigs(options Options) ([]ConfigDocument, error) {
 	result := make([]ConfigDocument, 0)
 	result = append(result, ConfigDocument{ID: "inbound", Filename: "inbound.json", Category: "inbound", Editable: true})
 	sections := []string{"backend", "root_policy", "app", "ebpf", "tun"}
-	if options.Platform.Desktop() {
+	if options.Platform == platform.Linux {
+		sections = []string{"backend", "ebpf", "tun"}
+	} else if options.Platform == platform.Windows {
 		sections = []string{"tun"}
 	}
 	for _, section := range sections {
@@ -686,7 +689,11 @@ func copyDirectory(source, destination string) error {
 func ResolveConfig(options Options, target string) (string, error) {
 	if options.Platform.Desktop() {
 		switch target {
-		case "inbound/backend", "inbound/root_policy", "inbound/app", "inbound/ebpf", "netproxy/wifi":
+		case "inbound/backend", "inbound/ebpf":
+			if options.Platform == platform.Windows {
+				return "", errors.New("Windows 仅支持 TUN")
+			}
+		case "inbound/root_policy", "inbound/app":
 			return "", errors.New("桌面端不支持此配置分区")
 		}
 	}

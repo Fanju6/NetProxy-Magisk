@@ -119,6 +119,8 @@ internal fun RuleField.title(): org.jetbrains.compose.resources.StringResource =
     RuleField.IpCidr -> Res.string.routing_ip_cidr
     RuleField.Port -> Res.string.routing_port
     RuleField.PortRange -> Res.string.routing_port_range
+    RuleField.ProcessName -> Res.string.routing_process_name
+    RuleField.ProcessPath -> Res.string.routing_process_path
     RuleField.PackageName -> Res.string.routing_app_condition
 }
 
@@ -130,6 +132,8 @@ internal fun RuleField.hint(): org.jetbrains.compose.resources.StringResource = 
     RuleField.IpCidr -> Res.string.routing_ip_cidr_hint
     RuleField.Port -> Res.string.routing_port_hint
     RuleField.PortRange -> Res.string.routing_port_range_hint
+    RuleField.ProcessName -> Res.string.routing_process_name_hint
+    RuleField.ProcessPath -> Res.string.routing_process_path_hint
     RuleField.PackageName -> Res.string.routing_package_name_hint
 }
 

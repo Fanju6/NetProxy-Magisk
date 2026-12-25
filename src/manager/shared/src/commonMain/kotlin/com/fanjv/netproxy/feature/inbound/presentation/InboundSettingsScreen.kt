@@ -182,7 +182,7 @@ fun InboundSettingsScreen(
                                 onSelectedIndexChange = { viewModel.requestBackend(if (it == 1) "tun" else "ebpf") }
                             )
                         },
-                        CardItem("root_policy") {
+                        if (capabilities?.appProxy != true) null else CardItem("root_policy") {
                             val policies = listOf("default", "include", "exclude")
                             OverlayDropdownPreference(
                                 title = stringResource(Res.string.inbound_root_processes),

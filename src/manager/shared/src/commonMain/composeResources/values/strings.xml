@@ -724,4 +724,8 @@
     <string name="web_editor_copy">Copy</string>
     <string name="web_editor_paste">Paste</string>
     <string name="web_editor_select_all">Select all</string>
+    <string name="routing_process_name">Process name</string>
+    <string name="routing_process_path">Executable path</string>
+    <string name="routing_process_name_hint">One executable name per line, e.g. firefox.exe or firefox</string>
+    <string name="routing_process_path_hint">One full executable path per line</string>
 </resources>

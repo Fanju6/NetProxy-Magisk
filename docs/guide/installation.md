@@ -47,7 +47,7 @@ sudo apt install ./NetProxy_*_linux_amd64.deb
 安装后直接从应用菜单打开 NetProxy，不需要加入服务组。不要用 sudo 启动图形界面。
 
 - systemd 启动 `netproxyd.service`，管理器自动连接。首次安装不接管流量，导入节点后从仪表盘启动。设置中的开机启动决定后台启动时是否同时启动内核，关闭窗口不会停止代理。
-- 仅支持 TUN，要求 `auto_route` 和 `auto_redirect`。不支持 Android 应用、eBPF 或 Wi-Fi 策略。避免与其他透明代理同时运行。
+- 默认 TUN 要求 `auto_route` 和 `auto_redirect`。eBPF 为实验性选项，需内核、网卡及系统安全策略支持。避免与其他透明代理同时运行。
 - 连接失败时用 `systemctl status netproxyd` 检查后台，并核对 `/var/lib/netproxy/config/netproxy.json` 中 `api` 对象的地址和密钥。
 - 升级或卸载前请先停止代理。用 `sudo apt remove netproxy` 卸载，独立数据目录和系统账户保留。
 

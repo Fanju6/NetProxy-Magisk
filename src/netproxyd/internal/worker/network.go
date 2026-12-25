@@ -19,7 +19,7 @@ const (
 	networkErrorRepeatEvery   = 100
 )
 
-var ErrNetworkUnavailable = errors.New("Android 网络尚未就绪")
+var ErrNetworkUnavailable = errors.New("网络尚未就绪")
 
 func networkUnavailable(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrNetworkUnavailable, fmt.Sprintf(format, args...))
@@ -44,13 +44,13 @@ func (state *repeatedNetworkError) record(logger *log.Logger, message string, er
 
 func (state *repeatedNetworkError) recovered(logger *log.Logger) {
 	if state.count > 1 {
-		logWorker(logger, "INFO", "network.read", "recovered", "Android 网络状态读取已恢复，期间抑制 %d 条重复错误", state.count-1)
+		logWorker(logger, "INFO", "network.read", "recovered", "网络状态读取已恢复，期间抑制 %d 条重复错误", state.count-1)
 	}
 	state.key = ""
 	state.count = 0
 }
 
-// NetworkState 描述一次 Android 网络采集结果，也是 Worker 的网络变化指纹输入。
+// NetworkState 描述一次 网络采集结果，也是 Worker 的网络变化指纹输入。
 type NetworkState struct {
 	NetworkType     string
 	SSID            string
@@ -79,7 +79,7 @@ type networkEvaluationResult struct {
 	skipped     bool
 }
 
-// runNetworkWatcher 监听 Android 网络事件，并在网络状态稳定后评估 Wi-Fi 策略。
+// runNetworkWatcher 监听网络事件，并在网络状态稳定后评估 Wi-Fi 策略。
 func runNetworkWatcher(ctx context.Context, options Options, logger *log.Logger) {
 	reader := options.NetworkStateReader
 	if reader == nil {
@@ -174,7 +174,7 @@ func runNetworkWatcher(ctx context.Context, options Options, logger *log.Logger)
 				continue
 			}
 			if result.readErr != nil {
-				logNetworkReadFailure(logger, &repeatedError, "确认 Android 网络状态失败", result.readErr)
+				logNetworkReadFailure(logger, &repeatedError, "确认 网络状态失败", result.readErr)
 			} else {
 				repeatedError.recovered(logger)
 			}
@@ -200,9 +200,9 @@ func runNetworkEventSource(ctx context.Context, source NetworkEventSource, notif
 			return
 		}
 		if err != nil {
-			logWorker(logger, "ERROR", "network.watch", "failed", "监听 Android 网络事件失败: %v", err)
+			logWorker(logger, "ERROR", "network.watch", "failed", "监听 网络事件失败: %v", err)
 		} else {
-			logWorker(logger, "ERROR", "network.watch", "failed", "Android 网络事件监听意外结束")
+			logWorker(logger, "ERROR", "network.watch", "failed", "网络事件监听意外结束")
 		}
 		if time.Since(started) >= networkEventRetryInterval {
 			retry = time.Second
@@ -240,7 +240,7 @@ func readAndEvaluateNetworkState(
 
 func logNetworkReadFailure(logger *log.Logger, repeated *repeatedNetworkError, message string, err error) {
 	if errors.Is(err, ErrNetworkUnavailable) {
-		logWorker(logger, "INFO", "network.read", "waiting", "网络尚未就绪：等待 Android 默认路由")
+		logWorker(logger, "INFO", "network.read", "waiting", "%v", err)
 		return
 	}
 	repeated.record(logger, message, err)
@@ -272,10 +272,6 @@ func evaluateNetworkState(parent context.Context, options Options, state Network
 }
 
 type activeNetworkReader func(context.Context) (string, error)
-
-func ReadNetworkState(ctx context.Context) (NetworkState, error) {
-	return getNetworkStateWith(ctx, readWiFiNetwork, ReadActiveNetworkInterface)
-}
 
 func getNetworkStateWith(
 	ctx context.Context,

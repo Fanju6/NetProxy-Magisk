@@ -9,7 +9,7 @@ import (
 
 // ProbeEBPF 预检保存的 eBPF 模板，不表示当前入站已经挂载或接管。
 func ProbeEBPF(ctx context.Context, options Options, mode string, raw bool) (map[string]any, error) {
-	config, err := inbound.Load(options.InboundConfig)
+	config, err := inbound.LoadFor(options.InboundConfig, options.Platform)
 	if err != nil {
 		return nil, err
 	}

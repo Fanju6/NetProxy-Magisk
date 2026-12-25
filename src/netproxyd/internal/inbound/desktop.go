@@ -26,13 +26,22 @@ func ParseFor(content []byte, target platform.OS) (Config, error) {
 		return Parse(content)
 	}
 	var document struct {
+		EBPF    jsontext.Value `json:"ebpf"`
 		Backend string         `json:"backend"`
 		TUN     jsontext.Value `json:"tun"`
 	}
 	if err := json.Unmarshal(content, &document, json.RejectUnknownMembers(true)); err != nil {
-		return Config{}, validationError("inbound.config_invalid", "", "桌面端入站配置仅支持 backend 和 tun: "+err.Error())
+		return Config{}, validationError("inbound.config_invalid", "", "桌面端入站配置无效: "+err.Error())
 	}
-	config := Config{Backend: document.Backend, TUN: document.TUN, target: target}
+	if target == platform.Windows && document.EBPF != nil {
+		return Config{}, validationError("inbound.config_invalid", "ebpf", "Windows 不支持 eBPF")
+	}
+	config := Config{Backend: document.Backend, TUN: document.TUN, EBPF: document.EBPF, target: target}
+	if config.EBPF != nil || config.Backend == "ebpf" {
+		if err := config.validateSection("ebpf"); err != nil {
+			return Config{}, err
+		}
+	}
 	if err := config.validateOuter(); err != nil {
 		return Config{}, err
 	}

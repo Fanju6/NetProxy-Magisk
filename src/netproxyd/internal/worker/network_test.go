@@ -18,11 +18,11 @@ func TestRepeatedNetworkErrorSuppressesDuplicatesAndReportsRecovery(t *testing.T
 	var state repeatedNetworkError
 	err := errors.New("network unavailable")
 	for range networkErrorRepeatEvery + 1 {
-		state.record(logger, "读取 Android 网络状态失败", err)
+		state.record(logger, "读取网络状态失败", err)
 	}
 	state.recovered(logger)
 	content := output.String()
-	if count := strings.Count(content, "读取 Android 网络状态失败"); count != 2 {
+	if count := strings.Count(content, "读取网络状态失败"); count != 2 {
 		t.Fatalf("重复网络错误未按首条和周期聚合: %d\n%s", count, content)
 	}
 	if !strings.Contains(content, "连续 100 次") || !strings.Contains(content, "抑制 100 条重复错误") {
@@ -41,7 +41,7 @@ func TestNetworkUnavailableIsReportedAsWaiting(t *testing.T) {
 	if strings.Contains(content, "[ERROR]") {
 		t.Fatalf("网络未就绪不应记录为 ERROR: %s", content)
 	}
-	if !strings.Contains(content, "[INFO] [worker] [network.read] [waiting]") {
+	if !strings.Contains(content, "[INFO] [worker] [network.read] [waiting]") || !strings.Contains(content, "no default route") {
 		t.Fatalf("网络未就绪应记录 waiting 日志: %s", content)
 	}
 }

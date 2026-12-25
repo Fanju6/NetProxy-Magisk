@@ -833,7 +833,6 @@ func TestNetworkWatchFollowsPolicyWithoutStoppingOtherTasks(t *testing.T) {
 	writePolicy("0", "whitelist")
 	task := &testTelemetryTask{make(chan struct{}), make(chan struct{}, 4), make(chan struct{})}
 	options.Telemetry = task
-	options.NetworkWatchEnabled = true
 	roundReady := make(chan struct{}, 4)
 	options.NewTimer = func(delay time.Duration) Timer {
 		timer := systemTimer{time.NewTimer(delay)}

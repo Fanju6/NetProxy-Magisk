@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/catalog"
-	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/platform"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/provider"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/service"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/subscription"
@@ -290,7 +289,6 @@ func WorkerOptions(options Options) worker.Options {
 		HostConfig:          options.HostConfig,
 		SingBoxPath:         options.SingBoxPath,
 		ServiceAPI:          options.ServiceAPI,
-		NetworkWatchEnabled: options.Platform == platform.Android,
 		GuardProviderCommit: ProviderCommitGuard(options, false),
 		SyncCatalog: func(ctx context.Context, groupID string, structureChanged bool) (string, bool, error) {
 			return SyncCatalog(ctx, options, groupID, structureChanged)

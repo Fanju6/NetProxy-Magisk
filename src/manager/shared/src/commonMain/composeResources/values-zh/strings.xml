@@ -750,4 +750,8 @@
     <string name="web_editor_copy">复制</string>
     <string name="web_editor_paste">粘贴</string>
     <string name="web_editor_select_all">全选</string>
+    <string name="routing_process_name">进程名称</string>
+    <string name="routing_process_path">程序路径</string>
+    <string name="routing_process_name_hint">每行一个进程名，例如 firefox.exe 或 firefox</string>
+    <string name="routing_process_path_hint">每行一个可执行文件的完整路径</string>
 </resources>

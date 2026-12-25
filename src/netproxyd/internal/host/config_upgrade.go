@@ -16,7 +16,7 @@ import (
 // 安装预检只转换隔离副本；新版宿主恢复事务后才原子更新持久配置。
 func upgradeCoreConfig(ctx context.Context, options *Options, preview string) error {
 	files := []string{paths.SingBoxConfig(options.SingBoxDir)}
-	if options.Platform == platform.Android {
+	if options.Platform != platform.Windows {
 		files = append(files, options.InboundConfig)
 	}
 	_, release, err := lockConfigFiles(ctx, *options, files...)
@@ -35,7 +35,12 @@ func upgradeCoreConfig(ctx context.Context, options *Options, preview string) er
 			return err
 		}
 		inbound := path == options.InboundConfig
-		next, err := renameCoreFields(content, inbound)
+		var next []byte
+		if inbound && options.Platform == platform.Linux {
+			next, err = addLinuxEBPF(content, paths.New(options.InstallRoot).Defaults())
+		} else {
+			next, err = renameCoreFields(content, inbound)
+		}
 		if err != nil {
 			return fmt.Errorf("升级 %s 失败: %w", filepath.Base(path), err)
 		}
@@ -59,6 +64,31 @@ func upgradeCoreConfig(ctx context.Context, options *Options, preview string) er
 		}
 	}
 	return nil
+}
+
+// 已安装的 Linux 配置只补缺失的分区，不改变后端和用户的 TUN 参数。
+func addLinuxEBPF(content []byte, defaults string) ([]byte, error) {
+	object, err := configObject(content)
+	if err != nil || object["ebpf"] != nil || object["backend"] == nil {
+		return nil, err
+	}
+	template, err := DefaultConfig(defaults, platform.Linux, "inbound")
+	if err != nil {
+		return nil, err
+	}
+	fields, err := configObject(template)
+	if err != nil {
+		return nil, err
+	}
+	if fields["ebpf"] == nil {
+		return nil, fmt.Errorf("缺少 Linux eBPF 默认配置")
+	}
+	section, err := sectionContent(fields, "ebpf")
+	if err != nil {
+		return nil, err
+	}
+	next, _, err := prepareConfigEdit(content, section, "ebpf", "")
+	return next, err
 }
 
 // 只替换指定 JSON 路径的键，保留用户的规则顺序、排版和同名字符串值。

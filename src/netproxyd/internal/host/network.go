@@ -65,9 +65,6 @@ func configuredNetwork(ctx context.Context, options Options) (NetworkEvaluation,
 	if err != nil {
 		return NetworkEvaluation{}, err
 	}
-	if options.Platform.Desktop() {
-		return NetworkEvaluation{DesiredMode: modes.Mode}, nil
-	}
 	if !module.WiFi.Enabled {
 		return networkPolicy(module, modes.Mode, "not_wifi", ""), nil
 	}
@@ -89,7 +86,7 @@ func configuredNetwork(ctx context.Context, options Options) (NetworkEvaluation,
 			return NetworkEvaluation{}, err
 		}
 		// 开机无默认路由时先消除缓存模式，网络就绪事件再应用 Wi-Fi 策略。
-		logService(options, "INFO", "network.read", "waiting", "网络尚未就绪：等待 Android 网络默认路由")
+		logService(options, "INFO", "network.read", "waiting", "%v", err)
 		return NetworkEvaluation{Enabled: true, DesiredMode: modes.Mode}, nil
 	}
 	return networkPolicy(module, modes.Mode, state.NetworkType, state.SSID), nil

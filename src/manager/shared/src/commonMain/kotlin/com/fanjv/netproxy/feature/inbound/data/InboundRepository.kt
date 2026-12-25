@@ -1,5 +1,6 @@
 package com.fanjv.netproxy.feature.inbound.data
 
+import com.fanjv.netproxy.core.module.HostCapabilities
 import com.fanjv.netproxy.core.api.ModuleApiException
 import com.fanjv.netproxy.core.module.ServiceRepository
 import com.fanjv.netproxy.core.module.ServiceStatusSnapshot
@@ -33,10 +34,16 @@ fun ServiceStatusSnapshot.requiresBackendSwitch(backend: String): Boolean =
 class InboundRepository(
     private val config: ConfigRepository,
     private val service: ServiceRepository,
-    private val tunOnly: Boolean = false,
+    private val capabilities: HostCapabilities? = null,
 ) {
+    private val tunOnly get() = capabilities?.tunOnly == true
+
     suspend fun load(): InboundSnapshot {
-        val sections = if (tunOnly) listOf("tun") else listOf("backend", "root_policy", "ebpf", "tun")
+        val sections = when {
+            tunOnly -> listOf("tun")
+            capabilities?.appProxy == false -> listOf("backend", "ebpf", "tun")
+            else -> listOf("backend", "root_policy", "ebpf", "tun")
+        }
         val partitions = sections.associateWith {
             config.readSnapshot("inbound/$it")
         }
@@ -45,7 +52,7 @@ class InboundRepository(
         check(backend in setOf("ebpf", "tun"))
         val status = service.status()
         return withContext(Dispatchers.Default) {
-            InboundSnapshot(backend, partitions, status).also { if (!tunOnly) check(it.rootPolicy in setOf("default", "include", "exclude")) }
+            InboundSnapshot(backend, partitions, status).also { if ("root_policy" in sections) check(it.rootPolicy in setOf("default", "include", "exclude")) }
         }
     }
 

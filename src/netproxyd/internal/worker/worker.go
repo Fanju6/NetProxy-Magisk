@@ -71,7 +71,6 @@ type Options struct {
 	TransferContext context.Context
 	// PersistedBeforeUpdate 表示订阅编辑已保存设置，更新失败时不得误报为未保存。
 	PersistedBeforeUpdate   bool
-	NetworkWatchEnabled     bool
 	SyncCatalog             func(context.Context, string, bool) (string, bool, error)
 	GuardProviderCommit     func(string, provider.Document, *catalog.Metadata) (func(), error)
 	NetworkEvaluate         func(context.Context, string, string) error
@@ -168,7 +167,7 @@ func Run(ctx context.Context, options Options, wake <-chan struct{}, logger *log
 	retries := make(map[string]subscriptionRetry)
 	for {
 		var configErr error
-		watch := options.NetworkWatchEnabled && options.NetworkEvaluate != nil
+		watch := options.NetworkEvaluate != nil
 		if watch && options.HostConfig != "" {
 			module, err := moduleconfig.LoadModule(options.HostConfig)
 			if err != nil {

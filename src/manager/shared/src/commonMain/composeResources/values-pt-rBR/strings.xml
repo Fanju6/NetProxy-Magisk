@@ -724,4 +724,8 @@
     <string name="web_editor_copy">Copiar</string>
     <string name="web_editor_paste">Colar</string>
     <string name="web_editor_select_all">Selecionar tudo</string>
+    <string name="routing_process_name">Nome do processo</string>
+    <string name="routing_process_path">Caminho do executável</string>
+    <string name="routing_process_name_hint">Um nome por linha, por exemplo firefox.exe ou firefox</string>
+    <string name="routing_process_path_hint">Um caminho completo por linha</string>
 </resources>

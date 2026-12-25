@@ -28,6 +28,9 @@ data class HostAvailability(
     val deviceIpv4: String? = null,
     val capabilities: HostCapabilities = HostCapabilities(),
     val interfaces: List<String> = emptyList(),
+    val version: String = "",
+    val build: Long? = null,
+    val platform: String = "",
 ) {
     val available: Boolean get() = state == ApiConnectionState.READY
 
@@ -40,7 +43,9 @@ data class HostAvailability(
             val ip = (data?.get("device_ipv4") as? JsonPrimitive)?.takeIf { it.isString }?.content
             val caps = (data?.get("capabilities") as? JsonObject)?.let { json.decodeFromJsonElement<HostCapabilities>(it) }
             val interfaces = data?.get("interfaces")?.let { json.decodeFromJsonElement<List<String>>(it) }.orEmpty()
-            return HostAvailability(ApiConnectionState.READY, ip, caps ?: HostCapabilities(), interfaces)
+            fun value(key: String) = (data?.get(key) as? JsonPrimitive)?.content.orEmpty()
+            return HostAvailability(ApiConnectionState.READY, ip, caps ?: HostCapabilities(), interfaces,
+                value("version"), value("version_code").toLongOrNull(), value("platform"))
         }
     }
 }

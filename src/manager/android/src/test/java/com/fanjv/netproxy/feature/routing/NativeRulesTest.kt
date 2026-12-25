@@ -15,6 +15,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class NativeRulesTest {
+    @Test fun desktopProcessRulesKeepPathsAndDoNotAddDnsRules() {
+        val doc = NativeRules.parse(File("../../defaults/config/singbox/config.json").readText())
+        for ((field, value) in listOf(RuleField.ProcessName to "firefox.exe",
+            RuleField.ProcessPath to """C:\Program Files\Example\app.exe""",
+            RuleField.ProcessPath to "/usr/bin/firefox")) {
+            val rule = field.policyRule(value, "direct")
+            val added = doc.change(null, rule)
+            val index = checkNotNull(doc.automaticInsertion)
+            assertEquals(rule, added.rules[index])
+            assertNull(added.pairedIndex(index))
+            assertEquals(doc, added.change(index, null))
+        }
+    }
+
     @Test fun factoryPriorityAndNativeDomainPairRoundTrip() {
         val doc = NativeRules.parse(File("../../defaults/config/singbox/config.json").readText())
         assertEquals(4, doc.automaticInsertion)

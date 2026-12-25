@@ -81,7 +81,12 @@ fun editorSchema(root: JsonObject, documentId: String, capabilities: HostCapabil
         put("ebpf", nativeReference("ebpf"))
         put("tun", nativeReference("tun"))
     }
-    val fields = if (documentId == "inbound") if (capabilities?.tunOnly == true) listOf("backend", "tun") else properties.keys.toList() else listOf(documentId.substringAfter('/'))
+    val fields = when {
+        documentId != "inbound" -> listOf(documentId.substringAfter('/'))
+        capabilities?.tunOnly == true -> listOf("backend", "tun")
+        capabilities?.appProxy == false -> listOf("backend", "ebpf", "tun")
+        else -> properties.keys.toList()
+    }
     require(fields.all { it in properties })
     return buildJsonObject {
         put("\$defs", definitions)

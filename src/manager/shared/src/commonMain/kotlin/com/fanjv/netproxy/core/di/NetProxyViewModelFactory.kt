@@ -1,5 +1,6 @@
 package com.fanjv.netproxy.core.di
 
+import com.fanjv.netproxy.core.module.HostCapabilities
 import com.fanjv.netproxy.core.api.NetProxyApiClient
 import com.fanjv.netproxy.core.config.ConfigRepository
 import com.fanjv.netproxy.core.config.ConfigurationWrites
@@ -55,9 +56,9 @@ class NetProxyViewModelFactory(
     internal fun subscriptionEditor() = SubscriptionEditorViewModel(subscriptions)
     internal fun apps() = AppsViewModel(AppPolicyRepository(config), packages, writes = writes)
     internal fun settings() = SettingsViewModel(config, writes = writes)
-    private fun inboundRepository(tunOnly: Boolean) = InboundRepository(config, service, tunOnly)
-    internal fun inbound(tunOnly: Boolean) = InboundViewModel(inboundRepository(tunOnly), writes = writes)
+    private fun inboundRepository(capabilities: HostCapabilities?) = InboundRepository(config, service, capabilities)
+    internal fun inbound(capabilities: HostCapabilities?) = InboundViewModel(inboundRepository(capabilities), writes = writes)
     internal fun rules() = RoutingRulesViewModel(config, packages)
-    internal fun kernel(tunOnly: Boolean) = SingBoxConfigViewModel(config, service, inboundRepository(tunOnly))
+    internal fun kernel(capabilities: HostCapabilities?) = SingBoxConfigViewModel(config, service, inboundRepository(capabilities))
     internal fun logs() = LogsViewModel(logs)
 }

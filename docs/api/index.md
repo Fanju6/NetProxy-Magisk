@@ -10,7 +10,7 @@ V9 的宿主配置目标为 `netproxy`、`netproxy/wifi` 和 `netproxy/auto_star
 
 三端默认使用 `http://127.0.0.1:9090` 和公开密钥 `NETPROXY`。仅显式设置空密钥时可省略 Authorization。`allow_origins` 省略、为空数组或包含 `*` 均允许任意来源。即使只监听本机，能访问此接口的网页也可能管理代理，建议更换密钥并限制来源。详见[连接与安全](/config/http-api)。
 
-Linux 的 `platform` 为 `linux`，仅支持 TUN，启用 `auto_start` 和 `tun_auto_redirect` 能力，不开放 Android 专属接口。
+Linux 支持 TUN 和 eBPF，Windows 只支持 TUN。三端均支持网络匹配，已保存 Wi-Fi 列表和按 Android UID 分应用接管仅在 Android 开放。桌面应用规则直接写入原生 route.rules。
 
 配置表单和 JSON 补全应以 `capabilities.tun_fields` 为准。Windows 和 Linux 返回受管 TUN 的字段白名单；Android 省略此字段，使用内核原生字段。该限制不影响主配置的其他入站。网卡候选项来自同一响应的 `data.interfaces`，只由支持接口过滤的 Android 宿主提供，不读取浏览器或管理器所在设备的网卡。
 

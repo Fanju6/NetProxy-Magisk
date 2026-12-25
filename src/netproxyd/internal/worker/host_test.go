@@ -79,7 +79,6 @@ func TestBrokenModuleSuspendsTasksButKeepsHost(t *testing.T) {
 	if err := os.WriteFile(options.HostConfig, []byte("{broken"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	options.NetworkWatchEnabled = true
 	options.NetworkEvaluate = func(context.Context, string, string) error { return nil }
 	options.RunServer = func(context.Context, <-chan struct{}) error { return nil }
 	delays := make(chan time.Duration, 2)

@@ -63,6 +63,8 @@ func (s *Server) registerResources() {
 	if s.options.Platform == platform.Android {
 		s.route("GET /api/v1/network/wifi", resourceReadTimeout, false, s.listWiFi)
 		s.route("GET /api/v1/app-policy", resourceReadTimeout, false, s.readAppPolicy)
+	}
+	if s.options.Platform != platform.Windows {
 		s.route("POST /api/v1/diagnostics/ebpf", resourceWriteTimeout, true, s.probeEBPF)
 	}
 	s.route("GET /api/v1/logs", resourceReadTimeout, false, s.readLogs)

@@ -36,7 +36,7 @@ enum class RuleDns {
 enum class RuleField(val key: String) {
     DomainSuffix("domain_suffix"), Domain("domain"), DomainKeyword("domain_keyword"),
     DomainRegex("domain_regex"), IpCidr("ip_cidr"), Port("port"), PortRange("port_range"),
-    PackageName("package_name");
+    PackageName("package_name"), ProcessName("process_name"), ProcessPath("process_path");
 
     val isDomain get() = key.startsWith("domain")
 

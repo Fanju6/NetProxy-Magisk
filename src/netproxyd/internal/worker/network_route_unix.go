@@ -5,13 +5,18 @@ package worker
 import (
 	"context"
 	"net"
+	"runtime"
 	"sort"
 	"time"
 
 	"github.com/sagernet/netlink"
 )
 
-// ReadActiveNetworkInterface 按 Android policy routing 选择实际默认出口。
+func ReadNetworkState(ctx context.Context) (NetworkState, error) {
+	return getNetworkStateWith(ctx, readWiFiNetwork, ReadActiveNetworkInterface)
+}
+
+// ReadActiveNetworkInterface 按系统路由策略选择实际默认出口。
 func ReadActiveNetworkInterface(ctx context.Context) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
@@ -33,14 +38,18 @@ func ReadActiveNetworkInterface(ctx context.Context) (string, error) {
 		return "", ctx.Err()
 	}
 	if err != nil {
-		return "", networkUnavailable("读取 Android 路由规则失败: %v", err)
+		return "", networkUnavailable("读取路由规则失败: %v", err)
 	}
 	sort.SliceStable(rules, func(i, j int) bool { return rules[i].Priority < rules[j].Priority })
 	for _, rule := range rules {
 		if ctx.Err() != nil {
 			return "", ctx.Err()
 		}
-		if rule.Mask != 0xFFFF || rule.Mark != 0 || rule.Table <= 0 {
+		if runtime.GOOS == "linux" {
+			if rule.Table != 254 {
+				continue
+			} // Linux 主路由表，跳过 TUN 策略表。
+		} else if rule.Mask != 0xFFFF || rule.Mark != 0 || rule.Table <= 0 {
 			continue
 		}
 		routes, err := handle.RouteListFiltered(
@@ -52,8 +61,9 @@ func ReadActiveNetworkInterface(ctx context.Context) (string, error) {
 			return "", ctx.Err()
 		}
 		if err != nil {
-			return "", networkUnavailable("读取 Android 默认路由失败: %v", err)
+			return "", networkUnavailable("读取默认路由失败: %v", err)
 		}
+		sort.SliceStable(routes, func(i, j int) bool { return routes[i].Priority < routes[j].Priority })
 		for _, route := range routes {
 			if ctx.Err() != nil {
 				return "", ctx.Err()
