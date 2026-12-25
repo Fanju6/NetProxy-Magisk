@@ -47,7 +47,7 @@ class RoutingRulesViewModelTest {
 
         override suspend fun respond(request: ApiTestRequest): ModuleHttpResponse {
             calls += request
-            if (request.path == "/android/apps") return apiSuccess(appsSnapshot)
+            if (request.path == "/apps") return apiSuccess(appsSnapshot)
             val data = when (request.method) {
                 "GET" -> {
                     readGate?.await()
@@ -297,12 +297,12 @@ class RoutingRulesViewModelTest {
         val transport = Transport().apply {
             appsSnapshot = """{"users":[
                 {"id":10,"name":"Work","revision":"a","apps":[
-                    {"package_name":"com.android.chrome","label":"Chrome (work)","uid":1010022,"system":false,"version_code":1,"last_update_time":1,"icon_key":"work"},
-                    {"package_name":"com.example.profile","label":"","uid":1010023,"system":false,"version_code":1,"last_update_time":1,"icon_key":""}
+                    {"identifier":"com.android.chrome","label":"Chrome (work)","uid":1010022,"system":false,"version_code":1,"last_update_time":1,"icon_key":"work"},
+                    {"identifier":"com.example.profile","label":"","uid":1010023,"system":false,"version_code":1,"last_update_time":1,"icon_key":""}
                 ]},
                 {"id":0,"name":"Owner","revision":"b","apps":[
-                    {"package_name":"com.android.chrome","label":"Chrome","uid":10022,"system":false,"version_code":1,"last_update_time":1,"icon_key":"owner"},
-                    {"package_name":"com.google.android.gms","label":"Google Play services","uid":10023,"system":true,"version_code":1,"last_update_time":1,"icon_key":"gms"}
+                    {"identifier":"com.android.chrome","label":"Chrome","uid":10022,"system":false,"version_code":1,"last_update_time":1,"icon_key":"owner"},
+                    {"identifier":"com.google.android.gms","label":"Google Play services","uid":10023,"system":true,"version_code":1,"last_update_time":1,"icon_key":"gms"}
                 ]}
             ]}"""
         }
@@ -313,14 +313,14 @@ class RoutingRulesViewModelTest {
         vm.selectTarget(RuleTarget.Policy)
         vm.selectPolicy("AI")
         vm.updateDraft(RuleField.PackageName, "com.example.notinstalled")
-        assertEquals(0, transport.calls.count { it.path == "/android/apps" })
+        assertEquals(0, transport.calls.count { it.path == "/apps" })
 
         val apps = vm.installedApps()
         assertEquals(listOf("com.android.chrome", "com.example.profile", "com.google.android.gms"), apps.map { it.packageName })
         assertEquals("owner", apps.first().iconKey)
         assertEquals("com.example.profile", apps[1].label)
         assertEquals(apps, vm.installedApps())
-        assertEquals(1, transport.calls.count { it.path == "/android/apps" })
+        assertEquals(1, transport.calls.count { it.path == "/apps" })
         assertEquals("com.example.notinstalled", vm.state.value.draft?.text)
 
         vm.updateDraft(RuleField.PackageName, "com.example.notinstalled\n${apps.first().packageName}")

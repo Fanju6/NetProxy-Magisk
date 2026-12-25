@@ -7,53 +7,51 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 
 @Serializable
-data class AndroidApp(
-    @SerialName("package_name") val packageName: String,
+data class AppEntry(
+    val identifier: String,
     val label: String,
-    val uid: Int,
-    val system: Boolean,
-    @SerialName("version_code") val versionCode: Long,
-    @SerialName("last_update_time") val lastUpdateTime: Long,
+    val uid: Int? = null,
+    val system: Boolean = false,
+    @SerialName("version_code") val versionCode: Long? = null,
+    @SerialName("last_update_time") val lastUpdateTime: Long? = null,
     @SerialName("icon_key") val iconKey: String,
     val domestic: Boolean? = null,
 )
 
 @Serializable
-data class AndroidUserApps(val id: Int, val name: String, val revision: String, val apps: List<AndroidApp>)
+data class UserApps(val id: Int? = null, val name: String = "", val revision: String = "", val apps: List<AppEntry>)
 @Serializable
-data class AndroidAppsSnapshot(val users: List<AndroidUserApps>)
+data class AppsSnapshot(val users: List<UserApps>)
 
 class AppPackageRepository(private val client: NetProxyApiClient) {
     private val mutex = Mutex()
     private class Generation {
         val query = Mutex()
-        var snapshot: AndroidAppsSnapshot? = null
+        var snapshot: AppsSnapshot? = null
     }
     private var generation = Generation()
 
-    suspend fun processes(): List<String> = client.read("/desktop/apps")
-
     suspend fun classify(): Map<String, Boolean> {
-        val result = client.read<AndroidAppsSnapshot>("/android/apps", mapOf("smart" to "true"))
+        val result = client.read<AppsSnapshot>("/apps", mapOf("smart" to "true"))
         return buildMap {
             for (user in result.users) for (app in user.apps) {
-                put("${user.id}:${app.packageName}", requireNotNull(app.domestic))
+                put("${requireNotNull(user.id)}:${app.identifier}", requireNotNull(app.domestic))
             }
         }
     }
 
-    suspend fun snapshot(): AndroidAppsSnapshot {
+    suspend fun snapshot(): AppsSnapshot {
         val current = mutex.withLock { generation }
         return current.query.withLock {
             current.snapshot?.let { return@withLock it }
-            val result = client.read<AndroidAppsSnapshot>("/android/apps")
+            val result = client.read<AppsSnapshot>("/apps")
             // 旧请求只填充旧代的快照，不得覆盖失效后创建的新缓存。
             current.snapshot = result
             result
         }
     }
 
-    suspend fun icon(key: String): ByteArray = client.image("/android/icons/$key")
+    suspend fun icon(key: String): ByteArray = client.image("/apps/icons/$key")
 
     suspend fun invalidatePackageListingCaches() = mutex.withLock {
         generation = Generation()

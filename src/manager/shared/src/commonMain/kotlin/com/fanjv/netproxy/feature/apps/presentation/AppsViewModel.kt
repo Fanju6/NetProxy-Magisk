@@ -62,7 +62,7 @@ class AppsViewModel(
         _state.update { it.copy(isLoadingApps = true, error = "") }
         loadJob = viewModelScope.launch {
             try {
-                if (force) packageCatalog.invalidatePackageListingCaches()
+                if (force || desktop) packageCatalog.invalidatePackageListingCaches()
                 val master = coroutineScope {
                     val config = async {
                         policyMutationMutex.withLock {
@@ -76,22 +76,20 @@ class AppsViewModel(
                             result
                         }
                     }
-                    if (desktop) {
-                        val names = packageCatalog.processes()
-                        val policy = config.await()
-                        val all = (policy.proxyApps + policy.bypassApps + names).distinct()
-                        all.map { AppInfoModel(it, it, userId = "") }
-                    } else {
-                        val snapshot = packageCatalog.snapshot()
-                        config.await()
-                        withContext(Dispatchers.Default) {
-                            snapshot.users.flatMap { user ->
-                                user.apps.map { app ->
-                                    currentCoroutineContext().ensureActive()
-                                    AppInfoModel(app.packageName, app.label, user.id.toString(), app.system, app.iconKey)
-                                }
+                    val snapshot = packageCatalog.snapshot()
+                    val policy = config.await()
+                    withContext(Dispatchers.Default) {
+                        val apps = snapshot.users.flatMap { user ->
+                            val profile = if (desktop) "" else requireNotNull(user.id).toString()
+                            user.apps.map { app ->
+                                currentCoroutineContext().ensureActive()
+                                AppInfoModel(app.identifier, app.label.ifBlank { app.identifier }, profile, app.system, app.iconKey)
                             }
                         }
+                        // 保留不再运行的已选进程，清单中的真实名称和图标优先。
+                        if (!desktop) apps else (apps + (policy.proxyApps + policy.bypassApps).map {
+                            AppInfoModel(it, it, userId = "")
+                        }).distinctBy { it.id }
                     }
                 }
                 currentCoroutineContext().ensureActive()

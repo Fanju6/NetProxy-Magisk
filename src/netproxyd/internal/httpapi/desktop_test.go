@@ -1,10 +1,15 @@
 package httpapi
 
 import (
+	"bytes"
+	"context"
 	json "encoding/json/v2"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	moduleconfig "github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/config"
@@ -75,7 +80,7 @@ func testDesktopHostScope(t *testing.T, target platform.OS) {
 		{"/api/v1/info", "", http.StatusOK},
 		{"/api/v1/info", "https://example.test", http.StatusOK},
 		{"/api/v1/app-policy", "", http.StatusNotFound},
-		{"/api/v1/desktop/apps", "", http.StatusOK},
+		{"/api/v1/apps", "", http.StatusOK},
 	} {
 		r := httptest.NewRequest("GET", "http://"+config.Listen+test.path, nil)
 		r.Header.Set("Authorization", "Bearer "+config.Secret)
@@ -87,6 +92,45 @@ func testDesktopHostScope(t *testing.T, target platform.OS) {
 		if w.Code != test.status {
 			t.Errorf("%s: status=%d want=%d", test.path, w.Code, test.status)
 		}
+	}
+}
+
+func checkDesktopIcon(t *testing.T, target platform.OS, path string) {
+	t.Helper()
+	s := resourceFixture(t)
+	s.options.Platform = target
+	s.processes = func(context.Context) ([]desktopApp, error) {
+		return []desktopApp{{Identifier: "test", iconPath: path}}, nil
+	}
+	read := func(path string) *httptest.ResponseRecorder {
+		return appResourceRequest(s, "GET", "/api/v1/apps"+path, "")
+	}
+	if read("?smart=true").Code != http.StatusBadRequest {
+		t.Fatal("桌面不支持智能选择")
+	}
+	key := iconKey(path)
+	list := read("")
+	if list.Code != 200 || key == "" || !strings.Contains(list.Body.String(), key) || strings.Contains(list.Body.String(), filepath.Base(path)) {
+		t.Fatal("应用清单没有返回版本化图标键或泄露了路径", list.Code)
+	}
+	icon := read("/icons/" + key)
+	img, err := png.Decode(bytes.NewReader(icon.Body.Bytes()))
+	if icon.Code != 200 || icon.Header().Get("Content-Type") != "image/png" || err != nil {
+		t.Fatal("无法读取应用图标", icon.Code, err)
+	}
+	visible := false
+	for p := range img.Bounds().Dx() {
+		for q := range img.Bounds().Dy() {
+			_, _, _, a := img.At(p, q).RGBA()
+			visible = visible || a != 0
+		}
+	}
+	if !visible {
+		t.Fatal("图标完全透明")
+	}
+	s.processes = func(context.Context) ([]desktopApp, error) { return []desktopApp{}, nil }
+	if read("").Code != 200 || read("/icons/"+key).Code != http.StatusNotFound {
+		t.Fatal("已移除的图标仍可访问")
 	}
 }
 

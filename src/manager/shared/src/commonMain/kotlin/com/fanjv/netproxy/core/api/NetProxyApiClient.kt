@@ -23,7 +23,7 @@ private val eventNames = setOf("status", "traffic", "groups", "subscriptions")
 
 fun moduleRequestTimeout(path: String, mutation: Boolean): Int = when {
     path == "/info" -> 5_000
-    path == "/android/apps" -> 60_000
+    path == "/apps" -> 60_000
     !mutation -> 30_000
     path == "/catalog/update" || path.startsWith("/catalog/groups") -> 615_000
     else -> 135_000

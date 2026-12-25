@@ -85,7 +85,7 @@ if (process.argv.includes('--go')) {
     assert.deepEqual(frames, new Set(Object.keys(events)))
     // Device/core operations and binary downloads need separate integration fixtures.
     const external = new Set(['startService', 'restartService', 'reloadService', 'checkService',
-      'measureDelay', 'listWifi', 'listApps', 'getIcon', 'checkEbpf', 'exportDiagnostics'])
+      'measureDelay', 'listWifi', 'getIcon', 'checkEbpf', 'exportDiagnostics'])
     external.add(spec.paths['/events'].get.operationId)
     for (const id of ids) assert(seen.has(id) || external.has(id), 'missing response fixture for ' + id)
     console.log('Validated actual Go HTTP responses for %d operations and %d SSE event types', seen.size, frames.size)

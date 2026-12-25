@@ -158,7 +158,7 @@ fun AppsScreen(
     val listState = rememberLazyListState()
     val searchListState = rememberLazyListState()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    if (!viewModel.desktop) for (currentList in listOf(listState, searchListState)) {
+    for (currentList in listOf(listState, searchListState)) {
         LaunchedEffect(currentList, apps.masterAppList, lifecycle) {
             snapshotFlow {
                 val active = (currentList === listState) != searching
@@ -411,7 +411,7 @@ private fun AppItem(
             enabled = enabled,
             onClick = onClick.takeIf { enabled },
             startAction = {
-                if (app.userId.isNotEmpty()) Box(
+                Box(
                     modifier = Modifier
                         .requiredWidth(56.dp)
                         .padding(start = 12.dp)
@@ -452,7 +452,7 @@ private fun AppItem(
                 maxLines = 1,
                 softWrap = false
             )
-            if (showPackageName && app.userId.isNotEmpty()) {
+            if (showPackageName && app.packageName != app.label) {
                 Text(
                     text = app.packageName,
                     modifier = Modifier.basicMarquee(),

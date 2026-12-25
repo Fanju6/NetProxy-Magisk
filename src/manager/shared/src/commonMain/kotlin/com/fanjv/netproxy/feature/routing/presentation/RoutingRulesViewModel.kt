@@ -120,8 +120,8 @@ class RoutingRulesViewModel(
             // package_name matches all profiles; use the owner entry when available.
             snapshot.users.sortedBy { it.id }.asSequence()
                 .flatMap { it.apps.asSequence() }
-                .distinctBy { it.packageName }
-                .map { AppInfoModel(it.packageName, it.label.ifBlank { it.packageName }, iconKey = it.iconKey) }
+                .distinctBy { it.identifier }
+                .map { AppInfoModel(it.identifier, it.label.ifBlank { it.identifier }, iconKey = it.iconKey) }
                 .sortedWith(Comparator<AppInfoModel> { a, b -> a.label.compareTo(b.label, ignoreCase = true) }.thenBy(AppInfoModel::packageName))
                 .toList()
         }

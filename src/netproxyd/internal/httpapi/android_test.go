@@ -26,7 +26,7 @@ func (f platformFunc) Query(ctx context.Context, request androidplatform.Request
 	return f(ctx, request)
 }
 
-func androidResourceRequest(s *Server, method, path, body string) *httptest.ResponseRecorder {
+func appResourceRequest(s *Server, method, path, body string) *httptest.ResponseRecorder {
 	r := httptest.NewRequest(method, path, strings.NewReader(body))
 	r.Host = s.config.Listen
 	r.Header.Set("Content-Type", "application/json")
@@ -56,16 +56,16 @@ func TestAndroidAppsPreparePrivateCacheAndRemainCancellable(t *testing.T) {
 	for range cap(s.writeSlots) {
 		s.writeSlots <- struct{}{}
 	}
-	w := androidResourceRequest(s, http.MethodGet, "/api/v1/android/apps", "")
+	w := appResourceRequest(s, http.MethodGet, "/api/v1/apps", "")
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"users"`) || !strings.Contains(w.Body.String(), `"Work"`) {
 		t.Fatal(w.Code, w.Body.String())
 	}
 	for _, query := range []string{"smart=1", "smart=true&smart=false", "user_id=0", "size=128", "user_id=10&size=96", "icon_cache=/secret", "size=96&size=128"} {
-		if w := androidResourceRequest(s, http.MethodGet, "/api/v1/android/apps?"+query, ""); w.Code != 400 {
+		if w := appResourceRequest(s, http.MethodGet, "/api/v1/apps?"+query, ""); w.Code != 400 {
 			t.Fatal("旧参数未拒绝", query, w.Code, w.Body.String())
 		}
 	}
-	if w := androidResourceRequest(s, http.MethodGet, "/api/v1/android/users", ""); w.Code != 404 {
+	if w := appResourceRequest(s, http.MethodGet, "/api/v1/android/users", ""); w.Code != 404 {
 		t.Fatal("旧用户端点仍然可用", w.Code)
 	}
 	if calls != 1 {
@@ -73,7 +73,7 @@ func TestAndroidAppsPreparePrivateCacheAndRemainCancellable(t *testing.T) {
 	}
 	cancelled, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := s.queryApps(cancelled, "", false); !errors.Is(err, context.Canceled) {
+	if _, err := s.queryApps(cancelled, false); !errors.Is(err, context.Canceled) {
 		t.Fatal("平台查询吞掉取消", err)
 	}
 }
@@ -83,7 +83,7 @@ func TestAndroidAppsPlatformFailureIsNotAnEmptySnapshot(t *testing.T) {
 	s.platform = platformFunc(func(context.Context, androidplatform.Request) (jsontext.Value, error) {
 		return nil, &contract.Error{Code: "android.query_failed", Message: "fixture"}
 	})
-	w := androidResourceRequest(s, http.MethodGet, "/api/v1/android/apps", "")
+	w := appResourceRequest(s, http.MethodGet, "/api/v1/apps", "")
 	if w.Code == 200 || !strings.Contains(w.Body.String(), "android.query_failed") {
 		t.Fatal("平台失败被转换为空清单", w.Code, w.Body.String())
 	}
@@ -100,7 +100,7 @@ func TestAndroidAppsWaitingForPlatformRemainsCancellable(t *testing.T) {
 	})
 	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 	defer cancel()
-	r := httptest.NewRequest(http.MethodGet, "/api/v1/android/apps", nil).WithContext(ctx)
+	r := httptest.NewRequest(http.MethodGet, "/api/v1/apps", nil).WithContext(ctx)
 	r.Host = s.config.Listen
 	r.Header.Set("Authorization", "Bearer "+s.config.Secret)
 	w := httptest.NewRecorder()
@@ -126,7 +126,7 @@ func TestAndroidAppsQueriesShareOneWriter(t *testing.T) {
 	var parallel sync.WaitGroup
 	for range 8 {
 		parallel.Go(func() {
-			if _, err := s.queryApps(t.Context(), "", false); err != nil {
+			if _, err := s.queryApps(t.Context(), false); err != nil {
 				t.Error(err)
 			}
 		})
@@ -156,16 +156,16 @@ func TestAndroidIconReadsCachedFileWithoutPlatformAndSupportsETag(t *testing.T) 
 		path, method, token, etag string
 		status                    int
 	}{
-		{"/api/v1/android/icons/" + key, "GET", s.config.Secret, "", 200},
-		{"/api/v1/android/icons/" + key, "GET", s.config.Secret, `"` + key + `"`, 304},
-		{"/api/v1/android/icons/" + key, "HEAD", s.config.Secret, "", 405},
-		{"/api/v1/android/icons/" + key, "GET", "wrong", "", 401},
-		{"/api/v1/android/icons/" + strings.Repeat("b", 64), "GET", s.config.Secret, "", 404},
-		{"/api/v1/android/icons/0/96/" + key, "GET", s.config.Secret, "", 404},
-		{"/api/v1/android/icons/..%2Fsecret", "GET", s.config.Secret, "", 400},
-		{"/api/v1/android/icons/" + strings.Repeat("A", 64), "GET", s.config.Secret, "", 400},
-		{"/api/v1/android/icons/" + key + "?file=secret", "GET", s.config.Secret, "", 400},
-		{"/api/v1/android/apps/icons", "POST", s.config.Secret, "", 404},
+		{"/api/v1/apps/icons/" + key, "GET", s.config.Secret, "", 200},
+		{"/api/v1/apps/icons/" + key, "GET", s.config.Secret, `"` + key + `"`, 304},
+		{"/api/v1/apps/icons/" + key, "HEAD", s.config.Secret, "", 405},
+		{"/api/v1/apps/icons/" + key, "GET", "wrong", "", 401},
+		{"/api/v1/apps/icons/" + strings.Repeat("b", 64), "GET", s.config.Secret, "", 404},
+		{"/api/v1/apps/icons/0/96/" + key, "GET", s.config.Secret, "", 404},
+		{"/api/v1/apps/icons/..%2Fsecret", "GET", s.config.Secret, "", 400},
+		{"/api/v1/apps/icons/" + strings.Repeat("A", 64), "GET", s.config.Secret, "", 400},
+		{"/api/v1/apps/icons/" + key + "?file=secret", "GET", s.config.Secret, "", 400},
+		{"/api/v1/apps/icons", "POST", s.config.Secret, "", 404},
 	} {
 		r := httptest.NewRequest(tc.method, tc.path, nil)
 		r.Host = s.config.Listen
@@ -198,7 +198,7 @@ func TestAndroidAppsIconKeyCanBeReadUnchanged(t *testing.T) {
 			{"id": 10, "name": "Work", "revision": "fixture", "apps": []map[string]string{{"icon_key": key}}},
 		}}, json.Deterministic(true))
 	})
-	w := androidResourceRequest(s, http.MethodGet, "/api/v1/android/apps", "")
+	w := appResourceRequest(s, http.MethodGet, "/api/v1/apps", "")
 	var listing struct {
 		Data struct {
 			Users []struct {
@@ -214,7 +214,7 @@ func TestAndroidAppsIconKeyCanBeReadUnchanged(t *testing.T) {
 	if listing.Data.Users[0].Apps[0].IconKey != key {
 		t.Fatal("服务端改写了图标键")
 	}
-	w = androidResourceRequest(s, http.MethodGet, "/api/v1/android/icons/"+listing.Data.Users[0].Apps[0].IconKey, "")
+	w = appResourceRequest(s, http.MethodGet, "/api/v1/apps/icons/"+listing.Data.Users[0].Apps[0].IconKey, "")
 	if w.Code != 200 || w.Body.String() != png {
 		t.Fatal("图标键不能直接读取图标", w.Code)
 	}

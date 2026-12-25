@@ -67,9 +67,6 @@ func (s *Server) registerResources() {
 	if s.options.Platform == platform.Android {
 		s.route("GET /api/v1/app-policy", resourceReadTimeout, false, s.readAppPolicy)
 	}
-	if s.options.Platform.Desktop() {
-		s.route("GET /api/v1/desktop/apps", resourceReadTimeout, false, s.listDesktopApps)
-	}
 	if s.options.Platform != platform.Windows {
 		s.route("POST /api/v1/diagnostics/ebpf", resourceWriteTimeout, true, s.probeEBPF)
 	}
@@ -105,14 +102,6 @@ func (s *Server) saveMode(ctx context.Context, r *http.Request) (contract.Result
 	}
 	data, err := host.ApplyMode(ctx, s.options, input.Mode)
 	return contract.Success("mode.changed", "默认出站模式已保存", data), err
-}
-
-func (s *Server) listDesktopApps(ctx context.Context, r *http.Request) (contract.Result, error) {
-	if _, err := resourceQuery(r); err != nil {
-		return contract.Result{}, err
-	}
-	names, err := s.processes(ctx)
-	return contract.Success("desktop.apps", "可选应用", names), err
 }
 
 func (s *Server) listWiFi(ctx context.Context, r *http.Request) (contract.Result, error) {

@@ -344,7 +344,7 @@ class LocalHttpTransportTest {
         fun holdReads() {
             repeat(4) {
                 reads += async(Dispatchers.IO) {
-                    transport.request("GET", "/android/icons/fixture", null, emptyMap(), false) { _, input ->
+                    transport.request("GET", "/apps/icons/fixture", null, emptyMap(), false) { _, input ->
                         input.readBytes()
                         entered.release()
                         check(release.await(5, TimeUnit.SECONDS))
@@ -442,9 +442,9 @@ class LocalHttpTransportTest {
         server.enqueue(MockResponse(body = "x".repeat(8 * 1024 * 1024 + 1)))
         assertEquals("api.connection_failed", (runCatching { read() }.exceptionOrNull() as ModuleApiException).resultCode)
         server.enqueue(MockResponse.Builder().addHeader("Content-Type", "image/png").body("x".repeat(256 * 1024)).build())
-        assertEquals(256 * 1024, transport.image("/android/icons/test").size)
+        assertEquals(256 * 1024, transport.image("/apps/icons/test").size)
         server.enqueue(MockResponse.Builder().addHeader("Content-Type", "image/png").body("x".repeat(256 * 1024 + 1)).build())
-        assertEquals("api.connection_failed", (runCatching { transport.image("/android/icons/test") }.exceptionOrNull() as ModuleApiException).resultCode)
+        assertEquals("api.connection_failed", (runCatching { transport.image("/apps/icons/test") }.exceptionOrNull() as ModuleApiException).resultCode)
     }
 
     @Test fun downloadOnlyReplacesDestinationAfterCompleteResponse() = runBlocking {

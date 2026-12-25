@@ -56,7 +56,8 @@ type Server struct {
 	lifetime    context.Context
 	stopEvents  context.CancelFunc
 	platform    platformQuerier
-	processes   func(context.Context) ([]string, error)
+	processes   func(context.Context) ([]desktopApp, error)
+	iconPaths   atomic.Pointer[map[string]string]
 	appSlots    chan struct{}
 }
 
@@ -87,9 +88,7 @@ func newServer(options host.Options, config moduleconfig.APIConfig, onRoute func
 	s.version, s.versionCode = options.Version, options.Build
 	s.route("GET /api/v1/info", 5*time.Second, false, s.info)
 	s.registerResources()
-	if options.Platform == platform.Android {
-		s.registerAndroid()
-	}
+	s.registerApps()
 	s.handle("GET /api/v1/events", s.streamEvents)
 	s.handle("GET /api/v1/diagnostics/export", s.exportDiagnostics)
 	s.handle("/", s.unmatched)
@@ -336,7 +335,7 @@ func failureStatus(code string, err error) int {
 		return http.StatusBadRequest
 	case "config.conflict", "subscription.conflict", "subscription.busy", "api.busy", "catalog.provider_in_use", "catalog.provider_conflict", "policy.core_changed":
 		return http.StatusConflict
-	case "android.icon.not_found", "policy.group_not_found", "policy.member_not_found":
+	case "app.icon.not_found", "policy.group_not_found", "policy.member_not_found":
 		return http.StatusNotFound
 	case "api.timeout":
 		return http.StatusGatewayTimeout

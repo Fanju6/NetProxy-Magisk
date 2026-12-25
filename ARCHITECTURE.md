@@ -306,6 +306,8 @@ V9 不读取或迁移旧布局。Android 安装器仅使用独立的 Home，程�
 
 ### 应用清单与图标
 
+- 三端共用 `GET /api/v1/apps` 与 `GET /api/v1/apps/icons/{key}`，按应用标识匹配，显示名与图标不参与规则。Android 按用户返回包名；桌面按进程名去重，清单只保留当前有效的图标键到本地资源的映射，不公开路径、不执行目标程序。
+- Windows 优先读取运行中程序，再补充注册的应用，从本机 EXE 按需提取图标。Linux 合并进程与系统桌面入口，读取系统共享目录下的 PNG，可选用系统 `gdk-pixbuf-thumbnailer` 转换 SVG、XPM 等；缺失资源或解码器时使用占位图。
 - 框架 DEX 绘制应用原生图标直接读取 Android 资源；`loadIcon()` 的厂商主题扩展会在独立 `app_process` 读取系统 Provider 时被拒绝，造成整批图标消失。未声明图标时返回空 `icon_key`，由管理器显示占位图；不得调用 `getDefaultActivityIcon()`，其厂商扩展同样可能使辅助进程原生崩溃。
 - 应用清单通过一次 DEX 查询全部用户并准备固定 128px 的版本化 PNG，图标以 `icon_key` 经鉴权 HTTP 单独读取；滚动与显示密度变化不得重新启动 DEX 或传输 Base64。独立 `app_process` 的 `systemMain` 不执行应用绑定阶段的字体初始化，必须在创建绘图线程池前加载缺失的系统字体映射，并将其中的 `sans-serif` 交给框架 `setDefault` 解析和注册。延迟字体的 `native_instance` 可合法为 0，不得读取该字段判断初始化成功，也不能只依赖公开 `Typeface.DEFAULT`；否则可能误判加载失败或使符号图标触发原生断言并终止整份查询。缓存位于 `cache/android-icons` 的平目录，不进入诊断包；Worker 应用清单查询串行，全部用户成功完成后再统一清理，不能按一个用户的名单删除其他用户的图标。刷新清单不得清空正在显示的图标，仅在新资源就绪后替换。
 

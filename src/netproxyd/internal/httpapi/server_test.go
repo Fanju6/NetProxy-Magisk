@@ -113,7 +113,7 @@ func testLANAccess(t *testing.T, options host.Options) {
 
 func TestCredentialProvisioningRouteRemoved(t *testing.T) {
 	s := resourceFixture(t)
-	w := androidResourceRequest(s, http.MethodPost, "/api/v1/auth/provision", "{}")
+	w := appResourceRequest(s, http.MethodPost, "/api/v1/auth/provision", "{}")
 	if w.Code != http.StatusNotFound {
 		t.Fatal(w.Code, w.Body.String())
 	}
@@ -448,7 +448,7 @@ func TestAndroidAppReadCanExceedFifteenSeconds(t *testing.T) {
 	})
 	ctx, stop := context.WithTimeout(t.Context(), 20*time.Second)
 	defer stop()
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, server.config.LocalURL()+"/api/v1/android/apps", nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, server.config.LocalURL()+"/api/v1/apps", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

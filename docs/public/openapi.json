@@ -2304,50 +2304,6 @@
         }
       }
     },
-    "/desktop/apps": {
-      "get": {
-        "tags": [
-          "平台"
-        ],
-        "operationId": "listDesktopApps",
-        "summary": "列出桌面应用进程名",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "列出桌面应用进程名",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "schema": { "const": 1 },
-                    "ok": { "const": true },
-                    "code": { "const": "desktop.apps" },
-                    "message": { "type": "string" },
-                    "data": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }
-                  },
-                  "required": [
-                    "schema",
-                    "ok",
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                },
-                "example": {
-                  "schema": 1,
-                  "ok": true,
-                  "code": "desktop.apps",
-                  "message": "列出桌面应用进程名",
-                  "data": ["browser.exe"]
-                }
-              }
-            }
-          },
-          "default": { "$ref": "#/components/responses/Error" }
-        }
-      }
-    },
     "/app-policy": {
       "get": {
         "tags": [
@@ -2397,19 +2353,19 @@
         }
       }
     },
-    "/android/apps": {
+    "/apps": {
       "get": {
         "tags": [
           "平台"
         ],
         "operationId": "listApps",
-        "summary": "查询多用户应用清单及图标键",
+        "summary": "查询应用清单及图标键",
         "parameters": [
-          { "name": "smart", "in": "query", "description": "按需分析应用包、组件与 DEX", "schema": { "type": "boolean", "default": false }, "example": true }
+          { "name": "smart", "in": "query", "description": "仅 Android 支持 true，按需分析应用包、组件与 DEX", "schema": { "type": "boolean", "default": false }, "example": true }
         ],
         "responses": {
           "200": {
-            "description": "查询多用户应用清单及图标键",
+            "description": "查询应用清单及图标键",
             "content": {
               "application/json": {
                 "schema": {
@@ -2417,7 +2373,7 @@
                   "properties": {
                     "schema": { "const": 1 },
                     "ok": { "const": true },
-                    "code": { "const": "android.apps" },
+                    "code": { "const": "apps.list" },
                     "message": { "type": "string" },
                     "data": { "$ref": "#/components/schemas/Apps" }
                   },
@@ -2432,8 +2388,8 @@
                 "example": {
                   "schema": 1,
                   "ok": true,
-                  "code": "android.apps",
-                  "message": "查询多用户应用清单及图标键",
+                  "code": "apps.list",
+                  "message": "查询应用清单及图标键",
                   "data": {
                     "users": []
                   }
@@ -2445,7 +2401,7 @@
         }
       }
     },
-    "/android/icons/{key}": {
+    "/apps/icons/{key}": {
       "get": {
         "tags": [
           "平台"
@@ -3843,46 +3799,34 @@
       },
       "User": {
         "type": "object",
+        "description": "Android 按用户分组，桌面仅返回一个不含用户信息的分组。",
         "properties": {
           "id": { "type": "integer" },
           "name": { "type": "string" },
           "revision": {
             "type": "string",
-            "description": "修订标识；配置写入须原样传回"
+            "description": "Android 用户应用清单修订标识"
           },
           "apps": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/App" }
           }
         },
-        "required": [
-          "id",
-          "name",
-          "revision",
-          "apps"
-        ]
+        "required": ["apps"]
       },
       "App": {
         "type": "object",
         "properties": {
-          "package_name": { "type": "string" },
+          "identifier": { "type": "string", "minLength": 1, "description": "Android 包名或桌面进程名，原样用于匹配" },
           "uid": { "type": "integer" },
           "label": { "type": "string" },
           "system": { "type": "boolean" },
           "version_code": { "type": "integer" },
           "last_update_time": { "type": "integer" },
-          "icon_key": { "type": "string" },
+          "icon_key": { "type": "string", "pattern": "^([a-f0-9]{64})?$", "description": "为空或读取失败时显示默认图标" },
           "domestic": { "type": "boolean", "description": "仅 smart=true 时返回，启发式判断是否为国内应用" }
         },
-        "required": [
-          "package_name",
-          "uid",
-          "label",
-          "system",
-          "version_code",
-          "last_update_time",
-          "icon_key"
-        ]
+        "required": ["identifier", "label", "icon_key"]
       },
       "GroupID": {
         "type": "object",
@@ -4171,7 +4115,7 @@
     ],
     "404": [
       "api.not_found",
-      "android.icon.not_found",
+      "app.icon.not_found",
       "policy.group_not_found",
       "policy.member_not_found",
       "subscription.not_found"

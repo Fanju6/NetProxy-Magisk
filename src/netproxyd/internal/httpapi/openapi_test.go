@@ -160,10 +160,20 @@ func TestPublicDesktopApps(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.stopEvents()
-	s.processes = func(context.Context) ([]string, error) { return []string{"browser.exe"}, nil }
-	_, response := resourceRequest(t, s, "GET", "/api/v1/desktop/apps", "")
-	if string(response.Data) != `["browser.exe"]` {
+	s.processes = func(context.Context) ([]desktopApp, error) {
+		return []desktopApp{{Identifier: "browser.exe", Label: "Browser"}}, nil
+	}
+	_, response := resourceRequest(t, s, "GET", "/api/v1/apps", "")
+	var listing struct {
+		Users []struct {
+			Apps []desktopApp `json:"apps"`
+		} `json:"users"`
+	}
+	if json.Unmarshal(response.Data, &listing) != nil || len(listing.Users) != 1 || len(listing.Users[0].Apps) != 1 || listing.Users[0].Apps[0] != (desktopApp{Identifier: "browser.exe", Label: "Browser"}) {
 		t.Fatal(string(response.Data))
+	}
+	if w, _ := resourceRequest(t, s, "GET", "/api/v1/apps?smart=true", ""); w.Code != 400 {
+		t.Fatal(w.Code)
 	}
 }
 

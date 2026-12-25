@@ -64,10 +64,10 @@ class AppsViewModelTest {
     private fun packages(label: (String) -> String = { it }) = AppPackageRepository(
         NetProxyApiClient(TestApiTransport { request ->
             val data = when (request.path) {
-                "/android/apps" -> {
+                "/apps" -> {
                     assertTrue(request.query.isEmpty())
                     val apps = listOf("alpha.example", "beta.example", "system.example").map { name ->
-                        AndroidApp(name, label(name), 10000, name.startsWith("system"), 1, 1, "")
+                        AppEntry(name, label(name), 10000, name.startsWith("system"), 1, 1, "")
                     }
                     """{"users":[{"id":0,"name":"Owner","revision":"apps","apps":${Json.encodeToString(apps)}}]}"""
                 }
@@ -100,14 +100,18 @@ class AppsViewModelTest {
         val transport = Transport()
         transport.config = transport.config.copy(proxyApps = listOf("closed.exe"))
         val packages = AppPackageRepository(NetProxyApiClient(TestApiTransport { request ->
-            assertEquals("/desktop/apps", request.path)
-            apiSuccess("""["browser.exe","browser.exe"]""")
+            assertEquals("/apps", request.path)
+            apiSuccess("""{"users":[{"apps":[{"identifier":"browser.exe","label":"Browser","icon_key":"${"a".repeat(64)}"}]}]}""")
         }))
         val vm = AppsViewModel(AppPolicyRepository(ConfigRepository(NetProxyApiClient(transport))),
             packages, backgroundScope, Dispatchers.Unconfined, desktop = true)
         vm.load()
         val state = withContext(Dispatchers.Default) { vm.loaded() }
         assertEquals(setOf("closed.exe", "browser.exe"), state.allApps.map { it.id }.toSet())
+        val browser = state.allApps.single { it.id == "browser.exe" }
+        assertEquals("Browser", browser.label)
+        assertEquals("a".repeat(64), browser.iconKey)
+        assertEquals("", state.allApps.single { it.id == "closed.exe" }.iconKey)
         assertEquals(setOf("browser.exe"), state.clipboardSelection("browser.exe"))
         vm.toggle("browser.exe")
         assertTrue(withContext(Dispatchers.Default) { vm.flushPolicy() })
@@ -126,16 +130,16 @@ class AppsViewModelTest {
             withTimeout(5_000) { release.await() }
         }
         val catalog = AppPackageRepository(NetProxyApiClient(TestApiTransport { request ->
-            assertEquals("/android/apps", request.path)
+            assertEquals("/apps", request.path)
             assertTrue(request.query.isEmpty())
             calls.incrementAndGet()
             snapshotEntered.complete(Unit)
             withTimeout(5_000) { release.await() }
-            val owner = AndroidApp("same.example", "Owner app", 10001, false, 1, 1, "a".repeat(64))
+            val owner = AppEntry("same.example", "Owner app", 10001, false, 1, 1, "a".repeat(64))
             val work = owner.copy(label = "Work app", uid = 1010001, iconKey = "b".repeat(64))
-            apiSuccess(Json.encodeToString(AndroidAppsSnapshot(listOf(
-                AndroidUserApps(0, "Owner", "owner", listOf(owner)),
-                AndroidUserApps(10, "Work", "work", listOf(work)),
+            apiSuccess(Json.encodeToString(AppsSnapshot(listOf(
+                UserApps(0, "Owner", "owner", listOf(owner)),
+                UserApps(10, "Work", "work", listOf(work)),
             ))))
         }))
         val vm = model(this, transport, catalog)
@@ -156,9 +160,9 @@ class AppsViewModelTest {
         val catalog = AppPackageRepository(NetProxyApiClient(object : TestApiTransport() {
             override suspend fun respond(request: ApiTestRequest): ModuleHttpResponse {
                 val apps = listOf("alpha.example", "beta.example").map {
-                    AndroidApp(it, it, 10001, false, 1, 1, "")
+                    AppEntry(it, it, 10001, false, 1, 1, "")
                 }
-                return apiSuccess(Json.encodeToString(AndroidAppsSnapshot(listOf(AndroidUserApps(0, "Owner", "apps", apps)))))
+                return apiSuccess(Json.encodeToString(AppsSnapshot(listOf(UserApps(0, "Owner", "apps", apps)))))
             }
             override suspend fun image(path: String): ByteArray {
                 iconRequests.incrementAndGet()
@@ -182,9 +186,9 @@ class AppsViewModelTest {
         val catalog = AppPackageRepository(NetProxyApiClient(TestApiTransport {
             if (failing) throw ModuleApiException("android.query_failed", "fixture")
             val apps = listOf("alpha.example", "beta.example").map {
-                AndroidApp(it, it, 10001, false, 1, 1, "a".repeat(64))
+                AppEntry(it, it, 10001, false, 1, 1, "a".repeat(64))
             }
-            apiSuccess(Json.encodeToString(AndroidAppsSnapshot(listOf(AndroidUserApps(0, "Owner", "owner", apps)))))
+            apiSuccess(Json.encodeToString(AppsSnapshot(listOf(UserApps(0, "Owner", "owner", apps)))))
         }))
         val vm = model(this, Transport(), catalog)
         vm.load(); vm.loaded()

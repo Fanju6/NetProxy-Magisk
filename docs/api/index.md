@@ -10,7 +10,9 @@ V9 的宿主配置目标为 `netproxy`、`netproxy/api`、`netproxy/wifi` 和 `n
 
 三端默认使用 `http://127.0.0.1:9090` 和公开密钥 `NETPROXY`。仅显式设置空密钥时可省略 Authorization。`allow_origins` 省略、为空数组或包含 `*` 均允许任意来源。即使只监听本机，能访问此接口的网页也可能管理代理，建议更换密钥并限制来源。详见[连接与安全](/config/http-api)。
 
-Linux 支持 TUN 和 eBPF，Windows 只支持 TUN。三端均支持网络匹配，Android 和 Windows 可通过 `GET /api/v1/network/wifi` 读取已保存的名称。Android 的 `app_proxy` 使用 UID；桌面端的 `process_proxy` 使用可执行文件名，`GET /api/v1/desktop/apps` 返回去重的名称数组。两者共用配置分区 `inbound/app`，桌面名单在生成运行时配置时投影到路由，不改动主配置。
+Linux 支持 TUN 和 eBPF，Windows 只支持 TUN。三端均支持网络匹配，Android 和 Windows 可通过 `GET /api/v1/network/wifi` 读取已保存的名称。Android 的 `app_proxy` 使用 UID；桌面端的 `process_proxy` 使用可执行文件名。两者共用配置分区 `inbound/app`，桌面名单在生成运行时配置时投影到路由，不改动主配置。
+
+三端使用 `GET /api/v1/apps` 读取 `data.users[].apps[]`，每项包含匹配标识 `identifier`、显示名 `label` 和 `icon_key`。Android 按用户分组，应用代理按 `用户 ID:包名` 保存，支持 `?smart=true`；桌面只返回一个没有用户 ID 的分组，直接用进程名，不加前缀。图标键非空时按需请求 `GET /api/v1/apps/icons/{key}`（同样需要鉴权），返回 PNG；无图标或返回 404 时使用占位图，不能因此隐藏应用。旧版平台专属清单与图标地址已移除，请同步更新管理器与宿主。
 
 - `GET /updates/latest`：手动获取官方正式版的 `version` 和数字 `version_code`。比较宿主 `/info` 返回的构建号；无法获取时返回 502。此接口只获取元数据，不安装或执行更新。
 - `PUT /configs/{target}`：以 `{"revision":"读取时的版本","reset":true}` 重置单项。仅支持 `singbox/config.json`、`inbound`、`netproxy/wifi`，路径中斜杠编码为 `%2F`。不可同时提交 content；支持相同请求体的 validate。版本冲突返回 409，不自动重试。

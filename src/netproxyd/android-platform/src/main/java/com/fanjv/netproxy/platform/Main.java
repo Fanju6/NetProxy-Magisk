@@ -168,7 +168,7 @@ public final class Main {
                 // 单个应用资源损坏或卸载不应阻止其他应用展示。
             }
         }
-        return new JSONObject().put("package_name", info.packageName).put("uid", info.uid).put("label", label)
+        return new JSONObject().put("identifier", info.packageName).put("uid", info.uid).put("label", label)
             .put("system", (info.flags & ApplicationInfo.FLAG_SYSTEM) != 0)
             .put("version_code", version).put("last_update_time", installed.lastUpdateTime).put("icon_key", iconKey);
     }

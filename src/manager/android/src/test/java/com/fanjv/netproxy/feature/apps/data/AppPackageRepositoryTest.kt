@@ -13,16 +13,16 @@ import org.junit.Test
 class AppPackageRepositoryTest {
     private val iconKey = "a".repeat(64)
     private fun user(name: String, id: Int = 0, label: String = name) =
-        """{"id":$id,"name":"User $id","revision":"apps-$id","apps":[{"package_name":"$name","label":"$label","uid":${id * 100000 + 10001},"system":false,"version_code":1,"last_update_time":1,"icon_key":"$iconKey"}]}"""
+        """{"id":$id,"name":"User $id","revision":"apps-$id","apps":[{"identifier":"$name","label":"$label","uid":${id * 100000 + 10001},"system":false,"version_code":1,"last_update_time":1,"icon_key":"$iconKey"}]}"""
     private fun listing(name: String) = apiSuccess("""{"users":[${user(name)}]}""")
-    private fun AndroidAppsSnapshot.packages() = users.flatMap { it.apps }.map { it.packageName }
+    private fun AppsSnapshot.packages() = users.flatMap { it.apps }.map { it.identifier }
 
     @Test fun invalidationReloadsOneSnapshotForAllUsersAndApplications() = runBlocking {
         val calls = AtomicInteger()
         val repository = AppPackageRepository(NetProxyApiClient(TestApiTransport { request ->
             calls.incrementAndGet()
             assertEquals("GET", request.method)
-            assertEquals("/android/apps", request.path)
+            assertEquals("/apps", request.path)
             assertTrue(request.query.isEmpty())
             listing("example.app")
         }))
@@ -118,12 +118,12 @@ class AppPackageRepositoryTest {
         val png = byteArrayOf(1, 2, 3)
         val transport = object : TestApiTransport() {
             override suspend fun respond(request: ApiTestRequest): ModuleHttpResponse {
-                assertEquals("/android/apps", request.path)
+                assertEquals("/apps", request.path)
                 assertTrue(request.query.isEmpty())
                 return listing("example.app")
             }
             override suspend fun image(path: String): ByteArray {
-                assertEquals("/android/icons/$iconKey", path)
+                assertEquals("/apps/icons/$iconKey", path)
                 return png
             }
         }
