@@ -23,7 +23,7 @@ var (
 	sensitiveJSONKeys    = map[string]struct{}{
 		"access_token": {}, "api_key": {}, "auth": {}, "auth_key": {}, "auth_str": {},
 		"authorization": {}, "client_secret": {}, "custom_headers": {}, "headers": {},
-		"hwid": {}, "password": {}, "pre_shared_key": {}, "private_key": {},
+		"hwid": {}, "hostname": {}, "password": {}, "pre_shared_key": {}, "private_key": {},
 		"private_key_passphrase": {}, "private_key_path": {}, "proxy_authorization": {},
 		"psk": {}, "public_key": {}, "secret": {}, "short_id": {}, "token": {},
 		"url": {}, "user_agent": {}, "username": {}, "uuid": {},

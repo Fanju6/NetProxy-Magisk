@@ -80,6 +80,7 @@ Android 不建立另一份节点数据库，也不直接修改这些文件。核
 
 ## 日志与诊断
 
+- 导出包根目录的 `manifest.json` 是机器可读清单（`product=NetProxy`、`schema=1`），标明后台所在的 `platform`、`arch`、`version`、数字 `build`、构建时 `core_version`、管理器版本与构建号、RFC3339 生成时间和省略条目数。不包含设备标识、网络地址或凭据。README.txt 仅供阅读。
 - Native 运行日志固定为 `[timestamp] [LEVEL] [component] [event] [result] [error_code] message`，成功或无错误码时写 `-`；消息必须在落盘前统一脱敏和限长。`logs show service` 的 `entries` 是 Android 展示事实源，不得回退到旧文本猜测。`logs show core` 保持 sing-box 文本，由客户端使用独立解析逻辑。
 - 核心日志使用原生 `log.output=stderr`（省略时同样使用内核默认 stderr），Go 将 stdout/stderr 绑定同一个 `0600` 追加文件句柄并禁用颜色；不得让内核另开日志文件或使用随 CLI 退出的管道采集。核心退出后才允许在下次启动前轮转，清空必须截断当前 inode 并删除备份，不能重命名运行中的日志，否则继承句柄会继续写入不可见文件。
 

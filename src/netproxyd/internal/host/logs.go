@@ -4,17 +4,21 @@ import (
 	"archive/tar"
 	"compress/gzip"
 	"encoding/json/jsontext"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/logfile"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/telemetry"
 )
 
 type archiveFile struct {
@@ -204,10 +208,23 @@ func ExportDiagnostics(options Options, output io.Writer) (err error) {
 			return err
 		}
 	}
-	moduleVersionName, moduleVersionCode := options.Version, options.Build
+	generated := logfile.LocalNow().Format(time.RFC3339)
+	build, _ := strconv.ParseUint(options.Build, 10, 64)
+	manifest, err := json.Marshal(map[string]any{
+		"schema": 1, "product": "NetProxy", "platform": options.Platform, "arch": runtime.GOARCH,
+		"version": options.Version, "build": build, "core_version": versionOrUnknown(telemetry.CoreVersion),
+		"manager_version": versionOrUnknown(options.ManagerVersion), "manager_build": versionOrUnknown(options.ManagerVersionCode),
+		"generated_at": generated, "omitted": omitted,
+	}, json.Deterministic(true))
+	if err != nil {
+		return err
+	}
+	if err := writeTarFile(tarWriter, "manifest.json", manifest); err != nil {
+		return err
+	}
 	readme := fmt.Sprintf("NetProxy 诊断包\n管理器版本: %s\n管理器版本号: %s\n模块版本: %s\n模块版本号: %s\n生成时间: %s\n敏感信息已脱敏。\n",
 		versionOrUnknown(options.ManagerVersion), versionOrUnknown(options.ManagerVersionCode),
-		moduleVersionName, moduleVersionCode, logfile.LocalNow().Format(time.RFC3339))
+		options.Version, options.Build, generated)
 	if omitted != 0 {
 		readme += fmt.Sprintf("为限制诊断包大小，已省略 %d 个条目。\n", omitted)
 	}

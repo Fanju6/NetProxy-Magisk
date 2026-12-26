@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/json/jsontext"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -13,6 +14,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/logfile"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
@@ -51,6 +53,7 @@ func (writer *ownedDiagnosticsWriter) Close() error {
 
 func TestExportDiagnosticsFinalizesWithoutClosingOutput(t *testing.T) {
 	options := newTestOptions(t.TempDir())
+	options.Version, options.Build = "9.2.0", "1308"
 	output := &ownedDiagnosticsWriter{}
 	if err := ExportDiagnostics(options, output); err != nil {
 		t.Fatal(err)
@@ -69,6 +72,22 @@ func TestExportDiagnosticsFinalizesWithoutClosingOutput(t *testing.T) {
 	}
 	reader := tar.NewReader(bytes.NewReader(content))
 	header, err := reader.Next()
+	if err != nil || header.Name != "manifest.json" {
+		t.Fatal("缺少诊断清单", header, err)
+	}
+	var manifest map[string]any
+	if err := json.UnmarshalRead(reader, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	if manifest["schema"] != 1.0 || manifest["product"] != "NetProxy" || manifest["platform"] != string(options.Platform) ||
+		manifest["arch"] != runtime.GOARCH || manifest["version"] != "9.2.0" || manifest["build"] != 1308.0 ||
+		manifest["omitted"] != 0.0 || manifest["core_version"] == "" {
+		t.Fatalf("诊断清单不匹配：%v", manifest)
+	}
+	if _, err := time.Parse(time.RFC3339, fmt.Sprint(manifest["generated_at"])); err != nil {
+		t.Fatal(err)
+	}
+	header, err = reader.Next()
 	if err != nil || header.Name != "README.txt" {
 		t.Fatal("诊断包没有正常结束", header, err)
 	}
@@ -227,6 +246,7 @@ func TestExportLogsIncludesRuntimeConfigAndRedactsSecrets(t *testing.T) {
 	}
 	if err := os.WriteFile(filepath.Join(singboxDir, "config.json"), []byte(`{
 		"key":"ordinary-key","secret":"secret-config",
+		"endpoints":[{"type":"tailscale","hostname":"secret-hostname","auth_key":"secret-auth-key"}],
 		"inbounds":[{"tls":{"key":["secret-tls-server"],"ech":{"key":"secret-tls-ech"}}}],
 		"outbounds":[{"tls":{"client_key":["secret-tls-client"]}}],
 		"custom":"-----BEGIN PRIVATE KEY-----\nsecret-pem-json\n-----END PRIVATE KEY-----"
@@ -346,6 +366,7 @@ func TestExportLogsIncludesRuntimeConfigAndRedactsSecrets(t *testing.T) {
 		}
 		for _, secret := range []string{
 			"secret-bearer", "secret-token", "secret-hwid", "secret-config",
+			"secret-hostname", "secret-auth-key",
 			"secret-log-uuid", "secret-log-auth", "secret-hysteria-auth", "secret-private-key",
 			"secret-wireguard-psk", "secret-office", "secret-home", "secret-trusted", "secret.app.one",
 			"secret.app.two", "secret.app.three", "private-telemetry-event",
