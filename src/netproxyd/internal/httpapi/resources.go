@@ -61,9 +61,7 @@ func (s *Server) registerResources() {
 	s.route("GET /api/v1/configs/{target}", resourceReadTimeout, false, s.readConfig)
 	s.route("PUT /api/v1/configs/{target}", resourceWriteTimeout, true, s.saveConfig)
 	s.route("POST /api/v1/configs/{target}/validate", resourceWriteTimeout, true, s.validateConfig)
-	if s.options.Platform == platform.Android || s.options.Platform == platform.Windows {
-		s.route("GET /api/v1/network/wifi", resourceReadTimeout, false, s.listWiFi)
-	}
+	s.route("GET /api/v1/network/wifi", resourceReadTimeout, false, s.listWiFi)
 	if s.options.Platform == platform.Android {
 		s.route("GET /api/v1/app-policy", resourceReadTimeout, false, s.readAppPolicy)
 	}

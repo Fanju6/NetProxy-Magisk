@@ -69,7 +69,7 @@ assert.equal((await get('service')).status,200)
 for (const section of ['inbound%2Ftun','inbound%2Febpf','inbound%2Fbackend','inbound%2Fapp','netproxy%2Fapi','netproxy%2Fwifi']) {
   assert.equal((await get('configs/'+section)).status,200)
 }
-assert.equal((await get('network/wifi')).status,404)
+assert.ok(Array.isArray((await (await get('network/wifi')).json()).data.ssids))
 assert.equal((await get('configs/netproxy%2Fauto_start')).status,200)
 const tun = JSON.parse(readFileSync('home/config/singbox/inbound.json')).tun
 assert.ok(tun.auto_route && tun.auto_redirect)

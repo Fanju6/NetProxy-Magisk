@@ -30,7 +30,7 @@ curl "$NETPROXY_API/info" -H "Authorization: Bearer $NETPROXY_TOKEN"
 
 先读取 `GET /api/v1/info` 返回的 `capabilities` 对象，按 `inbound_backends`、`app_proxy`、`process_proxy`、`auto_start`、`network_matching`、`tun_auto_redirect` 展示功能。
 
-Linux 支持 TUN 和 eBPF，Windows 只支持 TUN。三端均支持网络匹配，Android 和 Windows 可通过 `GET /api/v1/network/wifi` 读取已保存的名称。Android 的 `app_proxy` 使用 UID；桌面端的 `process_proxy` 使用可执行文件名。两者共用配置分区 `inbound/app`，桌面名单在生成运行时配置时投影到路由，不改动主配置。
+Linux 支持 TUN 和 eBPF，Windows 只支持 TUN。三端均可通过 `GET /api/v1/network/wifi` 读取已保存的名称。Linux 只返回 NetworkManager 中可见的 SSID，无可用配置时返回空数组。Android 的 `app_proxy` 使用 UID；桌面端的 `process_proxy` 使用可执行文件名。两者共用配置分区 `inbound/app`，桌面名单在生成运行时配置时投影到路由，不改动主配置。
 
 配置表单和 JSON 补全应以 `capabilities.tun_fields` 为准。Windows 和 Linux 返回受管 TUN 的字段白名单；Android 省略此字段，使用内核原生字段。该限制不影响主配置的其他入站。网卡候选项来自同一响应的 `data.interfaces`，由 Android 和 Linux 宿主提供，不读取浏览器或管理器所在设备的网卡。
 

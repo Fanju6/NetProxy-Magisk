@@ -13,14 +13,6 @@ import (
 	"github.com/mdlayher/wifi"
 )
 
-func SavedWiFiNetworks(ctx context.Context) ([]string, error) {
-	output, err := androidCommand(ctx, "cmd", "wifi", "list-networks")
-	if err != nil {
-		return nil, fmt.Errorf("读取已保存 Wi-Fi 失败: %w", err)
-	}
-	return parseSavedWiFiNetworks(output)
-}
-
 func readWiFiNetwork(ctx context.Context, active string) (NetworkState, error) {
 	state := NetworkState{NetworkType: "not_wifi", ActiveInterface: active}
 	// 内核的无线接口标识不依赖厂商接口名称，热点仍需按 nl80211 类型区分。
