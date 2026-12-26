@@ -13,6 +13,7 @@ import com.fanjv.netproxy.feature.apps.data.AppIconCache
 import com.fanjv.netproxy.core.api.ModuleDownloadTarget
 import com.fanjv.netproxy.core.ui.userMessage
 import com.fanjv.netproxy.feature.logs.presentation.LogReportActions
+import com.fanjv.netproxy.feature.proxy.data.PolicyDelayStore
 import com.fanjv.netproxy.shared.resources.Res
 import com.fanjv.netproxy.shared.resources.log_saved
 import kotlinx.coroutines.CancellationException
@@ -22,8 +23,13 @@ import org.jetbrains.compose.resources.stringResource
 
 // 浏览器切换设备、桌面关闭窗口时，连同页面状态一起释放旧设备的图标缓存。
 @Composable
-fun ManagerSession(api: NetProxyApiClient, scope: CoroutineScope, content: @Composable (NetProxyViewModelFactory) -> Unit) {
-    val models = remember { NetProxyViewModelFactory(api, scope) }
+fun ManagerSession(
+    api: NetProxyApiClient,
+    scope: CoroutineScope,
+    delays: PolicyDelayStore? = null,
+    content: @Composable (NetProxyViewModelFactory) -> Unit,
+) {
+    val models = remember { NetProxyViewModelFactory(api, scope, delays = delays) }
     val owner = remember { object : ViewModelStoreOwner {
         override val viewModelStore = ViewModelStore()
     } }
