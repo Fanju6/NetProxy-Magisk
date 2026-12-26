@@ -117,7 +117,7 @@ func prepareRuntime(ctx context.Context, options Options, offline bool) (Prepare
 	if err != nil {
 		return PrepareResult{}, err
 	}
-	if err := validateManagedConfig(options, config); err != nil {
+	if err := prepareManagedConfig(options, &config); err != nil {
 		return PrepareResult{}, err
 	}
 	var validate func(provider.Document) error

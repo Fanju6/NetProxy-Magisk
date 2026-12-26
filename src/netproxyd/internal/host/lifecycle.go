@@ -355,6 +355,10 @@ func ReloadService(ctx context.Context, options Options) (err error) {
 
 // 手动重载和网络切换没有外层配置事务，校验通过后才标记运行实例可能受影响。
 func reloadWithTransaction(ctx context.Context, options Options) error {
+	return reloadTransaction(ctx, options, "")
+}
+
+func reloadTransaction(ctx context.Context, options Options, authKey string) error {
 	transaction, err := beginConfigApply(options, options.HostConfig)
 	if err != nil {
 		return err
@@ -363,13 +367,21 @@ func reloadWithTransaction(ctx context.Context, options Options) error {
 		transaction.journal.Mode = options.networkEvaluation.RuntimeMode
 	}
 	prepared, previous, err := prepareReload(ctx, options)
+	var restore func() error
+	if err == nil && authKey != "" {
+		restore, err = stageTailscaleKey(prepared.Config, authKey)
+	}
 	if err == nil {
 		err = transaction.setPhase("reload_started")
 	}
 	if err != nil {
 		return errors.Join(err, transaction.rollback())
 	}
-	if err := reloadPreparedService(ctx, options, prepared, previous, "config"); err != nil {
+	err = reloadPreparedService(ctx, options, prepared, previous, "config")
+	if restore != nil {
+		err = errors.Join(err, restore())
+	}
+	if err != nil {
 		return rollbackConfigApply(options, transaction, err)
 	}
 	if err := transaction.commit(); err != nil {

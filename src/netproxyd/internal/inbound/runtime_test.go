@@ -38,6 +38,36 @@ func builtFilters(t *testing.T, built BuildResult) (include []uint32, includeRan
 	return native.IncludeUID, native.IncludeUIDRange, native.ExcludeUID, native.ExcludeUIDRange
 }
 
+func TestTailnetCapture(t *testing.T) {
+	original := fixture(t, "ebpf", `{"type":"ebpf","tag":"netproxy-in","local":{"enabled":true,"bypass_private_address":true,"bypass_exclude":["10.1.0.0/16"]},"shared":{"enabled":false}}`, testTUN)
+	saved := encodeConfig(t, original)
+	for _, subnets := range []bool{false, true} {
+		effective := original
+		for range 2 {
+			if err := effective.CaptureTailnet(subnets); err != nil {
+				t.Fatal(err)
+			}
+		}
+		built, err := effective.Build(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got ebpfInbound
+		if err := unmarshalNative(built.Runtime.Inbounds[0], &got); err != nil {
+			t.Fatal(err)
+		}
+		var local []string
+		for _, prefix := range got.Local.BypassExclude {
+			local = append(local, prefix.String())
+		}
+		if !slices.Contains(local, "10.1.0.0/16") || !slices.Contains(local, "100.64.0.0/10") ||
+			slices.Contains(local, "192.168.0.0/16") != subnets || len(got.Shared.BypassExclude) != 0 ||
+			len(local) != len(slices.Compact(slices.Sorted(slices.Values(local)))) || !bytes.Equal(saved, encodeConfig(t, original)) {
+			t.Fatal(local)
+		}
+	}
+}
+
 func TestDNSBypassDoesNotChangeSavedPreferences(t *testing.T) {
 	for _, backend := range []string{"ebpf", "tun"} {
 		original := fixture(t, backend, `{"type":"ebpf","tag":"netproxy-in","local":{"enabled":true,"dns_mode":"respect_policy"},"shared":{"enabled":false,"dns_mode":"hijack"}}`, strings.TrimSuffix(testTUN, "}")+`,"dns_mode":"native"}`)

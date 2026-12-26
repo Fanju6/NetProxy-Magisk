@@ -329,6 +329,7 @@ V9 不读取或迁移旧布局。Android 安装器仅使用独立的 Home，程�
 
 ### 路由与 DNS
 
+- Tailscale 仅在主配置中成套管理端点、DNS 和 `preferred_by` 规则，不接管用户自定义端点。登录状态保存在 `data/singbox/tailscale`，会话和设备信息来自内核 Service API。认证密钥仅在重载事务中临时写入运行配置，不写入主配置或快照，不通过管理接口回读。eBPF 仅在运行时为本机组网目标补充绕过例外，不写回入站配置或更改共享网络策略。
 - 路由表单只读写 singbox/config.json：单条件规则写入 route.rules，可选同步纯域名条件到 dns.rules。两个数组共享一次 revision 检查和配置事务。列表分组不改变执行顺序，打开编辑弹窗时核对 revision；冲突后不复用旧位置或自动重试。
 - 默认插入位置在全局模式和 DNS 接管之后、内置站点分流之前。无法推断时由用户选择路由插入位置。保留多条件、logical、invert 和其他原生字段，不维护规则数据库。
 - 默认 DNS 在查询前按域名选服务器，不做响应预查询。与 Route 共享域名优先级；IP、应用、端口和含 IP 的混合规则集只进入 Route，不能用 ENABLE_DEPRECATED_* 绕过核心检查。

@@ -6,6 +6,7 @@ import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
 import top.yukonga.miuix.kmp.icon.symbol.Router
 import top.yukonga.miuix.kmp.icon.symbol.Wlan
 import top.yukonga.miuix.kmp.icon.symbol.MindMap
+import top.yukonga.miuix.kmp.icon.symbol.MoreConnections
 import top.yukonga.miuix.kmp.icon.symbol.Processor
 import top.yukonga.miuix.kmp.icon.symbol.Settings
 import androidx.compose.foundation.lazy.LazyListScope
@@ -105,6 +106,17 @@ fun SettingsScreen(
                                 modifier = Modifier.padding(end = 6.dp), tint = colorScheme.onBackground)
                         },
                         onClick = { navigator.push(Route.RoutingRules) }
+                    )
+                },
+                CardItem("tailscale") {
+                    ArrowPreference(
+                        title = stringResource(Res.string.tailnet_title),
+                        summary = stringResource(Res.string.tailnet_summary),
+                        startAction = {
+                            Icon(MiuixIcons.Symbol.MoreConnections.toImageVector(), contentDescription = null,
+                                modifier = Modifier.padding(end = 6.dp), tint = colorScheme.onBackground)
+                        },
+                        onClick = { navigator.push(Route.Tailscale) }
                     )
                 },
                 CardItem("kernel") {

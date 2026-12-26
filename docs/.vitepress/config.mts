@@ -126,6 +126,7 @@ export default defineConfig({
             { text: '节点、订阅与测速', link: '/guide/nodes-subscriptions' },
             { text: '应用代理与网络共享', link: '/guide/transparent-proxy' },
             { text: 'Wi-Fi 自动切换', link: '/guide/wifi-policy' },
+            { text: 'Tailscale 组网', link: '/guide/tailscale' },
             { text: '请求与流量统计', link: '/guide/activity' }
           ]
         },

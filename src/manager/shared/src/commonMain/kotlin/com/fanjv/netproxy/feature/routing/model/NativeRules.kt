@@ -225,7 +225,7 @@ data class NativeRules(val root: JsonObject) {
         private val globalModes = setOf(JsonPrimitive("Direct"), JsonPrimitive("Proxy"))
         private fun priorityRule(value: JsonElement): Boolean {
             val rule = value as? JsonObject ?: return false
-            return rule["action"] in protectedActions ||
+            return rule["action"] in protectedActions || Tailnet.isPriorityRule(rule) ||
                 rule["clash_mode"].values().any { it in globalModes }
         }
 

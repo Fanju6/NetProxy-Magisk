@@ -100,6 +100,9 @@ func newServer(options host.Options, config moduleconfig.APIConfig, onRoute func
 	s.registerResources()
 	s.registerApps()
 	s.registerActivity()
+	s.route("GET /api/v1/tailscale", 5*time.Second, true, s.tailscale)
+	s.route("POST /api/v1/tailscale/session", 2*time.Minute, false, s.tailscale)
+	s.route("DELETE /api/v1/tailscale/session", 20*time.Second, false, s.tailscale)
 	s.handle("GET /api/v1/events", s.streamEvents)
 	s.handle("GET /api/v1/diagnostics/export", s.exportDiagnostics)
 	s.handle("/", s.unmatched)
@@ -402,7 +405,7 @@ func failureStatus(code string, err error) int {
 		return http.StatusGatewayTimeout
 	case "api.canceled", "subscription.canceled":
 		return http.StatusRequestTimeout
-	case "connections.unavailable", "update.unavailable", "node.runtime_sync_failed", "mode.runtime_sync_failed", "subscription.runtime_sync_failed", "policy.api_failed", "policy.outcome_unknown":
+	case "tailscale.unavailable", "connections.unavailable", "update.unavailable", "node.runtime_sync_failed", "mode.runtime_sync_failed", "subscription.runtime_sync_failed", "policy.api_failed", "policy.outcome_unknown":
 		return http.StatusBadGateway
 	case "subscription.invalid_target", "subscription.invalid_group", "subscription.read_only", "subscription.interval_too_short",
 		"subscription.edit_invalid", "subscription.proxy_mode_invalid", "subscription.timeout_invalid", "subscription.text_invalid", "mode.invalid", "mode.unavailable",

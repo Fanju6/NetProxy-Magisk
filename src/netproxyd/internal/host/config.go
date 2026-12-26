@@ -20,6 +20,7 @@ import (
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/platform"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/service"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/serviceapi"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/worker"
 	"github.com/sagernet/sing-box/option"
 )
@@ -110,6 +111,13 @@ func ReadConfig(options Options, target string) (map[string]string, error) {
 	content, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
+	}
+	// 运行配置可在服务重载期间读取，不能返回本次登录的临时密钥。
+	if strings.HasPrefix(target, "runtime/") && bytes.Contains(content, []byte(`"auth_key"`)) {
+		content, err = withTailscaleKey(content, "")
+		if err != nil {
+			return nil, err
+		}
 	}
 	if section := configSection(target); section != "" {
 		object, err := configObject(content)
@@ -536,7 +544,7 @@ func validateInboundTree(ctx context.Context, options Options, candidate string,
 	return checkPreparedConfiguration(ctx, checkOptions, prepared)
 }
 
-func validateManagedConfig(options Options, config inbound.Config) error {
+func prepareManagedConfig(options Options, config *inbound.Config) error {
 	content, err := os.ReadFile(paths.SingBoxConfig(options.SingBoxDir))
 	if err != nil {
 		return err
@@ -566,6 +574,21 @@ func validateManagedConfig(options Options, config inbound.Config) error {
 	for _, entry := range configured {
 		if entry.Type == "ebpf" || entry.Type == "tun" || entry.Tag == inbound.Tag {
 			return &inbound.ValidationError{Diagnostics: []inbound.Diagnostic{{Level: "error", Code: "inbound.static_conflict", Field: "inbounds", Message: "主配置不能重复定义受管 eBPF/TUN 入站或占用 netproxy-in 标签"}}}
+		}
+	}
+	if config.Backend == "ebpf" && object["endpoints"] != nil {
+		var endpoints []struct {
+			Type         string `json:"type"`
+			Tag          string `json:"tag"`
+			AcceptRoutes bool   `json:"accept_routes"`
+		}
+		if err := json.Unmarshal(object["endpoints"], &endpoints); err != nil {
+			return err
+		}
+		for _, endpoint := range endpoints {
+			if endpoint.Type == "tailscale" && endpoint.Tag == serviceapi.TailscaleTag {
+				return config.CaptureTailnet(endpoint.AcceptRoutes)
+			}
 		}
 	}
 	if config.Backend != "tun" {

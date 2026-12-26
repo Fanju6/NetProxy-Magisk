@@ -28,6 +28,7 @@ import com.fanjv.netproxy.feature.proxy.data.PolicyRepository
 import com.fanjv.netproxy.feature.proxy.presentation.PolicyGroupEditorViewModel
 import com.fanjv.netproxy.feature.proxy.presentation.PolicyViewModel
 import com.fanjv.netproxy.feature.routing.presentation.RoutingRulesViewModel
+import com.fanjv.netproxy.feature.settings.presentation.TailscaleViewModel
 import com.fanjv.netproxy.feature.settings.presentation.SettingsViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -35,7 +36,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 
 /** 每个连接会话共享仓库；由导航条目惰性创建并持有各自的 ViewModel。 */
 class NetProxyViewModelFactory(
-    api: NetProxyApiClient,
+    private val api: NetProxyApiClient,
     scope: CoroutineScope,
     private val delays: PolicyDelayStore? = null,
     internal val logs: ModuleLogRepository = ModuleLogRepository(api),
@@ -60,6 +61,7 @@ class NetProxyViewModelFactory(
     internal fun subscriptionEditor() = SubscriptionEditorViewModel(subscriptions)
     internal fun apps(desktop: Boolean) = AppsViewModel(AppPolicyRepository(config), packages, writes = writes, desktop = desktop)
     internal fun settings() = SettingsViewModel(config, writes = writes)
+    internal fun tailscale() = TailscaleViewModel(api, config, service)
     private fun inboundRepository(capabilities: HostCapabilities?) = InboundRepository(config, service, capabilities)
     internal fun inbound(capabilities: HostCapabilities?) = InboundViewModel(inboundRepository(capabilities), writes = writes)
     internal fun rules() = RoutingRulesViewModel(config, packages)

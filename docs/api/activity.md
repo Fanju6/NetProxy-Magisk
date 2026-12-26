@@ -13,6 +13,20 @@
 
 浏览器使用带 Bearer 请求头的 `fetch` 读取事件流，解析和重连示例见[实时事件](/api/events)。
 
+## Tailscale 组网
+
+先在[组网页面](/guide/tailscale)启用端点并启动服务。以下操作只针对 `netproxy-tailscale`，不接受自定义端点标签。
+
+| 请求 | 用途 |
+| --- | --- |
+| `GET /api/v1/tailscale` | 当前快照。查看 `state`、网络名 `network`、本机 `self` 和其他设备 `peers` |
+| `POST /api/v1/tailscale/session` | 发送 `{}` 发起浏览器认证，再查询快照获取 `auth_url`。也可以在请求体中传 `auth_key`，仅限尚未登录的设备 |
+| `DELETE /api/v1/tailscale/session` | 无请求体，退出登录，不关闭组网开关 |
+
+会话操作返回 `accepted: true` 表示已提交，不代表已登录。`NeedsLogin` 时由用户打开登录链接，`Running` 时显示设备。端点或服务不可用时返回 `502 tailscale.unavailable`。登录地址、设备名和 IP 都是敏感信息，不要记录或缓存响应。
+
+认证密钥仅通过 JSON 请求体传递，不能放在 URL 中。密钥登录会重载运行实例，不修改主配置。若快照同时返回 `key_auth: true` 和 `NeedsLogin`，可提示用户检查密钥或改用浏览器。设备名称通过主配置端点的 `hostname` 设置，不属于登录参数。
+
 ## 查询历史流量
 
 以下示例复用[配置写入示例](/api/#修改配置)中的 `request`。查询当前周 `example.org` 的统计：

@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -22,6 +23,30 @@ type BuildResult struct {
 	Runtime         Runtime
 	MissingPackages []PackageRef
 	Backend         string
+}
+
+// CaptureTailnet 让本机组网地址进入 sing-box 的 preferred_by 匹配，不扩大热点接管范围。
+func (c *Config) CaptureTailnet(subnets bool) error {
+	native, err := c.EBPFOptions()
+	if err != nil {
+		return err
+	}
+	local, _ := native.EffectiveEnablement()
+	if !local {
+		return nil
+	}
+	prefixes := []string{"100.64.0.0/10", "fd7a:115c:a1e0::/48"}
+	if subnets {
+		prefixes = append(prefixes, "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7")
+	}
+	for _, text := range prefixes {
+		prefix := netip.MustParsePrefix(text)
+		if !slices.Contains(native.Local.BypassExclude, prefix) {
+			native.Local.BypassExclude = append(native.Local.BypassExclude, prefix)
+		}
+	}
+	c.EBPF, err = marshalNative(ebpfInbound{Type: "ebpf", Tag: Tag, EBPFInboundOptions: native})
+	return err
 }
 
 // WithDNSBypass 只覆盖运行时副本，不修改用户保存的入站偏好。

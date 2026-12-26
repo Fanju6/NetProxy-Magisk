@@ -2901,6 +2901,224 @@
         }
       }
     },
+    "/tailscale": {
+      "get": {
+        "tags": [
+          "网络活动"
+        ],
+        "operationId": "getTailscale",
+        "summary": "查看受管 Tailscale 端点与可见设备",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "查看受管 Tailscale 端点与可见设备",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": {
+                      "const": 1
+                    },
+                    "ok": {
+                      "const": true
+                    },
+                    "code": {
+                      "const": "tailscale.status"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TailStatus"
+                    }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "tailscale.status",
+                  "message": "查看受管 Tailscale 端点与可见设备",
+                  "data": {
+                    "state": "Running",
+                    "self": {
+                      "name": "phone",
+                      "dns": "phone.example.ts.net",
+                      "os": "android",
+                      "ips": [
+                        "100.64.0.1"
+                      ],
+                      "online": true
+                    },
+                    "peers": []
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/tailscale/session": {
+      "post": {
+        "tags": [
+          "网络活动"
+        ],
+        "operationId": "loginTailscale",
+        "summary": "使用浏览器或认证密钥登录 Tailscale",
+        "parameters": [],
+        "requestBody": {
+          "description": "留空或发送空对象以获取浏览器登录链接。提供认证密钥会重载服务，仅适用于尚未登录的受管端点。",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "auth_key": {
+                    "type": "string",
+                    "writeOnly": true,
+                    "pattern": "^tskey-auth-\\S+$",
+                    "maxLength": 4096
+                  }
+                }
+              },
+              "example": {}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "请求重新登录 Tailscale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": {
+                      "const": 1
+                    },
+                    "ok": {
+                      "const": true
+                    },
+                    "code": {
+                      "const": "tailscale.session"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "accepted": {
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "accepted"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "tailscale.session",
+                  "message": "请求重新登录 Tailscale",
+                  "data": {
+                    "accepted": true
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "网络活动"
+        ],
+        "operationId": "logoutTailscale",
+        "summary": "退出 Tailscale 登录",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "退出 Tailscale 登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": {
+                      "const": 1
+                    },
+                    "ok": {
+                      "const": true
+                    },
+                    "code": {
+                      "const": "tailscale.session"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "accepted": {
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "accepted"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "tailscale.session",
+                  "message": "退出 Tailscale 登录",
+                  "data": {
+                    "accepted": true
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/traffic/usage": {
       "get": {
         "tags": [
@@ -4081,6 +4299,68 @@
           "message"
         ]
       },
+      "TailDevice": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "dns": {
+            "type": "string"
+          },
+          "os": {
+            "type": "string"
+          },
+          "ips": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "online": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "dns",
+          "os",
+          "ips",
+          "online"
+        ]
+      },
+      "TailStatus": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "auth_url": {
+            "type": "string",
+            "pattern": "^https://login\\.tailscale\\.com/"
+          },
+          "key_auth": {
+            "type": "boolean",
+            "description": "当前端点启动时是否使用了认证密钥，省略时为 false，不表示登录成功。"
+          },
+          "network": {
+            "type": "string"
+          },
+          "self": {
+            "$ref": "#/components/schemas/TailDevice"
+          },
+          "peers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TailDevice"
+            }
+          }
+        },
+        "required": [
+          "state",
+          "peers"
+        ]
+      },
       "Usage": {
         "type": "object",
         "properties": {
@@ -4957,6 +5237,7 @@
       "api.encode_failed"
     ],
     "502": [
+      "tailscale.unavailable",
       "connections.unavailable",
       "update.unavailable",
       "node.runtime_sync_failed",

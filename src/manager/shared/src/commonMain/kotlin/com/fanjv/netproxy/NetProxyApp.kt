@@ -69,6 +69,7 @@ import com.fanjv.netproxy.feature.proxy.presentation.PolicyGroupEditorScreen
 import com.fanjv.netproxy.feature.proxy.presentation.PolicyScreen
 import com.fanjv.netproxy.feature.routing.presentation.RoutingRulesScreen
 import com.fanjv.netproxy.feature.settings.presentation.NetworkMatchingScreen
+import com.fanjv.netproxy.feature.settings.presentation.TailscaleScreen
 import com.fanjv.netproxy.feature.settings.presentation.SettingsScreen
 import com.fanjv.netproxy.feature.settings.presentation.ModuleSettingsScreen
 import com.fanjv.netproxy.feature.theme.presentation.ThemeControls
@@ -239,6 +240,11 @@ fun NetProxyApp(
                             entry<Route.NetworkMatching> {
                                 HostPage(Res.string.network_matching, Res.string.network_read_failed, back) {
                                     NetworkMatchingScreen(viewModel = viewModel { models.settings() }, onBack = back)
+                                }
+                            }
+                            entry<Route.Tailscale> {
+                                HostPage(Res.string.tailnet_title, Res.string.tailnet_unavailable, back) {
+                                    TailscaleScreen(viewModel { models.tailscale() }, back)
                                 }
                             }
                             entry<Route.InboundSettings> {

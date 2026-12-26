@@ -40,6 +40,9 @@ sealed interface Route : NavKey {
     data object NetworkMatching : Route
 
     @Serializable
+    data object Tailscale : Route
+
+    @Serializable
     data object RoutingRules : Route
 
     @Serializable
