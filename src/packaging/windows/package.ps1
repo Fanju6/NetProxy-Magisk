@@ -177,6 +177,9 @@ if (!$view.Fetch()) { throw 'Missing installer dialog for applications still usi
 $view = $database.OpenView("SELECT `Target` FROM `CustomAction` WHERE `Action` = 'ApplyDataMode'")
 $view.Execute()
 if ($view.Fetch().StringData(1) -ne 'install-preserve') { throw 'Unsafe install mode.' }
+$view = $database.OpenView("SELECT `Target` FROM `CustomAction` WHERE `Action` = 'ApplyUpgrade'")
+$view.Execute()
+if ($view.Fetch().StringData(1) -ne 'install-upgrade') { throw 'Missing upgrade handoff.' }
 # 在临时目录试运行包内检查，验证 WiX 能加载入口。不要执行安装或接触真实管理器。
 $installer.UILevel = 2
 $session = $installer.OpenPackage("$run\NetProxy-$msiVersion.msi", 0)

@@ -13,7 +13,7 @@ Android action.sh → bin/netproxyd → 启动宿主及核心，或仅切换核�
 
 `netproxyd` 是唯一长期 Go 宿主，负责订阅调度、网络事件、厂商联网修复、统计与 HTTP。停止代理核心不关闭宿主；代理配置错误不应阻断修复入口。
 
-- 日常入口为无参数运行、`stop` 关闭宿主和核心、`check` 离线校验；`install-preserve`、`install-nodes`、`install-fresh` 仅供平台安装器调用，统一处理桌面用户数据，不能作为管理器业务接口。
+- 日常入口为无参数运行、`stop` 关闭宿主和核心、`check` 离线校验；`install-*` 仅供平台安装器调用，不能作为管理器业务接口。
 - 安装器热更新用 `NETPROXY_START=resume` 恢复原运行意图，未运行时保持空闲。`service.sh` 使用 `boot`，仅开机读取 auto_start。
 - Root 管理器的 `action.sh` 使用内部启动模式 `action`。宿主未运行时先以空闲模式启动宿主，再请求启动核心（不受开机自启选项影响）；宿主运行时根据实际核心进程通过现有本机 API 启停核心，不关闭宿主。
 - 模块、配置、Catalog、运行时、日志、二进制与 `/dev/netproxy` 状态路径统一由 `internal/paths.Layout` 推导。生产代码不得自行拼接这些布局；测试和用户指定的导入、导出、临时路径仍可显式注入。
@@ -226,6 +226,7 @@ Go 生命周期控制器只将 `runtime/config.json` 传给核心。该只读文
 
 ## 安装与热更新
 
+- 保留现有数据时三端均检查配置版本、宿主配置、主配置、入站和资源目录。桌面宿主正常停服后在 `runtime/last-stop` 记录停服前的核心状态。仅 MSI、DEB、RPM 确认覆盖升级时由 `install-upgrade` 将其移到 `runtime/upgrade-start`，新宿主持锁后消费一次，复用 Android 的 `resume` / `idle`。缺失、无效、跨开机或超过 15 分钟的记录不参与恢复，不改写 `auto_start`。
 - V9 内核字段升级为已有的 `route` 对象补齐缺失的 `find_process: true`，保留显式的 `false`；同时转换 `route.rules[].match_only` → `route_only` 和 `ebpf.shared.default_interface` → `allow_default_upstream_interface`。预检使用临时副本，宿主恢复事务后持锁逐文件原子写入；无变化不写，新旧字段共存时拒绝覆盖。
 - `customize.sh` 在已开机安装时不得提前覆盖 live 模块目录；必须等待管理器写入 `update` 标记后再由脱离安装器 cgroup 的 Shell 完成目录切换。任何校验或切换失败都保留 `modules_update`，交回管理器下次开机处理。保留现有独立数据时不复制用户目录，停服后用新程序复验原配置。
 - Google 联网兼容由 Android 宿主负责，开机完成一分钟后或成功热激活后检查，不依赖代理自启或管理器。红魔等只按完整规格删除 `zte_fw_gms` 精确 UID 规则。ColorOS 16 和 17 每分钟只读探测已识别的厂商 BPF 绑定表，原宿主跨 KernelSU 软重启存活时也能发现策略回写；每小时刷新目标，命中后重新核验 UID 归属、前台用户和自动限制标记。缓存不能授权删除。仅处理主用户和确认属于主用户的 999 分身，允许 GSF 与目标应用共享 UID，不处理其他共享 UID、手动策略或 DNS。
@@ -337,7 +338,7 @@ V9 不读取或迁移旧布局。Android 安装器仅使用独立的 Home，程�
 ## Windows 宿主
 
 - MSI 通过 SCM 注册自动启动的 NetProxy 服务，以 LocalSystem 运行。私有数据目录由系统账户创建，无需向管理器授予读取权限。服务更新、移除与停止交给 SCM，GUI 不提权。
-- Windows 与 Linux 共用桌面入口，关闭即退出管理器，窗口关闭不停止后台。管理 API 与 Android 共用配置和访问策略。宿主启动读取 `auto_start` 决定是否启动内核。
+- Windows 与 Linux 共用桌面入口，关闭即退出管理器，窗口关闭不停止后台。管理 API 与 Android 共用配置和访问策略。除覆盖升级交接外，宿主启动读取 `auto_start` 决定是否启动内核。
 - 进程身份和事件状态来自受管子进程而非系统扫描；宿主正常退出时先请求核心停止，异常退出由 Job Object 托底。
 
 ## Linux 宿主

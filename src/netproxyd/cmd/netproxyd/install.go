@@ -24,8 +24,11 @@ const (
 
 func installHome(layout paths.Layout, target platform.OS, mode installMode) error {
 	if mode == installPreserve {
-		_, err := configschema.CheckExisting(layout)
-		return err
+		exists, err := configschema.CheckExisting(layout)
+		if err != nil || !exists {
+			return err
+		}
+		return checkInstallFiles(layout.Home)
 	}
 	// 安装会替换整个 Home，锁必须放在 Home 外，否则 Windows 无法重命名锁文件所在目录。
 	lock, err := processlock.TryAcquire(layout.Home + ".install.flock")
@@ -97,6 +100,13 @@ func commitInstallStage(layout paths.Layout) error {
 }
 
 func checkInstallHome(pending string) error {
+	if err := checkInstallFiles(pending); err != nil {
+		return err
+	}
+	return configschema.Check(paths.New(pending))
+}
+
+func checkInstallFiles(pending string) error {
 	info, err := os.Lstat(pending)
 	if err != nil {
 		return fmt.Errorf("安装候选目录不存在: %w", err)
@@ -110,7 +120,7 @@ func checkInstallHome(pending string) error {
 			return fmt.Errorf("安装候选数据不完整: %s", name)
 		}
 	}
-	return configschema.Check(paths.New(pending))
+	return nil
 }
 
 func installStagePath(layout paths.Layout) string {

@@ -8,7 +8,9 @@ set -eu
 if ! getent passwd netproxy >/dev/null; then
   adduser --system --group --no-create-home --home /var/lib/netproxy netproxy
 fi
-if ! /opt/netproxy/host/bin/netproxyd install-preserve; then
+mode=install-preserve
+if [ -n "${2:-}" ]; then mode=install-upgrade; fi
+if ! /opt/netproxy/host/bin/netproxyd "$mode"; then
   echo "NetProxy 数据处理失败，安装未完成" >&2
   exit 1
 fi

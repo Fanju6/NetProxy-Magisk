@@ -15,6 +15,8 @@ import (
 
 const serviceName = "NetProxy"
 
+func systemUptime() time.Duration { return windows.DurationSinceBoot() }
+
 func runHost(args []string) error {
 	if len(args) == 0 {
 		return svc.Run(serviceName, windowsHost(startWindowsHost))

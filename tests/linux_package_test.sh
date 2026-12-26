@@ -11,7 +11,8 @@ cd "$tmp"
 for script in DEBIAN/{postinst,prerm,postrm}; do sh -n "$script"; test -x "$script"; done
 test ! -e DEBIAN/config
 test ! -e DEBIAN/templates
-grep -q 'netproxyd install-preserve' DEBIAN/postinst
+grep -q 'mode=install-preserve' DEBIAN/postinst
+grep -q 'mode=install-upgrade' DEBIAN/postinst
 test -s usr/lib/systemd/system/netproxyd.service
 systemd-analyze verify --root="$tmp" --man=no --recursive-errors=no netproxyd.service
 test -s usr/share/applications/netproxy.desktop

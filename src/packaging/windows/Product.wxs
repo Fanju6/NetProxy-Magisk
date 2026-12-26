@@ -39,6 +39,8 @@
     <CustomAction Id="PrepareManager" BinaryKey="ManagerCheck" DllEntry="PrepareManager" Execute="firstSequence" Return="check" />
     <CustomAction Id="ApplyDataMode" FileKey="HostExe" ExeCommand="install-preserve"
                   Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="ApplyUpgrade" FileKey="HostExe" ExeCommand="install-upgrade"
+                  Execute="deferred" Impersonate="no" Return="check" />
     <InstallExecuteSequence>
       <!-- 覆盖安装已由新包检查管理器，卸载旧包时不能再次向系统安装目录解压检查程序。 -->
       <Custom Action="PrepareManager" Before="InstallValidate">NOT UPGRADINGPRODUCTCODE AND (Installed OR WIX_UPGRADE_DETECTED)</Custom>
@@ -46,7 +48,8 @@
       <StopServices Sequence="1550" />
       <!-- 首装也会进入 RemoveExistingProducts，必须先执行 StopServices 排入的脚本，否则报 2613。 -->
       <InstallExecute After="StopServices" />
-      <Custom Action="ApplyDataMode" After="InstallFiles">NOT REMOVE</Custom>
+      <Custom Action="ApplyDataMode" After="InstallFiles">NOT REMOVE AND NOT WIX_UPGRADE_DETECTED</Custom>
+      <Custom Action="ApplyUpgrade" After="ApplyDataMode">NOT REMOVE AND WIX_UPGRADE_DETECTED</Custom>
     </InstallExecuteSequence>
   </Product>
 </Wix>

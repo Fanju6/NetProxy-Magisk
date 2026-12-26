@@ -23,7 +23,9 @@ if [ "$1" -gt 1 ]; then
 fi
 
 %post
-/opt/netproxy/host/bin/netproxyd install-preserve || exit 1
+mode=install-preserve
+if [ "$1" -gt 1 ]; then mode=install-upgrade; fi
+/opt/netproxy/host/bin/netproxyd "$mode" || exit 1
 systemctl daemon-reload
 if [ "$1" -eq 1 ]; then systemctl enable netproxyd.service; fi
 if systemctl is-enabled --quiet netproxyd.service; then systemctl start netproxyd.service || exit 1; fi
