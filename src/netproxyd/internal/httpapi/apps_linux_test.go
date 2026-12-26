@@ -37,7 +37,8 @@ func TestLinuxAppIcon(t *testing.T) {
 	if err := os.WriteFile(file, []byte(content), 0600); err != nil {
 		t.Fatal(err)
 	}
-	app := launcherApp(file)
+	dirs := iconDirectories()
+	app := launcherApp(file, dirs)
 	if app.Identifier != "demo" || app.Label != "Demo" || app.iconPath != path {
 		t.Fatal(app)
 	}
@@ -50,7 +51,20 @@ func TestLinuxAppIcon(t *testing.T) {
 	if err := os.Symlink(outside, link); err != nil {
 		t.Fatal(err)
 	}
-	if linuxIconPath(outside) != "" || linuxIconPath(link) != "" || linuxIconPath("../demo") != "" {
+	if linuxIconPath(outside, dirs) != "" || linuxIconPath(link, dirs) != "" || linuxIconPath("../demo", dirs) != "" {
 		t.Fatal("图标不允许越过系统共享目录")
+	}
+	alt := filepath.Join(root, "icons/breeze/apps/48/demo.png")
+	if err := os.MkdirAll(filepath.Dir(alt), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(path, alt); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(filepath.Dir(path), "demo.svg"), []byte("<svg/>"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := linuxIconPath("demo.svg", iconDirectories()); got != alt {
+		t.Fatal("未按图标名回退到其他主题：", got)
 	}
 }

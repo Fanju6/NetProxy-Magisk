@@ -187,7 +187,7 @@ fun AppsScreen(
             TextButton(stringResource(Res.string.routing_reload_draft), viewModel::discardPolicyAndReload)
         }
         items(entries, key = AppInfoModel::id, contentType = { "app_item" }) { app ->
-            AppItem(app, apps.appShowPackageName, app.id in apps.proxiedApps, enabled = apps.appProxyEnabled) {
+            AppItem(app, viewModel.desktop || apps.appShowPackageName, app.id in apps.proxiedApps, enabled = apps.appProxyEnabled) {
                 if (search && apps.appSelectedFirst) searchListState.requestScrollToItem(
                     searchListState.firstVisibleItemIndex, searchListState.firstVisibleItemScrollOffset)
                 viewModel.toggle(app.id)
