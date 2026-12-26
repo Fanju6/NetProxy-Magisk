@@ -778,15 +778,16 @@
     <string name="tailnet_title">Tailscale</string>
     <string name="tailnet_summary">Доступ к устройствам и подсетям в сети Tailscale</string>
     <string name="tailnet_enable">Включить Tailscale</string>
-    <string name="tailnet_hint">При отключении вход сохраняется.</string>
     <string name="tailnet_hostname">Имя устройства</string>
     <string name="tailnet_default_name">Системное имя</string>
     <string name="tailnet_hostname_hint">От 1 до 63 латинских букв, цифр или дефисов. Дефис не может стоять в начале или конце. Для сброса оставьте поле пустым.</string>
     <string name="tailnet_routes">Принимать маршруты подсетей</string>
-    <string name="tailnet_routes_hint">Доступ к одобренным подсетям через другие устройства. Возможны пересечения с локальной сетью.</string>
+    <string name="tailnet_routes_hint">Доступ к одобренным подсетям через другие устройства.</string>
     <string name="tailnet_custom">Измените свои параметры сети в полной конфигурации.</string>
     <string name="tailnet_start">Запустить службу</string>
-    <string name="tailnet_connecting">Подключение…</string>
+    <string name="tailnet_loading">Проверка состояния Tailscale…</string>
+    <string name="tailnet_sign_in">Вход</string>
+    <string name="tailnet_paused">Подключение к Tailscale приостановлено</string>
     <string name="tailnet_login">Войти через браузер</string>
     <string name="tailnet_key_login">Войти по ключу авторизации</string>
     <string name="tailnet_key_hint">Рекомендуется одноразовый ключ. API управления передаст его подключённому устройству и перезапустит службу. Используйте только доверенную сеть.</string>
@@ -798,11 +799,11 @@
     <string name="tailnet_logout_hint">Устройство отключится от сети. Потребуется повторный вход.</string>
     <string name="tailnet_unavailable">Статус Tailscale недоступен</string>
     <string name="tailnet_self">Это устройство</string>
-    <string name="tailnet_devices">Другие устройства</string>
-    <string name="tailnet_empty">Нет других видимых устройств</string>
+    <string name="tailnet_devices">Устройства</string>
+    <string name="tailnet_empty">Нет видимых устройств</string>
     <string name="tailnet_online">В сети</string>
     <string name="tailnet_offline">Не в сети</string>
-    <string name="tailnet_addresses">Нажмите на адрес для копирования</string>
+    <string name="tailnet_device_details">Сведения об устройстве</string>
 
     <string name="tailnet_browser_error">Не удалось открыть браузер. Проверьте браузер по умолчанию.</string>
     <string name="tailnet_prepare">Получить ссылку для входа</string>

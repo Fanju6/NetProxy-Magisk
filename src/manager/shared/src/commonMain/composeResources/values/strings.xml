@@ -782,15 +782,16 @@
     <string name="tailnet_title">Tailscale</string>
     <string name="tailnet_summary">Connect to devices and subnets on your tailnet</string>
     <string name="tailnet_enable">Enable Tailscale</string>
-    <string name="tailnet_hint">Turning this off keeps you signed in.</string>
     <string name="tailnet_hostname">Device name</string>
     <string name="tailnet_default_name">Use system name</string>
     <string name="tailnet_hostname_hint">Use 1–63 letters (A–Z), digits or hyphens. Do not start or end with a hyphen. Leave blank to reset.</string>
     <string name="tailnet_routes">Accept subnet routes</string>
-    <string name="tailnet_routes_hint">Access approved subnets through other devices. Routes may overlap your LAN.</string>
+    <string name="tailnet_routes_hint">Access approved subnets through other devices.</string>
     <string name="tailnet_custom">Manage this custom setup in the full configuration.</string>
     <string name="tailnet_start">Start service</string>
-    <string name="tailnet_connecting">Connecting…</string>
+    <string name="tailnet_loading">Checking Tailscale status…</string>
+    <string name="tailnet_sign_in">Sign in</string>
+    <string name="tailnet_paused">Tailscale is paused</string>
     <string name="tailnet_login">Sign in with a browser</string>
     <string name="tailnet_key_login">Sign in with an auth key</string>
     <string name="tailnet_key_hint">Use a one-off key. The management API sends it to the connected device and reloads the service. Only use a trusted network.</string>
@@ -802,11 +803,11 @@
     <string name="tailnet_logout_hint">This device will disconnect from your tailnet. You will need to sign in again.</string>
     <string name="tailnet_unavailable">Tailscale status unavailable</string>
     <string name="tailnet_self">This device</string>
-    <string name="tailnet_devices">Other devices</string>
-    <string name="tailnet_empty">No other devices visible</string>
+    <string name="tailnet_devices">Devices</string>
+    <string name="tailnet_empty">No visible devices</string>
     <string name="tailnet_online">Online</string>
     <string name="tailnet_offline">Offline</string>
-    <string name="tailnet_addresses">Tap an address to copy</string>
+    <string name="tailnet_device_details">Device details</string>
 
     <string name="tailnet_browser_error">Could not open the browser. Check your default browser.</string>
     <string name="tailnet_prepare">Get sign-in link</string>

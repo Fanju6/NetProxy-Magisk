@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.fanjv.netproxy.core.ui.component.*
 import com.fanjv.netproxy.core.ui.formatBytes
@@ -26,18 +25,6 @@ internal fun ActivityTabs(tabs: List<String>, index: Int, modifier: Modifier, se
         colors = GlassTabRowDefaults.primaryColors().copy(selectedContentColor = colorScheme.onPrimary),
         modifier = modifier.fillMaxWidth(),
     )
-}
-
-// 列表不足一屏时只居中最后的提示，搜索框、概览和标签保持原位。
-internal object CenterActivityNotice : Arrangement.Vertical {
-    override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
-        var top = 0
-        for (index in sizes.indices) {
-            if (index == sizes.lastIndex) top += (totalSize - top - sizes[index]).coerceAtLeast(0) / 2
-            outPositions[index] = top
-            top += sizes[index]
-        }
-    }
 }
 
 @Composable

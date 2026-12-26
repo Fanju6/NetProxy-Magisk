@@ -782,15 +782,16 @@
     <string name="tailnet_title">Tailscale</string>
     <string name="tailnet_summary">Acesse dispositivos e sub-redes da sua tailnet</string>
     <string name="tailnet_enable">Ativar Tailscale</string>
-    <string name="tailnet_hint">Desativar não encerra a sessão.</string>
     <string name="tailnet_hostname">Nome do dispositivo</string>
     <string name="tailnet_default_name">Usar nome do sistema</string>
     <string name="tailnet_hostname_hint">Use de 1 a 63 letras (A–Z), números ou hífens. Não comece nem termine com hífen. Deixe em branco para restaurar.</string>
     <string name="tailnet_routes">Aceitar rotas de sub-rede</string>
-    <string name="tailnet_routes_hint">Acesse sub-redes aprovadas por outros dispositivos. As rotas podem se sobrepor à rede local.</string>
+    <string name="tailnet_routes_hint">Acesse as sub-redes aprovadas por meio de outros dispositivos.</string>
     <string name="tailnet_custom">Gerencie esta configuração personalizada no arquivo completo.</string>
     <string name="tailnet_start">Iniciar serviço</string>
-    <string name="tailnet_connecting">Conectando…</string>
+    <string name="tailnet_loading">Verificando o status do Tailscale…</string>
+    <string name="tailnet_sign_in">Entrar</string>
+    <string name="tailnet_paused">Tailscale pausado</string>
     <string name="tailnet_login">Entrar pelo navegador</string>
     <string name="tailnet_key_login">Entrar com chave de autenticação</string>
     <string name="tailnet_key_hint">Prefira uma chave de uso único. A API de gerenciamento envia a chave ao dispositivo conectado e recarrega o serviço. Use apenas redes confiáveis.</string>
@@ -802,11 +803,11 @@
     <string name="tailnet_logout_hint">O dispositivo será desconectado da rede. Será necessário entrar novamente.</string>
     <string name="tailnet_unavailable">Estado do Tailscale indisponível</string>
     <string name="tailnet_self">Este dispositivo</string>
-    <string name="tailnet_devices">Outros dispositivos</string>
-    <string name="tailnet_empty">Nenhum outro dispositivo visível</string>
+    <string name="tailnet_devices">Dispositivos</string>
+    <string name="tailnet_empty">Nenhum dispositivo visível</string>
     <string name="tailnet_online">Online</string>
     <string name="tailnet_offline">Offline</string>
-    <string name="tailnet_addresses">Toque para copiar o endereço</string>
+    <string name="tailnet_device_details">Detalhes do dispositivo</string>
 
     <string name="tailnet_browser_error">Não foi possível abrir o navegador. Verifique o navegador padrão.</string>
     <string name="tailnet_prepare">Obter link de acesso</string>

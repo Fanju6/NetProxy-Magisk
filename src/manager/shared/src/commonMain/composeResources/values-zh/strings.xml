@@ -808,15 +808,16 @@
     <string name="tailnet_title">Tailscale</string>
     <string name="tailnet_summary">组网，访问其他设备和子网</string>
     <string name="tailnet_enable">启用 Tailscale</string>
-    <string name="tailnet_hint">关闭后保留登录状态</string>
     <string name="tailnet_hostname">设备名称</string>
     <string name="tailnet_default_name">使用系统默认名称</string>
     <string name="tailnet_hostname_hint">使用 1 至 63 个英文字母、数字或连字符，首尾不能是连字符。留空恢复默认。</string>
     <string name="tailnet_routes">接收子网路由</string>
-    <string name="tailnet_routes_hint">通过其他设备访问已批准的子网，可能与本地网络重叠</string>
+    <string name="tailnet_routes_hint">通过其他设备访问已获批准的子网</string>
     <string name="tailnet_custom">已使用自定义组网配置，请在完整配置中管理</string>
     <string name="tailnet_start">启动服务</string>
-    <string name="tailnet_connecting">正在连接…</string>
+    <string name="tailnet_loading">正在获取组网状态…</string>
+    <string name="tailnet_sign_in">登录</string>
+    <string name="tailnet_paused">组网已暂停</string>
     <string name="tailnet_login">浏览器登录</string>
     <string name="tailnet_key_login">认证密钥登录</string>
     <string name="tailnet_key_hint">建议使用一次性密钥。密钥将通过管理 API 发送到所连设备，登录会重载服务。请仅在可信网络中使用。</string>
@@ -828,11 +829,11 @@
     <string name="tailnet_logout_hint">此设备将断开组网连接，下次使用时需重新登录。</string>
     <string name="tailnet_unavailable">暂时无法读取组网状态</string>
     <string name="tailnet_self">本机</string>
-    <string name="tailnet_devices">其他设备</string>
-    <string name="tailnet_empty">暂无其他可见设备</string>
+    <string name="tailnet_devices">设备</string>
+    <string name="tailnet_empty">暂无可见设备</string>
     <string name="tailnet_online">在线</string>
     <string name="tailnet_offline">离线</string>
-    <string name="tailnet_addresses">点击复制地址</string>
+    <string name="tailnet_device_details">设备详情</string>
 
     <string name="tailnet_browser_error">无法打开浏览器，请检查默认浏览器</string>
     <string name="tailnet_prepare">获取登录链接</string>

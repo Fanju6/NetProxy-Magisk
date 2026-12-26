@@ -69,7 +69,7 @@ internal fun RequestsScreen(model: RequestsViewModel, back: () -> Unit) {
                 onClick = { confirm = true }),
         ))), stringResource(Res.string.more_options)) { menu ->
             SettingsList(stringResource(Res.string.activity_requests), back, snackbar, actions = menu, listState = listState,
-                verticalArrangement = if (rows.isEmpty()) CenterActivityNotice else Arrangement.spacedBy(8.dp)) {
+                verticalArrangement = if (rows.isEmpty()) CenterListNotice else Arrangement.spacedBy(8.dp)) {
                 item("search") { RequestSearch(query, rows.isEmpty()) { query = it } }
                 if (rows.isEmpty()) item("empty") {
                     ActivityNotice(when {

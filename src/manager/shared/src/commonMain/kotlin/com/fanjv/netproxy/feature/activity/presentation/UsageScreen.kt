@@ -60,7 +60,7 @@ internal fun UsageScreen(model: UsageViewModel, back: () -> Unit) {
         )
         ManagerMenu(menuEntries, stringResource(Res.string.more_options)) { menu ->
             SettingsList(stringResource(Res.string.activity_usage), back, snackbar, actions = menu, listState = listState,
-                verticalArrangement = if (entries.isEmpty()) CenterActivityNotice else Arrangement.Top, tabs = {
+                verticalArrangement = if (entries.isEmpty()) CenterListNotice else Arrangement.Top, tabs = {
                 ActivityTabs(
                     listOf(stringResource(Res.string.activity_day), stringResource(Res.string.activity_week),
                         stringResource(Res.string.activity_month)),
