@@ -805,7 +805,11 @@
     <string name="activity_month">Месяц</string>
     <string name="activity_enable">Включить статистику</string>
     <string name="activity_disable">Выключить статистику</string>
-    <string name="activity_clear_filter">Снять фильтр</string>
+    <string name="activity_app_details">Сведения о приложении</string>
+    <string name="activity_domain_details">Сведения о домене</string>
+    <string name="activity_node_details">Сведения об узле</string>
+    <string name="activity_show_all">Показать все (%1$d)</string>
+    <string name="activity_collapse">Свернуть</string>
     <string name="activity_no_usage">Нет данных за этот период</string>
     <string name="activity_clear_warning">Удалить всю статистику на устройстве? Настройки сбора и активные соединения не изменятся.</string>
     <string name="activity_earlier">Предыдущий период</string>

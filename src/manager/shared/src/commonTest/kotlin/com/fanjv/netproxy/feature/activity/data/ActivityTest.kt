@@ -53,6 +53,28 @@ class ActivityTest {
     }
 
     @Test
+    fun usageDetailsKeepThePeriodAndUseServerTotalsRatherThanRankings() {
+        val report = Usage(
+            enabled = true, online = false, start = "2026-01-05", end = "2026-01-11", earlier = true,
+            total = Traffic(140, 360), direct = Traffic(20, 70), bars = emptyList(),
+            apps = listOf(Traffic(5, 30, "")), domains = listOf(Traffic(12, 24, "example.org")),
+            nodes = listOf(Traffic(140, 360, "A + B")),
+        )
+        assertEquals(410L, report.proxyBytes)
+        assertEquals("2026-01-05 ~ 2026-01-11", report.range)
+        assertEquals(report.start, report.copy(end = report.start).range)
+        val week = UsageQuery(period = 1, offset = 2)
+        val names = listOf("", "example.org", "A + B")
+        for (dimension in Dimension.entries) {
+            val name = report.ranking(dimension).single().name
+            assertEquals(names[dimension.ordinal], name)
+            val detail = week.copy(filter = dimension to name)
+            assertEquals(week.parameters() + mapOf("dimension" to dimension.key, "value" to name), detail.parameters())
+            assertEquals(week, detail.copy(filter = null))
+        }
+    }
+
+    @Test
     fun reportsUseExactFilters() {
         assertEquals(mapOf("period" to "day", "offset" to "0"), UsageQuery().parameters())
         assertEquals(mapOf("period" to "month", "offset" to "1", "dimension" to "node", "value" to "A + B"),

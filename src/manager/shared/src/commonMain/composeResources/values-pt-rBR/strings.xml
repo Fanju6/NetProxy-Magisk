@@ -809,7 +809,11 @@
     <string name="activity_month">Mês</string>
     <string name="activity_enable">Ativar estatísticas</string>
     <string name="activity_disable">Desativar estatísticas</string>
-    <string name="activity_clear_filter">Toque para remover o filtro</string>
+    <string name="activity_app_details">Detalhes do aplicativo</string>
+    <string name="activity_domain_details">Detalhes do domínio</string>
+    <string name="activity_node_details">Detalhes do nó</string>
+    <string name="activity_show_all">Ver todos (%1$d)</string>
+    <string name="activity_collapse">Recolher</string>
     <string name="activity_no_usage">Sem dados neste período</string>
     <string name="activity_clear_warning">Excluir todo o histórico deste dispositivo? As conexões ativas e o registro não serão alterados.</string>
     <string name="activity_earlier">Período anterior</string>

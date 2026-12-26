@@ -1,7 +1,9 @@
 package com.fanjv.netproxy.feature.activity.presentation
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,23 +33,17 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 
 @Composable
 internal fun UsageScreen(model: UsageViewModel, back: () -> Unit) {
-    val state by model.state.collectAsStateWithLifecycle()
+    val state by model.overview.collectAsStateWithLifecycle(UsageState())
     val requested by model.requested.collectAsStateWithLifecycle()
     val query = state.query
     val report = state.report
-    val filter = query.filter
     var rank by remember { mutableStateOf(Dimension.App) }
-    val entries = when (rank) {
-        Dimension.App -> report?.apps
-        Dimension.Domain -> report?.domains
-        Dimension.Node -> report?.nodes
-    }.orEmpty()
+    val entries = report?.ranking(rank).orEmpty()
     var clear by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     LaunchedEffect(query) { listState.scrollToItem(0) }
     val names = listOf(stringResource(Res.string.activity_app), stringResource(Res.string.activity_domain),
         stringResource(Res.string.activity_node))
-    val unknown = stringResource(Res.string.dashboard_mode_unknown)
 
     ActivityActions { snackbar, run ->
         val menuEntries = listOf(
@@ -77,13 +73,6 @@ internal fun UsageScreen(model: UsageViewModel, back: () -> Unit) {
                     if (state.failed) item { ActivityNotice(stringResource(Res.string.activity_failed)) }
                     return@SettingsList
                 }
-                if (filter != null) item("filter") {
-                    AppContentCard(Modifier.fillMaxWidth().padding(bottom = 8.dp), selected = true,
-                        onClick = { model.show(query.copy(filter = null)); rank = filter.first }) {
-                        BasicComponent(title = names[filter.first.ordinal] + " · " + filter.second.ifBlank { unknown },
-                            summary = stringResource(Res.string.activity_clear_filter))
-                    }
-                }
                 item("overview") {
                     AppContentCard(Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
                         PeriodHeader(report, query.offset) { model.show(query.copy(offset = it)) }
@@ -101,27 +90,12 @@ internal fun UsageScreen(model: UsageViewModel, back: () -> Unit) {
                     item("empty") { ActivityNotice(stringResource(Res.string.activity_no_usage)) }
                     return@SettingsList
                 }
-                groupedCardItems("ranking", entries.mapIndexed { i, entry ->
-                    CardItem("$rank:${entry.name}") {
-                        Column(Modifier.fillMaxWidth().clickable {
-                            model.show(query.copy(filter = rank to entry.name))
-                            rank = if (rank == Dimension.App) Dimension.Domain else Dimension.App
-                        }.padding(16.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("${i + 1}", color = colorScheme.primary, style = textStyles.body2)
-                                Text(entry.name.ifBlank { unknown }, Modifier.weight(1f), maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis, style = textStyles.body2)
-                                Text(formatBytes(entry.sum), style = textStyles.body2)
-                            }
-                            Text(transfer(entry.upload, entry.download), style = textStyles.footnote1,
-                                color = colorScheme.onSurfaceVariantSummary)
-                            Box(Modifier.padding(top = 6.dp).fillMaxWidth(entry.sum.toFloat() / entries.first().sum.coerceAtLeast(1))
-                                .height(3.dp).background(colorScheme.primary, RoundedCornerShape(2.dp)))
-                        }
-                    }
+                groupedCardItems("ranking", rankingItems(rank, entries) { entry ->
+                    model.show(query.copy(filter = rank to entry.name))
                 })
             }
         }
+        UsageDetails(model, requested, names)
         if (clear) ConfirmActivity(stringResource(Res.string.activity_clear), stringResource(Res.string.activity_clear_warning),
             { clear = false }) {
             clear = false
@@ -131,6 +105,95 @@ internal fun UsageScreen(model: UsageViewModel, back: () -> Unit) {
 }
 
 @Composable
+private fun UsageDetails(model: UsageViewModel, requested: UsageQuery, names: List<String>) {
+    val (dimension, name) = requested.filter ?: return
+    val title = stringResource(when (dimension) {
+        Dimension.App -> Res.string.activity_app_details
+        Dimension.Domain -> Res.string.activity_domain_details
+        Dimension.Node -> Res.string.activity_node_details
+    })
+    if (title.isEmpty()) return
+    AppBottomSheet(true, title, { model.show(requested.copy(filter = null)) }) {
+        val detail by model.details.collectAsStateWithLifecycle(null)
+        val state = detail?.takeIf { it.query == requested }
+        val report = state?.report
+        var expanded by remember(requested) { mutableStateOf(emptySet<Dimension>()) }
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().heightIn(max = 900.dp).fillMaxHeight(0.92f),
+            contentPadding = PaddingValues(bottom = 16.dp),
+        ) {
+            item("summary") {
+                AppContentCard(Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        SelectionContainer {
+                            Text(name.ifBlank { stringResource(Res.string.dashboard_mode_unknown) },
+                                style = textStyles.body1, textAlign = TextAlign.Center)
+                        }
+                        if (report != null) {
+                            Text(report.range, style = textStyles.footnote1, color = colorScheme.onSurfaceVariantSummary)
+                            Spacer(Modifier.height(12.dp))
+                            TrafficChart(report, state.query)
+                        }
+                    }
+                }
+            }
+            if (report == null || report.total.sum == 0L) {
+                item("notice") {
+                    Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ActivityNotice(when {
+                            state == null -> null
+                            state.failed -> stringResource(Res.string.activity_failed)
+                            else -> stringResource(Res.string.activity_no_usage)
+                        })
+                        if (state?.failed == true) AppDialogButton(stringResource(Res.string.activity_refresh), model::reload)
+                    }
+                }
+                return@LazyColumn
+            }
+            for (other in Dimension.entries) {
+                if (other == dimension) continue
+                val rows = report.ranking(other)
+                if (rows.isEmpty()) continue
+                val showAll = other in expanded
+                val visible = if (showAll) rows else rows.take(3)
+                val items = rankingItems(other, visible).toMutableList()
+                if (rows.size > 3) items += CardItem("expand") {
+                    Text(
+                        if (showAll) stringResource(Res.string.activity_collapse)
+                        else stringResource(Res.string.activity_show_all, rows.size),
+                        Modifier.fillMaxWidth().clickable {
+                            expanded = if (showAll) expanded - other else expanded + other
+                        }.padding(12.dp),
+                        style = textStyles.body2, textAlign = TextAlign.Center, color = colorScheme.primary,
+                    )
+                }
+                groupedCardSection(other.key, { names[other.ordinal] }, items)
+            }
+        }
+    }
+}
+
+private fun rankingItems(dimension: Dimension, entries: List<Traffic>, select: ((Traffic) -> Unit)? = null) =
+    entries.mapIndexed { i, entry ->
+        CardItem("$dimension:${entry.name}") {
+            val action = if (select == null) Modifier else Modifier.clickable { select(entry) }
+            Column(Modifier.fillMaxWidth().then(action).padding(16.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("${i + 1}", color = colorScheme.primary, style = textStyles.body2)
+                    Text(entry.name.ifBlank { stringResource(Res.string.dashboard_mode_unknown) }, Modifier.weight(1f),
+                        maxLines = if (select == null) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis, style = textStyles.body2)
+                    Text(formatBytes(entry.sum), style = textStyles.body2)
+                }
+                Text(transfer(entry.upload, entry.download), style = textStyles.footnote1,
+                    color = colorScheme.onSurfaceVariantSummary)
+                Box(Modifier.padding(top = 6.dp).fillMaxWidth(entry.sum.toFloat() / entries.first().sum.coerceAtLeast(1))
+                    .height(3.dp).background(colorScheme.primary, RoundedCornerShape(2.dp)))
+            }
+        }
+    }
+
+@Composable
 private fun PeriodHeader(report: Usage, offset: Int, select: (Int) -> Unit) {
     val arrow = MiuixIcons.Symbol.ChevronForward.toImageVector()
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -138,8 +201,7 @@ private fun PeriodHeader(report: Usage, offset: Int, select: (Int) -> Unit) {
             Icon(arrow, stringResource(Res.string.activity_earlier), Modifier.rotate(180f),
                 tint = if (report.earlier) colorScheme.onSurface else colorScheme.onSurface.copy(alpha = 0.3f))
         }
-        val range = if (report.start == report.end) report.start else "${report.start} ~ ${report.end}"
-        Text(range, Modifier.weight(1f), style = textStyles.body2, textAlign = TextAlign.Center)
+        Text(report.range, Modifier.weight(1f), style = textStyles.body2, textAlign = TextAlign.Center)
         AppBarButton({ select(offset - 1) }, offset > 0) {
             Icon(arrow, stringResource(Res.string.activity_later),
                 tint = if (offset > 0) colorScheme.onSurface else colorScheme.onSurface.copy(alpha = 0.3f))
@@ -184,7 +246,7 @@ private fun TrafficChart(report: Usage, query: UsageQuery) {
         }
         Row(Modifier.padding(top = 16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
             Text(stringResource(Res.string.routing_direct) + " · " + formatBytes(report.direct.sum), style = textStyles.body2)
-            Text(stringResource(Res.string.routing_proxy) + " · " + formatBytes(report.total.sum - report.direct.sum),
+            Text(stringResource(Res.string.routing_proxy) + " · " + formatBytes(report.proxyBytes),
                 style = textStyles.body2, color = colorScheme.primary)
         }
     }

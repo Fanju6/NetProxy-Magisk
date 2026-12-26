@@ -19,7 +19,7 @@ internal class UsageViewModel(private val repository: ActivityRepository) : View
     private val refresh = MutableStateFlow(0)
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val state = combine(query, refresh) { current, _ -> current }.flatMapLatest { current ->
+    private val reports = combine(query, refresh) { current, _ -> current }.flatMapLatest { current ->
         flow {
             // 标签立即响应，日期、图表和排行等同一份报表到达后再一起替换。
             while (true) {
@@ -36,7 +36,11 @@ internal class UsageViewModel(private val repository: ActivityRepository) : View
                 delay(5_000)
             }
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(0, 0), UsageState())
+    }.shareIn(viewModelScope, SharingStarted.WhileSubscribed(0, 0), replay = 1)
+
+    // 详情和总榜共用一次轮询。详情打开时，底层列表保留最后一份未筛选的报表。
+    val overview = reports.filter { it.query.filter == null }
+    val details = reports.filter { it.query.filter != null }
 
     fun show(value: UsageQuery) { query.value = value }
     fun reload() { refresh.update { it + 1 } }

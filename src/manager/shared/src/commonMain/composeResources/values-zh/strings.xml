@@ -835,7 +835,11 @@
     <string name="activity_month">月</string>
     <string name="activity_enable">开启统计</string>
     <string name="activity_disable">关闭统计</string>
-    <string name="activity_clear_filter">点击取消筛选</string>
+    <string name="activity_app_details">应用详情</string>
+    <string name="activity_domain_details">域名详情</string>
+    <string name="activity_node_details">节点详情</string>
+    <string name="activity_show_all">查看全部（%1$d）</string>
+    <string name="activity_collapse">收起</string>
     <string name="activity_no_usage">此时段暂无流量记录</string>
     <string name="activity_clear_warning">将删除此设备上的全部流量统计记录，不影响记录开关和当前连接。</string>
     <string name="activity_earlier">上一时段</string>

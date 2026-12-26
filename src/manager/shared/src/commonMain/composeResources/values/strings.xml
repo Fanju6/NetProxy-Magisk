@@ -809,7 +809,11 @@
     <string name="activity_month">Month</string>
     <string name="activity_enable">Enable statistics</string>
     <string name="activity_disable">Disable statistics</string>
-    <string name="activity_clear_filter">Tap to clear the filter</string>
+    <string name="activity_app_details">App details</string>
+    <string name="activity_domain_details">Domain details</string>
+    <string name="activity_node_details">Node details</string>
+    <string name="activity_show_all">Show all (%1$d)</string>
+    <string name="activity_collapse">Collapse</string>
     <string name="activity_no_usage">No data for this period</string>
     <string name="activity_clear_warning">Delete all usage history on this device? Recording settings and active connections will not change.</string>
     <string name="activity_earlier">Previous period</string>

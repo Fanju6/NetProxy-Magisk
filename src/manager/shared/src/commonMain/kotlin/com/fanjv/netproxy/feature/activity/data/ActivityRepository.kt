@@ -61,7 +61,16 @@ internal data class Usage(
     val apps: List<Traffic>,
     val domains: List<Traffic>,
     val nodes: List<Traffic>,
-)
+) {
+    val range get() = if (start == end) start else "$start ~ $end"
+    val proxyBytes get() = total.sum - direct.sum
+
+    fun ranking(dimension: Dimension) = when (dimension) {
+        Dimension.App -> apps
+        Dimension.Domain -> domains
+        Dimension.Node -> nodes
+    }
+}
 
 internal enum class Dimension(val key: String) { App("app"), Domain("domain"), Node("node") }
 
