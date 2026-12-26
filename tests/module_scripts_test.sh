@@ -2,7 +2,7 @@
 # 文件: tests/module_scripts_test.sh
 # 功能: 检查模块 Shell 的 POSIX 语法和运行时桥接边界
 # 用法: sh tests/module_scripts_test.sh
-# 依赖: POSIX sh、find、sort
+# 依赖: POSIX sh、find、sort、grep、awk
 
 set -eu
 
@@ -121,16 +121,25 @@ check_install_choices() {
 }
 
 #######################################
-# 确认前台只准备与检查配置，停服由后台提交执行
+# 确认前台先校验配置再安装管理器，停服由后台提交执行
 #######################################
 check_install_order() {
-  main_flow="$(sed -n '/^INSTALL_TMP=/,$p' "$MODULE_DIR/customize.sh")"
-  choice_line="$(printf '%s\n' "$main_flow" | grep -n '^choose_install_mode || exit 1$' | head -n 1 | cut -d: -f1)"
-  snapshot_line="$(printf '%s\n' "$main_flow" | grep -n '^synchronize_user_data' | head -n 1 | cut -d: -f1)"
-  manager_line="$(printf '%s\n' "$main_flow" | grep -n 'install_bundled_manager' | head -n 1 | cut -d: -f1)"
-  [ -n "$choice_line" ] && [ -n "$snapshot_line" ] && [ -n "$manager_line" ] \
-    && [ "$choice_line" -lt "$manager_line" ] && [ "$manager_line" -lt "$snapshot_line" ]
-  ! printf '%s\n' "$main_flow" | grep -q 'stop_proxy_if_running'
+  awk '
+    /^INSTALL_TMP=/ { main = 1 }
+    !main { next }
+    /^choose_install_mode \|\| exit 1$/ { choice = NR }
+    $1 == "synchronize_user_data" { prepare = NR }
+    $1 == "install_bundled_manager" && !manager { manager = NR }
+    /stop_proxy_if_running/ { stop = 1 }
+    END {
+      if (stop) print "前台安装不得提前停止代理服务"
+      if (!(choice && choice < prepare && prepare < manager)) {
+        print "安装顺序错误：应先选择安装模式，再校验配置，最后安装管理器"
+        exit 1
+      }
+      exit stop
+    }
+  ' "$MODULE_DIR/customize.sh" >&2
 }
 
 # 宿主和安装器不得隐式使用 Android 公共临时目录。
