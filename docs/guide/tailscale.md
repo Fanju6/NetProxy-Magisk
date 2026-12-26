@@ -4,7 +4,7 @@
 
 ## 连接设备
 
-1. 打开 **设置 → 代理配置 → Tailscale**，开启 **启用 Tailscale**。如果服务已停止，点 **启动服务**。
+1. 打开 **设置 → 高级配置 → Tailscale**，开启 **启用 Tailscale**。如果服务已停止，点 **启动服务**。
 2. 可选：点 **设备名称**，例如填入 `home-pc`。留空使用系统默认名称。
 3. 已登录时会直接显示设备列表。若出现 **登录**，选择 **浏览器登录** 确认设备和网络，或选择 **认证密钥登录** 并粘贴 [Tailscale 认证密钥](https://tailscale.com/docs/features/access-control/auth-keys)。如需管理员批准，等待批准后再继续。
 4. 网络名下的设备列表首行标有 **本机**。点选目标设备，在 **设备详情** 中点按 IP 或 MagicDNS 名称即可复制。例如，访问 NAS 上的网页时，将地址中的主机名换成它的 Tailscale IP，保留原端口。
@@ -27,4 +27,4 @@
 - **关闭 Tailscale**：移除自动添加的端点、DNS 和路由规则，保留登录状态。
 - **退出登录**：断开当前账号，返回登录选项。不要分享登录链接或设备状态目录。
 
-已有手写 Tailscale 端点、标签冲突或手动修改过自动生成的条目时，请在 **设置 → 内核配置 → 完整配置** 中维护，开关不会覆盖自定义配置。原生参数见 [sing-box Tailscale 端点](https://sing-box.sagernet.org/configuration/endpoint/tailscale/)。
+已有手写 Tailscale 端点、标签冲突或手动修改过自动生成的条目时，请在 **设置 → 高级配置 → 内核配置 → 完整配置** 中维护，开关不会覆盖自定义配置。原生参数见 [sing-box Tailscale 端点](https://sing-box.sagernet.org/configuration/endpoint/tailscale/)。

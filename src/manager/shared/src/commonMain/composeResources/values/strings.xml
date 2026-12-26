@@ -271,10 +271,12 @@
     <string name="app_reverse_sort">Reverse order</string>
     <string name="app_show_package_name">Show package names</string>
     <string name="settings_section_proxy">Proxy configuration</string>
+    <string name="settings_advanced">Advanced configuration</string>
+    <string name="settings_advanced_summary">Inbound settings, Tailscale and core configuration</string>
     <string name="settings_section_general">General settings</string>
     <string name="settings_section_support">Help and about</string>
     <string name="inbound_settings">Inbound settings</string>
-    <string name="inbound_settings_summary">Configure transparent interception and app filtering</string>
+    <string name="inbound_settings_summary">Configure traffic capture and per-app proxying</string>
     <string name="network_matching">Network matching</string>
     <string name="network_matching_summary">Match Wi-Fi names and choose the non-Wi-Fi policy</string>
     <string name="auto_start">Start on boot</string>
@@ -644,7 +646,7 @@
     <string name="inbound_apply_backend">Apply selected backend</string>
     <string name="inbound_restart_required">The saved backend differs from the running service. Apply it in Inbound settings or restart the service; reloading cannot switch backends.</string>
     <string name="routing_rules">Proxy rules</string>
-    <string name="routing_rules_summary">Set routing and DNS behavior by match condition</string>
+    <string name="routing_rules_summary">Set routing destinations and DNS behavior</string>
     <string name="routing_proxy">Proxy</string>
     <string name="routing_direct">Direct</string>
     <string name="routing_block">Block</string>

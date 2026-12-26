@@ -29,8 +29,9 @@
 | 启停代理，查看运行时间、速率和内网 IP | 仪表盘。数据来自所连设备 |
 | 切换节点、测速、管理策略组 | [代理](/config/policy-groups) |
 | 导入本地节点、更新订阅 | [资源](/guide/nodes-subscriptions) |
-| 控制哪些流量进入代理 | [设置 → 入站设置](/config/inbound) |
+| 控制哪些流量进入代理 | [设置 → 高级配置 → 入站设置](/config/inbound) |
 | 决定接管后走哪条线路 | [设置 → 代理规则](/config/routing) |
-| 访问 Tailscale 设备或远端内网 | [设置 → Tailscale](/guide/tailscale) |
+| 访问 Tailscale 设备或远端内网 | [设置 → 高级配置 → Tailscale](/guide/tailscale) |
+| 编辑或检查 sing-box 配置文件 | [设置 → 高级配置 → 内核配置](/config/singbox) |
 | 查看连接、用量或失败原因 | 设置 → [请求与流量统计](/guide/activity)或[日志](/guide/faq) |
 | 开机自启、更新和恢复默认配置 | [设置 → 服务与更新](/guide/maintenance) |

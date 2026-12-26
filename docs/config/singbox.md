@@ -1,6 +1,6 @@
 # sing-box 配置与运行时
 
-要修改内核行为，打开 **设置 → 内核配置**。主配置保存在 `config/singbox/config.json`，其中已包含 `Proxy`、`Auto`、`direct`、`block` 四个出站。资源页提供节点，不会替你生成这些策略组。
+要修改内核行为，打开 **设置 → 高级配置 → 内核配置**。主配置保存在 `config/singbox/config.json`，其中已包含 `Proxy`、`Auto`、`direct`、`block` 四个出站。资源页提供节点，不会替你生成这些策略组。
 
 ## 选对编辑入口
 

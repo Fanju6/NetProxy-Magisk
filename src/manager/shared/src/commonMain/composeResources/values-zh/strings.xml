@@ -283,10 +283,12 @@
 
     <!-- Settings: Main -->
     <string name="settings_section_proxy">代理配置</string>
+    <string name="settings_advanced">高级配置</string>
+    <string name="settings_advanced_summary">入站设置、Tailscale 与内核配置</string>
     <string name="settings_section_general">通用设置</string>
     <string name="settings_section_support">帮助与关于</string>
     <string name="inbound_settings">入站设置</string>
-    <string name="inbound_settings_summary">配置透明代理接管与分应用策略</string>
+    <string name="inbound_settings_summary">配置流量接管与应用代理</string>
     <string name="network_matching">网络匹配</string>
     <string name="network_matching_summary">按 Wi-Fi 名称匹配代理策略</string>
     <string name="auto_start">开机自启</string>
@@ -670,7 +672,7 @@
     <string name="inbound_apply_backend">应用已选后端</string>
     <string name="inbound_restart_required">保存的后端与运行实例不同。请在入站设置中应用或重启服务，重新加载不能切换后端。</string>
     <string name="routing_rules">代理规则</string>
-    <string name="routing_rules_summary">按匹配条件设置路由目标与 DNS 处理</string>
+    <string name="routing_rules_summary">设置路由目标与 DNS 处理</string>
     <string name="routing_proxy">代理</string>
     <string name="routing_direct">直连</string>
     <string name="routing_block">拦截</string>

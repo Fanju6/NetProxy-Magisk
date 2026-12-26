@@ -39,9 +39,23 @@ class NavigatorTest {
     }
 
     @Test
+    fun advancedPagesReturnToTheirParentBeforeSettings() {
+        val navigator = Navigator(navBackStackOf(Route.Main))
+        navigator.push(Route.AdvancedSettings)
+        for (page in listOf(Route.InboundSettings, Route.Tailscale, Route.KernelSettings)) {
+            navigator.push(page)
+            assertSame(page, navigator.backStack.last())
+            navigator.pop()
+            assertSame(Route.AdvancedSettings, navigator.backStack.last())
+        }
+        navigator.pop()
+        assertSame(Route.Main, navigator.backStack.single())
+    }
+
+    @Test
     fun sidebarNavigationCanWaitForConfirmation() {
         val editor = Route.JsonEdit("singbox/config.json")
-        val navigator = Navigator(navBackStackOf(Route.Main, Route.KernelSettings, editor))
+        val navigator = Navigator(navBackStackOf(Route.Main, Route.AdvancedSettings, Route.KernelSettings, editor))
         lateinit var confirm: () -> Unit
         var moved = false
         navigator.interceptSidebarExit(editor) { confirm = it }

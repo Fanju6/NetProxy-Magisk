@@ -271,10 +271,12 @@
     <string name="app_reverse_sort">Ordem inversa</string>
     <string name="app_show_package_name">Mostrar nomes de pacote</string>
     <string name="settings_section_proxy">Configuração de proxy</string>
+    <string name="settings_advanced">Configuração avançada</string>
+    <string name="settings_advanced_summary">Configurações de entrada, Tailscale e núcleo</string>
     <string name="settings_section_general">Configurações gerais</string>
     <string name="settings_section_support">Ajuda e sobre</string>
     <string name="inbound_settings">Configurações de entrada</string>
-    <string name="inbound_settings_summary">Configure a interceptação transparente e a filtragem de apps</string>
+    <string name="inbound_settings_summary">Configure a captura de tráfego e o proxy por aplicativo</string>
     <string name="network_matching">Correspondência de rede</string>
     <string name="network_matching_summary">Combine nomes de Wi-Fi e escolha a política para redes não Wi-Fi</string>
     <string name="auto_start">Iniciar ao ligar</string>
@@ -644,7 +646,7 @@
     <string name="inbound_apply_backend">Aplicar backend selecionado</string>
     <string name="inbound_restart_required">O backend salvo difere do serviço em execução. Aplique-o nas Configurações de entrada ou reinicie o serviço; recarregar não troca de backend.</string>
     <string name="routing_rules">Regras de proxy</string>
-    <string name="routing_rules_summary">Defina o roteamento e o DNS por condição</string>
+    <string name="routing_rules_summary">Defina o roteamento e o tratamento de DNS</string>
     <string name="routing_proxy">Proxy</string>
     <string name="routing_direct">Direto</string>
     <string name="routing_block">Bloquear</string>

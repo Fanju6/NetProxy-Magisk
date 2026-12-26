@@ -1,6 +1,6 @@
 # eBPF 原生参数
 
-适用于 Android 和 Linux（实验性），Windows 只支持 [TUN](/config/tun)。在 **设置 → 入站设置** 切换到 eBPF 前，先确认设备支持所选数据路径。
+适用于 Android 和 Linux（实验性），Windows 只支持 [TUN](/config/tun)。在 **设置 → 高级配置 → 入站设置** 切换到 eBPF 前，先确认设备支持所选数据路径。
 
 ## 默认参数
 

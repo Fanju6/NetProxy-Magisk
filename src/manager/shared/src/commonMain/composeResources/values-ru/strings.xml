@@ -267,10 +267,12 @@
     <string name="app_reverse_sort">Обратный порядок</string>
     <string name="app_show_package_name">Показывать имена пакетов</string>
     <string name="settings_section_proxy">Настройки прокси</string>
+    <string name="settings_advanced">Расширенные настройки</string>
+    <string name="settings_advanced_summary">Входящие подключения, Tailscale и конфигурация ядра</string>
     <string name="settings_section_general">Общие настройки</string>
     <string name="settings_section_support">Помощь и информация</string>
     <string name="inbound_settings">Настройки входящих подключений</string>
-    <string name="inbound_settings_summary">Прозрачное проксирование и фильтрация приложений</string>
+    <string name="inbound_settings_summary">Перехват трафика и прокси для приложений</string>
     <string name="network_matching">Сопоставление сетей</string>
     <string name="network_matching_summary">Правила прокси по имени Wi-Fi и для других сетей</string>
     <string name="auto_start">Запуск при загрузке</string>
@@ -640,7 +642,7 @@
     <string name="inbound_apply_backend">Применить выбранный тип</string>
     <string name="inbound_restart_required">Сохранённый тип отличается от работающей службы. Примените его в настройках входящих подключений или перезапустите службу; перезагрузка конфигурации не переключает тип.</string>
     <string name="routing_rules">Правила прокси</string>
-    <string name="routing_rules_summary">Маршрутизация и обработка DNS по условиям</string>
+    <string name="routing_rules_summary">Маршрутизация и обработка DNS</string>
     <string name="routing_proxy">Прокси</string>
     <string name="routing_direct">Напрямую</string>
     <string name="routing_block">Блокировка</string>
