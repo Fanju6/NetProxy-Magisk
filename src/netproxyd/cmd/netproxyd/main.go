@@ -35,22 +35,16 @@ func run(ctx context.Context, args []string) error {
 	if len(args) == 1 {
 		switch args[0] {
 		case "install-preserve":
-			return installHome(layout, platform.OS(target), installPreserve)
+			return checkExistingHome(layout)
 		case "install-upgrade":
-			if err := installHome(layout, platform.OS(target), installPreserve); err != nil {
+			if err := checkExistingHome(layout); err != nil {
 				return err
 			}
 			return stageUpgradeStart(layout)
-		case "install-nodes":
-			return installHome(layout, platform.OS(target), installNodes)
-		case "install-fresh":
-			return installHome(layout, platform.OS(target), installFresh)
 		case "install-stage-preserve":
-			return stageInstallHome(layout, platform.OS(target), installPreserve)
-		case "install-stage-nodes":
-			return stageInstallHome(layout, platform.OS(target), installNodes)
+			return checkInstallHome(layout.Home)
 		case "install-stage-fresh":
-			return stageInstallHome(layout, platform.OS(target), installFresh)
+			return stageInstallHome(layout)
 		case "install-commit-stage":
 			return commitInstallStage(layout)
 		}
@@ -88,7 +82,7 @@ func run(ctx context.Context, args []string) error {
 		}
 	}
 	if len(args) != 0 {
-		return errors.New("usage: netproxyd [stop|check|install-preserve|install-upgrade|install-nodes|install-fresh|install-stage-preserve|install-stage-nodes|install-stage-fresh|install-commit-stage]")
+		return errors.New("usage: netproxyd [stop|check|install-preserve|install-upgrade|install-stage-preserve|install-stage-fresh|install-commit-stage]")
 	}
 	reason := os.Getenv("NETPROXY_START")
 	os.Unsetenv("NETPROXY_START")

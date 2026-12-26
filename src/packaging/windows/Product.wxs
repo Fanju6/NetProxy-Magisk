@@ -21,7 +21,7 @@
       <Directory Id="DesktopFolder" />
     </Directory>
     <DirectoryRef Id="$(var.HostDirectory)">
-      <Component Id="HostService" Guid="90f84139-b481-45d9-ad10-f7c359c9486a">
+      <Component Id="HostService" Guid="*">
         <File Id="HostExe" Source="$(var.Host)" KeyPath="yes" />
         <ServiceInstall Id="InstallHost" Name="NetProxy" DisplayName="NetProxy"
                         Type="ownProcess" Start="auto" ErrorControl="normal" Vital="yes">

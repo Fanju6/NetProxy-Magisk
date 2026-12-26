@@ -133,14 +133,16 @@ restore_live_service() {
 # 返回: 0=保留原目录，或已原子准备好安装或重置所需的候选数据。
 prepare_home() {
   [ -x "$MODPATH/bin/netproxyd" ] || return 1
-  MODPATH="$MODPATH" NETPROXY_HOME="$USER_HOME" "$MODPATH/bin/netproxyd" "install-stage-$INSTALL_MODE" || return 1
   if [ "$INSTALL_MODE" = preserve ]; then
-    # 保留安装不得让上次残留的候选目录覆盖现有数据。
-    [ ! -e "$MODPATH/.home" ] && [ ! -L "$MODPATH/.home" ]
-  else
-    verify_home "$MODPATH/.home.pending" || return 1
-    MODPATH="$MODPATH" "$MODPATH/bin/netproxyd" install-commit-stage
+    [ ! -e "$MODPATH/.home" ] && [ ! -L "$MODPATH/.home" ] || return 1
+    [ ! -e "$MODPATH/.home.pending" ] && [ ! -L "$MODPATH/.home.pending" ] || return 1
+    NETPROXY_HOME="$USER_HOME" "$MODPATH/bin/netproxyd" install-stage-preserve
+    return $?
   fi
+  [ ! -e "$USER_HOME" ] && [ ! -L "$USER_HOME" ] || return 1
+  MODPATH="$MODPATH" "$MODPATH/bin/netproxyd" install-stage-fresh || return 1
+  verify_home "$MODPATH/.home.pending" || return 1
+  MODPATH="$MODPATH" "$MODPATH/bin/netproxyd" install-commit-stage
 }
 
 # 参数: $1 要检查的现有数据目录或候选目录。
@@ -179,7 +181,7 @@ with_user_data_locks() (
   exec 9>/dev/netproxy/service.lock.flock
   # mksh 默认关闭外部命令的额外描述符，必须显式重定向传给 flock。
   flock -n 9 9>&9 || exit 1
-  mkdir -p "$USER_HOME/config/singbox" || exit 1
+  [ -d "$USER_HOME/config/singbox" ] || exit 1
   exec 7>"$USER_HOME/config/netproxy.json.lock"
   flock -n 7 7>&7 || exit 1
   exec 6>"$USER_HOME/config/singbox/config.json.lock"
@@ -238,7 +240,13 @@ commit_hot_update() (
   mkdir -p /dev/netproxy || return 1
   exec 7>/dev/netproxy/daemon.pid.flock
   flock -n 7 7>&7 || return 1
-  synchronize_user_data && set_permissions || return 1
+  if [ "$INSTALL_MODE" = preserve ]; then
+    # 旧宿主停服前可能写入配置或更新订阅，必须复验最新数据。
+    synchronize_user_data || return 1
+  else
+    # 暂存的首装数据未对外开放，无需再次构造；拒绝覆盖等待期间出现的数据。
+    [ ! -e "$USER_HOME" ] && [ ! -L "$USER_HOME" ] && [ -d "$MODPATH/.home" ] && [ ! -L "$MODPATH/.home" ] || return 1
+  fi
   [ ! -e "$backup_dir" ] || return 1
   rm -f "$MODPATH/update" || return 1
   mv "$LIVE_DIR" "$backup_dir" || return 1
@@ -255,14 +263,13 @@ commit_hot_update() (
 #######################################
 apply_hot_update() {
   local elapsed=0
-  case "$INSTALL_MODE" in preserve|nodes|fresh) ;; *) return 1 ;; esac
-  while [ -d "/proc/$INSTALLER_PID" ] || [ ! -f "$LIVE_DIR/update" ]; do
-    [ "$elapsed" -lt 60 ] || return 1
-    sleep 1
+  case "$INSTALL_MODE" in preserve|fresh) ;; *) return 1 ;; esac
+  # 框架在 customize.sh 返回后才复制 module.prop 并写入 update 标记。
+  while [ -d "/proc/$INSTALLER_PID" ] || [ ! -f "$LIVE_DIR/update" ] || [ ! -s "$LIVE_DIR/module.prop" ]; do
+    [ "$elapsed" -lt 240 ] || return 1
+    sleep 0.25 || return 1
     elapsed=$((elapsed + 1))
   done
-  # 管理器在 customize.sh 返回后仍会复制 module.prop 并写入 update。
-  sleep 3
   check_install_dirs && [ -f "$LIVE_DIR/update" ] && validate_stage || return 1
   stop_proxy_if_running || return 1
   commit_hot_update || return 1
@@ -331,18 +338,20 @@ grep -qx "id=$MODULE_ID" "$INSTALL_TMP/module.prop" || exit 1
 ui_print "- NetProxy $(grep_prop version "$INSTALL_TMP/module.prop")"
 choose_install_mode || exit 1
 unzip -o "$ZIPFILE" -x 'META-INF/*' -d "$MODPATH" >/dev/null 2>&1 \
-  && [ -s "$MODPATH/NetProxy.apk" ] && validate_stage && set_permissions \
+  && [ -s "$MODPATH/NetProxy.apk" ] && validate_stage \
+  && chmod 0755 "$MODPATH/bin/netproxyd" "$MODPATH/bin/sing-box" \
+  && chcon u:object_r:system_file:s0 "$MODPATH/bin/netproxyd" "$MODPATH/bin/sing-box" \
   || { print_error "安装包或权限检查失败"; exit 1; }
-install_bundled_manager || { print_error "管理器安装步骤失败"; exit 1; }
 ui_print "- 正在校验配置"
 synchronize_user_data || { print_error "模块数据准备或配置检查失败，未替换当前模块"; exit 1; }
 set_permissions || { print_error "模块权限设置失败"; exit 1; }
+install_bundled_manager || { print_error "管理器安装步骤失败"; exit 1; }
 
 finish_install
 INSTALL_TMP=
 # 首装时框架可能在本脚本返回后才创建正式目录，由后台等待 update 标记。
 if [ "${BOOTMODE:-false}" = true ] && schedule_hot_update; then
-  ui_print "- 安装成功，正在应用新版本"
+  ui_print "- 校验通过，正在后台应用新版本"
 else
   ui_print "- 安装成功，请重启设备"
 fi

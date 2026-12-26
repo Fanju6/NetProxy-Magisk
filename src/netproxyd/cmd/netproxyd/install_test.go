@@ -35,7 +35,7 @@ func TestPreserveOnFirstInstallAndUpgrade(t *testing.T) {
 		layout := paths.New(t.TempDir())
 		layout.StateRoot = t.TempDir()
 		layout.InstallRoot = filepath.Join("..", "..", "..")
-		if err := installHome(layout, target, installPreserve); err != nil {
+		if err := checkExistingHome(layout); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := os.Stat(layout.Config()); !os.IsNotExist(err) {
@@ -69,7 +69,7 @@ func TestPreserveOnFirstInstallAndUpgrade(t *testing.T) {
 		if err := os.WriteFile(main, custom, 0600); err != nil {
 			t.Fatal(err)
 		}
-		if err := installHome(layout, target, installPreserve); err != nil {
+		if err := checkExistingHome(layout); err != nil {
 			t.Fatal(err)
 		}
 		if err := initializeHome(layout, target); err != nil {
@@ -84,7 +84,7 @@ func TestPreserveOnFirstInstallAndUpgrade(t *testing.T) {
 				t.Fatalf("%s 升级改写了 %s: %v", target, file, err)
 			}
 		}
-		if err := os.Remove(layout.InboundConfig()); err != nil || installHome(layout, target, installPreserve) == nil {
+		if err := os.Remove(layout.InboundConfig()); err != nil || checkExistingHome(layout) == nil {
 			t.Fatalf("%s 必需文件缺失时应拒绝覆盖: %v", target, err)
 		}
 		if err := os.RemoveAll(layout.Config()); err != nil {
@@ -146,7 +146,7 @@ func TestDesktopUpgradeStart(t *testing.T) {
 			t.Fatal("升级交接被重复使用")
 		}
 	}
-	for _, mode := range []string{"restart", "old-host", "reboot", "expired", "invalid"} {
+	for _, mode := range []string{"restart", "old-host", "reboot", "expired", "invalid", "stale-state"} {
 		t.Run(mode, func(t *testing.T) {
 			l := installFixture(t)
 			if mode != "old-host" {
@@ -159,7 +159,8 @@ func TestDesktopUpgradeStart(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			path := filepath.Join(l.Runtime(), upgradeStart)
+			path := filepath.Join(l.Home, upgradeStart)
+			want := "boot"
 			uptime := time.Hour
 			switch mode {
 			case "reboot":
@@ -169,12 +170,23 @@ func TestDesktopUpgradeStart(t *testing.T) {
 				if err := os.Chtimes(path, then, then); err != nil {
 					t.Fatal(err)
 				}
-			case "invalid":
+			case "old-host":
+				want = "idle"
+			case "invalid", "stale-state":
+				want = "idle"
+				path = filepath.Join(l.Runtime(), shutdownState)
+				if mode == "stale-state" {
+					then := time.Now().Add(-20 * time.Minute)
+					if err := os.Chtimes(path, then, then); err != nil {
+						t.Fatal(err)
+					}
+					break
+				}
 				if err := os.WriteFile(path, []byte("action"), 0600); err != nil {
 					t.Fatal(err)
 				}
 			}
-			if got := consumeUpgradeStart(l, uptime); got != "boot" {
+			if got := consumeUpgradeStart(l, uptime); got != want {
 				t.Fatal(got)
 			}
 		})
@@ -182,159 +194,77 @@ func TestDesktopUpgradeStart(t *testing.T) {
 }
 
 func TestMissingSchemaRequiresExplicitReset(t *testing.T) {
-	for _, mode := range []installMode{installNodes, installFresh} {
-		layout := installFixture(t)
-		if err := os.Remove(layout.ConfigSchema()); err != nil {
-			t.Fatal(err)
-		}
-		if err := initializeHome(layout, platform.Android); err == nil {
-			t.Fatal("started with unversioned data")
-		}
-		if installHome(layout, platform.Windows, installPreserve) == nil ||
-			stageInstallHome(layout, platform.Android, installPreserve) == nil {
-			t.Fatal("accepted unversioned data in preserve mode")
-		}
-		if _, err := os.Stat(layout.ConfigSchema()); !os.IsNotExist(err) {
-			t.Fatal("silently replaced the missing marker")
-		}
-		if err := installHome(layout, platform.Android, mode); err != nil {
-			t.Fatal(err)
-		}
-		if err := initializeHome(layout, platform.Android); err != nil {
-			t.Fatal(err)
-		}
+	layout := installFixture(t)
+	if err := os.Remove(layout.ConfigSchema()); err != nil {
+		t.Fatal(err)
+	}
+	if initializeHome(layout, platform.Android) == nil || checkExistingHome(layout) == nil || checkInstallHome(layout.Home) == nil {
+		t.Fatal("accepted unversioned data")
+	}
+	if _, err := os.Stat(layout.ConfigSchema()); !os.IsNotExist(err) {
+		t.Fatal("silently replaced the missing marker")
 	}
 }
 
-func TestInstallNodesResetsConfigAndKeepsCatalog(t *testing.T) {
+func TestInstallRejectsCatalogSymlink(t *testing.T) {
 	layout := installFixture(t)
-	meta := filepath.Join(layout.Catalog(), "default", "meta.json")
-	if err := os.WriteFile(meta, []byte(`{"name":"kept"}`), 0600); err != nil {
+	if err := os.Rename(layout.Catalog(), layout.Catalog()+".old"); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(layout.HostConfig(), []byte(`{"auto_start":true}`), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Join(layout.Data(), "other"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(layout.Data(), "other", "discard"), []byte("x"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := installHome(layout, platform.Android, installNodes); err != nil {
-		t.Fatal(err)
-	}
-	if content, err := os.ReadFile(meta); err != nil || string(content) != `{"name":"kept"}` {
-		t.Fatalf("catalog was not preserved: %q, %v", content, err)
-	}
-	if _, err := os.Stat(filepath.Join(layout.Data(), "other")); !os.IsNotExist(err) {
-		t.Fatal("non-catalog data survived node-only install")
-	}
-	if content, err := os.ReadFile(layout.HostConfig()); err != nil || string(content) == `{"auto_start":true}` {
-		t.Fatal("old configuration survived reset")
-	}
-}
-
-func TestInstallFreshReinitializesDataAndPreserveDoesNotChangeIt(t *testing.T) {
-	layout := installFixture(t)
-	if err := os.WriteFile(layout.HostConfig(), []byte("sentinel"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := installHome(layout, platform.Android, installPreserve); err != nil {
-		t.Fatal(err)
-	}
-	if content, _ := os.ReadFile(layout.HostConfig()); string(content) != "sentinel" {
-		t.Fatal("preserve changed the host configuration")
-	}
-	if err := installHome(layout, platform.Android, installFresh); err != nil {
-		t.Fatal(err)
-	}
-	if content, err := os.ReadFile(layout.HostConfig()); err != nil || string(content) == "sentinel" {
-		t.Fatal("fresh install kept the old configuration")
-	}
-	if _, err := os.Stat(filepath.Join(layout.Catalog(), "default", "provider.json")); err != nil {
-		t.Fatal("fresh install did not seed the default catalog:", err)
-	}
-}
-
-func TestInstallNodesRejectsCatalogSymlinksWithoutChangingHome(t *testing.T) {
-	layout := installFixture(t)
-	if err := os.RemoveAll(filepath.Join(layout.Catalog(), "default")); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(t.TempDir(), filepath.Join(layout.Catalog(), "linked")); err != nil {
+	if err := os.Symlink(layout.Catalog()+".old", layout.Catalog()); err != nil {
 		t.Skip("symlink unavailable:", err)
 	}
-	if err := os.WriteFile(layout.HostConfig(), []byte("sentinel"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := installHome(layout, platform.Android, installNodes); err == nil {
+	if checkExistingHome(layout) == nil || checkInstallHome(layout.Home) == nil {
 		t.Fatal("accepted a catalog symlink")
-	}
-	if content, err := os.ReadFile(layout.HostConfig()); err != nil || string(content) != "sentinel" {
-		t.Fatal("failed install modified existing data")
 	}
 }
 
 func TestStageInstallPreservesLiveHomeUntilActivation(t *testing.T) {
-	for _, mode := range []struct {
-		name string
-		mode installMode
-	}{
-		{name: "nodes", mode: installNodes},
-		{name: "fresh", mode: installFresh},
-	} {
-		t.Run(mode.name, func(t *testing.T) {
-			layout := installFixture(t)
-			if err := os.WriteFile(layout.HostConfig(), []byte("sentinel"), 0600); err != nil {
-				t.Fatal(err)
-			}
-			provider := filepath.Join(layout.Catalog(), "default", "provider.json")
-			if err := os.WriteFile(provider, []byte("kept-node"), 0600); err != nil {
-				t.Fatal(err)
-			}
-			layout.InstallRoot = filepath.Join(t.TempDir(), "module")
-			if err := os.MkdirAll(layout.InstallRoot, 0700); err != nil {
-				t.Fatal(err)
-			}
-			defaults := filepath.Join("..", "..", "..", "defaults")
-			if err := os.MkdirAll(filepath.Join(layout.InstallRoot, "defaults"), 0700); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.CopyFS(filepath.Join(layout.InstallRoot, "defaults"), os.DirFS(defaults)); err != nil {
-				t.Fatal(err)
-			}
-			if err := stageInstallHome(layout, platform.Android, mode.mode); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := os.Lstat(filepath.Join(layout.InstallRoot, ".home")); !os.IsNotExist(err) {
-				t.Fatal("staging replaced the activation candidate before validation")
-			}
-			if content, _ := os.ReadFile(layout.HostConfig()); string(content) != "sentinel" {
-				t.Fatal("staging changed live data before module switch")
-			}
-			if content, err := os.ReadFile(provider); err != nil || string(content) != "kept-node" {
-				t.Fatal("staging changed live Catalog before module switch")
-			}
-			if err := commitInstallStage(layout); err != nil {
-				t.Fatal(err)
-			}
-			if err := activateHome(layout); err != nil {
-				t.Fatal(err)
-			}
-			if content, err := os.ReadFile(layout.HostConfig()); err != nil || string(content) == "sentinel" {
-				t.Fatal("activation did not commit the selected configuration")
-			}
-			content, err := os.ReadFile(filepath.Join(layout.Catalog(), "default", "provider.json"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if mode.mode == installNodes && string(content) != "kept-node" {
-				t.Fatal("activation did not preserve the Catalog")
-			}
-			if mode.mode == installFresh && string(content) == "kept-node" {
-				t.Fatal("fresh activation unexpectedly preserved the Catalog")
-			}
-		})
+	layout := installFixture(t)
+	if err := os.WriteFile(layout.HostConfig(), []byte("sentinel"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	provider := filepath.Join(layout.Catalog(), "default", "provider.json")
+	if err := os.WriteFile(provider, []byte("kept-node"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	layout.InstallRoot = filepath.Join(t.TempDir(), "module")
+	if err := os.MkdirAll(layout.InstallRoot, 0700); err != nil {
+		t.Fatal(err)
+	}
+	defaults := filepath.Join("..", "..", "..", "defaults")
+	if err := os.MkdirAll(filepath.Join(layout.InstallRoot, "defaults"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.CopyFS(filepath.Join(layout.InstallRoot, "defaults"), os.DirFS(defaults)); err != nil {
+		t.Fatal(err)
+	}
+	if err := stageInstallHome(layout); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(layout.InstallRoot, ".home")); !os.IsNotExist(err) {
+		t.Fatal("staging replaced the activation candidate before validation")
+	}
+	if content, _ := os.ReadFile(layout.HostConfig()); string(content) != "sentinel" {
+		t.Fatal("staging changed live data before module switch")
+	}
+	if content, err := os.ReadFile(provider); err != nil || string(content) != "kept-node" {
+		t.Fatal("staging changed live Catalog before module switch")
+	}
+	if err := commitInstallStage(layout); err != nil {
+		t.Fatal(err)
+	}
+	if err := activateHome(layout); err != nil {
+		t.Fatal(err)
+	}
+	if content, err := os.ReadFile(layout.HostConfig()); err != nil || string(content) == "sentinel" {
+		t.Fatal("activation did not commit the selected configuration")
+	}
+	content, err := os.ReadFile(filepath.Join(layout.Catalog(), "default", "provider.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(content) == "kept-node" {
+		t.Fatal("fresh activation unexpectedly preserved the Catalog")
 	}
 }

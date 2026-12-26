@@ -12,7 +12,7 @@ import (
 
 // systemd 停服时会移除 /run/netproxy，交接文件必须位于持久目录的 runtime 下。
 const shutdownState = "last-stop"
-const upgradeStart = "upgrade-start"
+const upgradeStart = ".upgrade-start"
 
 func saveShutdownState(layout paths.Layout, running bool) error {
 	reason := "idle"
@@ -22,7 +22,8 @@ func saveShutdownState(layout paths.Layout, running bool) error {
 	return provider.WriteAtomic(filepath.Join(layout.Runtime(), shutdownState), []byte(reason), 0600)
 }
 
-// 只有安装器确认覆盖升级才提交交接。旧版宿主没有记录时仍按开机策略处理。
+// 升级标记独立于停服记录：旧宿主可能没有生成记录，不能因此误用开机自启。
+// 只在已有 Home 内创建空标记，避免安装器以 root 身份创建 Linux 服务的 runtime 目录。
 func stageUpgradeStart(layout paths.Layout) error {
 	root, err := os.OpenRoot(layout.Home)
 	if errors.Is(err, os.ErrNotExist) {
@@ -32,28 +33,37 @@ func stageUpgradeStart(layout paths.Layout) error {
 		return err
 	}
 	defer root.Close()
-	err = root.Rename("runtime/"+shutdownState, "runtime/"+upgradeStart)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
+	if err := root.Remove(upgradeStart); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
 	}
-	return err
+	marker, err := root.OpenFile(upgradeStart, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	return marker.Close()
 }
 
-// 持有宿主锁后消费一次。普通重启、升级中断后跨开机或长期未启用的服务不恢复旧意图。
+// 持有宿主锁后消费一次。只恢复同一次开机内、最近停服且明确运行的代理。
 func consumeUpgradeStart(layout paths.Layout, uptime time.Duration) string {
-	os.Remove(filepath.Join(layout.Runtime(), shutdownState))
-	path := filepath.Join(layout.Runtime(), upgradeStart)
-	info, err := os.Lstat(path)
-	if err != nil {
+	marker := filepath.Join(layout.Home, upgradeStart)
+	state := filepath.Join(layout.Runtime(), shutdownState)
+	defer os.Remove(state)
+	defer os.Remove(marker)
+	recent := func(path string, size int64) bool {
+		info, err := os.Lstat(path)
+		if err != nil || !info.Mode().IsRegular() || info.Size() != size {
+			return false
+		}
+		age := time.Since(info.ModTime())
+		return age >= 0 && age < uptime && age <= 15*time.Minute
+	}
+	if !recent(marker, 0) {
 		return "boot"
 	}
-	defer os.Remove(path)
-	if age := time.Since(info.ModTime()); age < 0 || age >= uptime || age > 15*time.Minute ||
-		!info.Mode().IsRegular() || info.Size() > 6 {
-		return "boot"
+	if recent(state, int64(len("resume"))) {
+		if data, err := os.ReadFile(state); err == nil && string(data) == "resume" {
+			return "resume"
+		}
 	}
-	if data, err := os.ReadFile(path); err == nil && (string(data) == "resume" || string(data) == "idle") {
-		return string(data)
-	}
-	return "boot"
+	return "idle"
 }

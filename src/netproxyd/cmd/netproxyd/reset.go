@@ -45,7 +45,7 @@ func resetHome(ctx context.Context, layout paths.Layout, m host.Options) (err er
 			release()
 		}
 	}()
-	candidate, err := buildInstallHome(layout, m.Platform, installFresh, stage, "new-")
+	candidate, err := buildInstallHome(layout, m.Platform, stage)
 	if err != nil {
 		return err
 	}

@@ -6,7 +6,7 @@
 set -eu
 [ "$1" = configure ] || exit 0
 if ! getent passwd netproxy >/dev/null; then
-  adduser --system --group --no-create-home --home /var/lib/netproxy netproxy
+  adduser --quiet --system --group --no-create-home --home /var/lib/netproxy netproxy
 fi
 mode=install-preserve
 if [ -n "${2:-}" ]; then mode=install-upgrade; fi
@@ -19,7 +19,6 @@ if [ -z "${2:-}" ]; then
 fi
 if [ -d /run/systemd/system ]; then
   systemctl daemon-reload
-  if systemctl is-enabled --quiet netproxyd.service; then
-    deb-systemd-invoke start netproxyd.service
-  fi
+  # helper 已检查服务是否启用及系统启动策略。
+  deb-systemd-invoke start netproxyd.service
 fi

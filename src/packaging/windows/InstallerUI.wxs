@@ -23,6 +23,7 @@
       <DialogRef Id="UserExit" />
       <DialogRef Id="CancelDlg" />
       <ProgressText Action="ApplyDataMode">正在准备配置和用户数据</ProgressText>
+      <ProgressText Action="ApplyUpgrade">正在校验配置和恢复服务状态</ProgressText>
 
       <Dialog Id="Setup" Width="310" Height="144" Title="NetProxy">
         <Control Id="Banner" Type="Bitmap" X="0" Y="0" Width="310" Height="100" Text="SetupBanner" TabSkip="yes" />

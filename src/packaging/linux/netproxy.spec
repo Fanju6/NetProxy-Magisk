@@ -34,7 +34,7 @@ if systemctl is-enabled --quiet netproxyd.service; then systemctl start netproxy
 if [ "$1" -eq 0 ]; then systemctl disable --now netproxyd.service || exit 1; fi
 
 %postun
-systemctl daemon-reload
+if [ "$1" -eq 0 ]; then systemctl daemon-reload; fi
 
 %files
 /opt/netproxy

@@ -32,7 +32,7 @@ func (writer *limitedArchiveWriter) Write(content []byte) (int, error) {
 }
 
 func TestExportLogsReportsArchiveFinalizationFailure(t *testing.T) {
-	options := NewOptions(t.TempDir())
+	options := newTestOptions(t.TempDir())
 	failure := errors.New("模拟压缩尾部写入失败")
 	if err := ExportDiagnostics(options, &limitedArchiveWriter{remaining: 10, failure: failure}); !errors.Is(err, failure) {
 		t.Fatalf("压缩结束错误丢失: %v", err)
@@ -78,7 +78,7 @@ func TestExportDiagnosticsFinalizesWithoutClosingOutput(t *testing.T) {
 }
 
 func TestExportLogsOmitsMalformedJSONSecrets(t *testing.T) {
-	options := NewOptions(t.TempDir())
+	options := newTestOptions(t.TempDir())
 	if err := os.MkdirAll(filepath.Dir(options.HostConfig), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestExportLogsOmitsMalformedJSONSecrets(t *testing.T) {
 }
 
 func TestFailedLogExportPreservesDestination(t *testing.T) {
-	options := NewOptions(t.TempDir())
+	options := newTestOptions(t.TempDir())
 	if err := os.MkdirAll(options.HostConfig, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestExportLogsPreservesExistingDestinationPermissions(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Windows 不提供 POSIX 文件权限语义")
 	}
-	options := NewOptions(t.TempDir())
+	options := newTestOptions(t.TempDir())
 	destination := filepath.Join(options.Home, "diagnostic.tar.gz")
 	if err := os.WriteFile(destination, []byte("previous export"), 0o644); err != nil {
 		t.Fatal(err)
@@ -164,7 +164,7 @@ func TestExportLogsRejectsSymbolicDestination(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Windows 创建符号链接需要额外权限")
 	}
-	options := NewOptions(t.TempDir())
+	options := newTestOptions(t.TempDir())
 	target := filepath.Join(options.Home, "target.tar.gz")
 	if err := os.WriteFile(target, []byte("previous export"), 0o600); err != nil {
 		t.Fatal(err)

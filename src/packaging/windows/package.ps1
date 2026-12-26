@@ -66,7 +66,8 @@ if ($fontConfig -notmatch '(?m)^sequence\.allfonts\.UTF-8\.zh=') {
 }
 New-Item -ItemType Directory -Force -Path "$image/runtime/conf/fonts" | Out-Null
 [IO.File]::WriteAllText("$image/runtime/conf/fonts/fontconfig.properties", $fontConfig)
-$hostDir = Join-Path $image 'app/resources/host'
+# 新包校验时旧服务仍在运行；不同构建不覆盖同一个已加载的可执行文件。
+$hostDir = Join-Path $image "app/resources/host/$build"
 $defaults = Join-Path $hostDir 'defaults'
 $bin = Join-Path $hostDir 'bin'
 New-Item -Path $bin -ItemType Directory -Force | Out-Null
@@ -87,7 +88,7 @@ $hostExe = Join-Path $run 'netproxyd.exe'
 Move-Item -LiteralPath "$bin/netproxyd.exe" -Destination $hostExe
 Invoke-Build heat.exe @('dir', $image, '-nologo', '-ag', '-scom', '-sreg', '-srd', '-sfrag', '-dr', 'INSTALLDIR', '-cg', 'Image', '-var', 'var.Image', '-out', "$run/Image.wxs")
 [xml]$imageXml = Get-Content "$run/Image.wxs" -Raw
-$coreFile = $imageXml.SelectSingleNode('//*[local-name()="File" and @Source="$(var.Image)\app\resources\host\bin\sing-box.exe"]')
+$coreFile = $imageXml.SelectSingleNode(('//*[local-name()="File" and @Source="$(var.Image)\app\resources\host\{0}\bin\sing-box.exe"]' -f $build))
 $hostDirectory = $coreFile.ParentNode.ParentNode.Id
 if (!$hostDirectory) { throw 'Missing host directory in the desktop image.' }
 # 将快捷方式绑定到管理器的文件组件，避免混用用户级与计算机级安装资源。
@@ -137,7 +138,7 @@ if ($sequence.ContainsKey('OpenManager')) { throw 'Silent installs must not laun
 $previous = 0
 foreach ($action in 'FindRelatedProducts', 'UsePackagedFiles', 'CostInitialize', 'CostFinalize', 'PrepareManager', 'InstallValidate',
                     'InstallInitialize', 'StopServices', 'InstallExecute', 'RemoveExistingProducts', 'ProcessComponents',
-                    'InstallFiles', 'ApplyDataMode', 'StartServices', 'InstallFinalize') {
+                    'InstallFiles', 'ApplyDataMode', 'ApplyUpgrade', 'StartServices', 'InstallFinalize') {
     if ($sequence[$action] -le $previous) { throw "Missing or out-of-order MSI action: $action" }
     $previous = $sequence[$action]
 }

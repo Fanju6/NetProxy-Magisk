@@ -80,7 +80,7 @@ write_module() {
     '    if command -v flock >/dev/null 2>&1; then flock -n "$NETPROXY_HOME/config/netproxy.json.lock" true || exit 1; fi' \
     '    exit "${TEST_CONFIG_CHECK:-0}" ;;' \
     '  install-stage-preserve) printf "%s\n" "$1" >> "$INSTALL_LOG"; for file in config/schema.json config/netproxy.json config/singbox/inbound.json config/singbox/config.json data/catalog; do [ -e "$NETPROXY_HOME/$file" ] || exit 1; done ;;' \
-    '  install-stage-nodes|install-stage-fresh) printf "%s\n" "$1" >> "$INSTALL_LOG"; [ "${TEST_STAGE_FAIL:-false}" != true ] || exit 1; candidate="$MODPATH/.home.pending"; rm -rf "$candidate"; mkdir -p "$candidate"; printf "%s\n" "$1" > "$candidate/staged-mode"; cp -a "$MODPATH/defaults/config" "$candidate/config"; cp "$MODPATH/defaults/inbound/android.json" "$candidate/config/singbox/inbound.json"; if [ "$1" = install-stage-nodes ]; then [ ! -e "$NETPROXY_HOME/data/transactions/config" ] || exit 1; mkdir -p "$candidate/data/catalog"; for group in "$NETPROXY_HOME/data/catalog"/*; do [ -d "$group" ] || continue; [ "${group##*/}" != staging ] || continue; [ ! -L "$group" ] || exit 1; cp -a "$group" "$candidate/data/catalog/" || exit 1; done; [ ! -d "$NETPROXY_HOME/logs" ] || cp -a "$NETPROXY_HOME/logs" "$candidate/logs" || exit 1; else cp -a "$MODPATH/defaults/data" "$candidate/data"; fi ;;' \
+    '  install-stage-fresh) printf "%s\n" "$1" >> "$INSTALL_LOG"; [ "${TEST_STAGE_FAIL:-false}" != true ] || exit 1; candidate="$MODPATH/.home.pending"; rm -rf "$candidate"; mkdir -p "$candidate"; printf "%s\n" "$1" > "$candidate/staged-mode"; cp -a "$MODPATH/defaults/config" "$candidate/config"; cp "$MODPATH/defaults/inbound/android.json" "$candidate/config/singbox/inbound.json"; cp -a "$MODPATH/defaults/data" "$candidate/data" ;;' \
     '  install-commit-stage) printf "%s\n" "$1" >> "$INSTALL_LOG"; rm -rf "$MODPATH/.home"; mv "$MODPATH/.home.pending" "$MODPATH/.home" ;;' \
     '  "") mkdir -p "$MOCK_STATE"; echo $$ > "$MOCK_STATE/daemon.pid"; echo $$ > "$MOCK_STATE/daemon.pid.ready" ;;' \
     '  *) exit 2 ;;' \
@@ -153,9 +153,10 @@ test_install_choices() (
 )
 
 test_snapshot_modes() (
-  for mode in preserve nodes fresh; do
+  for mode in preserve fresh; do
     reset_modules
     INSTALL_MODE="$mode"
+    if [ "$mode" = fresh ]; then rm -rf "$USER_HOME"; fi
     prepare_home
     if [ "$mode" = preserve ]; then
       [ ! -e "$STAGE/.home" ]
@@ -168,8 +169,7 @@ test_snapshot_modes() (
     fi
     assert_value "$STAGE/.home/staged-mode" "install-stage-$mode"
     assert_value "$INSTALL_LOG" "install-stage-$mode"
-    assert_module "$USER_HOME/config/netproxy.json" current
-    assert_value "$USER_HOME/data/catalog/default/provider.json" current-provider
+    [ ! -e "$USER_HOME" ]
   done
 )
 
@@ -183,12 +183,14 @@ test_program_data_isolation() (
 
 test_snapshot_failure() (
   reset_modules
-  INSTALL_MODE=nodes
+  INSTALL_MODE=fresh
+  mv "$USER_HOME" "$WORKDIR/before-fresh"
   TEST_STAGE_FAIL=true
   export TEST_STAGE_FAIL
   if prepare_home; then exit 1; fi
   unset TEST_STAGE_FAIL
   [ ! -e "$STAGE/.home" ]
+  mv "$WORKDIR/before-fresh" "$USER_HOME"
   assert_value "$USER_HOME/data/catalog/default/provider.json" current-provider
   assert_value "$USER_HOME/data/singbox/cache.db" current-cache
 )
@@ -197,10 +199,7 @@ test_missing_current_data() (
   reset_modules
   rm "$USER_HOME/config/singbox/config.json"
   if prepare_home; then exit 1; fi
-  INSTALL_MODE=nodes
-  prepare_home
-  assert_value "$STAGE/.home/staged-mode" install-stage-nodes
-  mkdir -p "$USER_HOME/data/transactions/config"
+  INSTALL_MODE=fresh
   if prepare_home; then exit 1; fi
 )
 
@@ -210,11 +209,7 @@ test_missing_inbound() (
     rm "$USER_HOME/$missing"
     INSTALL_MODE=preserve
     if prepare_home; then exit 1; fi
-    for mode in nodes fresh; do
-      INSTALL_MODE="$mode"
-      prepare_home
-      assert_value "$STAGE/.home/staged-mode" "install-stage-$mode"
-    done
+    [ ! -e "$STAGE/.home" ]
     case "$missing" in
       config/schema.json|config/netproxy.json) rm "$STAGE/defaults/$missing" ;;
       *) rm "$STAGE/defaults/inbound/android.json" ;;
@@ -225,13 +220,14 @@ test_missing_inbound() (
 
 test_permissions() (
   reset_modules
-  INSTALL_MODE=nodes
+  INSTALL_MODE=fresh
+  rm -rf "$USER_HOME"
   prepare_home
   set_permissions
   case "$(uname -s)" in
     MINGW*|MSYS*) printf '%s\n' 'NTFS 权限位不作断言，权限断言需在 Linux 执行' ;;
     *)
-      for file in config/netproxy.json config/singbox/inbound.json data/catalog/default/provider.json logs/service.log; do
+      for file in config/netproxy.json config/singbox/inbound.json data/catalog/default/provider.json; do
         [ "$(stat -c '%a' "$STAGE/.home/$file")" = 600 ]
       done
       [ "$(stat -c '%a' "$STAGE/.home/config")" = 700 ]
@@ -317,7 +313,7 @@ test_manager_install() (
 
 test_hot_update() (
   command -v flock >/dev/null 2>&1 || exit 0
-  for mode in preserve nodes fresh; do
+  for mode in preserve fresh; do
     reset_modules
     [ ! -e "$STAGE/NetProxy.apk" ]
     INSTALL_MODE="$mode"
@@ -333,9 +329,11 @@ test_hot_update() (
     }
     if [ "$mode" != fresh ]; then
       mv "$USER_HOME/data/catalog/default" "$USER_HOME/data/catalog/work"
-      prepare_home
-      validate_stage
+    else
+      rm -rf "$USER_HOME"
     fi
+    prepare_home
+    validate_stage
     apply_hot_update
     if [ "$mode" != fresh ]; then
       [ ! -e "$USER_HOME/data/catalog/default" ]
@@ -399,11 +397,14 @@ test_hot_update_latest_data() (
   synchronize_user_data
   [ ! -e "$STAGE/.home" ]
   INSTALLER_PID=99999999
+  rm "$LIVE/update"
   sleep() {
+    : > "$LIVE/update"
     module_fixture latest > "$USER_HOME/config/netproxy.json"
     printf '%s\n' 'latest-provider' > "$USER_HOME/data/catalog/default/provider.json"
   }
   apply_hot_update
+  sleep() { :; }
   assert_module "$USER_HOME/config/netproxy.json" latest
   assert_value "$USER_HOME/data/catalog/default/provider.json" latest-provider
   [ ! -e "$LIVE/.home" ]
@@ -414,27 +415,27 @@ test_hot_update_latest_data() (
   if apply_hot_update; then exit 1; fi
   restore_live_service
   assert_value "$LIVE/module.prop" version=current
-  assert_value "$USER_HOME/data/catalog/default/provider.json" latest-provider
+  assert_value "$USER_HOME/data/catalog/default/provider.json" current-provider
   [ -f "$LIVE/update" ]
   [ "$(grep -Fxc 'check' "$CALL_LOG")" -eq 2 ]
   grep -q '^\(resume\|idle\)$' "$CALL_LOG"
 
   reset_modules
-  INSTALL_MODE=nodes
+  INSTALL_MODE=fresh
+  mv "$USER_HOME" "$WORKDIR/before-install"
   synchronize_user_data
-  printf '%s\n' 'invalid' > "$USER_HOME/data/catalog/default/provider.json"
-  export TEST_CONFIG_CHECK=1
+  mv "$WORKDIR/before-install" "$USER_HOME"
   if commit_hot_update; then exit 1; fi
-  assert_value "$STAGE/.home/data/catalog/default/provider.json" current-provider
+  assert_value "$USER_HOME/data/catalog/default/provider.json" current-provider
   assert_value "$LIVE/module.prop" version=current
-  [ "$(grep -Fxc 'check' "$CALL_LOG")" -eq 2 ]
+  [ "$(grep -Fxc 'check' "$CALL_LOG")" -eq 1 ]
 
   reset_modules
   rm "$USER_HOME/config/singbox/config.json"
   if apply_hot_update; then exit 1; fi
   restore_live_service
   [ -d "$STAGE" ] && [ -f "$LIVE/update" ]
-  assert_value "$USER_HOME/data/catalog/default/provider.json" latest-provider
+  assert_value "$USER_HOME/data/catalog/default/provider.json" current-provider
   grep -q '^\(resume\|idle\)$' "$CALL_LOG"
 )
 
@@ -564,7 +565,7 @@ test_installer_entrypoints() (
   # 返回: 0=首装与升级均只输出版本、管理器结果、配置检查与生效提示。
   assert_install_output() {
     [ "$(cat "$WORKDIR/install-output")" = "$(printf '%s\n' \
-      '- NetProxy package' '- 管理器安装成功' '- 正在校验配置' "- 安装成功，$1")" ]
+      '- NetProxy package' '- 正在校验配置' '- 管理器安装成功' "- $1")" ]
   }
 
   reset_modules
@@ -580,7 +581,7 @@ test_installer_entrypoints() (
   [ ! -e "$LIVE" ]
   [ ! -e "$STAGE/NetProxy.apk" ]
   [ -z "$(find "$STAGE/tmp" -name 'install-*' -print)" ]
-  assert_install_output 请重启设备
+  assert_install_output 安装成功，请重启设备
   assert_inbound "$STAGE/.home/config/singbox/inbound.json" package
   assert_value "$CALL_LOG" check
   assert_value "$INSTALL_LOG" install-stage-fresh
@@ -598,7 +599,7 @@ test_installer_entrypoints() (
 
   reset_modules
   run_foreground
-  assert_install_output 请重启设备
+  assert_install_output 安装成功，请重启设备
   assert_inbound "$USER_HOME/config/singbox/inbound.json" current
   assert_value "$LIVE/module.prop" version=current
 
@@ -608,7 +609,7 @@ test_installer_entrypoints() (
   BOOTMODE=true
   run_foreground
   [ ! -e "$LIVE" ]
-  assert_install_output 正在应用新版本
+  assert_install_output 校验通过，正在后台应用新版本
   assert_value "$CALL_LOG" check
   mkdir -p "$LIVE"
   cp "$STAGE/module.prop" "$LIVE/"
@@ -616,12 +617,12 @@ test_installer_entrypoints() (
   sh -s -- --apply-update 99999999 "$STAGE" "$LIVE" fresh < "$script"
   [ ! -e "$STAGE" ] && [ ! -e "$LIVE/update" ]
   assert_inbound "$LIVE/.home/config/singbox/inbound.json" package
-  [ "$(grep -v -E '^(check|install-stage-(preserve|nodes|fresh)|install-commit-stage)$' "$CALL_LOG")" = idle ]
+  [ "$(grep -v -E '^(check|install-stage-(preserve|fresh)|install-commit-stage)$' "$CALL_LOG")" = idle ]
 
   reset_modules
   BOOTMODE=true
   run_foreground
-  assert_install_output 正在应用新版本
+  assert_install_output 校验通过，正在后台应用新版本
   [ "$(cat "$CALL_LOG")" = "$(printf 'install-stage-preserve\ncheck')" ]
   assert_value "$USER_HOME/data/catalog/subscription/provider.json" subscription-provider
 
@@ -629,7 +630,8 @@ test_installer_entrypoints() (
   BOOTMODE=true TEST_CONFIG_CHECK=1 TEST_PIDOF=0
   export TEST_CONFIG_CHECK TEST_PIDOF
   if run_foreground; then exit 1; fi
-  if grep -Fq -- '- 安装成功' "$WORKDIR/install-output"; then exit 1; fi
+  if grep -Eq -- '安装成功|后台应用新版本' "$WORKDIR/install-output"; then exit 1; fi
+  [ -s "$STAGE/NetProxy.apk" ]
   assert_value "$LIVE/module.prop" version=current
   [ -d "$STAGE" ]
   grep -q '^check$' "$CALL_LOG"
